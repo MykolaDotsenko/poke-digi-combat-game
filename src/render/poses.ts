@@ -118,6 +118,7 @@ export function choose(f: Fighter): { pose: Pose; speed: number } {
     case 'down': return { pose: p.down, speed: .45 };
     case 'getup': return { pose: f.t < 10 ? p.getup : p.crouch, speed: .28 };
     case 'surging': return { pose: f.t < 8 ? p.crouch : p.surge, speed: .4 };
+    case 'taunt': return { pose: f.t < 12 ? p.crouch : p.surge, speed: .3 };
     case 'win': return { pose: p.win, speed: .18 };
   }
   return { pose: p.idle, speed: .2 };

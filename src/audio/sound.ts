@@ -14,7 +14,7 @@ const HOOK = [
 
 /** Everything is synthesised live; no samples are shipped. */
 export class Sound {
-  private ctx?: AudioContext; private sfx!: GainNode; private music!: GainNode; private echo!: DelayNode; private noise!: AudioBuffer;
+  private ctx?: AudioContext; private sfx!: GainNode; private music!: GainNode; private echo!: DelayNode; private noise!: AudioBuffer; private amp!: GainNode;
   private timer = 0; private step16 = 0; private at = 0; intense = false;
   constructor(public sfxOn = true, public musicOn = true) {}
 
@@ -26,6 +26,9 @@ export class Sound {
       this.sfx = c.createGain(); this.music = c.createGain(); this.sfx.connect(lim); this.music.connect(lim);
       this.echo = c.createDelay(1); this.echo.delayTime.value = .19; const fb = c.createGain(); fb.gain.value = .28; this.echo.connect(fb).connect(this.echo); fb.connect(this.music);
       this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const curve = (k: number) => { const a = new Float32Array(1024); for (let i = 0; i < 1024; i++) a[i] = Math.tanh((i / 512 - 1) * k); return a; };
+      this.amp = c.createGain(); this.amp.gain.value = 1.6; const ws = c.createWaveShaper(), cab = c.createBiquadFilter(), hp = c.createBiquadFilter(), lvl = c.createGain(); ws.curve = curve(9); cab.type = 'lowpass'; cab.frequency.value = 3400; hp.type = 'highpass'; hp.frequency.value = 95; lvl.gain.value = .3;
+      this.amp.connect(ws).connect(cab).connect(hp).connect(lvl).connect(this.music);
       this.apply(); this.at = c.currentTime + .1; this.timer = window.setInterval(() => this.schedule(), 40);
     } catch { this.ctx = undefined; }
   }
@@ -46,6 +49,18 @@ export class Sound {
     s.connect(f).connect(g).connect(out); s.start(t, Math.random() * .8); s.stop(t + dur + .02);
   }
 
+  /** Creature voice: a rough buzz pushed through moving throat resonances. */
+  private roar(base: number, dur: number, vol: number, wet = 1) {
+    const c = this.ctx!, t = c.currentTime, out = c.createGain(), rough = c.createGain(), lfo = c.createOscillator(), depth = c.createGain(), src = c.createGain();
+    out.gain.setValueAtTime(.0001, t); out.gain.exponentialRampToValueAtTime(vol, t + dur * .14); out.gain.setValueAtTime(vol, t + dur * .55); out.gain.exponentialRampToValueAtTime(.0001, t + dur); out.connect(this.sfx);
+    lfo.type = 'sawtooth'; lfo.frequency.setValueAtTime(31, t); lfo.frequency.linearRampToValueAtTime(19, t + dur); depth.gain.value = .55; rough.gain.value = .5; lfo.connect(depth).connect(rough.gain); src.connect(rough);
+    for (const k of [1, 1.013, .502]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(base * k * .8, t); o.frequency.exponentialRampToValueAtTime(base * k * 1.35, t + dur * .25); o.frequency.exponentialRampToValueAtTime(base * k * .6, t + dur); o.connect(src); o.start(t); o.stop(t + dur); }
+    const n = c.createBufferSource(), ng = c.createGain(); n.buffer = this.noise; n.loop = true; ng.gain.value = .7 * wet; n.connect(ng).connect(src); n.start(t); n.stop(t + dur);
+    for (const [f0, f1, q, g] of [[base * 3.2, base * 6, 3, 1.3], [base * 9, base * 13, 5, .8], [base * 22, base * 17, 4, .35]]) { const f = c.createBiquadFilter(), fg = c.createGain(); f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.linearRampToValueAtTime(f1, t + dur * .35); f.frequency.linearRampToValueAtTime(f0 * .8, t + dur); fg.gain.value = g; rough.connect(f).connect(fg).connect(out); }
+    lfo.start(t); lfo.stop(t + dur);
+  }
+  private voice(char: string, dur: number, vol: number) { const z = char === 'zivra'; this.roar((z ? 168 : 62) * (.94 + Math.random() * .12), dur * (z ? .8 : 1), vol, z ? 1.3 : .9); }
+
   private schedule() {
     const c = this.ctx; if (!c || c.state !== 'running') return;
     if (this.at < c.currentTime - .3) this.at = c.currentTime + .05;
@@ -58,9 +73,11 @@ export class Sound {
       if (i % 2 === 0) this.hiss('highpass', 8000, 7000, t, i % 4 === 2 ? .08 : .03, .2, 1, m);
       const oct = i % 4 === 2 || i % 8 === 7 ? 12 : 0;
       if (i % 2 === 0 || i % 8 === 7) { this.tone('sawtooth', hz(ROOT[bar] + oct), hz(ROOT[bar] + oct), t, .15, .3, m); this.tone('square', hz(ROOT[bar] + oct - 12), hz(ROOT[bar] + oct - 12), t, .13, .2, m); }
-      if (i === 0 || i === 6 || i === 11) for (const n of CHORD[bar]) this.tone('sawtooth', hz(n), hz(n) * 1.003, t, .24, .075, m, .008);
+      // Palm-muted power chords with open accents, then war drums under the fills.
+      const open = i === 0 || i === 6 || i === 10; if (open || i % 2 === 0 || i % 8 === 3) for (const n of [0, 7, 12]) this.tone('sawtooth', hz(ROOT[bar] + n) * (1 + n * .0004), hz(ROOT[bar] + n), t, open ? .34 : .085, open ? .34 : .24, this.amp, .002);
+      if ([0, 3, 6, 8, 11, 14, 15].includes(i) && bar % 2) this.tone('sine', i > 10 ? 120 : 92, 48, t, .3, .6, m);
       const h = HOOK[bar][i];
-      if (h && (part === 0 || this.intense)) for (const o of [this.music, this.echo]) { this.tone('square', hz(h), hz(h), t, .22, o === this.echo ? .06 : .13, o, .006); this.tone('sawtooth', hz(h) * 1.006, hz(h) * 1.006, t, .2, .06, o, .006); }
+      if (h && (part === 0 || this.intense)) for (const o of [this.music, this.echo]) { this.tone('square', hz(h), hz(h), t, .22, o === this.echo ? .05 : .08, o, .006); this.tone('sawtooth', hz(h) * 1.006, hz(h) * 1.006, t, .2, .05, o, .006); }
       if (part === 1 && !this.intense) { const n = CHORD[bar][[0, 1, 2, 1][i % 4]] + 12; this.tone('triangle', hz(n), hz(n), t, .1, .16, m); }
       this.at += d;
     }
@@ -75,9 +92,9 @@ export class Sound {
   private play(e: GameEvent, w: World) {
     const t = this.ctx!.currentTime;
     switch (e.type) {
-      case 'swing': this.hiss('bandpass', e.heavy ? 500 : 1100, e.heavy ? 1700 : 2600, t, e.heavy ? .2 : .1, e.heavy ? .4 : .26, 1.6); break;
+      case 'swing': this.hiss('bandpass', e.heavy ? 500 : 1100, e.heavy ? 1700 : 2600, t, e.heavy ? .2 : .1, e.heavy ? .4 : .26, 1.6); if (e.heavy && !['sweep', 'throw'].includes(e.move)) this.voice(w.f[e.by].char, .34, .5); break;
       case 'hit': {
-        const p = e.heavy ? 1 : .55;
+        const p = e.heavy ? 1 : .55; if (e.heavy) { this.voice(w.f[1 - e.by].char, .26, .34); this.tone('triangle', 95, 30, t + .01, .38, .8); this.hiss('bandpass', 1400, 500, t, .05, .8, 2.5); }
         this.tone('sine', 190, 44, t, .16 + p * .16, .9 * p + .2); this.hiss('lowpass', 5200, 260, t, .08 + p * .12, .75 * p + .2, 1.4); this.tone('square', 320, 70, t, .06, .26 * p);
         if (e.element === 'storm' && (e.special || e.heavy)) { this.tone('sawtooth', 1900, 180, t, .22, .14); this.hiss('highpass', 5200, 2600, t, .22, .26); }
         if (e.element === 'ember' && (e.special || e.heavy)) { this.hiss('lowpass', 1500, 120, t, .5, .55); this.tone('sine', 90, 34, t, .45, .55); }
@@ -92,12 +109,13 @@ export class Sound {
       case 'dash': this.hiss('bandpass', 700, 2300, t, .16, .32, 1.2); break;
       case 'fall': this.tone('sine', 120, 36, t, .26, .8); this.hiss('lowpass', 900, 100, t, .22, .6); break;
       case 'throw': this.hiss('bandpass', 400, 1900, t, .24, .4); break;
-      case 'surge': for (let i = 0; i < 6; i++) this.tone('sawtooth', hz(50 + i * 5), hz(62 + i * 5), t + i * .045, .4, .13); this.hiss('bandpass', 300, 5200, t, .6, .5, 1.5); this.tone('sine', 60, 40, t + .28, .6, .8); break;
-      case 'finale': this.tone('sawtooth', 70, 640, t, .74, .22); this.hiss('bandpass', 260, 6200, t, .74, .45, 2); this.tone('square', 1200, 2400, t, .1, .14); break;
+      case 'roar': this.voice(w.f[e.by].char, 1.15, .95); break;
+      case 'surge': this.voice(w.f[e.by].char, .9, .8); for (let i = 0; i < 6; i++) this.tone('sawtooth', hz(50 + i * 5), hz(62 + i * 5), t + i * .045, .4, .13); this.hiss('bandpass', 300, 5200, t, .6, .5, 1.5); this.tone('sine', 60, 40, t + .28, .6, .8); break;
+      case 'finale': this.voice(w.f[e.by].char, 1, .9); this.tone('sawtooth', 70, 640, t, .74, .22); this.hiss('bandpass', 260, 6200, t, .74, .45, 2); this.tone('square', 1200, 2400, t, .1, .14); break;
       case 'surgeEnd': this.tone('triangle', 700, 180, t, .35, .2); break;
       case 'round': [57, 62, 65].forEach((n, i) => this.tone('square', hz(n), hz(n), t + i * .1, .2, .16)); break;
       case 'fight': this.tone('sawtooth', hz(62), hz(74), t, .35, .2); this.tone('square', hz(69), hz(81), t, .35, .14); this.hiss('highpass', 2500, 6000, t, .3, .3); break;
-      case 'ko': this.tone('sine', 220, 28, t, 1.1, 1); this.hiss('lowpass', 6500, 90, t, 1.1, .9); break;
+      case 'ko': if (w.winner >= 0) this.voice(w.f[1 - w.winner].char, .9, .7); this.tone('sine', 220, 28, t, 1.1, 1); this.hiss('lowpass', 6500, 90, t, 1.1, .9); break;
       case 'timeup': this.tone('square', 500, 250, t, .5, .22); break;
       case 'matchEnd': [62, 65, 69, 74, 77, 81].forEach((n, i) => this.tone('square', hz(n), hz(n), t + i * .09, .32, .15)); break;
     }

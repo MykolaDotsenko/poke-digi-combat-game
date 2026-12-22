@@ -1,104 +1,129 @@
 import * as THREE from 'three/webgpu';
-import { color, float, mix, mx_noise_float, positionLocal, sin, smoothstep, step, uniform, uv, vec3, atan, length, floor, fract, hash } from 'three/tsl';
-import { toon } from './rig';
+import { atan, color, exp, float, floor, fract, length, mix, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float, positionGeometry, positionLocal, sin, smoothstep, step, uniform, uv, vec3 } from 'three/tsl';
+import { stone, bump } from './skin';
 
-/** Floating observatory above a sea of clouds, at golden hour. */
+type N = any;
+/** Lamp positions; the view hangs flames on them. */
+export const FIRES: [number, number, number][] = [[-5.6, 1.75, -3.6], [5.6, 1.75, -3.6]];
+
+/** A ruined ring under a storm, with the sky torn open behind it. */
 export class Stage {
   readonly group = new THREE.Group();
   readonly time = uniform(0);
-  /** 0..1: world dims and speed lines appear during cinematics. */
+  /** 0..1: the world darkens and speed lines appear during cinematics. */
   readonly drama = uniform(0);
   readonly dramaColor = uniform(new THREE.Color('#4dffc3'));
-  private floaters: { o: THREE.Object3D; y: number; p: number }[] = [];
-  private banners: THREE.Mesh[] = [];
-  private lines: THREE.Mesh;
+  /** Brightness of distant lightning. */
+  readonly storm = uniform(0);
+  private lines: THREE.Mesh; private shards: THREE.InstancedMesh; private seeds: number[][] = [];
+  private lamps: THREE.PointLight[] = []; private next = 3; private o = new THREE.Object3D();
 
   constructor() {
-    const g = this.group, t = this.time;
-    // sky: hard-edged painted clouds over a graded sunset
-    const sky = new THREE.Mesh(new THREE.PlaneGeometry(150, 64), new THREE.MeshBasicNodeMaterial({ depthWrite: false }));
+    const g = this.group, t: N = this.time;
+    const sky = new THREE.Mesh(new THREE.PlaneGeometry(150, 64), new THREE.MeshBasicNodeMaterial({ depthWrite: false, fog: false }));
     sky.position.set(0, 12, -60);
-    const u = uv(), n = mx_noise_float(vec3(u.x.mul(10).add(t.mul(.012)), u.y.mul(17), 1)).add(mx_noise_float(vec3(u.x.mul(26).add(t.mul(.02)), u.y.mul(40), 4)).mul(.38));
-    let c = mix(color('#ffcf8a'), color('#f58a72'), smoothstep(.36, .52, u.y));
-    c = mix(c, color('#7a63b8'), smoothstep(.5, .72, u.y)); c = mix(c, color('#2f3f86'), smoothstep(.7, .98, u.y));
-    const sun = length(vec3(u.x.sub(.6).mul(2.34), u.y.sub(.475), 0));
-    c = mix(c, color('#ffe9b8'), step(sun, float(.115)).mul(.75)); c = mix(c, color('#fff8e2'), step(sun, float(.085)));
-    c = mix(c, color('#ffb79a'), step(float(.1), n).mul(smoothstep(.42, .56, u.y)).mul(.75));
-    c = mix(c, color('#ffe6cf'), step(float(.24), n).mul(smoothstep(.42, .56, u.y)));
-    sky.material.colorNode = c; g.add(sky);
+    {
+      const u: N = uv(), x: N = u.x.mul(2.34), wide: N = vec3(x.mul(2.2).add(t.mul(.012)), u.y.mul(5), t.mul(.02));
+      const cl: N = mx_fractal_noise_float(wide, 4).mul(.5).add(.5), lit: N = mx_fractal_noise_float(wide.add(vec3(.05, .16, 0)), 3).mul(.5).add(.5);
+      let c: N = mix(color('#ff8a3c'), color('#8a3350'), smoothstep(.34, .47, u.y)); c = mix(c, color('#2a1f4d'), smoothstep(.44, .62, u.y)); c = mix(c, color('#0b0d22'), smoothstep(.6, .95, u.y));
+      const edge: N = cl.sub(lit).mul(3.4).clamp(0, 1);
+      const cloud: N = mix(color('#0f0c1f'), mix(color('#ff9a58'), color('#7c5aa8'), smoothstep(.42, .66, u.y)), edge.mul(.85));
+      c = mix(c, cloud, smoothstep(.42, .62, cl).mul(smoothstep(.36, .5, u.y)).mul(.94));
+      // the rift: a jagged tear that lights the clouds around it
+      const off: N = mx_noise_float(vec3(u.y.mul(9), 2, t.mul(.12))).mul(.045).add(mx_noise_float(vec3(u.y.mul(38), 7, 0)).mul(.014));
+      const d: N = x.sub(1.33).sub(off).abs(), span: N = smoothstep(.36, .5, u.y).mul(smoothstep(.86, .66, u.y));
+      c = c.add(color('#6a4dff').mul(exp(d.mul(-9))).mul(span).mul(.62)).add(color('#3fe8d0').mul(exp(d.mul(-34))).mul(span).mul(1.1)).add(color('#f2fffb').mul(step(d, span.mul(.012))).mul(2.4));
+      c = c.add(color('#a9b8ff').mul(this.storm).mul(smoothstep(.4, .7, lit)).mul(.75));
+      sky.material.colorNode = c;
+    }
+    g.add(sky);
 
-    // layered cloud sea
-    const sea = (z: number, y: number, col: string, seed: number, amp: number) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(110, 14, 1, 1), new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }));
-      const x = uv().x.mul(46).add(t.mul(.05 + seed * .02)).add(seed * 9);
-      const bump = sin(x).abs().mul(.5).add(sin(x.mul(2.3).add(1)).abs().mul(.3)).mul(amp).add(.62);
-      m.material.colorNode = mix(color(col), color('#fff3df'), smoothstep(bump.sub(.07), bump.sub(.065), uv().y));
-      m.material.opacityNode = step(uv().y, bump); m.position.set(0, y, z); g.add(m);
+    // ridge lines fading into haze
+    const ridge = (z: number, y: number, h: number, f: number, seed: number, dark: string, haze: string) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(120, h), new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }));
+      const u: N = uv(), n: N = mx_fractal_noise_float(vec3(u.x.mul(f), seed, 0), 5), top: N = n.mul(.42).add(.56);
+      const rock: N = mx_fractal_noise_float(vec3(u.x.mul(f * 4), u.y.mul(7), seed), 3).mul(.5).add(.5);
+      m.material.colorNode = mix(color(haze), color(dark).mul(rock.mul(.9).add(.55)), smoothstep(.05, .62, u.y)); m.material.opacityNode = smoothstep(top, top.sub(.012), u.y);
+      m.position.set(0, y, z); g.add(m);
     };
-    const peak = (x: number, z: number, h: number, w: number, dark: string, lit: string) => {
-      const s = new THREE.Shape([[-w, 0], [-w * .34, h * .55], [-w * .2, h * .5], [0, h], [w * .3, h * .52], [w * .46, h * .58], [w, 0]].map(([a, b]) => new THREE.Vector2(a, b)));
-      const m = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicNodeMaterial({ color: dark })); m.position.set(x, -4, z); g.add(m);
-      const s2 = new THREE.Shape([[0, h], [w * .3, h * .52], [w * .46, h * .58], [w, 0], [w * .3, 0], [w * .12, h * .4]].map(([a, b]) => new THREE.Vector2(a, b)));
-      const l = new THREE.Mesh(new THREE.ShapeGeometry(s2), new THREE.MeshBasicNodeMaterial({ color: lit })); l.position.set(x, -4, z + .05); g.add(l);
-    };
-    peak(-24, -52, 19, 9, '#8a6fb4', '#c98fb0'); peak(-9, -53, 13, 8, '#9678b8', '#d297ae'); peak(27, -52, 22, 10, '#8a6fb4', '#c98fb0');
-    sea(-48, -2.6, '#e59a9a', 0, .3); peak(-34, -44, 15, 8, '#5f549c', '#a5759f'); peak(36, -44, 13, 9, '#5f549c', '#a5759f');
-    sea(-40, -3.6, '#f0b19c', 1, .32); sea(-28, -5, '#f7c9a8', 2, .34);
-
-    // drifting islands with trees
-    const isle = (x: number, y: number, z: number, s: number) => {
-      const o = new THREE.Group();
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.25, .35, 9), toon('#7fb56b')), rock = new THREE.Mesh(new THREE.ConeGeometry(1.25, 2.1, 7), toon('#7d5f8f'));
-      rock.rotation.x = Math.PI; rock.position.y = -1.2; o.add(top, rock);
-      for (const [a, b, h] of [[-.5, .2, 1], [.45, -.1, 1.35], [.05, .5, .8]]) {
-        const tr = new THREE.Mesh(new THREE.CylinderGeometry(.06, .09, h, 6), toon('#6b4a3a')); tr.position.set(a, h / 2, b);
-        const lf = new THREE.Mesh(new THREE.IcosahedronGeometry(.45, 1), toon('#e8745f')); lf.position.set(a, h + .2, b); lf.scale.y = .8; o.add(tr, lf);
-      }
-      o.position.set(x, y, z); o.scale.setScalar(s); g.add(o); this.floaters.push({ o, y, p: x });
-    };
-    isle(-13, 4.6, -20, 1.5); isle(14.5, 6.2, -24, 1.9); isle(6, 8.4, -34, 1.5); isle(-5, 7.6, -36, 1.2);
-
-    // arena disc with an inlaid star map
-    const deck = new THREE.Mesh(new THREE.CylinderGeometry(9.2, 8.4, .7, 72), toon('#d9c3b2'));
-    const p = positionLocal.xz, r = length(p), a = atan(p.y, p.x).div(Math.PI * 2).add(.5);
-    const ringOf = (x: number, w: number) => step(r.sub(x).abs(), float(w));
-    const cell = hash(floor(a.mul(24)).add(floor(r.mul(.75)).mul(37)));
-    let d = mix(color('#cbb0a8'), color('#dcc4b4'), step(float(.5), cell));
-    d = mix(d, color('#a98a94'), step(fract(a.mul(24)).sub(.5).abs(), float(.485)).oneMinus().mul(step(float(3.4), r)));
-    d = mix(d, color('#6d5a8a'), ringOf(3.4, .06).add(ringOf(6.6, .05)).clamp(0, 1)); d = mix(d, color('#e9b45c'), ringOf(3.1, .1).add(ringOf(8.5, .12)).clamp(0, 1));
-    d = mix(d, color('#e9b45c'), step(r, atan(p.y, p.x).mul(4).cos().mul(.8).add(1.6)).mul(step(float(.5), r)));
-    d = mix(d, color('#4c4478'), step(r, float(.5)));
-    (deck.material as THREE.MeshToonNodeMaterial).colorNode = d; deck.position.y = -.35; deck.receiveShadow = true; g.add(deck);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(9.15, .12, 8, 90), toon('#b98645')); rim.rotation.x = Math.PI / 2; g.add(rim);
-    const under = new THREE.Mesh(new THREE.ConeGeometry(8.4, 6, 11), toon('#6b5688')); under.rotation.x = Math.PI; under.position.y = -3.7; g.add(under);
-
-    // columns, broken arcs and banners at the back
-    for (const [x, h, broken] of [[-7.4, 4.6, 0], [-4.3, 2.3, 1], [4.5, 5.2, 0], [7.5, 3.1, 1]] as const) {
-      const z = -Math.sqrt(Math.max(0, 74 - x * x)) + .4, o = new THREE.Group();
-      const add = (geo: THREE.BufferGeometry, col: string, y: number) => { const m = new THREE.Mesh(geo, toon(col)); m.position.y = y; m.castShadow = true; o.add(m); return m; };
-      add(new THREE.CylinderGeometry(.62, .7, .35, 10), '#b98645', .17); add(new THREE.CylinderGeometry(.42, .48, h, 10), '#e4cfc0', h / 2 + .3);
-      if (!broken) {
-        add(new THREE.CylinderGeometry(.68, .46, .4, 10), '#b98645', h + .5);
-        const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(.36), new THREE.MeshBasicNodeMaterial({ color: new THREE.Color('#8ff5ff').multiplyScalar(1.5) })); lamp.position.y = h + 1.25; o.add(lamp); this.floaters.push({ o: lamp, y: h + 1.25, p: x * 3 });
-        const bm = toon(x < 0 ? '#7a4fb0' : '#e0694a'); bm.side = THREE.DoubleSide;
-        bm.positionNode = positionLocal.add(vec3(0, 0, sin(positionLocal.y.mul(2.6).add(t.mul(2.4))).mul(.13).mul(positionLocal.y.sub(1.2).abs())));
-        const b = new THREE.Mesh(new THREE.PlaneGeometry(.95, 2.4, 1, 12), bm); b.position.set(0, h - 1, .6); o.add(b); this.banners.push(b);
-      } else { const cap = add(new THREE.DodecahedronGeometry(.42), '#d3bcb0', h + .35); cap.rotation.set(.4, .3, .2); }
-      o.position.set(x, 0, z); g.add(o);
+    ridge(-52, 1, 22, 9, 1, '#3a2850', '#c8634a'); ridge(-44, -1.4, 17, 11, 5, '#241a38', '#8a4550'); ridge(-34, -3.2, 12, 13, 9, '#130f22', '#54304a');
+    for (const [z, y, s] of [[-30, -1.6, 1], [-16, -2.2, 2]]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(90, 9), new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false })), u: N = uv();
+      const n: N = mx_fractal_noise_float(vec3(u.x.mul(14).add(t.mul(.06 * s)), u.y.mul(2.6), t.mul(.05).add(s)), 3).mul(.5).add(.5);
+      m.material.colorNode = mix(color('#3c2a4e'), color('#d8765a'), n.mul(u.y)); m.material.opacityNode = smoothstep(.3, .75, n).mul(smoothstep(0, .4, u.y)).mul(smoothstep(1, .55, u.y)).mul(.75);
+      m.position.set(0, y, z); g.add(m);
     }
 
-    // full-screen manga speed lines for cinematics (kept behind the fighters)
-    const lm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-    const q = uv().sub(.5), ang = atan(q.y.mul(.56), q.x).mul(28), rad = length(vec3(q.x, q.y.mul(.56), 0));
-    const ray = mx_noise_float(vec3(ang, floor(t.mul(16)).mul(3.1), 0)).add(rad.mul(1.1));
-    const on = step(float(.44), ray);
-    lm.colorNode = mix(color('#140c2c'), this.dramaColor, on.mul(.85)); lm.opacityNode = this.drama.mul(mix(float(.86), float(1), on));
-    this.lines = new THREE.Mesh(new THREE.PlaneGeometry(40, 22), lm); this.lines.position.set(0, 3, -7.5); this.lines.visible = false; this.lines.renderOrder = 2; g.add(this.lines);
+    // fragments of the other side drifting out of the rift
+    const sm = new THREE.MeshStandardNodeMaterial({ color: '#6b5a80', roughness: .8, flatShading: true }); { const c: N = mx_noise_float(positionGeometry.mul(2.2)).abs(); sm.emissiveNode = color('#3fe8d0').mul(smoothstep(.05, .02, c)).mul(1.3); }
+    const shard = new THREE.IcosahedronGeometry(.62, 1), rp = shard.attributes.position;
+    for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i), k = .78 + .2 * Math.sin(x * 7 + z * 5) + .16 * Math.sin(y * 9 - x * 4); rp.setXYZ(i, x * k, y * k * 1.25, z * k * .8); }
+    shard.computeVertexNormals();
+    this.shards = new THREE.InstancedMesh(shard, sm, 70); this.shards.frustumCulled = false; g.add(this.shards);
+    for (let i = 0; i < 70; i++) { const r = (k: number) => ((Math.sin(i * 91.7 + k * 47.3) * 43758.5) % 1 + 1) % 1; this.seeds.push([r(1), r(2), r(3), r(4), r(5)]); }
+
+    // ring floor: worn slabs, cracks that glow, bronze inlays
+    const deck = new THREE.Mesh(new THREE.CylinderGeometry(9.2, 8.7, .8, 96, 1), stone('#6f6270', 1, (_p, m) => {
+      const p: N = positionGeometry, r: N = length(p.xz), a: N = atan(p.z, p.x).div(Math.PI * 2).add(.5), row: N = floor(r.div(1.45)), k: N = row.mul(6).add(4);
+      const cell: N = a.mul(k).add(row.mul(.37)), seamA: N = fract(cell).sub(.5).abs().sub(.5).abs().div(k).mul(r).mul(6.28), seamR: N = fract(r.div(1.45)).sub(.5).abs().sub(.5).abs().mul(1.45);
+      const seam: N = smoothstep(.015, .05, seamA.min(seamR)), id: N = fract(sin(floor(cell).mul(12.9).add(row.mul(78.2))).mul(43758.5));
+      const n: N = mx_fractal_noise_float(vec3(p.x.mul(1.3), p.z.mul(1.3), 2), 4).mul(.5).add(.5), fine: N = mx_noise_float(vec3(p.x.mul(15), p.z.mul(15), 1)).mul(.5).add(.5);
+      const wo: N = mx_worley_noise_float(vec3(p.x.mul(.8), p.z.mul(.8), 3).add(mx_noise_float(vec3(p.x.mul(2.6), p.z.mul(2.6), 9)).mul(.3)));
+      const crack: N = smoothstep(.62, .7, wo).mul(smoothstep(.45, .62, n)), ringed: N = smoothstep(.09, .07, r.sub(3.35).abs()).add(smoothstep(.12, .1, r.sub(8.55).abs())).clamp(0, 1);
+      m.normalNode = bump(seam.mul(.8).add(n.mul(.7)).add(fine.mul(.14)).sub(crack.mul(.6)), .06);
+      const base: N = color('#5d5262').mul(mix(.45, 1.35, n)).mul(id.mul(.4).add(.78)).mul(seam.mul(.75).add(.25)).mul(fine.mul(.3).add(.85));
+      m.colorNode = mix(mix(base, color('#a56a34'), ringed), color('#120d14'), crack);
+      m.metalnessNode = ringed.mul(.9); m.roughnessNode = mix(mix(.88, .36, smoothstep(.52, .75, n)), float(.34), ringed); // damp patches catch the light
+      m.envMapIntensity = .22;
+      m.emissiveNode = color('#ff5a1e').mul(crack).mul(sin(t.mul(1.7).add(p.x)).mul(.3).add(.9)).mul(1.1);
+    }));
+    deck.position.y = -.4; deck.receiveShadow = true; g.add(deck);
+    const under = new THREE.Mesh(new THREE.ConeGeometry(8.8, 7, 24, 6), stone('#3a3044', .6)); under.rotation.x = Math.PI; under.position.y = -4.3; g.add(under);
+
+    // broken pillars and hanging war cloth
+    const rock = stone('#7b6c78', 1.2), bronze = new THREE.MeshStandardNodeMaterial({ color: '#8a5a2c', metalness: .9, roughness: .42 });
+    const add = (o: THREE.Group, geo: THREE.BufferGeometry, m: THREE.Material, y: number, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.y = y; q.rotation.set(rx, 0, rz); q.castShadow = q.receiveShadow = true; o.add(q); return q; };
+    for (const [x, h, whole] of [[-7.7, 5.4, 1], [-3.4, 2.1, 0], [3.2, 2.9, 0], [7.6, 6, 1]] as const) {
+      const o = new THREE.Group(); o.position.set(x, 0, -Math.sqrt(76 - x * x) + .6);
+      add(o, new THREE.CylinderGeometry(.68, .8, .45, 8), rock, .22); 
+      const shaft = new THREE.CylinderGeometry(.44, .54, h, 14, 14), pos = shaft.attributes.position;
+      for (let i = 0; i < pos.count; i++) { const y = pos.getY(i), k = 1 + Math.sin(y * 7 + i * 2.1) * .03, cut = !whole && y > h * .32 ? Math.sin(Math.atan2(pos.getZ(i), pos.getX(i)) * 2 + 1) * .34 * ((y - h * .32) / (h * .18)) : 0; pos.setXYZ(i, pos.getX(i) * k, y + cut, pos.getZ(i) * k); }
+      shaft.computeVertexNormals(); add(o, shaft, rock, h / 2 + .4);
+      if (whole) {
+        add(o, new THREE.CylinderGeometry(.76, .5, .5, 8), rock, h + .6); add(o, new THREE.TorusGeometry(.52, .06, 8, 24), bronze, h * .72, Math.PI / 2);
+        const cm = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: .95 }), p: N = positionLocal, u: N = uv();
+        cm.positionNode = p.add(vec3(sin(p.y.mul(2).add(t.mul(1.9))).mul(.07), 0, sin(p.y.mul(2.4).add(p.x.mul(3)).add(t.mul(2.7))).mul(.17)).mul(float(1).sub(u.y)));
+        cm.colorNode = color(x < 0 ? '#5a2f8f' : '#a2301f').mul(mx_fractal_noise_float(vec3(u.x.mul(6), u.y.mul(14), 0), 3).mul(.5).add(.85)).mul(mix(1, .35, smoothstep(.4, .02, u.y)));
+        cm.maskNode = u.y.greaterThan(mx_noise_float(vec3(u.x.mul(9), x, 0)).mul(.13).add(.12));
+        const cl = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 3, 8, 18), cm); cl.position.set(0, h * .72 - 1.45, .62); cl.castShadow = true; o.add(cl);
+      }
+      for (let i = 0; i < 5; i++) { const b = add(o, new THREE.DodecahedronGeometry(.14 + (i % 3) * .1), rock, .1, i, i * 2); b.position.x = Math.cos(i * 1.7 + x) * (1 + i * .13); b.position.z = Math.sin(i * 1.7 + x) * .7 + .5; }
+      g.add(o);
+    }
+    for (const [x, y, z] of FIRES) {
+      const o = new THREE.Group(); o.position.set(x, 0, z);
+      add(o, new THREE.CylinderGeometry(.09, .16, y - .3, 8), bronze, (y - .3) / 2); add(o, new THREE.CylinderGeometry(.46, .2, .36, 12, 1), bronze, y - .16); add(o, new THREE.CylinderGeometry(.34, .42, .12, 10), bronze, .06);
+      const l = new THREE.PointLight('#ff8a3c', 26, 11, 1.7); l.position.set(0, y + .55, .3); o.add(l); this.lamps.push(l); g.add(o);
+    }
+
+    const lm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
+    const q: N = uv().sub(.5), ang: N = atan(q.y.mul(.56), q.x).mul(28), rad: N = length(vec3(q.x, q.y.mul(.56), 0));
+    const on: N = smoothstep(.4, .52, mx_noise_float(vec3(ang, floor(t.mul(16)).mul(3.1), 0)).add(rad.mul(1.1)));
+    lm.colorNode = mix(color('#05040c'), this.dramaColor, on.mul(.8)); lm.opacityNode = this.drama.mul(mix(float(.84), float(.95), on));
+    this.lines = new THREE.Mesh(new THREE.PlaneGeometry(40, 22), lm); this.lines.position.set(0, 3, -7.9); this.lines.visible = false; this.lines.renderOrder = 2; g.add(this.lines);
   }
 
-  update(time: number, camX: number) {
+  update(time: number, dt: number, camX: number) {
     this.time.value = time;
-    for (const { o, y, p } of this.floaters) { o.position.y = y + Math.sin(time * .7 + p) * .16; o.rotation.y = time * .1 + p; }
+    this.next -= dt;
+    if (this.next < 0) { this.storm.value = .5 + Math.random() * .5; this.next = Math.random() < .3 ? .14 : 4 + Math.random() * 7; }
+    this.storm.value *= Math.exp(-dt * 6);
+    this.lamps.forEach((l, i) => { l.intensity = 24 + Math.sin(time * 11 + i * 2) * 3.5 + Math.sin(time * 23.7 + i) * 3; });
+    this.seeds.forEach(([a, b, c, d, e], i) => {
+      const k = (e + time * (.012 + d * .02)) % 1, s = (.1 + c * c * .75) * Math.sin(k * Math.PI);
+      this.o.position.set(-1 + (a - .3) * 16 * (.25 + k), -2 + b * 5 + k * 13, -31 + c * 13); this.o.rotation.set(time * .3 * a + i, time * .25 * b + i * 2, 0); this.o.scale.set(s, s * (d > .6 ? 2.4 : 1), s); this.o.updateMatrix(); this.shards.setMatrixAt(i, this.o.matrix);
+    });
+    this.shards.instanceMatrix.needsUpdate = true;
     this.lines.visible = this.drama.value > .02; this.lines.position.x = camX;
   }
 }

@@ -61,7 +61,7 @@ export interface CharDef {
 export type State =
   | 'idle' | 'walk' | 'back' | 'crouch' | 'prejump' | 'air' | 'dash' | 'backdash'
   | 'attack' | 'guard' | 'blockstun' | 'hit' | 'launched' | 'down' | 'getup'
-  | 'thrown' | 'surging' | 'ko' | 'win';
+  | 'thrown' | 'surging' | 'ko' | 'win' | 'taunt';
 
 export interface Fighter {
   char: CharId;
@@ -94,7 +94,7 @@ export type GameEvent =
   | { type: 'armor'; x: number; y: number; by: 0 | 1 }
   | { type: 'swing'; by: 0 | 1; heavy: boolean; move: string }
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }
-  | { type: 'jump' | 'land' | 'dash' | 'fall' | 'surge' | 'finale' | 'throw' | 'surgeEnd'; by: 0 | 1 }
+  | { type: 'jump' | 'land' | 'dash' | 'fall' | 'surge' | 'finale' | 'throw' | 'surgeEnd' | 'roar'; by: 0 | 1 }
   | { type: 'ko' | 'round' | 'fight' | 'timeup' | 'matchEnd' };
 
 export interface World {

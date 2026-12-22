@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { float, normalLocal, normalView, positionLocal, step, uniform } from 'three/tsl';
+import { uniform } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import zivraUrl from '../assets/models/zivra.glb?inline';
 import kordrakUrl from '../assets/models/kordrak.glb?inline';
 import type { CharId, Fighter } from '../sim/types';
+import { contour, surface } from './skin';
 import { POSES, choose, type Joint, type Pose, type Rot } from './poses';
 
 const RAD = Math.PI / 180;
@@ -11,14 +12,8 @@ const JOINTS: Joint[] = ['hips', 'spine', 'chest', 'head', 'jaw', 'armN', 'foreN
 const LIMB = /^(arm|fore|hand|leg|shin|foot)(N|F)$/;
 export const MM = 1 / 1000;
 
-/** Two flat tones: the core of the cel look. */
-const ramp = new THREE.DataTexture(new Uint8Array([118, 118, 255, 255]), 4, 1, THREE.RedFormat);
-ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
-ramp.needsUpdate = true;
-export const toon = (color: THREE.ColorRepresentation) => new THREE.MeshToonNodeMaterial({ color, gradientMap: ramp });
-
 /** The models are embedded, so decode them without any network request. */
-async function load(url: string) {
+export async function load(url: string) {
   const bin = atob(url.slice(url.indexOf(',') + 1)), buf = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
   return new GLTFLoader().parseAsync(buf.buffer, '');
@@ -39,7 +34,9 @@ export class Rig {
   private flash = uniform(0);
   private tint = uniform(new THREE.Color('#ffffff'));
   private glow = uniform(0);
-  private outline = uniform(.016);
+  private clock = uniform(0);
+  /** Contour width in metres. */
+  private line = uniform(.013);
   private squint = 0; private lift = 0; private restFoot = .12; private sway = 0; private yaw = 0; private lastX = 0; private jolt = 0;
   readonly hand = new THREE.Vector3(); readonly mouth = new THREE.Vector3(); readonly core = new THREE.Vector3(); readonly foot = new THREE.Vector3();
 
@@ -59,22 +56,15 @@ export class Rig {
     });
     const meshes: THREE.SkinnedMesh[] = [];
     model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
+    const pw = { flash: r.flash, tint: r.tint, glow: r.glow, time: r.clock, line: r.line };
     for (const m of meshes) {
-      const std = m.material as THREE.MeshStandardMaterial, n = std.name, flat = /^(white|iris|dark|mouth)$/.test(n);
-      const col = std.color.clone();
-      if (alt && !flat && n !== 'light') col.offsetHSL(char === 'zivra' ? .36 : .42, 0, .03);
-      const mat = flat ? new THREE.MeshBasicNodeMaterial({ color: col }) : toon(col);
-      // Impact flash and surge glow are added on top of the cel shading.
-      const base = n === 'accent' ? 1.6 : .35;
-      (mat as THREE.MeshToonNodeMaterial).emissiveNode = powerGlow(r.flash, r.tint, r.glow, base, col);
-      if (flat) (mat as THREE.MeshBasicNodeMaterial).colorNode = null;
-      m.material = mat; m.castShadow = !flat; m.frustumCulled = false;
-      if (n === 'iris' || n === 'mouth') continue;
-      const ink = new THREE.MeshBasicNodeMaterial({ color: '#1b1230', side: THREE.BackSide });
-      ink.positionNode = positionLocal.add(normalLocal.mul(r.outline));
-      const line = new THREE.SkinnedMesh(m.geometry, ink);
-      line.bind(m.skeleton, m.bindMatrix); line.frustumCulled = false;
-      m.parent!.add(line);
+      const std = m.material as THREE.MeshStandardMaterial, n = std.name, c = std.color.clone();
+      if (alt && /^(main|cloth|trim|accent)$/.test(n)) c.offsetHSL(char === 'zivra' ? .42 : .5, 0, .01);
+      m.geometry.computeBoundingBox();
+      m.material = surface(char, n, c, pw, m.geometry.boundingBox!); m.castShadow = n !== 'white'; m.frustumCulled = false;
+      if (/^(white|iris|mouth|tongue|teeth|dark|line|nose)$/.test(n)) continue;
+      const line = new THREE.SkinnedMesh(m.geometry, contour(c, pw));
+      line.bind(m.skeleton, m.bindMatrix); line.frustumCulled = false; m.parent!.add(line);
       line.position.copy(m.position); line.quaternion.copy(m.quaternion); line.scale.copy(m.scale);
     }
     for (const j of JOINTS) r.cur.set(j, r.target(POSES[char].idle, j));
@@ -134,6 +124,11 @@ export class Rig {
     const c = this.curl;
     this.rotate('tail1', w(0, 6) + s * 14 + c * 62, 0, w(1, 12)); this.rotate('tail2', w(-.8, 8) + s * 16 + c * 24, 0, w(.2, 14)); this.rotate('tail3', w(-1.6, 10) + s * 16, 0, w(-.6, 14));
     this.rotate('crest', w(2, 3) + s * 12 - power * 16, 0, w(1.4, 3));
+    // Awakening: crystals burst out with a little overshoot, then hum.
+    this.wakeV += ((power - this.wake) * .16 - this.wakeV * .3) * Math.min(2, ticks); this.wake = Math.max(0, this.wake + this.wakeV * Math.min(2, ticks));
+    const grow = Math.max(.001, this.wake * (1 + Math.sin(time * 9) * .015));
+    this.rotate('wake1', w(.5, 2) + s * 6, 0, 0); this.rotate('wake2', 0, 0, 0);
+    for (const n of ['wake1', 'wake2']) this.bones.get(n)?.b.scale.setScalar(grow);
     const cape = this.char === 'zivra';
     this.rotate('cloth1', cape ? 30 - s * 34 + w(.4, 8) : -s * 26 + w(.4, 4), 0, cape ? w(0, 12) : 0);
     this.rotate('cloth2', cape ? 14 - s * 10 + w(-.7, 14) : -s * 18 + w(-.7, 6), 0, cape ? w(-1, 18) : 0);
@@ -147,7 +142,7 @@ export class Rig {
     this.yaw += ((f.facing > 0 ? -.42 : Math.PI + .42) - this.yaw) * (ticks > 0 ? Math.min(1, .3 * ticks) : 0);
     this.group.position.set(f.x * MM, 0, 0);
     this.body.rotation.y = this.yaw;
-    this.body.position.set(0, 0, 0);
+    this.body.position.set(0, 0, 0); this.body.scale.setScalar(1 + Math.min(1.1, this.wake) * .08);
     // Victims shiver during the freeze that follows an impact.
     this.jolt = stopped && (f.state === 'hit' || f.state === 'launched' || f.state === 'blockstun') ? (Math.floor(time * 60) % 2 ? .035 : -.035) : 0;
     this.group.position.x += this.jolt;
@@ -160,22 +155,13 @@ export class Rig {
     this.group.updateMatrixWorld(true);
 
     this.flash.value *= .72 ** Math.max(1, ticks);
-    this.tint.value.copy(element);
-    this.glow.value += ((power ? .55 + .25 * Math.sin(time * 14) : 0) - this.glow.value) * .2;
+    this.tint.value.copy(element); this.clock.value = time;
+    this.glow.value += ((power ? .75 + .25 * Math.sin(time * 14) : f.state === 'taunt' ? .5 : 0) - this.glow.value) * .2;
     this.at('hand' + near, this.hand); this.at('jaw', this.mouth); this.at('chest', this.core); this.at('foot' + near, this.foot);
   }
-  private off = 0; private curl = 0;
+  private off = 0; private curl = 0; private wake = 0; private wakeV = 0;
   hitFlash(v: number) { this.flash.value = v; }
-  /** Keep line weight steady while the camera zooms. */
-  setOutline(v: number) { this.outline.value = v; }
   private y(n: string) { return this.bones.get(n)!.b.getWorldPosition(this.tmp).y; }
   private tmp = new THREE.Vector3();
   private at(n: string, out: THREE.Vector3) { this.bones.get(n)?.b.getWorldPosition(out); }
-}
-
-function powerGlow(flash: any, tint: any, glow: any, base: number, col: THREE.Color): any {
-  const own = uniform(col);
-  // Coloured rim light on the silhouette, plus a lift of the part's own colour.
-  const rim = step(float(.5), float(1).sub(normalView.z.abs()));
-  return tint.mul(glow).mul(rim.mul(.55).add(base * .03)).add(own.mul(glow).mul(base * .7)).add(flash);
 }

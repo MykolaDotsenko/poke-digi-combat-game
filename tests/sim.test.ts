@@ -80,6 +80,17 @@ describe('combat rules', () => {
   });
 });
 
+describe('entrances', () => {
+  it('play once, before round one, and an attack button skips them', () => {
+    const w = createWorld('zivra', 'kordrak'); let roars = 0, n = 0;
+    for (; w.phase !== 'fight'; n++) { step(w, 0, 0); roars += w.events.filter((e) => e.type === 'roar').length; }
+    expect(roars).toBe(2);
+    const q = createWorld('zivra', 'kordrak'); let m = 0;
+    for (; q.phase !== 'fight'; m++) step(q, m === 5 ? LIGHT : 0, 0);
+    expect(m).toBeLessThan(n - 100);
+  });
+});
+
 describe('whole matches', () => {
   it('same seed gives an identical match', () => {
     expect(JSON.stringify(match(11, 'zivra', 'kordrak').w)).toBe(JSON.stringify(match(11, 'zivra', 'kordrak').w));

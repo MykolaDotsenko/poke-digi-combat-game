@@ -1,47 +1,67 @@
 import * as THREE from 'three/webgpu';
-import { pass } from 'three/tsl';
+import { float, length, pass, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { CHARS } from '../sim/chars';
 import type { CharId, World } from '../sim/types';
-import { moveOf, stageOf } from '../sim/world';
+import { ENTRANCE, moveOf, stageOf } from '../sim/world';
+import { Cub } from './cub';
 import { Fx, PALETTE } from './fx';
 import { MM, Rig } from './rig';
-import { Stage } from './stage';
+import { FIRES, Stage } from './stage';
 
-export interface ViewOptions { shake: boolean; flash: boolean; /** share of the width covered by the menu */ covered: number }
+export interface ViewOptions { shake: boolean; flash: boolean; /** the menu shares the screen with the fighters */ menu: boolean; /** which growth line the bestiary shows */ dex: CharId | null }
 
 export class View {
   readonly renderer: THREE.WebGPURenderer;
   private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(30, 16 / 9, .1, 200);
-  private stage = new Stage(); private fx = new Fx(); private rigs: Rig[] = [];
+  private stage = new Stage(); private fx = new Fx(); private rigs: Rig[] = []; private cubs: Cub[] = [];
   private post!: THREE.RenderPipeline; private useBloom = true;
   private look = new THREE.Vector3(0, 1.6, 0); private pos = new THREE.Vector3(0, 2, 11);
   private shake = 0; private punch = 0; private drama = 0; private sun: THREE.DirectionalLight; private slow = 0; private ratio = 1;
+  private split = uniform(0); private cool = 0;
   readonly ready: Promise<void>;
 
   constructor(private canvas: HTMLCanvasElement, private opt: ViewOptions) {
     // WebGL 2 is the tested path. Add ?webgpu to the address to try the WebGPU backend.
     this.renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: !new URLSearchParams(location.search).has('webgpu') });
-    this.renderer.shadowMap.enabled = true;
-    this.sun = new THREE.DirectionalLight('#fff0d8', 2.7); this.sun.position.set(-3.5, 9, 6.5); this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1536, 1536); this.sun.shadow.bias = -.0015; this.sun.shadow.normalBias = .03;
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.NeutralToneMapping; this.renderer.toneMappingExposure = 1.05;
+    this.sun = new THREE.DirectionalLight('#fff0dc', 3); this.sun.position.set(-3.5, 8, 7); this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(1536, 1536); this.sun.shadow.bias = -.0012; this.sun.shadow.normalBias = .035;
     Object.assign(this.sun.shadow.camera, { left: -8, right: 8, top: 7, bottom: -5, near: 1, far: 26 });
-    this.scene.add(this.stage.group, this.fx.group, this.sun, new THREE.AmbientLight('#c3b2ff', 1.25));
+    // Cold light from the rift and a hot kicker carve the fighters out of the dark.
+    const rift = new THREE.DirectionalLight('#5fd8ff', 3.6), kick = new THREE.DirectionalLight('#ff5a2a', 2.6);
+    rift.position.set(5, 5, -7); kick.position.set(-7, 2.5, -5);
+    this.scene.background = new THREE.Color('#120d1c'); this.scene.fog = new THREE.Fog('#3a2338', 13, 40);
+    this.scene.add(this.stage.group, this.fx.group, this.sun, this.sun.target, rift, kick, new THREE.HemisphereLight('#8a86c8', '#4a2a22', .85));
     this.ready = this.renderer.init().then(() => {
+      this.environment();
       this.post = new THREE.RenderPipeline(this.renderer);
-      const c = pass(this.scene, this.cam).getTextureNode();
-      this.post.outputNode = c.add(bloom(c, .32, .35, 1));
+      const tex: any = pass(this.scene, this.cam).getTextureNode(), u: any = uv(), off: any = u.sub(.5).mul(this.split);
+      // Colour fringes flare on heavy hits; the frame edges stay dark.
+      const c: any = vec3(tex.sample(u.add(off)).r, tex.sample(u).g, tex.sample(u.sub(off)).b);
+      const vig: any = smoothstep(1.02, .3, length(u.sub(.5).mul(vec2(1.25, 1.1))));
+      this.post.outputNode = c.add((bloom(tex, .26, .35, 1.1) as any).rgb).mul(vig.mul(.72).add(float(.28)));
       this.resize();
     });
+  }
+  /** Reflections for metal and wet hide, painted from the same sunset. */
+  private environment() {
+    const s = new THREE.Scene(), pm = new THREE.PMREMGenerator(this.renderer);
+    const wall = (c: string, k: number, x: number, y: number, z: number, w: number, h: number) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
+    s.background = new THREE.Color('#1b1626');
+    wall('#ff9a50', 3.2, 0, .5, -9, 22, 3); wall('#58c8ff', 5, 5, 5, -7, 1.6, 7); wall('#ffd8b0', 4.5, -5, 7, 6, 5, 3); wall('#ff5a28', 3, -9, 1, 0, 3, 3); wall('#3a2c40', 1, 0, -7, 0, 20, 20);
+    this.scene.environment = pm.fromScene(s, .03).texture;
   }
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * this.ratio); this.renderer.setSize(w, h, false);
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
   }
-  async fighters(a: CharId, b: CharId) {
+  async fighters(a: CharId, b: CharId, alt = a === b) {
+    if (!this.cubs.length) { this.cubs = await Promise.all([Cub.create('zivra'), Cub.create('kordrak')]); for (const c of this.cubs) this.scene.add(c.group); }
     for (const r of this.rigs) this.scene.remove(r.group);
-    this.rigs = await Promise.all([Rig.create(a, false), Rig.create(b, a === b)]);
+    this.rigs = await Promise.all([Rig.create(a, false), Rig.create(b, alt)]);
     for (const r of this.rigs) this.scene.add(r.group);
   }
   /** Turns this tick's simulation events into pictures. */
@@ -50,7 +70,8 @@ export class View {
     for (const e of w.events) {
       if (e.type === 'hit') {
         const pw = e.heavy ? Math.min(1.25, .55 + e.damage / 160) : .22;
-        fx.impact(e.x * MM, e.y * MM, e.element, pw, e.dir); this.rigs[1 - e.by].hitFlash(this.opt.flash ? .7 : .25);
+        fx.impact(e.x * MM, e.y * MM, e.element, pw, e.dir); this.rigs[1 - e.by].hitFlash(this.opt.flash ? .5 : .2);
+        if (e.heavy) for (const c of this.cubs) c.hop();
         this.shake = Math.max(this.shake, pw * .24); if (e.heavy) { this.punch = Math.max(this.punch, pw * .5); if (e.damage > 90) fx.debris(e.x * MM, 9); }
       } else if (e.type === 'block' || e.type === 'armor') { fx.block(e.x * MM, e.y * MM); this.shake = Math.max(this.shake, .05); }
       else if (e.type === 'land') fx.dust(w.f[e.by].x * MM, 6);
@@ -59,11 +80,13 @@ export class View {
       else if (e.type === 'fall') { fx.dust(w.f[e.by].x * MM, 14, 1.6); fx.debris(w.f[e.by].x * MM, 6); this.shake = Math.max(this.shake, .16); }
       else if (e.type === 'shotEnd') fx.impact(e.x * MM, e.y * MM, CHARS[w.f[e.by].char].element, .3, 1);
       else if (e.type === 'surge') { const f = w.f[e.by], p = PALETTE[CHARS[f.char].element]; this.shake = .2; fx.shock(f.x * MM, .05, p.mid, 4.5, .6, true); fx.shock(f.x * MM, 1.4, p.core, 3, .4); fx.debris(f.x * MM, 16); fx.dust(f.x * MM, 16, 2); }
+      else if (e.type === 'roar') { const f = w.f[e.by], p = PALETTE[CHARS[f.char].element]; this.shake = .1; fx.shock(f.x * MM, .06, p.mid, 3.2, .7, true); fx.dust(f.x * MM, 12, 1.6); }
       else if (e.type === 'finale') this.stage.dramaColor.value.set(PALETTE[CHARS[w.f[e.by].char].element].deep);
-      else if (e.type === 'ko') { this.punch = 1; this.shake = .4; }
+      else if (e.type === 'ko') { for (const c of this.cubs) c.hop(3.6); this.punch = 1; this.shake = .4; }
     }
     for (const i of [0, 1] as const) {
       const f = w.f[i], m = moveOf(f), el = CHARS[f.char].element, x = f.x * MM, y = f.y * MM, big = f.char === 'kordrak' ? 1.3 : 1;
+      if (f.state === 'taunt' && f.t > 12 && w.tick % 2 === 0) fx.aura(x, y, 2 * big, el, false);
       if (f.surge > 0 && w.tick % 2 === 0) fx.aura(x, y, 2.2 * big, el, f.state === 'surging');
       if (!m || w.hitstop || w.freeze) continue;
       const st = stageOf(m, f.t);
@@ -93,30 +116,45 @@ export class View {
       // In the finale freeze only the attacker keeps moving, into its charge pose.
       const own = w.freeze > 0 && w.freezeBy === i;
       this.rigs[i].update(f, own ? ticks : run, time, this.col.set(PALETTE[CHARS[f.char].element].mid), w.hitstop > 0);
-      this.rigs[i].setOutline(.0135 + this.pos.z * .00035);
     });
     this.fx.shots(w.shots); this.fx.update(w.hitstop > 0 ? dt * .35 : dt, time);
 
     const mid = ((a.x + b.x) / 2) * MM, gap = Math.abs(a.x - b.x) * MM, top = Math.max(a.y, b.y) * MM;
-    let tx = Math.max(-4.2, Math.min(4.2, mid)), ty = 1.42 + top * .5, tz = Math.max(7.4, 4.6 + gap * .86, 6.6 + top * 1.15);
-    if (this.cam.aspect < 1.6) tz *= 1.6 / this.cam.aspect;
+    let tx = Math.max(-4.2, Math.min(4.2, mid)), ty = 1.86 + Math.max(0, top - .5) * .3, tz = Math.max(10.4, 10.4 + (top - 1.6) * .5);
+    // Classic framing: fighters under half the screen height, camera distance almost constant.
+    tz = Math.max(tz, (gap + 2.3) / (.536 * this.cam.aspect));
     let rate = 6;
-    if (w.freeze > 0) { const f = w.f[w.freezeBy]; tx = f.x * MM + f.facing * .35; ty = 1.62; tz = 5; rate = 13; }
-    else if (w.phase === 'ko' && w.winner >= 0 && w.phaseT > 80) { tx = w.f[w.winner].x * MM; ty = 1.4; tz = 6; rate = 3; }
-    else if (w.phase === 'intro' && w.phaseT < 100) { tz *= 1.22 - w.phaseT * .0022; ty += .25; }
-    if (this.opt.covered && this.cam.aspect > 1.1) { tz *= 1.35; tx -= tz * .268 * this.cam.aspect * this.opt.covered; }
+    if (w.freeze > 0) { const f = w.f[w.freezeBy]; tx = f.x * MM + f.facing * .35; ty = 1.6; tz = 6; rate = 13; }
+    else if (w.phase === 'ko' && w.winner >= 0 && w.phaseT > 80) { tx = w.f[w.winner].x * MM; ty = 1.5; tz = 7; rate = 3; }
+    
+    if (this.opt.menu) { const wide = this.cam.aspect > 1; tz = wide ? 10.4 : 19; ty = wide ? .62 : 1; tx = 0; }
+    else if (w.phase === 'intro' && w.round === 1 && w.phaseT < ENTRANCE) {
+      // Entrances: low, close, one fighter at a time.
+      const f = w.f[w.phaseT < 76 ? 0 : 1], k = (w.phaseT % 70) / 70; tx = f.x * MM + f.facing * (.5 - k * .3); ty = 1.45; tz = (this.cam.aspect < 1 ? 10 : 5.6) - k * .6; rate = 11;
+    } else if (w.phase === 'ko' && w.phaseT < 34 && w.winner >= 0) { const v = w.f[1 - w.winner]; tx = v.x * MM; ty = 1.5 + v.y * MM * .5; tz = this.cam.aspect < 1 ? 11 : 7; rate = 12; }
+    if (this.opt.dex) { const wide = this.cam.aspect > 1; tz = wide ? 11.4 : 31; ty = wide ? .85 : 1; tx = -.2; }
+    this.cubs.forEach((c, i) => {
+      const show = this.opt.dex === c.char; c.group.visible = !this.opt.dex || show; const side = i ? 1 : -1;
+      c.group.position.x = show ? -3.1 : side * 3.05; c.group.position.z = show ? .3 : -2.9; c.group.rotation.y = show ? -.5 : i ? -2.2 : -.95;
+      c.update(dt, time, show ? 2 : this.look.x * side * -1);
+    });
     const k = 1 - Math.exp(-rate * dt);
     this.look.x += (tx - this.look.x) * k; this.look.y += (ty - this.look.y) * k; this.pos.z += (tz - this.pos.z) * k; this.pos.x = this.look.x; this.pos.y += (ty + .42 - this.pos.y) * k;
     this.shake *= Math.exp(-dt * 9); this.punch *= Math.exp(-dt * 8);
     const s = this.opt.shake ? this.shake : 0, sx = Math.sin(time * 91) * s, sy = Math.cos(time * 77) * s;
     this.cam.position.set(this.pos.x + sx, this.pos.y + sy, this.pos.z - (this.opt.shake ? this.punch : 0)); this.cam.lookAt(this.look.x + sx * .6, this.look.y + sy * .6, 0);
+    // Tall screens: slide the picture up, clear of the menu, without sinking the camera.
+    const tall = this.opt.menu && this.cam.aspect <= 1, asp = this.cam.aspect;
+    if (tall) this.cam.setViewOffset(asp, 1, 0, .27, asp, 1); else if (this.cam.view?.enabled) this.cam.clearViewOffset();
     this.sun.position.x = this.look.x - 3.5; this.sun.target.position.set(this.look.x, 0, 0); this.sun.target.updateMatrixWorld();
-    this.stage.update(time, this.look.x);
+    this.stage.update(time, dt, this.look.x); this.split.value = this.opt.shake ? this.punch * .022 : 0;
+    this.cool -= dt;
+    if (this.cool < 0) { this.cool = .045; for (const [x, y, z] of FIRES) this.fx.brazier(x, y, z); this.fx.ember(this.look.x); }
 
     if (!draw) return;
     // Weak devices drop resolution first, then glow.
     this.slow = dt > .024 ? this.slow + 1 : Math.max(0, this.slow - 2);
-    if (this.slow > 80 && !navigator.webdriver) { this.slow = 0; if (this.ratio > .55) { this.ratio *= .78; this.resize(); } else this.useBloom = false; }
+    if (this.slow > 80 && !navigator.webdriver) { this.slow = 0; if (this.ratio > .5) { this.ratio *= .78; this.resize(); } else this.useBloom = false; }
     if (this.useBloom) this.post.render(); else this.renderer.render(this.scene, this.cam);
   }
 }

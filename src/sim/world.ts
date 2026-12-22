@@ -6,6 +6,7 @@ import {
 
 export const STAGE = 5600, METER = 1000, SURGE_TICKS = 540, ROUND_TICKS = 60 * 60, WINS = 2;
 const MAX_GAP = 7600, BUFFER = 9, FREEZE = 46;
+export const ENTRANCE = 146;
 const PRESS = LIGHT | HEAVY | SPECIAL | SURGE | DASH;
 const FREE = new Set<State>(['idle', 'walk', 'back', 'crouch', 'guard']);
 
@@ -324,9 +325,21 @@ export function step(w: World, a: number, b: number): World {
   const input = [a, b] as const;
 
   if (w.phase === 'intro') {
-    if (w.phaseT === 1) w.events.push({ type: 'round' });
-    if (w.phaseT >= 110) { w.phase = 'fight'; w.phaseT = 0; w.events.push({ type: 'fight' }); }
-    for (const i of [0, 1] as const) { w.f[i].t++; w.f[i].prev = input[i]; }
+    // Round one opens with both entrances; any attack button skips them.
+    const show = w.round === 1 ? ENTRANCE : 0;
+    for (const i of [0, 1] as const) {
+      const f = w.f[i];
+      f.t++;
+      if (w.phaseT < show && input[i] & ~f.prev & PRESS) w.phaseT = show;
+      f.prev = input[i];
+    }
+    for (const i of [0, 1] as const) {
+      const f = w.f[i], at = 10 + i * 70;
+      if (show && w.phaseT === at) { set(f, 'taunt'); w.events.push({ type: 'roar', by: i }); }
+      if (f.state === 'taunt' && (f.t > 58 || w.phaseT >= show)) set(f, 'idle');
+    }
+    if (w.phaseT === show + 1 || (!show && w.phaseT === 1)) w.events.push({ type: 'round' });
+    if (w.phaseT >= show + 80) { w.phase = 'fight'; w.phaseT = 0; w.events.push({ type: 'fight' }); }
     return w;
   }
   if (w.phase === 'end') { for (const f of w.f) f.t++; return w; }
