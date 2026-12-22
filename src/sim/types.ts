@@ -1,0 +1,111 @@
+/** Button bits. One number per player per tick is the whole input of the simulation. */
+export const L = 1, R = 2, U = 4, D = 8, LIGHT = 16, HEAVY = 32, SPECIAL = 64, GUARD = 128, SURGE = 256, DASH = 512;
+
+export type CharId = 'zivra' | 'kordrak';
+export type Level = 'mid' | 'low' | 'high';
+export type Element = 'storm' | 'ember';
+
+/** [left, bottom, right, top] in millimetres, relative to the feet, facing right. */
+export type Box = readonly [number, number, number, number];
+
+export interface Move {
+  id: string;
+  startup: number;
+  active: number;
+  recovery: number;
+  damage: number;
+  hitstun: number;
+  blockstun: number;
+  /** Horizontal shove on the victim, mm per tick at the moment of impact. */
+  push: number;
+  level: Level;
+  box: Box;
+  hitstop: number;
+  /** Victim is thrown into the air with this velocity. */
+  launch?: readonly [number, number];
+  knockdown?: boolean;
+  /** Moves this one can be cancelled into once it has touched the opponent. */
+  cancel?: readonly string[];
+  jumpCancel?: boolean;
+  /** Forward velocity while startup+active. */
+  drive?: readonly [number, number];
+  /** Upward velocity given on the first active tick. */
+  rise?: number;
+  /** Tick range without a hurtbox. */
+  invuln?: readonly [number, number];
+  /** Absorbs one hit during startup and active ticks. */
+  armor?: boolean;
+  projectile?: { speed: number; y: number; r: number; life: number };
+  /** Hits again every n ticks while active. */
+  rehit?: number;
+  unblockable?: boolean;
+  meterCost?: number;
+  heavy?: boolean;
+}
+
+export interface CharDef {
+  id: CharId;
+  element: Element;
+  hp: number;
+  walk: number;
+  back: number;
+  dash: number;
+  jump: number;
+  jumpX: number;
+  gravity: number;
+  width: number;
+  height: number;
+  moves: Record<string, Move>;
+}
+
+export type State =
+  | 'idle' | 'walk' | 'back' | 'crouch' | 'prejump' | 'air' | 'dash' | 'backdash'
+  | 'attack' | 'guard' | 'blockstun' | 'hit' | 'launched' | 'down' | 'getup'
+  | 'thrown' | 'surging' | 'ko' | 'win';
+
+export interface Fighter {
+  char: CharId;
+  x: number; y: number; vx: number; vy: number;
+  facing: 1 | -1;
+  hp: number; meter: number;
+  /** Remaining ticks of the powered-up form. */
+  surge: number;
+  state: State; t: number;
+  move: string; touched: boolean; lastHit: number; armor: number;
+  stun: number; crouching: boolean;
+  airActions: number;
+  /** Combo suffered by this fighter. */
+  combo: number; comboDamage: number;
+  prev: number;
+  /** Buffered button and the ticks it stays valid. */
+  buf: number; bufT: number;
+  tapDir: number; tapT: number;
+  rounds: number;
+  shotCooldown: number;
+}
+
+export interface Shot { owner: 0 | 1; x: number; y: number; vx: number; r: number; life: number; damage: number; element: Element }
+
+export type Phase = 'intro' | 'fight' | 'ko' | 'end';
+
+export type GameEvent =
+  | { type: 'hit'; x: number; y: number; by: 0 | 1; heavy: boolean; damage: number; element: Element; special: boolean; dir: number }
+  | { type: 'block'; x: number; y: number; by: 0 | 1 }
+  | { type: 'armor'; x: number; y: number; by: 0 | 1 }
+  | { type: 'swing'; by: 0 | 1; heavy: boolean; move: string }
+  | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }
+  | { type: 'jump' | 'land' | 'dash' | 'fall' | 'surge' | 'finale' | 'throw' | 'surgeEnd'; by: 0 | 1 }
+  | { type: 'ko' | 'round' | 'fight' | 'timeup' | 'matchEnd' };
+
+export interface World {
+  tick: number;
+  phase: Phase; phaseT: number;
+  round: number; clock: number;
+  hitstop: number;
+  /** Ticks left of the cinematic freeze; `freezeBy` is the attacker. */
+  freeze: number; freezeBy: number;
+  winner: number;
+  f: [Fighter, Fighter];
+  shots: Shot[];
+  events: GameEvent[];
+}

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Ікла Розлому</title>
+<meta name="claude:search" content="Ікла Розлому (Riftfang) is an original anime-style 3D fighting game for the browser, in Ukrainian. Pick the storm lynx Zivra or the ember drake Kordrak and fight the computer or a friend on one keyboard, with combos, guard, specials, a powered-up form and a finale. Cel-shaded one-on-one arena fighter with touch controls.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<link rel="stylesheet" href="/src/ui/style.css">
+</head>
+<body>
+<main id="game">
+  <canvas id="view" aria-label="Арена бою"></canvas>
+  <div id="flash"></div>
+  <section id="hud" hidden>
+    <div class="side p1"><div class="name"></div><div class="hp"><i class="lag"></i><i class="now"></i></div><div class="pips"></div></div>
+    <div id="clock">60</div>
+    <div class="side p2"><div class="name"></div><div class="hp"><i class="lag"></i><i class="now"></i></div><div class="pips"></div></div>
+    <div class="combo p1"></div><div class="combo p2"></div>
+    <div class="meter p1"><i></i><b></b></div><div class="meter p2"><i></i><b></b></div>
+    <button id="pause" aria-label="Пауза"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 4h4v16H7zM14 4h4v16h-4z" fill="currentColor"/></svg></button>
+  </section>
+  <div id="call" aria-live="polite"></div>
+  <div id="cut"><span></span></div>
+  <section id="touch" hidden>
+    <div id="stick"><i></i></div>
+    <div id="pad"><button data-b="surge">Сплеск</button><button data-b="guard">Блок</button><button data-b="dash">Ривок</button><button data-b="light">Удар</button><button data-b="heavy">Сила</button><button data-b="special">Стихія</button></div>
+  </section>
+  <section id="menu" class="panel" hidden></section>
+  <div id="load"><h1>Ікла Розлому</h1><p>Готую арену…</p></div>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
