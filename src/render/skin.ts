@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
-  cross, dFdx, dFdy, dot, float, mix, mx_noise_float, mx_worley_noise_float, normalLocal, normalViewGeometry,
+  cross, dFdx, dFdy, dot, float, mix, hue, mx_noise_float, mx_worley_noise_float, normalLocal, normalMap, normalViewGeometry, texture,
   positionGeometry, positionLocal, positionView, sin, smoothstep, uniform, vec3,
 } from 'three/tsl';
 import type { CharId } from '../sim/types';
@@ -25,6 +25,27 @@ const ramp = (() => {
   for (let i = 0; i < n; i++) { const x = i / (n - 1); d[i] = Math.round(255 * (.62 * s(.47, .52, x) + .38 * s(.7, .78, x))); }
   const t = new THREE.DataTexture(d, n, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 })();
+
+/** Sculpted hide with a painted texture. Mint (storm) or orange (ember) paint is what glows. */
+export function hide(char: CharId, src: THREE.MeshStandardMaterial, pw: Power, alt: boolean): THREE.Material {
+  const m = new THREE.MeshToonNodeMaterial({ gradientMap: ramp }), storm = char === 'zivra', p: N = positionGeometry;
+  for (const t of [src.map, src.normalMap]) if (t) t.anisotropy = 4;
+  const raw: N = texture(src.map!).rgb, relief: N = normalMap(texture(src.normalMap!), uniform(new THREE.Vector2(1, 1).multiplyScalar(storm ? .55 : .85)));
+  m.normalNode = relief;
+  const n: N = relief, lit: N = storm
+    ? smoothstep(.1, .3, raw.g.sub(raw.r.max(raw.b.mul(.82))))
+    : smoothstep(.16, .42, raw.r.sub(raw.b.mul(1.3))).mul(smoothstep(.1, .3, raw.r.sub(raw.g.mul(1.45)))).mul(smoothstep(.02, .1, raw.g.sub(raw.b.mul(1.1))));
+  let paint: N = alt ? mix(hue(raw, float(storm ? 2.35 : 2.8)), raw, lit) : raw;
+  paint = paint.mul(mix(.82, 1.12, smoothstep(.05, 2.2, p.y)));
+  const rim: N = float(1).sub(n.z.abs()).clamp(0, 1), top: N = smoothstep(-.1, .6, n.y), edge: N = smoothstep(.5, .78, rim);
+  const shine: N = smoothstep(.93, .97, dot(n, vec3(-.32, .62, .72).normalize())).mul(storm ? .05 : .16);
+  const beat: N = sin(pw.time.mul(3).sub(p.y.mul(4))).mul(.5).add(.5);
+  (m as any).colorNode = paint;
+  m.emissiveNode = paint.mul(vec3(.3, .26, .4)).add(shine).add(paint.add(.1).mul(edge).mul(top).mul(.5))
+    .add(raw.mul(lit).mul(beat.mul(.3).add(.45).add(pw.glow.mul(2.1))))
+    .add(pw.tint.mul(pw.glow).mul(smoothstep(.45, .75, rim)).mul(.7)).add(vec3(1, .97, .9).mul(pw.flash).mul(rim.mul(.6).add(.3)));
+  return m;
+}
 
 /** Hand-painted look: clean colour, drawn markings, crisp highlights and a rim from the sky. */
 export function surface(char: CharId, name: string, base: THREE.Color, pw: Power, box: THREE.Box3): THREE.Material {

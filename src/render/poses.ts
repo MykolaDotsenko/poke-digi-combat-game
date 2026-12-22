@@ -7,7 +7,7 @@ export type Rot = readonly [number, number?, number?];
 export type Joint = 'hips' | 'spine' | 'chest' | 'head' | 'jaw'
   | 'armN' | 'foreN' | 'handN' | 'armF' | 'foreF' | 'handF'
   | 'legN' | 'shinN' | 'footN' | 'legF' | 'shinF' | 'footF';
-export interface Pose { j: Partial<Record<Joint, Rot>>; /** no ground snapping */ free?: boolean; lift?: number; squint?: number }
+export interface Pose { j: Partial<Record<Joint, Rot>>; /** no ground snapping */ free?: boolean; /** limb held off the ground on purpose */ up?: 'N' | 'F'; /** body shift along the fight line, metres */ push?: number; lift?: number; squint?: number }
 
 const P = (j: Pose['j'], o: Omit<Pose, 'j'> = {}): Pose => ({ j, ...o });
 const mix = (base: Pose, j: Pose['j'], o: Omit<Pose, 'j'> = {}): Pose => ({ ...base, ...o, j: { ...base.j, ...j } });
@@ -65,7 +65,7 @@ function set(heavy: boolean) {
     finaleW: mix(idle, { hips: [18], spine: [16], chest: [14], head: [30], jaw: [-6], armN: [-40, 60], armF: [-30, 60] }),
     finale: mix(idle, { hips: [-22], spine: [-14], chest: [-8], head: [26], jaw: [-52], armN: [-52, 50], foreN: [40], armF: [-44, 50], foreF: [40], legN: [-52, 14], shinN: [-6], legF: [56, 10], shinF: [-56] }),
   }); else Object.assign(all, {
-    heavyW: mix(windup, { hips: [6, 0, 20], legN: [30], shinN: [-110], armN: [10, 30] }),
+    heavyW: mix(windup, { hips: [6, 0, 20], legN: [48], shinN: [-116], armN: [10, 30] }, { up: 'N', push: -.1 }),
     // side kick
     heavy: mix(idle, { hips: [30, 0, -26], spine: [8], chest: [2, 0, -10], head: [-14, 0, 24], jaw: [-16], armN: [-20, 40], foreN: [60], armF: [70, 20], foreF: [90], legN: [70, 4], shinN: [-4], footN: [-20], legF: [-34], shinF: [-4] }),
     sweepW: mix(crouch, { hips: [-16, 0, 40], legN: [-10], shinN: [-60] }),
@@ -86,6 +86,8 @@ function set(heavy: boolean) {
     finaleW: mix(crouch, { hips: [-30, 0, 30], armN: [-70, 30], foreN: [30], armF: [-60, 30], foreF: [30] }),
     finale: mix(idle, { hips: [4], spine: [8], chest: [10], head: [22], jaw: [-34], armN: [140, 34], foreN: [10], armF: [150, 34], foreF: [10], legN: [-30, 20], shinN: [-12], legF: [40, 14], shinF: [-34] }),
   });
+  for (const [n, p] of Object.entries(all)) if (n.endsWith('W') && p.push === undefined) p.push = -.09;
+  for (const [n, v] of [['light', .06], ['light2', .12], ['heavy', .16], ['lift', .1], ['low', .06], ['shot', -.06], ['finale', -.1], ['throw', .08], ['hurt', -.1], ['hurtLow', -.06], ['guard', -.05]] as const) all[n].push ??= v;
   return all;
 }
 export const POSES: Record<CharId, Record<string, Pose>> = { zivra: set(false), kordrak: set(true) };

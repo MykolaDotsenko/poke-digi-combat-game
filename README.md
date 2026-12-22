@@ -37,6 +37,8 @@ npm run build    # один самодостатній файл dist/index.html
 - `src/render`: Three.js, мальовані матеріали, пози, арена, ефекти, камера.
 - `src/audio`: музика й звуки, синтезовані в коді.
 - `src/ui`, `src/main.ts`: меню, шкали, керування.
-- `tools/build_models.py`: моделі. Потрібен `pip install bpy`, далі `python tools/build_models.py -- zivra` (або `kordrak`, `ivryk`, `zharyk`).
+- `art`: вихідні скульптури Зіври та Кордрака. Згенеровані в Tripo AI з власних ескізів.
+- `tools/rig_model.py`: робить зі скульптури ігрову модель (скелет, рухома щелепа, половина Ядра, кристали третьої стадії). `python tools/rig_model.py -- zivra` або `kordrak`.
+- `tools/build_models.py`: малеча, `python tools/build_models.py -- ivryk` або `zharyk`. Обидва інструменти потребують `pip install bpy`.
 
 Гра малює через WebGL 2. `?webgpu` в адресі вмикає експериментальний WebGPU.
