@@ -1,9 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import zivraUrl from '../assets/models/zivra.glb?inline';
-import kordrakUrl from '../assets/models/kordrak.glb?inline';
+import zivraUrl from '../assets/models/zivra.glb.gz?inline';
+import kordrakUrl from '../assets/models/kordrak.glb.gz?inline';
+import zivra3Url from '../assets/models/zivra3.glb.gz?inline';
+import kordrak3Url from '../assets/models/kordrak3.glb.gz?inline';
 import type { CharId, Fighter } from '../sim/types';
+import { Halo } from './halo';
 import { contour, hide, surface } from './skin';
 import { POSES, choose, type Joint, type Pose, type Rot } from './poses';
 
@@ -16,27 +19,35 @@ export const MM = 1 / 1000;
 
 /** The models are embedded, so decode them without any network request. */
 export async function load(url: string) {
-  const bin = atob(url.slice(url.indexOf(',') + 1)), buf = new Uint8Array(bin.length);
+  const bin = atob(url.slice(url.indexOf(',') + 1)); let buf = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  if (buf[0] === 0x1f && buf[1] === 0x8b) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   const loader = new GLTFLoader();
   // Decode textures through <img>: hosts with a strict security policy refuse fetch(), even for blobs.
   loader.register((parser) => { (parser as unknown as { textureLoader: THREE.Loader }).textureLoader = new THREE.TextureLoader(loader.manager); return { name: 'img-textures' }; });
   return loader.parseAsync(buf.buffer, '');
 }
-const cache = new Map<CharId, Promise<{ scene: THREE.Group }>>();
-const source = (c: CharId) => {
-  if (!cache.has(c)) cache.set(c, load(c === 'zivra' ? zivraUrl : kordrakUrl));
-  return cache.get(c)!;
+/** Sculpts by evolution form: the fighter itself, nanotech, divine. */
+const SCULPT: Record<CharId, string[]> = { zivra: [zivraUrl, zivra3Url, zivra3Url], kordrak: [kordrakUrl, kordrak3Url, kordrak3Url] };
+const cache = new Map<string, Promise<{ scene: THREE.Group }>>();
+const source = (url: string) => {
+  if (!cache.has(url)) cache.set(url, load(url));
+  return cache.get(url)!;
 };
+/** Ticks until the old body has turned to light, and until the new one has fully formed. */
+const MELT = 20, FORM = 52;
 
 const kicks = (p: Pose) => p.j.footN !== undefined || p.j.footF !== undefined;
 
+interface Body { model: THREE.Group; bones: Map<string, Bone>; restFoot: number }
 interface Bone { b: THREE.Bone; rest: THREE.Quaternion; parent: THREE.Quaternion; inv: THREE.Quaternion }
 
 export class Rig {
   readonly group = new THREE.Group();
   private body = new THREE.Group();
-  private bones = new Map<string, Bone>();
+  private bodies: Body[] = []; private bones = new Map<string, Bone>(); private halo: Halo; private worn = 0; private goal = 0; private morph = -1;
+  /** Band of pure light between these two heights hides the change of body. */
+  private veil = uniform(new THREE.Vector2(0, 0)); private divine = uniform(0);
   private cur = new Map<string, THREE.Vector3>(); private vel = new Map<string, THREE.Vector3>();
   private plant = { L: 1, R: 1 }; private gait = 0; private stride = 0; private push = 0; private pushV = 0;
   private flash = uniform(0);
@@ -48,11 +59,23 @@ export class Rig {
   private squint = 0; private lift = 0; private restFoot = .12; private sway = 0; private yaw = 0; private lastX = 0; private jolt = 0;
   readonly hand = new THREE.Vector3(); readonly mouth = new THREE.Vector3(); readonly core = new THREE.Vector3(); readonly foot = new THREE.Vector3();
 
-  private constructor(readonly char: CharId) { this.group.add(this.body); }
+  private constructor(readonly char: CharId) { this.halo = new Halo(char); this.group.add(this.body, this.halo.group); }
 
   static async create(char: CharId, alt: boolean) {
     const r = new Rig(char); r.line.value = char === 'zivra' ? .0042 : .007;   // fur tufts need a finer pen
-    const src = (await source(char)).scene;
+    for (let form = 0; form < 3; form++) r.bodies.push(await r.dress(form, alt));
+    r.wear(0);
+    for (const j of JOINTS) { r.cur.set(j, r.target(POSES[char].idle, j)); r.vel.set(j, new THREE.Vector3()); }
+    return r;
+  }
+  private wear(form: number) {
+    const b = this.bodies[form]; this.worn = form; this.bones = b.bones; this.restFoot = b.restFoot; this.divine.value = form === 2 ? 1 : 0;
+    for (const o of this.bodies) o.model.visible = o.model === b.model;
+  }
+  private async dress(form: number, alt: boolean): Promise<Body> {
+    const url = SCULPT[this.char][form], twin = SCULPT[this.char].indexOf(url);
+    if (twin < form) return this.bodies[twin];
+    const r = this, { char } = r, bones = new Map<string, Bone>(), src = (await source(url)).scene;
     const { clone } = await import('three/addons/utils/SkeletonUtils.js');
     const model = clone(src) as THREE.Group;
     r.body.add(model);
@@ -61,25 +84,23 @@ export class Rig {
     model.traverse((o) => {
       if (!(o as THREE.Bone).isBone) return;
       const parent = (o.parent as THREE.Object3D).getWorldQuaternion(wq).clone();
-      r.bones.set(o.name, { b: o as THREE.Bone, rest: o.quaternion.clone(), parent, inv: parent.clone().invert() });
+      bones.set(o.name, { b: o as THREE.Bone, rest: o.quaternion.clone(), parent, inv: parent.clone().invert() });
     });
     const meshes: THREE.SkinnedMesh[] = [];
     model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
-    const pw = { flash: r.flash, tint: r.tint, glow: r.glow, time: r.clock, line: r.line };
+    const pw = { flash: r.flash, tint: r.tint, glow: r.glow, time: r.clock, line: r.line, veil: r.veil, divine: r.divine };
     for (const m of meshes) {
       const std = m.material as THREE.MeshStandardMaterial, n = std.name, c = std.color.clone();
       if (alt && /^(main|cloth|trim|accent)$/.test(n)) c.offsetHSL(char === 'zivra' ? .42 : .5, 0, .01);
       m.geometry.computeBoundingBox();
       const coat = n === 'skin';
-      m.material = coat ? hide(char, std, pw, alt) : surface(char, n, c, pw, m.geometry.boundingBox!); m.castShadow = n !== 'white'; m.frustumCulled = false;
+      m.material = coat ? hide(char, std, pw, alt, form) : surface(char, n, c, pw, m.geometry.boundingBox!); m.castShadow = n !== 'white'; m.frustumCulled = false;
       if (/^(white|iris|mouth|tongue|teeth|dark|line|nose|gem)$/.test(n)) continue;
       const line = new THREE.SkinnedMesh(m.geometry, contour(coat ? new THREE.Color(char === 'zivra' ? '#4a2a9a' : '#0c5a66') : c, pw));
       line.bind(m.skeleton, m.bindMatrix); line.frustumCulled = false; m.parent!.add(line);
       line.position.copy(m.position); line.quaternion.copy(m.quaternion); line.scale.copy(m.scale);
     }
-    r.restFoot = r.y('footL');
-    for (const j of JOINTS) { r.cur.set(j, r.target(POSES[char].idle, j)); r.vel.set(j, new THREE.Vector3()); }
-    return r;
+    return { model, bones, restFoot: bones.get('footL')!.b.getWorldPosition(new THREE.Vector3()).y };
   }
 
   private target(p: Pose, j: Joint): THREE.Vector3 {
@@ -104,6 +125,7 @@ export class Rig {
   /** `ticks` = simulation steps since the last call; poses move only when the fight does. */
   update(f: Fighter, ticks: number, time: number, element: THREE.Color, stopped: boolean) {
     const { pose, speed } = choose(f);
+    this.evolve(f.form, ticks);
     const k = 1 - (1 - speed) ** ticks;
     const near = f.facing > 0 ? 'R' : 'L', far = f.facing > 0 ? 'L' : 'R', mir = f.facing;
     const calm = f.state === 'idle' || f.state === 'crouch' || f.state === 'guard' || f.state === 'win';
@@ -145,7 +167,7 @@ export class Rig {
     this.rotate('crest', w(2, 3) + s * 12 - power * 16, 0, w(1.4, 3));
     // Awakening: crystals burst out with a little overshoot, then hum.
     this.wakeV += ((power - this.wake) * .16 - this.wakeV * .3) * Math.min(2, ticks); this.wake = Math.max(0, this.wake + this.wakeV * Math.min(2, ticks));
-    const grow = Math.max(.001, this.wake * (1 + Math.sin(time * 9) * .015));
+    const grow = Math.max(.001, Math.min(this.wake, 1.2) * (1 + Math.sin(time * 9) * .015));
     this.rotate('wake1', w(.5, 2) + s * 6, 0, 0); this.rotate('wake2', 0, 0, 0);
     for (const n of ['wake1', 'wake2']) this.bones.get(n)?.b.scale.setScalar(grow);
     const cape = this.char === 'zivra';
@@ -190,8 +212,21 @@ export class Rig {
     this.flash.value *= .72 ** Math.max(1, ticks);
     this.tint.value.copy(element); this.clock.value = time;
     this.glow.value += ((power ? .75 + .25 * Math.sin(time * 14) : f.state === 'taunt' ? .5 : 0) - this.glow.value) * .2;
+    this.halo.update(this.worn === 2 ? (this.morph < 0 ? 1 : Math.max(0, Math.min(1, (this.morph - MELT) / 30))) : 0, this.bones.get('chest')!.b, this.group, f.facing, time, lying);
     this.at('hand' + near, this.hand); this.at('jaw', this.mouth); this.at('chest', this.core); this.at('foot' + near, this.foot);
   }
+  /** The body melts into light from the ground up, and the next one is built the same way. */
+  private evolve(form: number, ticks: number) {
+    if (form !== this.goal) { this.goal = form; this.morph = 0; }
+    if (this.morph < 0) return;
+    this.morph += ticks;
+    if (this.morph >= MELT && this.worn !== this.goal) this.wear(this.goal);
+    const up = (a: number, b: number) => { const t = Math.max(0, Math.min(1, (this.morph - a) / (b - a))); return t * 3.4; };
+    this.veil.value.set(up(MELT + 3, FORM), up(0, MELT - 2));
+    if (this.morph > FORM) { this.morph = -1; this.veil.value.set(0, 0); }
+  }
+  /** Shows a form at once: the bestiary keeps one figure per stage. */
+  show(form: 0 | 1 | 2) { this.goal = form; this.morph = -1; this.veil.value.set(0, 0); this.wear(form); }
   /** Two-bone solve in the fight plane: the sole meets the floor and the knee takes up the slack. */
   private stepOn(s: 'L' | 'R', weight: number, phase: number) {
     const local = (n: string, o: THREE.Vector3) => this.body.worldToLocal(this.bones.get(n + s)!.b.getWorldPosition(o));

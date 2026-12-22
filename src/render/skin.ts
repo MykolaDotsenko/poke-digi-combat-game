@@ -8,7 +8,7 @@ import type { CharId } from '../sim/types';
 /* TSL node types are loose, so the shader code below works on `any`. */
 type N = any;
 
-export interface Power { flash: N; tint: N; glow: N; time: N; line: N }
+export interface Power { flash: N; tint: N; glow: N; time: N; line: N; veil?: N; divine?: N }
 
 /** Bends the surface normal by the slope of a height function, no textures needed. */
 export function bump(h: N, strength: number): N {
@@ -27,10 +27,10 @@ const ramp = (() => {
 })();
 
 /** Sculpted hide with a painted texture. Mint (storm) or orange (ember) paint is what glows. */
-export function hide(char: CharId, src: THREE.MeshStandardMaterial, pw: Power, alt: boolean): THREE.Material {
+export function hide(char: CharId, src: THREE.MeshStandardMaterial, pw: Power, alt: boolean, form = 0): THREE.Material {
   const m = new THREE.MeshToonNodeMaterial({ gradientMap: ramp }), storm = char === 'zivra', p: N = positionGeometry;
   for (const t of [src.map, src.normalMap]) if (t) t.anisotropy = 4;
-  const raw: N = texture(src.map!).rgb, relief: N = normalMap(texture(src.normalMap!), uniform(new THREE.Vector2(1, 1).multiplyScalar(storm ? .55 : .85)));
+  const raw: N = texture(src.map!).rgb, relief: N = normalMap(texture(src.normalMap!), uniform(new THREE.Vector2(1, 1).multiplyScalar(form ? .32 : storm ? .55 : .85)));
   m.normalNode = relief;
   const n: N = relief, lit: N = storm
     ? smoothstep(.1, .3, raw.g.sub(raw.r.max(raw.b.mul(.82))))
@@ -39,11 +39,34 @@ export function hide(char: CharId, src: THREE.MeshStandardMaterial, pw: Power, a
   paint = paint.mul(mix(.82, 1.12, smoothstep(.05, 2.2, p.y)));
   const rim: N = float(1).sub(n.z.abs()).clamp(0, 1), top: N = smoothstep(-.1, .6, n.y), edge: N = smoothstep(.5, .78, rim);
   const shine: N = smoothstep(.93, .97, dot(n, vec3(-.32, .62, .72).normalize())).mul(storm ? .05 : .16);
+  let plate: N = float(0), sheen: N = float(0), charge: N = float(0);
+  if (form) {
+    // Nanotech plate: whatever is neither hide nor glow is metal, with sky and ember streaks sliding over it.
+    const hi: N = raw.r.max(raw.g).max(raw.b), lo: N = raw.r.min(raw.g).min(raw.b), sat: N = hi.sub(lo).div(hi.add(.02)), copper: N = smoothstep(.1, .2, raw.r.sub(raw.b)).mul(smoothstep(.45, .3, raw.g)).mul(storm ? 0 : 1);
+    plate = (storm ? smoothstep(.66, .52, sat) : smoothstep(.42, .24, sat)).max(copper).mul(float(1).sub(lit));
+    const g: N = normalViewGeometry, sweep: N = g.y.mul(.8).add(g.x.mul(.45));   // broad shapes only: relief would turn it into camouflage
+    sheen = plate.mul(smoothstep(.52, .6, sweep).mul(smoothstep(.8, .7, sweep)).mul(.16).add(smoothstep(-.3, -.5, sweep).mul(.1)));
+    // data pulses run along the glow lines from the Core
+    charge = smoothstep(.86, 1, sin(p.y.sub(1.6).abs().mul(9).sub(pw.time.mul(5.5)))).mul(1.1);
+    if (pw.divine) {
+      // Divine stage: ivory and gold take over the plate.
+      const l: N = raw.dot(vec3(.3, .59, .11)), gold: N = mix(vec3(.42, .2, .03), vec3(1, .66, .17), storm ? smoothstep(0, .075, l) : smoothstep(0, .16, l)), ivory: N = mix(vec3(.5, .42, .5), vec3(1, .97, .9), smoothstep(.02, .4, l));
+      paint = mix(paint, mix(gold, ivory, storm ? smoothstep(.3, .45, l) : float(0)), pw.divine.mul(plate).mul(.95));
+      if (storm) paint = mix(paint, mix(vec3(.6, .55, .78), vec3(1, .97, 1), smoothstep(.08, .4, l)), pw.divine.mul(smoothstep(.03, .14, raw.b.sub(raw.r.max(raw.g)))).mul(smoothstep(.1, .22, l)));
+      sheen = sheen.mul(pw.divine.mul(1.6).add(1));
+    }
+  }
   const beat: N = sin(pw.time.mul(3).sub(p.y.mul(4))).mul(.5).add(.5);
   (m as any).colorNode = paint;
   m.emissiveNode = paint.mul(vec3(.3, .26, .4)).add(shine).add(paint.add(.1).mul(edge).mul(top).mul(.5))
-    .add(raw.mul(lit).mul(beat.mul(.3).add(.45).add(pw.glow.mul(2.1))))
-    .add(pw.tint.mul(pw.glow).mul(smoothstep(.45, .75, rim)).mul(.7)).add(vec3(1, .97, .9).mul(pw.flash).mul(rim.mul(.6).add(.3)));
+    .add(raw.mul(lit).mul(beat.mul(.3).add(.45).add(charge).add(pw.glow.mul(form ? 1.1 : 2.1)))).add(mix(vec3(.75, .9, 1), vec3(1, .85, .55), pw.divine ?? float(0)).mul(sheen))
+    .add(pw.tint.mul(pw.glow).mul(smoothstep(.45, .75, rim)).mul(form ? .3 : .7)).add(vec3(1, .97, .9).mul(pw.flash).mul(rim.mul(.6).add(.3)));
+  if (pw.veil) {
+    // Evolution: hexagon-sized cells flip to light and back as the front climbs the body.
+    const h: N = p.y.add(mx_worley_noise_float(p.mul(9)).mul(.5)), on: N = smoothstep(0, .02, h.sub(pw.veil.x)).mul(smoothstep(0, .02, pw.veil.y.sub(h))), seam: N = smoothstep(.16, 0, h.sub(pw.veil.x).abs()).mul(smoothstep(0, .05, pw.veil.x));
+    const light: N = mix(pw.tint, vec3(1, 1, 1), rim.oneMinus().mul(.35).add(.35)).mul(1.25);
+    (m as any).colorNode = paint.mul(on.oneMinus()); m.emissiveNode = mix(m.emissiveNode as N, light, on).add(pw.tint.mul(seam).mul(1.4));
+  }
   return m;
 }
 

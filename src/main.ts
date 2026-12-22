@@ -17,6 +17,7 @@ const EMBLEM: Record<CharId, string> = {
   zivra: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M5 4l12 11h14L43 4l-3 21-9 7 3 3-10 11-10-11 3-3-9-7zM15 21l2 5 6 1zM33 21l-2 5-6 1z" fill-rule="evenodd"/></svg>',
   kordrak: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M3 8c1 9 6 12 12 12l4-12 5 7 5-7 4 12c6 0 11-3 12-12 2 12-2 18-9 20l-4 12-8 6-8-6-4-12C5 26 1 20 3 8zM15 25l3 5 5 0zM33 25l-3 5-5 0z" fill-rule="evenodd"/></svg>',
 };
+const KIND = ['Дитинча', 'Боєць', 'Нанотехнологічна', 'Божественна'];
 const FINALE: Record<CharId, string> = { zivra: 'Небо в іклах!', kordrak: 'Горно світанку!' };
 type Mode = 'cpu' | 'duo' | 'train';
 const cfg = { me: 'zivra' as CharId, foe: 'kordrak' as CharId, mode: 'cpu' as Mode, level: 1 as Level, music: true, sfx: true, shake: !matchMedia('(prefers-reduced-motion:reduce)').matches };
@@ -24,7 +25,7 @@ try { Object.assign(cfg, JSON.parse(localStorage.getItem('riftfang') ?? '{}')); 
 const save = () => { try { localStorage.setItem('riftfang', JSON.stringify(cfg)); } catch { /* fine without it */ } };
 
 const game = $('#game'), menu = $('#menu'), hud = $('#hud'), touch = $('#touch'), call = $('#call'), cut = $('#cut'), flash = $('#flash');
-const sound = new Sound(cfg.sfx, cfg.music), input = new Input(game), opt = { shake: cfg.shake, flash: cfg.shake, menu: true, dex: null as CharId | null };
+const sound = new Sound(cfg.sfx, cfg.music), input = new Input(game), opt = { shake: cfg.shake, flash: cfg.shake, menu: true, dex: null as CharId | null, focus: 1 };
 const view = new View($<HTMLCanvasElement>('#view'), opt);
 /** Behind the menu the chosen fighters simply stand ready. */
 const idle = { think: () => 0 };
@@ -43,7 +44,7 @@ async function begin(demo: boolean, dex: CharId | null = null) {
   loading = true; opt.dex = dex; const a = dex ?? cfg.me, b = dex ?? cfg.foe;
   world = createWorld(a, b);
   if (demo) { world.phase = 'fight'; world.f[0].x = -1550; world.f[1].x = 1550; }
-  if (dex) { world.f[0].x = -900; world.f[1].x = 2300; }
+  if (dex) { world.f[0].x = -2050; world.f[1].x = 1000; }
   const seed = Math.floor(Math.random() * 1e9);
   ai = demo ? [idle, idle] : [undefined, cfg.mode === 'cpu' ? new Ai(1, cfg.level, seed) : undefined];
   input.solo = cfg.mode !== 'duo'; input.clear();
@@ -82,8 +83,8 @@ function help(back: () => void) {
   menu.className = 'panel full';
   const r = (a: string, b: string) => `<div><span>${a}</span><b>${b}</b></div>`;
   menu.innerHTML = `<h2>Керування</h2><div class="keys"><h3>Кнопки (гравець 1 / гравець 2)</h3>${r('Рух, стрибок, присід', 'WASD / стрілки')}${r('Удар', 'F / J')}${r('Сильний удар', 'G / K')}${r('Стихія', 'H / L')}${r('Блок', 'R / U')}${r('Сплеск', 'T / I')}${r('Ривок', 'двічі вбік, Shift / O')}
-  <h3>Прийоми</h3>${r('Серія', 'Удар, Удар, Сильний')}${r('Підкид', 'вперед + Сильний')}${r('Підсічка', 'вниз + Сильний')}${r('Кидок, пробиває блок', 'Блок + Удар')}${r('Снаряд', 'Стихія')}${r('Таран', 'вперед + Стихія')}${r('Удар угору / розлом', 'вниз + Стихія')}${r('Піке', 'Стихія в повітрі')}${r('Комбо в повітрі', 'після підкиду вгору')}${r('Фінал', 'Сплеск під час сплеску')}</div>
-  <p>Низькі удари блокуй у присіді, стрибкові стоячи. Повна шкала внизу дає сплеск: звір переходить у третю стадію, сильніший дев’ять секунд і може один раз виконати фінал. Геймпад теж працює.</p><button class="btn go" id="back">Зрозуміло</button>`;
+  <h3>Прийоми</h3>${r('Серія', 'Удар, Удар, Сильний')}${r('Підкид', 'вперед + Сильний')}${r('Підсічка', 'вниз + Сильний')}${r('Кидок, пробиває блок', 'Блок + Удар')}${r('Снаряд', 'Стихія')}${r('Таран', 'вперед + Стихія')}${r('Удар угору / розлом', 'вниз + Стихія')}${r('Піке', 'Стихія в повітрі')}${r('Комбо в повітрі', 'після підкиду вгору')}${r('Еволюція', 'Сплеск із повною шкалою')}${r('Фінал', 'Сплеск під час еволюції')}</div>
+  <p>Низькі удари блокуй у присіді, стрибкові стоячи. Повна шкала внизу дає еволюцію: Сплеск піднімає звіра до нанотехнологічної стадії на десять секунд. Набереш шкалу ще раз, поки вона триває, і Сплеск відкриє божественну. Сплеск без повної шкали витрачає форму на фінал. Геймпад теж працює.</p><button class="btn go" id="back">Зрозуміло</button>`;
   $('#back').onclick = back; $('#back').focus();
 }
 function tale() {
@@ -94,8 +95,9 @@ function tale() {
 function beasts(c: CharId) {
   menu.className = 'panel dex'; menu.style.setProperty('--c', COLOR[c]); const d = DEX[c];
   menu.innerHTML = `<div class="row tabs">${(['zivra', 'kordrak'] as const).map((k) => `<button class="btn" id="dex-${k}" aria-pressed="${k === c}">${NAME[k]}, ${TITLE[k].toLowerCase()}</button>`).join('')}<button class="btn" id="back">Назад</button></div>
-  <div class="low"><ol class="line">${d.stages.map((s) => `<li><b>${s.name}</b><span>${s.when}</span></li>`).join('')}</ol><dl><div><dt>Де живе</dt><dd>${d.home}</dd></div><div><dt>Характер</dt><dd>${d.mind}</dd></div><div><dt>Звички</dt><dd>${d.habit}</dd></div></dl></div>`;
+  <div class="low"><ol class="line">${d.stages.map((s, i) => `<li><button type="button" data-i="${i}" aria-pressed="${i === opt.focus}"><small>${KIND[i]}</small><b>${s.name}</b><span>${s.when}</span></button></li>`).join('')}</ol><dl><div><dt>Де живе</dt><dd>${d.home}</dd></div><div><dt>Характер</dt><dd>${d.mind}</dd></div><div><dt>Звички</dt><dd>${d.habit}</dd></div></dl></div>`;
   for (const k of ['zivra', 'kordrak'] as const) $(`#dex-${k}`).onclick = () => { sound.ui(); beasts(k); };
+  for (const b of menu.querySelectorAll<HTMLElement>('.line button')) b.onclick = () => { sound.ui(); opt.focus = Number(b.dataset.i); for (const o of menu.querySelectorAll('.line button')) o.setAttribute('aria-pressed', String(o === b)); };
   $('#back').onclick = () => void toHome(); $(`#dex-${c}`).focus(); void begin(true, c);
 }
 function pause() {
@@ -124,8 +126,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && scr
 addEventListener('resize', () => view.resize());
 
 function react() {
-  // The bestiary holds the right-hand figure in its third stage.
-  if (screen === 'menu' && opt.dex) { world.f[1].surge = 300; world.f[1].facing = 1; }
+  // The bestiary holds the right-hand figures in their evolved stages.
+  if (screen === 'menu' && opt.dex) { world.f[1].surge = 300; world.f[1].form = 1; world.f[1].facing = 1; }
   view.events(world);
   if (screen !== 'play') return;
   sound.events(world);
@@ -135,7 +137,7 @@ function react() {
     else if (e.type === 'ko') { say(world.winner < 0 ? 'Нічия!' : 'Нокаут!', true); slowmo = .9; if (opt.flash) flash.animate([{ opacity: .75 }, { opacity: 0 }], 260); }
     else if (e.type === 'timeup') say('Час!', true);
     else if (e.type === 'finale') { const c = world.f[e.by].char; banner(e.by, FINALE[c]); }
-    else if (e.type === 'surge') { const s3 = DEX[world.f[e.by].char].stages[2]; banner(e.by, s3.name, 'Третя стадія'); }
+    else if (e.type === 'surge') { const f = world.f[e.by], n = f.form + 1; banner(e.by, DEX[f.char].stages[n].name, `${KIND[n]} стадія`); }
     else if (e.type === 'roar') { const c = world.f[e.by].char; banner(e.by, NAME[c], cfg.me === cfg.foe && e.by ? ECHO : VOW[c]); }
     else if (e.type === 'matchEnd') over();
     else if (e.type === 'hit') comboT[1 - e.by] = 55;
@@ -156,12 +158,12 @@ const hits = (n: number) => (n % 10 > 1 && n % 10 < 5 && (n < 10 || n > 20) ? '�
 function drawHud(dt: number) {
   world.f.forEach((f, i) => {
     const p = `p${i + 1}`, v = f.hp / CHARS[f.char].hp, box = $(`.side.${p} .hp`);
-    const nm = DEX[f.char].stages[f.surge > 0 ? 2 : 1].name, ne = $(`.side.${p} .name`); if (ne.textContent !== nm) ne.textContent = nm;
+    const nm = DEX[f.char].stages[f.form + 1].name, ne = $(`.side.${p} .name`); if (ne.textContent !== nm) ne.textContent = nm;
     if (!f.combo) lag[i] += (v - lag[i]) * Math.min(1, dt * 5); lag[i] = Math.max(v, lag[i]);
     $('.now', box).style.transform = `scaleX(${v})`; $('.lag', box).style.transform = `scaleX(${lag[i]})`; box.classList.toggle('low', v < .28);
     const pips = $(`.side.${p} .pips`), html = Array.from({ length: WINS }, (_, k) => `<i class="${k < f.rounds ? 'on' : ''}"></i>`).join(''); if (pips.innerHTML !== html) pips.innerHTML = html;
-    const m = $(`.meter.${p}`), full = f.surge > 0 || f.meter >= METER; m.classList.toggle('full', full);
-    $('i', m).style.transform = `scaleX(${f.surge > 0 ? f.surge / SURGE_TICKS : f.meter / METER})`; const lbl = f.surge > 0 ? 'Фінал готовий' : full ? 'Сплеск готовий' : ''; if ($('b', m).textContent !== lbl) $('b', m).textContent = lbl;
+    const m = $(`.meter.${p}`), full = f.form > 0 || f.meter >= METER; m.classList.toggle('full', full); m.classList.toggle('divine', f.form === 2);
+    $('i', m).style.transform = `scaleX(${f.form === 2 ? 1 : f.meter / METER})`; $('u', m).style.transform = `scaleX(${f.surge / SURGE_TICKS})`; const lbl = f.state === 'attack' && f.move === 'finale' ? '' : f.form === 2 ? 'Божественний фінал готовий' : f.meter >= METER ? (f.form ? 'Божественна форма готова' : 'Еволюція готова') : f.form ? 'Фінал готовий' : ''; if ($('b', m).textContent !== lbl) $('b', m).textContent = lbl;
     const c = $(`.combo.p${2 - i}`); comboT[i] -= dt * 60;
     if (f.combo > 1) { const t = `${f.combo} ${hits(f.combo)}<small>${f.comboDamage} шкоди</small>`; if (c.dataset.n !== t) { c.dataset.n = t; c.innerHTML = t; again(c, 'on'); } } else if (comboT[i] < 0) { c.classList.remove('on'); }
     if (!f.combo) c.dataset.n = '';

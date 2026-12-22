@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "models": "for c in zivra kordrak ivryk zharyk; do python tools/build_models.py -- $c; done"
+    "models": "for c in ivryk zharyk; do python tools/build_models.py -- $c; done; for c in zivra kordrak zivra3 kordrak3; do python tools/rig_model.py -- $c; done"
   },
   "dependencies": {
     "three": "^0.188.0"

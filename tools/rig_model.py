@@ -1,10 +1,10 @@
 """Turns a sculpted, textured model into a game-ready rigged fighter.  Needs: pip install bpy
 
-Usage: python tools/rig_model.py -- zivra|kordrak [source.glb]
+Usage: python tools/rig_model.py -- zivra|kordrak|zivra3|kordrak3 [source.glb]
 Source: art/<name>.glb, one textured mesh, 1 unit tall, facing +X, Z up, +Y = its left side.
 Coordinates in SPEC are in source units, so they can be read straight off the sculpt.
 """
-import math, os, sys
+import gzip, json, math, os, struct, sys
 import bpy, bmesh
 import numpy as np
 from mathutils import Matrix as M, Vector as V
@@ -44,8 +44,30 @@ SPEC = {
         wake=[('wake1', (x, s * .05, z), (x - .12, s * .11, z + l), .02) for s in (1, -1) for x, z, l in ((.09, .33, .14), (.06, .24, .13), (.05, .14, .1))]
             + [('wake2', (.27, s * .02, .475), (.2, s * .05, .58), .013) for s in (1, -1)],
     ),
+    # third stage: living nanotech plate; its Core and glow lines are sculpted in, so nothing is replaced
+    'zivra3': dict(
+        scale=2.66, shift=-.03, tex=1536,
+        hips=(.055, 0, -.03), spine=(.06, 0, .05), chest=(.06, 0, .12), neck=(.05, 0, .262), head=(.075, 0, .36),
+        sh=(.03, .128, .228), el=(.025, .172, .1), wr=(.06, .218, -.005), palm=(.078, .232, -.07),
+        th=(.05, .078, -.06), kn=(.03, .128, -.2), an=(-.035, .135, -.36), toe=(.1, .165, -.468),
+        tail=[(-.01, 0, .02), (-.05, 0, .006), (-.088, 0, -.004), (-.125, 0, -.014)],
+        cloth=[(-.015, 0, .28), (-.065, 0, .262), (-.12, 0, .2)], crest=[(.06, 0, .385), (.06, 0, .5)],
+        ease=dict(arm=(.02, .1, -1), fore=(.12, .02, -1), hand=(.12, 0, -1), leg=(.06, .1, -1), shin=(-.34, 0, -1)),
+        jaw=dict(x=.1, y=.029, z=.2985, low=.2765, tip=.142),
+    ),
+    'kordrak3': dict(
+        scale=2.74, shift=-.17, tex=1536,
+        hips=(.2, 0, -.03), spine=(.21, 0, .05), chest=(.21, 0, .14), neck=(.2, 0, .325), head=(.26, 0, .43),
+        sh=(.19, .145, .27), el=(.18, .2, .12), wr=(.235, .245, .01), palm=(.28, .25, -.06),
+        th=(.19, .09, -.07), kn=(.215, .13, -.21), an=(.185, .155, -.4), toe=(.305, .185, -.47),
+        tail=[(.11, 0, -.05), (.05, 0, -.21), (-.06, -.03, -.345), (-.33, -.07, -.45)],
+        ease=dict(arm=(0, .24, -1), fore=(.14, .04, -1), hand=(.14, 0, -1), leg=(.08, .12, -1), shin=(-.14, 0, -1)),
+        jaw=dict(x=.262, y=.06, z=.4055, slope=-.23, low=.366, soft=.022, tip=.357, hinge=(-.012, .03),
+                 fangs=[(.3, .7, .007, .003), (.42, .66, .009, .0032), (.54, .6, .007, .003), (.66, .54, .011, .0036), (.78, .46, .007, .003), (.9, .3, .01, .0034), (.95, .1, .006, .0026)]),
+    ),
 }
 S = SPEC[NAME]
+CAT = NAME.startswith('zivra')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
 body = next(o for o in bpy.data.objects if o.type == 'MESH')
@@ -97,9 +119,11 @@ smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - 
 red = (rgb[:, 0] > .35) & (rgb[:, 0] > rgb[:, 1] * 2) & (rgb[:, 0] > rgb[:, 2] * 1.6)
 
 # ---- the Core was sculpted whole: sink it into the chest and paint fur over it, half a crystal goes on top
-c = S['core']; lo, hi = map(np.array, c['box'])
-near = ((P0 >= lo) & (P0 <= hi)).all(1)
-gem = near & np.array([S['gem'](*v) for v in rgb])
+c = S.get('core'); gem = np.zeros(len(P0), bool); near = gem
+if c:
+    lo, hi = map(np.array, c['box'])
+    near = ((P0 >= lo) & (P0 <= hi)).all(1)
+    gem = near & np.array([S['gem'](*v) for v in rgb])
 for _ in range(3):  # grow by a ring or two to catch the painted border
     g = gem.copy()
     for e in me.edges:
@@ -112,7 +136,7 @@ for _ in range(400):  # relax the sunk patch like a stretched skin held by its r
     acc = np.zeros_like(P0); cnt = np.zeros(len(P0))
     for i, o in ((0, 1), (1, 0)): np.add.at(acc, ev[:, i], P0[ev[:, o]]); np.add.at(cnt, ev[:, i], 1)
     P0[gem] = acc[gem] / cnt[gem][:, None]
-fur = hexc(S['fur']); uvd = me.uv_layers[0].data; rng = np.random.default_rng(4)
+fur = hexc(S.get('fur', '888888')); uvd = me.uv_layers[0].data; rng = np.random.default_rng(4)
 for p in me.polygons:
     if sum(gem[v] for v in p.vertices) < 1:
         continue
@@ -154,8 +178,8 @@ heat = list(bones)
 j = S['jaw']
 lipz = lambda x: j['z'] + j.get('slope', 0) * (x - j['x'])   # height of the lip line
 bones['jaw'] = ('head', (j['x'], 0, j['z']), (j['tip'], 0, lipz(j['tip']) - .01))
-bones['wake1'] = ('chest', (S['chest'][0] - .03, 0, S['sh'][2] - .03), (S['chest'][0] - .12, 0, S['sh'][2]))
-bones['wake2'] = ('head', tuple(np.array(S['head']) - (.02, 0, .01)), tuple(np.array(S['head']) + (-.08, 0, .06)))
+if 'wake' in S: bones['wake1'] = ('chest', (S['chest'][0] - .03, 0, S['sh'][2] - .03), (S['chest'][0] - .12, 0, S['sh'][2]))
+if 'wake' in S: bones['wake2'] = ('head', tuple(np.array(S['head']) - (.02, 0, .01)), tuple(np.array(S['head']) + (-.08, 0, .06)))
 if 'crest' in S: bones['crest'] = ('head', *S['crest'])
 if 'cloth' in S:
     bones['cloth1'] = ('chest', S['cloth'][0], S['cloth'][1]); bones['cloth2'] = ('cloth1', S['cloth'][1], S['cloth'][2])
@@ -193,7 +217,19 @@ def give(mask, **to):
     wt[:] = wt * (1 - m) + row * m
 
 
-if NAME == 'zivra':
+if NAME == 'zivra3':
+    pale = rgb.mean(1) > .34
+    give(smooth(.285, .303, z) * ~red * ((ay < .09) & (x > -.03)), head=1)
+    give((x > .055) & (ay > .028) & (ay < .09) & (z > .25) & pale & ~red, head=1)
+    scarf = red & (z > .15)
+    give(scarf, chest=.72, head=.28)
+    a, b = np.array(S['cloth'][0]), np.array(S['cloth'][2])
+    t = np.clip((P0 - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+    give((scarf & (x < -.018)) * smooth(.0, .25, t), cloth1=1 - smooth(.35, .75, t), cloth2=smooth(.35, .75, t))
+    give(smooth(.385, .42, z) * (ay > .024), crest=1)
+elif NAME == 'kordrak3':
+    give(smooth(.32, .385, z + (x - .22) * .5) * (ay < .075), head=1)
+elif NAME == 'zivra':
     give(smooth(.27, .29, z) * ~red, head=1)
     give((x > .118) & (ay > .03) & (z > .212) & ~red, head=1)            # cheek tufts hang over the scarf
     scarf = red & (z > .18)
@@ -248,7 +284,7 @@ def material(n, h):
     return m
 
 
-for n, h in (('mouth', '5a1626'), ('tongue', 'e0697c'), ('teeth', 'fff6e4'), ('gem', c['color'])): material(n, h)
+for n, h in (('mouth', '5a1626'), ('tongue', 'e0697c'), ('teeth', 'fff6e4'), ('gem', c['color'] if c else 'ffffff')): material(n, h)
 jp, jy, tip = up((j['x'], 0, j['z'])), j['y'] * k, up((j['tip'], 0, lipz(j['tip'])))
 m_ = j.get('slope', 0); lip = lambda co: co.z - jp.z - m_ * (co.x - jp.x)   # signed height above the lip line
 me.materials.append(flat['mouth'])
@@ -316,13 +352,13 @@ for s in (1, -1):
 n = 8; tw = jy * .42
 shape([(jp.x + w * .82 * i / 5, math.cos(a) * tw * (1 - (i / 5) ** 4 * .75), jp.z + m_ * w * .82 * i / 5 - .006 * k + math.sin(a) * .004 * k) for i in range(6) for a in [t * 2 * math.pi / n for t in range(n)]] , [(i * n + a, i * n + (a + 1) % n, (i + 1) * n + (a + 1) % n, (i + 1) * n + a) for i in range(5) for a in range(n)] + [tuple(range(5 * n, 6 * n))], 'tongue', 'jaw', True)
 # half of the Core: smooth facets outside, a jagged break along the middle
-a, b, r, s = V(up(c['at'])), V(up(c['top'])), c['r'] * k, c['side']
-L = (b - a).length; zz = [0, .16, .3, .46, .6, .76, 1]; jag = [0, .16, -.1, .2, -.06, .14, 0]; wide = [0, .55, 1, 1, .86, .5, 0]; pts = []
-for t, g, wd in zip(zz, jag, wide):
+if c: a, b, r, s = V(up(c['at'])), V(up(c['top'])), c['r'] * k, c['side']
+zz = [0, .16, .3, .46, .6, .76, 1]; jag = [0, .16, -.1, .2, -.06, .14, 0]; wide = [0, .55, 1, 1, .86, .5, 0]; pts = []
+for t, g, wd in zip(zz, jag, wide) if c else ():
     o = a.lerp(b, t)
     pts += [o + V((-.02 * k, s * g * r, 0)), o + V((.012 * k * wd, s * g * r, 0)), o + V((.009 * k * wd, s * r * max(g + .02, .62 * wd), 0)), o + V((-.02 * k, s * r * max(g + .03, wd), 0))]
-shape(pts, [(i * 4 + e, i * 4 + (e + 1) % 4, i * 4 + 4 + (e + 1) % 4, i * 4 + 4 + e) for i in range(6) for e in range(4)], 'gem', 'chest')
-for bone, p, q, r in S['wake']: crystal(up(p), up(q), r * k, bone)
+if c: shape(pts, [(i * 4 + e, i * 4 + (e + 1) % 4, i * 4 + 4 + (e + 1) % 4, i * 4 + 4 + e) for i in range(6) for e in range(4)], 'gem', 'chest')
+for bone, p, q, r in S.get('wake', ()): crystal(up(p), up(q), r * k, bone)
 for o in PARTS:
     b2 = bmesh.new(); b2.from_mesh(o.data); bmesh.ops.recalc_face_normals(b2, faces=b2.faces); b2.to_mesh(o.data); b2.free()
 
@@ -334,9 +370,33 @@ bpy.ops.object.join()
 body.name = NAME; body.parent = arm; body.modifiers.new('Armature', 'ARMATURE').object = arm
 
 # ---- light textures: painted colour and relief only
-paint.scale(2048, 2048); relief.scale(1024, 1024)
+T = S.get('tex', 2048); paint.scale(T, T); relief.scale(1024, 1024)
 for s in ('Metallic', 'Roughness'):
     for l in list(bsdf.inputs[s].links): skin.node_tree.links.remove(l)
 out = os.path.join(HERE, '..', 'src', 'assets', 'models', NAME + '.glb')
 bpy.ops.export_scene.gltf(filepath=out, export_yup=True, export_animations=False, export_image_format='WEBP', export_image_quality=84)
-print('BUILT', NAME, len(body.data.vertices), 'verts', os.path.getsize(out) // 1024, 'KB; ankle', round(new['footL'][1].z, 3), 'hips', round(new['hips'][1].z, 3), 'top', round(P1[:, 2].max(), 2))
+
+
+def pack(path):
+    """Round vertex data to what the eye can see, then gzip: the browser unpacks it by itself."""
+    d = open(path, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]
+    j = json.loads(d[20:20 + n]); b = bytearray(d[28 + n:])
+    step = dict(POSITION=2048, NORMAL=64, TEXCOORD_0=8192, WEIGHTS_0=128)
+    for m in j['meshes']:
+        for p in m['primitives']:
+            for a, i in p['attributes'].items():
+                acc = j['accessors'][i]
+                if a not in step or acc['componentType'] != 5126: continue
+                bv = j['bufferViews'][acc['bufferView']]; o = bv.get('byteOffset', 0) + acc.get('byteOffset', 0)
+                c = acc['count'] * {'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[acc['type']]
+                v = np.frombuffer(b, '<f4', c, o).copy(); v = np.round(v * step[a]) / step[a]
+                if a == 'POSITION': q = v.reshape(-1, 3); acc['min'], acc['max'] = q.min(0).tolist(), q.max(0).tolist()
+                b[o:o + 4 * c] = v.astype('<f4').tobytes()
+    h = json.dumps(j, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4)
+    g = struct.pack('<III', 0x46546C67, 2, 28 + len(h) + len(b)) + struct.pack('<II', len(h), 0x4E4F534A) + h + struct.pack('<II', len(b), 0x004E4942) + bytes(b)
+    open(path + '.gz', 'wb').write(gzip.compress(g, 9, mtime=0)); os.remove(path)
+    return path + '.gz'
+
+
+raw = os.path.getsize(out); out = pack(out)
+print('BUILT', NAME, len(body.data.vertices), 'verts', raw // 1024, '->', os.path.getsize(out) // 1024, 'KB; ankle', round(new['footL'][1].z, 3), 'hips', round(new['hips'][1].z, 3), 'head', round(new['head'][2].z, 3), 'top', round(P1[:, 2].max(), 2))

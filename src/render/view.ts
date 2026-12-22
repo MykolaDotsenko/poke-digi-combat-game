@@ -9,12 +9,12 @@ import { Fx, PALETTE } from './fx';
 import { MM, Rig } from './rig';
 import { FIRES, Stage } from './stage';
 
-export interface ViewOptions { shake: boolean; flash: boolean; /** the menu shares the screen with the fighters */ menu: boolean; /** which growth line the bestiary shows */ dex: CharId | null }
+export interface ViewOptions { shake: boolean; flash: boolean; /** the menu shares the screen with the fighters */ menu: boolean; /** which growth line the bestiary shows */ dex: CharId | null; /** stage the bestiary looks at on tall screens */ focus: number }
 
 export class View {
   readonly renderer: THREE.WebGPURenderer;
   private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(30, 16 / 9, .1, 200);
-  private stage = new Stage(); private fx = new Fx(); private rigs: Rig[] = []; private cubs: Cub[] = [];
+  private stage = new Stage(); private fx = new Fx(); private rigs: Rig[] = []; private cubs: Cub[] = []; private crown: Rig | null = null;
   private post!: THREE.RenderPipeline; private useBloom = true;
   private look = new THREE.Vector3(0, 1.6, 0); private pos = new THREE.Vector3(0, 2, 11);
   private shake = 0; private punch = 0; private drama = 0; private sun: THREE.DirectionalLight; private slow = 0; private ratio = 1;
@@ -63,6 +63,10 @@ export class View {
     for (const r of this.rigs) this.scene.remove(r.group);
     this.rigs = await Promise.all([Rig.create(a, false), Rig.create(b, alt)]);
     for (const r of this.rigs) this.scene.add(r.group);
+    // The bestiary needs a third figure for the divine stage.
+    if (this.crown) this.scene.remove(this.crown.group);
+    this.crown = null;
+    if (this.opt.dex) { const [, two] = this.rigs, three = await Rig.create(a, false); two.show(1); three.show(2); this.crown = three; this.scene.add(three.group); }
   }
   /** Turns this tick's simulation events into pictures. */
   events(w: World) {
@@ -79,7 +83,7 @@ export class View {
       else if (e.type === 'dash') fx.dust(w.f[e.by].x * MM, 7, 1.3);
       else if (e.type === 'fall') { fx.dust(w.f[e.by].x * MM, 14, 1.6); fx.debris(w.f[e.by].x * MM, 6); this.shake = Math.max(this.shake, .16); }
       else if (e.type === 'shotEnd') fx.impact(e.x * MM, e.y * MM, CHARS[w.f[e.by].char].element, .3, 1);
-      else if (e.type === 'surge') { const f = w.f[e.by], p = PALETTE[CHARS[f.char].element]; this.shake = .2; fx.shock(f.x * MM, .05, p.mid, 4.5, .6, true); fx.shock(f.x * MM, 1.4, p.core, 3, .4); fx.debris(f.x * MM, 16); fx.dust(f.x * MM, 16, 2); }
+      else if (e.type === 'surge') { this.stage.dramaColor.value.set(w.f[e.by].form === 2 ? '#ffd98a' : PALETTE[CHARS[w.f[e.by].char].element].deep); const f = w.f[e.by], p = PALETTE[CHARS[f.char].element]; this.shake = .2; fx.shock(f.x * MM, .05, p.mid, 4.5, .6, true); fx.shock(f.x * MM, 1.4, p.core, 3, .4); fx.debris(f.x * MM, 16); fx.dust(f.x * MM, 16, 2); }
       else if (e.type === 'roar') { const f = w.f[e.by], p = PALETTE[CHARS[f.char].element]; this.shake = .1; fx.shock(f.x * MM, .06, p.mid, 3.2, .7, true); fx.dust(f.x * MM, 12, 1.6); }
       else if (e.type === 'finale') this.stage.dramaColor.value.set(PALETTE[CHARS[w.f[e.by].char].element].deep);
       else if (e.type === 'ko') { for (const c of this.cubs) c.hop(3.6); this.punch = 1; this.shake = .4; }
@@ -115,8 +119,9 @@ export class View {
     [a, b].forEach((f, i) => {
       // In the finale freeze only the attacker keeps moving, into its charge pose.
       const own = w.freeze > 0 && w.freezeBy === i;
-      this.rigs[i].update(f, own ? ticks : run, time, this.col.set(PALETTE[CHARS[f.char].element].mid), w.hitstop > 0);
+      this.rigs[i].update(f, own ? ticks : run, time, this.col.set(f.form === 2 ? '#ffd884' : PALETTE[CHARS[f.char].element].mid), w.hitstop > 0);
     });
+    this.crown?.update({ ...b, x: 4150, form: 2 }, run, time + 1.3, this.col.set('#ffd884'), false);
     this.fx.shots(w.shots); this.fx.update(w.hitstop > 0 ? dt * .35 : dt, time);
 
     const mid = ((a.x + b.x) / 2) * MM, gap = Math.abs(a.x - b.x) * MM, top = Math.max(a.y, b.y) * MM;
@@ -132,10 +137,10 @@ export class View {
       // Entrances: low, close, one fighter at a time.
       const f = w.f[w.phaseT < 76 ? 0 : 1], k = (w.phaseT % 70) / 70; tx = f.x * MM + f.facing * (.5 - k * .3); ty = 1.45; tz = (this.cam.aspect < 1 ? 10 : 5.6) - k * .6; rate = 11;
     } else if (w.phase === 'ko' && w.phaseT < 34 && w.winner >= 0) { const v = w.f[1 - w.winner]; tx = v.x * MM; ty = 1.5 + v.y * MM * .5; tz = this.cam.aspect < 1 ? 11 : 7; rate = 12; }
-    if (this.opt.dex) { const wide = this.cam.aspect > 1; tz = wide ? 11.4 : 31; ty = wide ? .85 : 1; tx = -.2; }
+    if (this.opt.dex) { const wide = this.cam.aspect > 1; tz = wide ? Math.max(12.6, 22 / this.cam.aspect) : 17; ty = wide ? .62 : 1.6; tx = wide ? .35 : [-4.4, -2.1, .95, 4.1][this.opt.focus]; }
     this.cubs.forEach((c, i) => {
       const show = this.opt.dex === c.char; c.group.visible = !this.opt.dex || show; const side = i ? 1 : -1;
-      c.group.position.x = show ? -3.1 : side * 3.05; c.group.position.z = show ? .3 : -2.9; c.group.rotation.y = show ? -.5 : i ? -2.2 : -.95;
+      c.group.position.x = show ? -4.3 : side * 3.05; c.group.position.z = show ? .3 : -2.9; c.group.rotation.y = show ? -.5 : i ? -2.2 : -.95;
       c.update(dt, time, show ? 2 : this.look.x * side * -1);
     });
     const k = 1 - Math.exp(-rate * dt);

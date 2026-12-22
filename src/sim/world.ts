@@ -4,8 +4,10 @@ import {
   type CharDef, type CharId, type Fighter, type Move, type Shot, type State, type World,
 } from './types';
 
-export const STAGE = 5600, METER = 1000, SURGE_TICKS = 540, ROUND_TICKS = 60 * 60, WINS = 2;
-const MAX_GAP = 7600, BUFFER = 9, FREEZE = 46;
+export const STAGE = 5600, METER = 1000, SURGE_TICKS = 600, ROUND_TICKS = 60 * 60, WINS = 2;
+/** Damage in per cent for each form. */
+export const FORM_POWER = [100, 115, 130] as const;
+const MAX_GAP = 7600, BUFFER = 9, FREEZE = 46, EVOLVE = 48;
 export const ENTRANCE = 146;
 const PRESS = LIGHT | HEAVY | SPECIAL | SURGE | DASH;
 const FREE = new Set<State>(['idle', 'walk', 'back', 'crouch', 'guard']);
@@ -17,7 +19,7 @@ export const stageOf = (m: Move, t: number): 0 | 1 | 2 => (t < m.startup ? 0 : t
 
 function fighter(char: CharId, side: 0 | 1, rounds = 0, meter = 0): Fighter {
   return {
-    char, x: side ? 1700 : -1700, y: 0, vx: 0, vy: 0, facing: side ? -1 : 1, hp: CHARS[char].hp, meter, surge: 0,
+    char, x: side ? 1700 : -1700, y: 0, vx: 0, vy: 0, facing: side ? -1 : 1, hp: CHARS[char].hp, meter, surge: 0, form: 0,
     state: 'idle', t: 0, move: '', touched: false, lastHit: 0, armor: 0, stun: 0, crouching: false, airActions: 1,
     combo: 0, comboDamage: 0, prev: 0, buf: 0, bufT: 0, tapDir: 0, tapT: 0, rounds, shotCooldown: 0,
   };
@@ -38,7 +40,8 @@ function start(w: World, i: 0 | 1, id: string) {
   f.move = id; f.touched = false; f.lastHit = -99; f.armor = m.armor ? 1 : 0; f.bufT = 0;
   if (f.y === 0) f.vx = 0;
   if (id === 'finale') {
-    f.surge = 0; w.freeze = FREEZE; w.freezeBy = i;
+    f.surge = m.startup + m.active + m.recovery;   // the form burns out together with the finale
+    w.freeze = FREEZE; w.freezeBy = i;
     w.events.push({ type: 'finale', by: i });
   } else w.events.push({ type: 'swing', by: i, heavy: !!m.heavy, move: id });
 }
@@ -79,8 +82,9 @@ function control(w: World, i: 0 | 1, input: number) {
   if (FREE.has(f.state)) {
     f.facing = foe.x >= f.x ? 1 : -1;
     const dir = input & R ? 1 : input & L ? -1 : 0;
-    if (f.bufT && f.buf === SURGE && !f.surge && f.meter >= METER) {
-      f.meter = 0; f.surge = SURGE_TICKS; f.bufT = 0; f.vx = 0; set(f, 'surging');
+    if (f.bufT && f.buf === SURGE && f.form < 2 && f.meter >= METER) {
+      // A second full meter while evolved climbs one stage higher.
+      f.meter = 0; f.form = (f.form + 1) as 1 | 2; f.surge = SURGE_TICKS; f.bufT = 0; f.vx = 0; set(f, 'surging'); w.freeze = EVOLVE; w.freezeBy = i;
       w.events.push({ type: 'surge', by: i });
       return;
     }
@@ -127,7 +131,9 @@ function advance(w: World, i: 0 | 1) {
   if (f.bufT) f.bufT--;
   if (f.tapT) f.tapT--;
   if (f.shotCooldown) f.shotCooldown--;
-  if (f.surge && f.state !== 'surging' && --f.surge === 0) w.events.push({ type: 'surgeEnd', by: i });
+  // The woken Core keeps charging on its own.
+  if (f.form === 1 && f.state !== 'surging' && f.move !== 'finale') f.meter = Math.min(METER, f.meter + 1);
+  if (f.surge && f.state !== 'surging' && --f.surge === 0) { f.form = 0; w.events.push({ type: 'surgeEnd', by: i }); }
 
   switch (f.state) {
     case 'prejump': if (f.t >= 4) { f.vy = d.jump; f.y = 1; f.airActions = 1; set(f, 'air'); } break;
@@ -214,7 +220,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   const scale = Math.max(35, 100 - 9 * v.combo);
   const counter = v.state === 'attack' && stageOf(def(v).moves[v.move], v.t) === 0;
   let dmg = Math.trunc((baseDamage * scale) / 100);
-  if (a.surge > 0) dmg = Math.trunc((dmg * 115) / 100);
+  if (a.form === 2 || (a.form && m.id !== 'finale')) dmg = Math.trunc((dmg * FORM_POWER[a.form]) / 100);
   if (counter) dmg = Math.trunc((dmg * 12) / 10);
   if (v.armor > 0 && v.state === 'attack' && !m.unblockable) {
     v.armor--; v.hp = Math.max(1, v.hp - (dmg >> 1));
@@ -224,7 +230,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   }
   v.hp = Math.max(0, v.hp - dmg);
   v.combo++; v.comboDamage += dmg;
-  if (m.id !== 'finale') a.meter = Math.min(METER, a.meter + 22 + Math.trunc(dmg / 2));
+  if (m.id !== 'finale') a.meter = Math.min(METER, a.meter + (22 + Math.trunc(dmg / 2)) * (a.form === 1 ? 2 : 1));
   v.meter = Math.min(METER, v.meter + Math.trunc((dmg * 2) / 3));
   v.facing = dir > 0 ? -1 : 1;
   v.armor = 0;

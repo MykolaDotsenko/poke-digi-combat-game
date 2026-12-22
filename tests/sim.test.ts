@@ -18,12 +18,13 @@ function run(w: World, p1: [number, number][], p2 = 0) {
 }
 function match(seed: number, a: CharId, b: CharId, la: 0 | 1 | 2 = 2, lb: 0 | 1 | 2 = 2) {
   const w = createWorld(a, b), x = new Ai(0, la, seed), y = new Ai(1, lb, seed * 7 + 3);
-  let maxCombo = 0, maxDamage = 0, n = 0;
+  let maxCombo = 0, maxDamage = 0, n = 0, nano = 0, divine = 0;
   for (; w.phase !== 'end' && n < 60 * 60 * 6; n++) {
     step(w, x.think(w), y.think(w));
+    for (const e of w.events) if (e.type === 'surge') { if (w.f[e.by].form === 2) divine++; else nano++; }
     for (const f of w.f) { maxCombo = Math.max(maxCombo, f.combo); maxDamage = Math.max(maxDamage, f.comboDamage); }
   }
-  return { w, n, maxCombo, maxDamage };
+  return { w, n, maxCombo, maxDamage, nano, divine };
 }
 
 describe('combat rules', () => {
@@ -64,13 +65,24 @@ describe('combat rules', () => {
     run(w, [[SURGE, 2], [0, 5]]);
     expect(w.f[0].surge).toBe(0);
     w.f[0].meter = METER;
-    run(w, [[SURGE, 2], [0, 45]]);
+    run(w, [[SURGE, 2], [0, 95]]);
     expect(w.f[0].surge).toBeGreaterThan(0);
     const ev = run(w, [[SURGE, 2], [0, 260]]);
     expect(ev.some((e) => e.type === 'finale')).toBe(true);
     const dealt = CHARS.kordrak.hp - w.f[1].hp;
     expect(dealt).toBeGreaterThan(130);
     expect(dealt).toBeLessThan(420);
+  });
+  it('a second full meter while evolved reaches the divine stage, then everything fades', () => {
+    const w = ready('zivra', 'kordrak', 5000);
+    w.f[0].meter = METER; run(w, [[SURGE, 2], [0, 95]]);
+    expect(w.f[0].form).toBe(1);
+    w.f[0].meter = METER; run(w, [[SURGE, 2], [0, 95]]);
+    expect(w.f[0].form).toBe(2);
+    expect(w.f[0].meter).toBe(0);
+    w.f[0].meter = METER; const ev = run(w, [[SURGE, 2], [0, 400]]);
+    expect(ev.some((e) => e.type === 'finale')).toBe(true);
+    expect(w.f[0].form).toBe(0); expect(w.f[0].surge).toBe(0);
   });
   it('armour absorbs one hit', () => {
     const w = ready('kordrak', 'zivra', 1500);
@@ -106,16 +118,16 @@ describe('whole matches', () => {
     }
   });
   it('matches end, no combo is infinite, and the pair is balanced', () => {
-    let z = 0, maxDmg = 0, ticks = 0; const N = 120;
+    let z = 0, maxDmg = 0, ticks = 0, nano = 0, divine = 0; const N = 120;
     for (let s = 1; s <= N; s++) {
       const side = s % 2 === 0;
       const r = match(s * 13, side ? 'zivra' : 'kordrak', side ? 'kordrak' : 'zivra');
       expect(r.w.phase).toBe('end');
       const win = r.w.f[0].rounds > r.w.f[1].rounds ? 0 : 1;
       if (r.w.f[win].char === 'zivra') z++;
-      maxDmg = Math.max(maxDmg, r.maxDamage); ticks += r.n;
+      maxDmg = Math.max(maxDmg, r.maxDamage); ticks += r.n; nano += r.nano; divine += r.divine;
     }
-    console.info(`zivra ${z}/${N}, max combo damage ${maxDmg}, average match ${(ticks / N / 60).toFixed(0)} s`);
+    console.info(`zivra ${z}/${N}, max combo damage ${maxDmg}, average match ${(ticks / N / 60).toFixed(0)} s, per match: nano ${(nano / N).toFixed(2)}, divine ${(divine / N).toFixed(2)}`);
     expect(z / N).toBeGreaterThan(0.35); expect(z / N).toBeLessThan(0.65);
     expect(maxDmg).toBeLessThan(620);
   });

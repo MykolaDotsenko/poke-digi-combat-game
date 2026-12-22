@@ -70,6 +70,8 @@ export interface Fighter {
   hp: number; meter: number;
   /** Remaining ticks of the powered-up form. */
   surge: number;
+  /** Evolution above the fighter's own stage: 0 none, 1 nanotech, 2 divine. */
+  form: 0 | 1 | 2;
   state: State; t: number;
   move: string; touched: boolean; lastHit: number; armor: number;
   stun: number; crouching: boolean;

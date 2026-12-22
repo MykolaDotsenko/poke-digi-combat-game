@@ -35,15 +35,15 @@ export class Ai {
     if (this.guardT > 0) { this.guardT--; return GUARD | (this.low ? D : 0); }
     if (this.plan.length) return this.plan.shift()!;
     if (f.state === 'attack') {
-      if (f.touched && e.state !== 'blockstun' && this.chance(t.combo)) this.followUp(f.move, fwd, f.surge > 0);
+      if (f.touched && e.state !== 'blockstun' && this.chance(t.combo)) this.followUp(f.move, fwd, f.form === 2 || (f.form === 1 && f.surge < 200));
       return this.plan.shift() ?? 0;
     }
     if (f.state === 'air') { if (dist < 1500 && f.vy < 40 && this.chance(18)) { this.queue([this.chance(60) ? HEAVY : LIGHT, 2], [0, 3]); } return this.plan.shift() ?? 0; }
     if (this.wait > 0) { this.wait--; return dist > reach * 1.6 ? fwd : 0; }
     this.wait = this.roll(t.idle + 1);
 
-    if (f.meter >= METER && !f.surge && dist > 1700 && this.chance(60)) this.queue([SURGE, 2], [0, 2]);
-    else if (f.surge > 0 && dist < 2600 && (f.surge < 200 || e.hp < 320) && this.chance(35)) this.queue([SURGE, 2], [0, 2]);
+    if (f.meter >= METER && f.form < 2 && dist > (f.form ? 900 : 1700) && this.chance(60)) this.queue([SURGE, 2], [0, 2]);
+    else if (f.surge > 0 && dist < 2600 && (f.surge < 140 || e.hp < 200 || f.form === 2) && this.chance(35)) this.queue([SURGE, 2], [0, 2]);
     else if (e.y > 600 && dist < 1900 && this.chance(t.guard)) this.queue([fwd | HEAVY, 2], [0, 2]);
     else if (dist > 3000) { if (this.chance(38)) this.queue([SPECIAL, 2], [0, 6]); else this.queue([fwd, 14 + this.roll(20)]); }
     else if (dist > reach) {
