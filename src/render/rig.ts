@@ -18,7 +18,10 @@ export const MM = 1 / 1000;
 export async function load(url: string) {
   const bin = atob(url.slice(url.indexOf(',') + 1)), buf = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-  return new GLTFLoader().parseAsync(buf.buffer, '');
+  const loader = new GLTFLoader();
+  // Decode textures through <img>: hosts with a strict security policy refuse fetch(), even for blobs.
+  loader.register((parser) => { (parser as unknown as { textureLoader: THREE.Loader }).textureLoader = new THREE.TextureLoader(loader.manager); return { name: 'img-textures' }; });
+  return loader.parseAsync(buf.buffer, '');
 }
 const cache = new Map<CharId, Promise<{ scene: THREE.Group }>>();
 const source = (c: CharId) => {
