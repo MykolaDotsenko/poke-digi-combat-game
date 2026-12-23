@@ -31,7 +31,7 @@ export class Stage {
   /** Told when an arena leaves memory. */
   onfree = (_: Place) => {};
   /** What every arena is made of: the sculpted circle, rock and ruins. */
-  private readonly base: Promise<void>;
+  private base?: Promise<void>;
 
   constructor() {
     const t: N = this.time;
@@ -41,7 +41,10 @@ export class Stage {
     lm.colorNode = mix(color('#05040c'), this.dramaColor, on.mul(.8)); lm.opacityNode = this.drama.mul(mix(float(.84), float(.95), on));
     this.lines = new THREE.Mesh(new THREE.PlaneGeometry(40, 22), lm); this.lines.position.set(0, 3, -9.6); this.lines.visible = false; this.lines.renderOrder = -1;   // under every flame and spark
     this.group.add(this.lines);
-    this.base = Promise.all([image('ring-color', true), image('ring-relief', false), image('rock-relief', false, true), load('arena/ruins.glb.gz')]).then(([c, r, rock, ruins]) => {
+  }
+
+  private common() {
+    return Promise.all([image('ring-color', true), image('ring-relief', false), image('rock-relief', false, true), load('arena/ruins.glb.gz')]).then(([c, r, rock, ruins]) => {
       this.ring = [c, r]; this.rock = rock; ruins.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) this.parts.set(o.name, o as THREE.Mesh); });
     });
   }
@@ -76,7 +79,7 @@ export class Stage {
     if (this.here) this.here.group.visible = false; this.here = g; this.place = p; g.group.visible = true; this.sweep(); return true;
   }
   private async settle(p: Place): Promise<Grown> {
-    await this.base; const g = new THREE.Group(), lamps: THREE.PointLight[] = [], far: THREE.Mesh[] = [], live: Grown['live'] = [], lush: Grown['lush'] = []; g.visible = false;
+    await (this.base ??= this.common().catch((e) => { this.base = undefined; throw e; })); const g = new THREE.Group(), lamps: THREE.PointLight[] = [], far: THREE.Mesh[] = [], live: Grown['live'] = [], lush: Grown['lush'] = []; g.visible = false;
     const back = await LANDS[p].grow({ g, t: this.time, storm: this.storm, rock: this.rock, ring: this.ring, parts: this.parts, lamps, paint: (n) => image(n, false), masonry: (...a) => this.masonry(...a), horizon: (m, o) => this.horizon(m, o, far), live, lush });
     // Stone answers only to the key light and the lamps of its own place; the rim lights belong to the fighters.
     const set = lights([...this.keys, ...lamps]); g.traverse((o) => { const m = (o as THREE.Mesh).material as any; if (m?.isMeshStandardNodeMaterial) m.lightsNode = set; });

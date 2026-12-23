@@ -399,7 +399,16 @@ const run = (seq: [number, number, number?][], until?: (w: World) => boolean) =>
 };
 Object.assign(window, { riftfang: { view, run, draw: () => view.frame(world, 0, 0, clock), moves: (i: number) => CHARS[world.f[i].char].moves, auto: () => { manual = false; }, get world() { return world; }, set: (fn: (w: World) => void) => fn(world), get screen() { return screen; } } });
 
-view.ready.then(() => { picture(); return begin(true); }).then(() => { home(); return new Promise((r) => requestAnimationFrame(() => setTimeout(r))); })
-  // the first picture compiles every shader, so it is drawn while the loading screen is still up
-  .then(() => { view.frame(world, 0, 0, 0); requestAnimationFrame(frame); $('#load').classList.add('off'); })
-  .catch((e) => { console.error(e); $('#load p').textContent = 'Не вдалося запустити 3D-графіку. Відкрий гру в свіжому Chrome, Edge, Firefox або Safari.'; });
+/** The first picture. Without the network the loading screen stays and offers to try again. */
+async function start() {
+  const p = $('#load p'), again = $('#again'); again.hidden = true; p.textContent = 'Готую арену…';
+  try {
+    await view.ready; picture();
+    if (!await begin(true)) { $('#lost').classList.remove('on'); p.textContent = 'Не вдалося завантажити гру. Перевір з’єднання.'; again.hidden = false; again.focus(); return; }
+    home(); await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+    // the first picture compiles every shader, so it is drawn while the loading screen is still up
+    view.frame(world, 0, 0, 0); requestAnimationFrame(frame); $('#load').classList.add('off');
+  } catch (e) { console.error(e); p.textContent = 'Не вдалося запустити 3D-графіку. Відкрий гру в свіжому Chrome, Edge, Firefox або Safari.'; }
+}
+$('#again').onclick = () => void start();
+void start();
