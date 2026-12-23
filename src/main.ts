@@ -1,11 +1,12 @@
 import { cfg, save } from './app/settings';
 import { $, coach, go, input, live, view } from './app/desk';
-import { begin, picture, show, watchFiles } from './app/match';
+import { begin, halt, picture, show, watchFiles } from './app/match';
 import { home, listen, toHome } from './app/home';
 import { finishLessons, react, train } from './app/react';
 import { binding } from './app/help';
 import { pause } from './app/pause';
 import { step } from './sim/world';
+import { note } from './app/speed';
 import { padMenu } from './app/pad';
 import { drawHud } from './app/hud';
 import type { World } from './sim/types';
@@ -55,9 +56,11 @@ function tick() {
 }
 function frame(now: number) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - seen) / 1000 || 0);
+  const whole = now - seen,
+    dt = Math.min(0.05, whole / 1000 || 0),
+    begun = performance.now();
   seen = now;
-  if (live.loading || manual) return;
+  if (live.loading || manual || !live.awake) return;
   padMenu();
   let n = 0;
   if (live.screen !== 'pause') {
@@ -74,6 +77,7 @@ function frame(now: number) {
   }
   view.frame(live.world, n, live.screen === 'pause' ? 0 : dt, clock);
   if (live.screen !== 'menu') drawHud(dt);
+  if (live.screen === 'play') note(whole, performance.now() - begun);
 }
 /** Hooks for the automated browser check: `run` plays exact inputs tick by tick, `draw` paints the result. */
 let manual = location.hash === '#manual';
@@ -111,33 +115,19 @@ Object.assign(window, {
   },
 });
 
-/** The first picture. Without the network the loading screen stays and offers to try again. */
+/** The menu is there at once; the arena opens behind it when it is ready. Without the network the first screen offers to try again. */
 async function start() {
-  const p = $('#load p'),
-    again = $('#again');
-  again.hidden = true;
-  p.textContent = 'Готую арену…';
+  $('#again').hidden = true;
+  $('#load').className = 'behind';
+  home();
   try {
-    await view.ready;
-    picture();
-    if (!(await begin(true))) {
-      $('#lost').classList.remove('on');
-      p.textContent = 'Не вдалося завантажити гру. Перевір з’єднання.';
-      again.hidden = false;
-      again.focus();
-      return;
-    }
-    home();
-    await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
-    // the first picture compiles every shader, so it is drawn while the loading screen is still up
-    view.frame(live.world, 0, 0, 0);
-    requestAnimationFrame(frame);
-    $('#load').classList.add('off');
+    await Promise.all([view.ready.then(picture), begin(true)]);
   } catch (e) {
     console.error(e);
-    p.textContent = 'Не вдалося запустити 3D-графіку. Відкрий гру в свіжому Chrome, Edge, Firefox або Safari.';
+    halt('Не вдалося запустити 3D-графіку. Відкрий гру в свіжому Chrome, Edge, Firefox або Safari.');
   }
 }
 $('#again').onclick = () => void start();
 wire();
+requestAnimationFrame(frame);
 void start();

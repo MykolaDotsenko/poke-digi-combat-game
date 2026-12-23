@@ -36,6 +36,9 @@ export class Scenery {
   protected rims: THREE.DirectionalLight[];
   readonly ready: Promise<void>;
 
+  /** 0 = everything, 4 = the plainest picture that still looks right. */
+  protected level = 0;
+
   constructor(
     protected canvas: HTMLCanvasElement,
     protected opt: ViewOptions,
@@ -159,6 +162,58 @@ export class Scenery {
     this.renderer.setSize(w, h, false);
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
+  }
+  private settled = false;
+  /**
+   * The first shadow ever drawn changes the lamps, and three.js throws away every program made before that.
+   * So one small stone is drawn alone, and only then everything else is prepared.
+   * Answers whether this was the first time.
+   */
+  protected settle() {
+    if (this.settled || !this.useBloom) return false;
+    this.settled = true;
+    const stone = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshStandardNodeMaterial());
+    stone.castShadow = stone.receiveShadow = true;
+    this.scene.add(stone);
+    this.rehearse(stone);
+    this.scene.remove(stone);
+    stone.geometry.dispose();
+    stone.material.dispose();
+    return true;
+  }
+  /** Draws one thing alone the way the fight will, but not onto the screen. The lamps of all others stay lit: they are part of every program. */
+  protected rehearse(only: THREE.Object3D) {
+    const { renderer, scene } = this,
+      off: [THREE.Object3D, number][] = [];
+    scene.traverse((o) => {
+      if (!(o as THREE.Light).isLight) off.push([o, o.layers.mask]);
+    });
+    for (const [o] of off) o.layers.mask = 0;
+    const kept = new Map(off);
+    only.traverse((o) => (o.layers.mask = kept.get(o) ?? o.layers.mask));
+    const target = this.pass.renderTarget,
+      whole = target.viewport.clone();
+    target.viewport.set(0, 0, 8, 8); // the programs are the same for a few points as for all of them
+    renderer.setRenderTarget(target);
+    renderer.render(scene, this.cam);
+    renderer.setRenderTarget(null);
+    target.viewport.copy(whole);
+    for (const [o, mask] of off) o.layers.mask = mask;
+  }
+  /** What the picture is drawn with; the meter in the pause shows it. */
+  device() {
+    const gl = (this.renderer.backend as unknown as { gl?: WebGL2RenderingContext }).gl,
+      about = gl?.getExtension('WEBGL_debug_renderer_info'),
+      name = about ? String(gl!.getParameter(about.UNMASKED_RENDERER_WEBGL)) : '';
+    return {
+      width: this.canvas.width,
+      height: this.canvas.height,
+      level: this.level,
+      // “ANGLE (Vendor, Card Direct3D11 …, driver)” → “Card”
+      card: (name.match(/^ANGLE \([^,]*, (?:ANGLE Metal Renderer: )?([^,]*)/)?.[1] ?? name)
+        .replace(/ (Direct3D|OpenGL|\().*$/, '')
+        .slice(0, 44),
+    };
   }
   protected paint() {
     if (this.useBloom) this.post.render();

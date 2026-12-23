@@ -1,0 +1,15 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Recorded fights > go exactly the way they went before 1`] = `
+{
+  "kordrak - kordrak": "3925 ticks, 0:2, 1cng0sn",
+  "kordrak - tykhovii": "3380 ticks, 0:2, r2ov24",
+  "kordrak - zivra": "6013 ticks, 2:1, bj8yhc",
+  "tykhovii - kordrak": "5913 ticks, 1:2, dq6vr4",
+  "tykhovii - tykhovii": "4398 ticks, 0:2, 1cehbu9",
+  "tykhovii - zivra": "4929 ticks, 2:0, 1ralec5",
+  "zivra - kordrak": "4336 ticks, 2:0, 16jypnj",
+  "zivra - tykhovii": "6121 ticks, 1:2, 1eqn1u8",
+  "zivra - zivra": "6252 ticks, 1:2, 1u0zh7u",
+}
+`;

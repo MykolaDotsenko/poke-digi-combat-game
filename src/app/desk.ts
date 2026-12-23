@@ -27,6 +27,8 @@ export const live = {
   slowmo: 0,
   /** Files or shaders are on their way, nothing moves. */
   loading: true,
+  /** The first picture is on the screen. */
+  awake: false,
   /** Name on the health bar; guardians of the road have their own. */
   guest: '',
   /** The arena on the screen. */

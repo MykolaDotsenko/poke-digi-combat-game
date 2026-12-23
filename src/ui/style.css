@@ -915,6 +915,13 @@ fieldset label:hover {
   margin: 0 0 14px;
   color: var(--lava);
 }
+/* the menu is in front, the arena is still on its way */
+#load.behind {
+  background: radial-gradient(120% 70% at 50% 42%, #4a2438 0, #24152c 42%, var(--ink) 78%);
+}
+#load.behind > * {
+  visibility: hidden;
+}
 #load.off {
   opacity: 0;
   pointer-events: none;
@@ -1874,4 +1881,13 @@ legend {
     line-height: 1.15;
     font-size: 12px;
   }
+}
+
+/* the meter of the pause: small, but legible on a screenshot */
+.panel.full p.speed {
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #cdbfc4;
+  font-variant-numeric: tabular-nums;
 }

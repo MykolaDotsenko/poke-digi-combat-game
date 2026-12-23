@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mx_worley_noise_float, positionGeometry } from 'three/tsl';
-import { featured } from './skin';
+import { featured } from './skin/features';
 
 /**
  * Everything that makes a picture cheaper without changing it.

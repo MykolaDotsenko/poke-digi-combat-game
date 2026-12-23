@@ -1,4 +1,4 @@
-import type { TuneId } from './audio/score';
+import type { TuneId } from './audio/tunes';
 import type { Ground } from './sim/hazard';
 
 /** Every arena by name. A new one is a line here and a file in render/lands that draws it. */

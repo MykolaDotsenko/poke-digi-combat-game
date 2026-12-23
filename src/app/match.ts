@@ -29,6 +29,7 @@ const score = () =>
     ARENAS[live.place].echo,
   );
 async function travel(p: Place) {
+  await view.ready;
   if (await view.go(p)) {
     live.place = p;
     score();
@@ -47,6 +48,7 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
   const where = dex ? BEASTS[dex].home : (next?.place ?? scene()),
     seed = Math.floor(Math.random() * 1e9);
   let enter: () => void;
+  await view.ready;
   try {
     [enter] = await Promise.all([view.fighters(a, b, { alt: twins, echo, dex: !!dex, full: !demo || meet }), travel(where)]);
   } catch (e) {
@@ -95,6 +97,12 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
   if (mine !== turn) return false;
   live.loading = false;
   if (demo) view.ahead();
+  if (!live.awake) {
+    // the curtain opens onto a finished picture
+    view.frame(live.world, 0, 0, 0);
+    live.awake = true;
+    $('#load').className = 'off';
+  }
   return true;
 }
 /** Starts the next fight, or stays in the menu if its files did not come. */
@@ -116,9 +124,18 @@ export function watchFiles() {
     }
   });
 }
+/** Nothing to show yet and nothing to show it with: the first screen comes back and says why. */
+export function halt(why: string, retry = false) {
+  menu.hidden = true;
+  $('#load').className = '';
+  $('#load p').textContent = why;
+  $('#again').hidden = !retry;
+  if (retry) $('#again').focus();
+}
 let sorry = 0;
 function lost(e: unknown) {
   console.error(e);
+  if (!live.awake) return halt('Не вдалося завантажити гру. Перевір з’єднання.', true);
   const t = $('#lost');
   t.classList.add('on');
   clearTimeout(sorry);

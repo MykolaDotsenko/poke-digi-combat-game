@@ -5,7 +5,9 @@ import { bits, fuse, joined, lighter, shade, type Detail } from './light';
 import { lookOf } from './look';
 import { CAST, type CharId } from '../sim/types';
 import { load } from './unpack';
-import { features, furry, plume, scaly } from './skin';
+import { features } from './skin/features';
+import { furry, scaly } from './skin/hide';
+import { plume } from './skin/plume';
 
 /** Layers of fur above the skin, the ones a weak device keeps first. */
 const LAYERS = [0, 1 / 7, 3 / 7, 5 / 7, 1, 2 / 7, 4 / 7, 6 / 7];

@@ -11,8 +11,6 @@ export class Troupe extends Scenery {
   protected cubs: Cub[] = [];
   protected crown: Rig | null = null;
   protected slow = 0;
-  /** 0 = everything, 4 = the plainest picture that still looks right. */
-  protected level = 0;
   protected auto = true;
   onslow = (_: number) => {};
   quality(level: number, auto: boolean) {
@@ -113,11 +111,22 @@ export class Troupe extends Scenery {
         for (const r of rigs) r.reveal(on);
       };
     this.peril.show(ground);
+    const first = this.settle();
     all(true);
-    // The driver compiles on its own threads while the page stays alive; what is left takes one quick picture.
+    // The driver compiles on its own threads while the page stays alive.
     const job = this.useBloom ? this.pass.compileAsync(this.renderer) : this.renderer.compileAsync(this.scene, this.cam);
     all(false);
     await job.catch(() => {});
+    // Shadows and a few others are only made inside a real picture. The first time there are many of them:
+    // one small group at a time, off the screen, with a breath after each.
+    if (first)
+      for (const g of [this.stage.group, this.peril.group, this.fx.group, ...[...rigs, ...this.cubs].map((r) => r.group)]) {
+        if (rigs !== this.rigs) return;
+        all(true);
+        this.rehearse(g);
+        all(false);
+        await new Promise((r) => setTimeout(r));
+      }
     if (rigs !== this.rigs) return;
     all(true);
     this.paint();
