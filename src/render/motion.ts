@@ -87,11 +87,13 @@ const STRIKES: Record<CharId, Record<string, Strike>> = {
     light: { clip: 'jab', from: 8, to: 26, travel: .6 }, light2: { clip: 'cross', from: 3, to: 30, travel: .8 },
     heavy: { clip: 'roundhouse', from: 10, to: 62, jaw: -20, travel: .35 }, lift: { clip: 'backflip', from: 0, to: 46, jaw: -18, travel: .12 },
     shot: { clip: 'lunge', from: 8, to: 62, jaw: -24, travel: .3 }, rush: { clip: 'spinkick', from: 6, to: 42, jaw: -20, travel: .1 },
+    low: { clip: 'low', from: 6, to: 44 }, airLight: { clip: 'cross', from: 2, to: 28, travel: 0 },
     rise: { clip: 'uppercut', from: 8, to: 52, jaw: -28, travel: 0 }, airHeavy: { clip: 'jumpkick', from: 26, to: 62, jaw: -18, travel: 0 },
   },
   kordrak: {
     light: { clip: 'jabK', from: 10, to: 30, travel: .6 }, light2: { clip: 'crossK', from: 3, to: 34, travel: .8 },
     heavy: { clip: 'overhand', from: 6, to: 58, jaw: -26, travel: .8 }, lift: { clip: 'uppercut', from: 4, to: 52, jaw: -30, travel: .5 },
+    low: { clip: 'low', from: 4, to: 44 }, airLight: { clip: 'crossK', from: 2, to: 32, travel: 0 }, airHeavy: { clip: 'slam', from: 34, to: 104, jaw: -28, travel: 0 },
   },
 };
 
@@ -113,15 +115,23 @@ export function direct(f: Fighter, time: number, out: Shape): Cue {
       out.jaw = (s.jaw ?? -6) * (st === 0 ? clamp(f.t / m.startup) ** 2 : 1 - back);
       return { key, soft: Math.min(4, m.startup * .6) };
     }
+    if (f.move === 'throw' && f.touched) {
+      // Heave overhead, then hurl with both arms.
+      const u = clamp((f.t - m.startup) / 14), end = clamp((f.t - m.startup - 14) / 12); sample('slam', 26 + 56 * u ** 1.3 + 10 * end, out); out.root.x = .1 * u; out.root.z = 0; out.root.y -= .1;
+      const wide = fromPose(p.throw); for (let i = 10; i < 16; i++) out.q[i].slerp(wide.q[i], .6);   // braced legs
+      out.jaw = -26 * (1 - end);
+      if (end) { tmp.copy(out); stance(); const s = new Shape().copy(out); blend(tmp, s, ease(end), out); out.captured = true; }
+      return { key, soft: 5 };
+    }
     const id = f.move === 'rise' ? 'rise2' : f.move, hit = f.move === 'throw' ? (f.touched ? p.throw : p.grab) : p[id], wind = p[f.move + 'W'] ?? p.windup;
-    const rest = f.y > 0 ? p.air : f.move === 'low' || f.move === 'sweep' ? p.crouch : p.idle;
+    const rest = f.y > 0 ? p.air : f.move === 'sweep' ? p.crouch : p.idle;
     if (st === 0) blend(fromPose(wind), fromPose(hit), clamp((f.t - m.startup * .5) / (m.startup * .5)) ** 2.4 * .92, out);
     else if (st === 1) { const u = f.t - m.startup; blend(fromPose(wind), fromPose(hit), .92 + .16 * Math.sin(clamp((u + 1) / 6) * Math.PI) + .08 * clamp(u / 4), out); }
     else blend(fromPose(hit), fromPose(rest), ease(clamp((back - .12) / .88)), out);
     return { key, soft: Math.min(5, m.startup * .7) };
   }
   switch (f.state) {
-    case 'crouch': return pose(p.crouch, 6, 'crouch');
+    case 'crouch': sample('low', 2 + 2 * Math.sin(time * 2.4), out); out.root.x = out.root.z = 0; return { key: 'crouch', soft: 6 };
     case 'guard': case 'blockstun': return pose(f.crouching ? p.crouchGuard : p.guard, 4, 'guard' + f.crouching);
     case 'prejump': return pose(p.prejump, 3, 'prejump');
     case 'air': blend(fromPose(p.air), fromPose(p.rise), ease(clamp((f.vy + 70) / 190)), out); return { key: 'air', soft: 6 };
@@ -140,7 +150,7 @@ export function direct(f: Fighter, time: number, out: Shape): Cue {
       return { key: `air${f.combo}`, soft: 3 };
     }
     case 'down': sample('fall', 22 + Math.min(20, f.t), out); out.root.x = 0; out.free = true; out.squint = 1; return { key: 'lie', soft: 4 };
-    case 'getup': blend(fromPose(p.getup), fromPose(p.crouch), ease(clamp((f.t - 5) / 13)), out); return { key: 'getup', soft: 9 };
+    case 'getup': sample('getup', 26 + 98 * ease(clamp(f.t / 18)), out); out.root.x *= .4; out.root.z = 0; return { key: 'getup', soft: 7 };
     case 'surging': return pose(f.t < 8 ? p.crouch : p.surge, 7, f.t < 8 ? 'gather' : 'burst');
     case 'taunt':
       if (heavy) { sample('roar', f.t * 1.75, out); out.root.x = 0; out.jaw = -40 * ease(clamp((f.t - 14) / 12)); return { key: 'taunt', soft: 9 }; }

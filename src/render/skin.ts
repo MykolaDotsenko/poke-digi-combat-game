@@ -118,11 +118,3 @@ export function contour(base: THREE.Color, pw: Power): THREE.Material {
   m.positionNode = positionLocal.add((normalLocal as N).mul(pw.line)); return m;
 }
 
-/** Weathered stone shared by the arena. */
-export function stone(tint: string, scale = 1, extra?: (p: N, m: THREE.MeshStandardNodeMaterial) => void): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial(), p: N = positionGeometry.mul(scale), c = col(new THREE.Color(tint));
-  const n: N = mx_noise_float(p.mul(2.2)).mul(.55).add(mx_noise_float(p.mul(7)).mul(.3)).add(mx_noise_float(p.mul(21)).mul(.2)).mul(.5).add(.5);
-  m.normalNode = bump(n, .05); m.colorNode = c.mul(mix(.35, 1.3, n)); m.roughnessNode = mix(.95, .62, n); m.envMapIntensity = .5;
-  extra?.(p, m);
-  return m;
-}

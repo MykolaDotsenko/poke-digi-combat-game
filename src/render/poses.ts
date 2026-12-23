@@ -1,5 +1,4 @@
-import type { CharId, Fighter } from '../sim/types';
-import { moveOf, stageOf } from '../sim/world';
+import type { CharId } from '../sim/types';
 
 /** Degrees: [swing in the fight plane, outward / towards camera, twist]. Positive swing = forward for limbs, backward lean for the torso. */
 export type Rot = readonly [number, number?, number?];
@@ -91,37 +90,3 @@ function set(heavy: boolean) {
   return all;
 }
 export const POSES: Record<CharId, Record<string, Pose>> = { zivra: set(false), kordrak: set(true) };
-
-/** Pose to aim for right now and how quickly to get there (0..1 per tick). */
-export function choose(f: Fighter): { pose: Pose; speed: number } {
-  const p = POSES[f.char], m = moveOf(f);
-  if (m) {
-    const st = stageOf(m, f.t), id = f.move === 'rise' ? 'rise2' : f.move;
-    if (f.move === 'throw') return { pose: f.touched ? p.throw : p.grab, speed: .5 };
-    if (st === 0) return { pose: p[f.move + 'W'] ?? p.windup, speed: f.t > m.startup - 3 ? .2 : .42 };
-    if (st === 1) return { pose: p[id], speed: .78 };
-    const k = f.t - m.startup - m.active;
-    return k < m.recovery * .45 ? { pose: p[id], speed: .5 } : { pose: f.y > 0 ? p.air : f.move === 'low' || f.move === 'sweep' ? p.crouch : p.idle, speed: .2 };
-  }
-  switch (f.state) {
-    case 'walk': case 'back': {
-      const ph = Math.floor(f.t / 9) % 2;
-      return { pose: (f.state === 'walk') === !!ph ? p.walkA : p.walkB, speed: .19 };
-    }
-    case 'crouch': return { pose: p.crouch, speed: .34 };
-    case 'guard': case 'blockstun': return { pose: f.crouching ? p.crouchGuard : p.guard, speed: .5 };
-    case 'prejump': return { pose: p.prejump, speed: .5 };
-    case 'air': return { pose: f.vy > 30 ? p.rise : p.air, speed: .22 };
-    case 'dash': return { pose: p.dash, speed: .4 };
-    case 'backdash': return { pose: p.backdash, speed: .4 };
-    case 'hit': return { pose: f.combo % 2 ? p.hurt : p.hurtLow, speed: f.t > f.stun - 6 ? .12 : .7 };
-    case 'launched': return { pose: p.launched, speed: .4 };
-    case 'ko': return { pose: f.y > 0 ? p.launched : p.down, speed: .4 };
-    case 'down': return { pose: p.down, speed: .45 };
-    case 'getup': return { pose: f.t < 10 ? p.getup : p.crouch, speed: .28 };
-    case 'surging': return { pose: f.t < 8 ? p.crouch : p.surge, speed: .4 };
-    case 'taunt': return { pose: f.t < 12 ? p.crouch : p.surge, speed: .3 };
-    case 'win': return { pose: p.win, speed: .18 };
-  }
-  return { pose: p.idle, speed: .2 };
-}

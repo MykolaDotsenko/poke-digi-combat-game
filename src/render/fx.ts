@@ -205,6 +205,9 @@ export class Fx {
     for (let i = 0; i < 2; i++) this.flame.add(hot(i ? '#ff5a1c' : '#ffb04a', 1), { x: x + (Math.random() - .5) * .3, y: y + .1, z: z + .12, vx: (Math.random() - .4) * .3, vy: 1.2 + Math.random() * 1.1, drag: .98, life: .4 + Math.random() * .3, size: .13 + Math.random() * .13, rot: (Math.random() - .5) * .25 });
   }
   ember(x: number) { this.streak.add(hot(Math.random() < .75 ? '#ff7a2a' : '#3fe8d0', 1.6), { x: x + (Math.random() - .5) * 15, y: Math.random() * 1.5, z: -4 + Math.random() * 5.5, vx: .5 + Math.random() * 1.2, vy: .5 + Math.random() * 1.1, drag: .999, life: 2 + Math.random() * 2, size: .016 + Math.random() * .02 }); }
+  /** A small discharge crawling over a lightning rod. */
+  spark(x: number, y: number, z: number) { const p = PALETTE.storm, r = () => (Math.random() - .5) * .9; this.bolt(new THREE.Vector3(x, y + .3, z + .1), new THREE.Vector3(x + r(), y - .3 + r(), z + .3), .012, p.mid, .09, 2); }
+  firefly(x: number) { if (Math.random() < .4) this.streak.add(hot(Math.random() < .7 ? '#ffd27a' : '#3fe8d0', 1.4), { x: x + (Math.random() - .5) * 15, y: .1 + Math.random() * 2, z: -5 + Math.random() * 5, vx: .5 + Math.random() * .9, vy: (Math.random() - .4) * .5, drag: .999, life: 2 + Math.random() * 2, size: .012 + Math.random() * .014 }); }
   /** Storm finale: bolts from the sky. */
   storm(x: number, power: number) {
     const p = PALETTE.storm, top = new THREE.Vector3(x + (Math.random() - .5) * 3, 7.5, .3), at = new THREE.Vector3(x + (Math.random() - .5) * 1.1, .05, .3);

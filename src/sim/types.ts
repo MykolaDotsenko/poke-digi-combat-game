@@ -63,8 +63,21 @@ export type State =
   | 'attack' | 'guard' | 'blockstun' | 'hit' | 'launched' | 'down' | 'getup'
   | 'thrown' | 'surging' | 'ko' | 'win' | 'taunt';
 
+/** What a fighter carries into a match besides its nature. Percentages unless said otherwise. */
+export interface Mods {
+  hp: number; power: number; speed: number;
+  /** How fast the meter fills and how long a form lasts. */
+  charge: number; form: number;
+  /** Share of dealt damage that heals; damage of a parry; strength of the guard. */
+  leech: number; riposte: number; guard: number;
+  /** Times a deadly blow is survived. */
+  breath: number;
+  /** A form that never fades: 0 none, 1 nanotech, 2 divine. Its finale costs a full meter. */
+  fixed: 0 | 1 | 2;
+}
+
 export interface Fighter {
-  char: CharId;
+  char: CharId; mods: Mods;
   x: number; y: number; vx: number; vy: number;
   facing: 1 | -1;
   hp: number; meter: number;
@@ -104,6 +117,7 @@ export type GameEvent =
   | { type: 'hit'; x: number; y: number; by: 0 | 1; heavy: boolean; damage: number; element: Element; special: boolean; dir: number; counter: boolean }
   | { type: 'block'; x: number; y: number; by: 0 | 1 }
   | { type: 'parry' | 'break' | 'wall' | 'burst'; x: number; y: number; by: 0 | 1 }
+  | { type: 'breath'; by: 0 | 1 }
   | { type: 'armor'; x: number; y: number; by: 0 | 1 }
   | { type: 'swing'; by: 0 | 1; heavy: boolean; move: string }
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }
@@ -118,6 +132,8 @@ export interface World {
   /** Ticks left of the cinematic freeze; `freezeBy` is the attacker. */
   freeze: number; freezeBy: number;
   winner: number;
+  /** Rounds needed to take the match. */
+  wins: number;
   f: [Fighter, Fighter];
   shots: Shot[];
   events: GameEvent[];

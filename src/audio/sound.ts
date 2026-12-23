@@ -2,20 +2,39 @@ import type { GameEvent, World } from '../sim/types';
 import { CHARS } from '../sim/chars';
 
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
-/** Original score. D minor, 156 bpm: roots, chord thirds and a hook in scale steps. */
-const ROOT = [38, 38, 34, 36, 38, 41, 34, 33];
-const CHORD = [[62, 65, 69], [62, 65, 69], [58, 62, 65], [60, 64, 67], [62, 65, 69], [65, 69, 72], [58, 62, 65], [57, 61, 64]];
-const HOOK = [
+interface Tune { bpm: number; root: number[]; chord: number[][]; hook: number[][] }
+/** Original score: roots, chord notes and a hook in sixteenth steps, eight bars each. */
+const TUNES: Record<'temple' | 'meadow' | 'boss', Tune> = {
+  // D minor, forged iron
+  temple: { bpm: 156, root: [38, 38, 34, 36, 38, 41, 34, 33], chord: [[62, 65, 69], [62, 65, 69], [58, 62, 65], [60, 64, 67], [62, 65, 69], [65, 69, 72], [58, 62, 65], [57, 61, 64]], hook: [
   [74, 0, 0, 77, 0, 76, 0, 72, 0, 0, 69, 0, 72, 0, 0, 0], [74, 0, 0, 77, 0, 81, 0, 79, 0, 0, 77, 0, 76, 0, 72, 0],
   [70, 0, 74, 0, 77, 0, 0, 76, 0, 74, 0, 0, 70, 0, 0, 0], [72, 0, 76, 0, 79, 0, 0, 77, 0, 76, 0, 0, 79, 0, 0, 0],
   [81, 0, 0, 79, 0, 77, 0, 74, 0, 0, 77, 0, 79, 0, 0, 0], [81, 0, 0, 84, 0, 82, 0, 81, 0, 0, 77, 0, 72, 0, 0, 0],
   [82, 0, 81, 0, 77, 0, 0, 74, 0, 77, 0, 0, 70, 0, 0, 0], [73, 0, 76, 0, 81, 0, 0, 79, 0, 76, 0, 73, 0, 69, 0, 0],
-];
+] },
+  // A dorian, a gallop across open grass
+  meadow: { bpm: 148, root: [33, 33, 38, 38, 36, 31, 33, 40], chord: [[57, 60, 64], [57, 60, 64], [54, 57, 62], [54, 57, 62], [55, 60, 64], [55, 59, 62], [57, 60, 64], [56, 59, 64]], hook: [
+    [69, 0, 72, 76, 0, 0, 78, 0, 76, 0, 0, 74, 0, 72, 74, 0], [76, 0, 0, 0, 72, 0, 74, 0, 69, 0, 0, 0, 0, 0, 67, 0],
+    [66, 0, 69, 74, 0, 0, 76, 0, 78, 0, 0, 76, 0, 74, 76, 0], [78, 0, 0, 0, 74, 0, 76, 0, 69, 0, 0, 0, 0, 0, 71, 0],
+    [72, 0, 76, 79, 0, 0, 81, 0, 79, 0, 0, 78, 0, 76, 74, 0], [74, 0, 0, 79, 0, 0, 78, 0, 74, 0, 71, 0, 67, 0, 0, 0],
+    [69, 0, 72, 76, 0, 0, 81, 0, 83, 0, 0, 81, 0, 78, 76, 0], [80, 0, 0, 76, 0, 0, 74, 0, 71, 0, 68, 0, 71, 0, 0, 0],
+  ] },
+  // E phrygian, the voice of the Rift
+  boss: { bpm: 168, root: [28, 28, 29, 29, 28, 31, 29, 35], chord: [[52, 55, 59], [52, 55, 59], [53, 57, 60], [53, 57, 60], [52, 55, 59], [55, 59, 62], [53, 57, 60], [54, 59, 63]], hook: [
+    [76, 0, 0, 77, 0, 76, 0, 0, 71, 0, 0, 72, 0, 71, 0, 0], [76, 0, 0, 77, 0, 79, 0, 0, 77, 0, 76, 0, 72, 0, 71, 0],
+    [77, 0, 0, 76, 0, 72, 0, 0, 69, 0, 0, 72, 0, 77, 0, 0], [81, 0, 0, 79, 0, 77, 0, 0, 76, 0, 77, 0, 76, 0, 72, 0],
+    [83, 0, 0, 84, 0, 83, 0, 0, 79, 0, 0, 76, 0, 79, 0, 0], [83, 0, 0, 86, 0, 84, 0, 83, 0, 0, 79, 0, 74, 0, 0, 0],
+    [81, 0, 84, 0, 81, 0, 77, 0, 0, 76, 0, 77, 0, 81, 0, 0], [83, 0, 0, 78, 0, 75, 0, 0, 78, 0, 83, 0, 87, 0, 0, 0],
+  ] },
+};
 
 /** Everything is synthesised live; no samples are shipped. */
 export class Sound {
   private ctx?: AudioContext; private sfx!: GainNode; private music!: GainNode; private echo!: DelayNode; private noise!: AudioBuffer; private amp!: GainNode;
   private timer = 0; private step16 = 0; private at = 0; intense = false;
+  /** What plays, and whether it is only a quiet line under the menus. */
+  private tune: keyof typeof TUNES = 'temple'; private calm = true;
+  play(tune: keyof typeof TUNES, calm: boolean) { if (tune !== this.tune || (this.calm && !calm)) this.step16 = 0; this.tune = tune; this.calm = calm; }
   constructor(public sfxOn = true, public musicOn = true) {}
 
   /** Must be called from a key press or tap. */
@@ -64,9 +83,10 @@ export class Sound {
   private schedule() {
     const c = this.ctx; if (!c || c.state !== 'running') return;
     if (this.at < c.currentTime - .3) this.at = c.currentTime + .05;
-    const d = 60 / 156 / 4;
+    const { bpm, root: ROOT, chord: CHORD, hook: HOOK } = TUNES[this.tune], d = 60 / (this.calm ? 92 : bpm) / 4;
     while (this.at < c.currentTime + .16) {
       const s = this.step16++, bar = Math.floor(s / 16) % 8, i = s % 16, t = this.at, m = this.music, part = Math.floor(s / 128) % 2;
+      if (this.calm) { this.hush(bar, i, t, d); this.at += d; continue; }
       if (i % 4 === 0) this.tone('sine', 150, 42, t, .2, .95, m);
       if (this.intense && i % 8 === 6) this.tone('sine', 130, 42, t, .16, .6, m);
       if (i % 8 === 4) { this.hiss('highpass', 1500, 900, t, .15, .5, .7, m); this.tone('triangle', 230, 140, t, .1, .4, m); }
@@ -83,13 +103,21 @@ export class Sound {
     }
   }
 
+  /** The same chords by the fire: a low hum, plucked strings and an echo of the hook. */
+  private hush(bar: number, i: number, t: number, d: number) {
+    const { root, chord, hook } = TUNES[this.tune], m = this.music;
+    if (!i) for (const n of [root[bar], root[bar] + 7, chord[bar][1]]) { this.tone('triangle', hz(n), hz(n), t, d * 17, .3, m, d * 5); this.tone('sawtooth', hz(n) * 1.003, hz(n), t, d * 17, .035, m, d * 6); }
+    if (i % 2 === 0) { const n = chord[bar][[0, 1, 2, 1, 2, 0, 1, 2][i / 2]] + (i % 8 === 4 ? 12 : 0); for (const o of [m, this.echo]) this.tone('triangle', hz(n + 12), hz(n + 12), t, .5, o === m ? .2 : .1, o, .004); }
+    const h = bar % 2 ? 0 : hook[bar][i]; if (h && i % 4 === 0) for (const o of [m, this.echo]) this.tone('sine', hz(h), hz(h), t, .9, .16, o, .02);
+  }
+
   events(w: World) {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    for (const e of w.events) this.play(e, w);
+    for (const e of w.events) this.cue(e, w);
   }
   ui(ok = false) { if (this.ctx) { const t = this.ctx.currentTime; this.tone('square', ok ? 520 : 700, ok ? 1040 : 760, t, ok ? .16 : .05, .16); if (ok) this.tone('square', 780, 1560, t + .07, .2, .14); } }
 
-  private play(e: GameEvent, w: World) {
+  private cue(e: GameEvent, w: World) {
     const t = this.ctx!.currentTime;
     switch (e.type) {
       case 'swing': this.hiss('bandpass', e.heavy ? 500 : 1100, e.heavy ? 1700 : 2600, t, e.heavy ? .2 : .1, e.heavy ? .4 : .26, 1.6); if (e.heavy && !['sweep', 'throw'].includes(e.move)) this.voice(w.f[e.by].char, .34, .5); break;
@@ -105,6 +133,7 @@ export class Sound {
       case 'break': this.hiss('bandpass', 3800, 700, t, .34, .8, 1.4); [900, 1240, 1710].forEach((h, i) => this.tone('square', h, h * .4, t + i * .03, .2, .13)); this.tone('sine', 130, 34, t, .4, .9); break;
       case 'burst': this.tone('sawtooth', 120, 900, t, .22, .3); this.hiss('bandpass', 400, 5200, t, .3, .7, 1.5); this.tone('sine', 160, 36, t + .05, .4, .9); break;
       case 'wall': this.tone('sine', 110, 28, t, .5, 1); this.hiss('lowpass', 2400, 120, t, .4, .9); this.hiss('bandpass', 3000, 900, t + .03, .2, .4, 3); break;
+      case 'breath': [62, 69, 74, 81].forEach((n, k) => this.tone('triangle', hz(n), hz(n), t + k * .06, .7, .3)); this.hiss('bandpass', 500, 3800, t, .5, .4, 2); break;
       case 'armor': this.tone('square', 240, 150, t, .16, .3); this.tone('triangle', 1300, 900, t, .22, .3); break;
       case 'shot': if (CHARS[w.f[e.by].char].element === 'storm') { this.tone('sawtooth', 300, 2100, t, .16, .18); this.hiss('highpass', 3000, 7000, t, .2, .24); } else { this.hiss('lowpass', 300, 2200, t, .36, .6); this.tone('sine', 130, 60, t, .3, .5); } break;
       case 'shotEnd': this.hiss('bandpass', 1800, 400, t, .2, .3); break;

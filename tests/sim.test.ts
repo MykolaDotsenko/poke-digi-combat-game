@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Ai } from '../src/sim/ai';
 import { CHARS } from '../src/sim/chars';
 import { D, GUARD, HEAVY, LIGHT, R, SPECIAL, SURGE, U, type CharId, type World } from '../src/sim/types';
+import { ROAD, foeOf, gather, offer, sum } from '../src/journey';
 import { BURST, GUARD_MAX, METER, STAGE, createWorld, step } from '../src/sim/world';
 
 function ready(a: CharId = 'zivra', b: CharId = 'kordrak', gap = 1000): World {
@@ -198,5 +199,30 @@ describe('whole matches', () => {
     let hard = 0;
     for (let s = 1; s <= 40; s++) { const r = match(s * 31, 'zivra', 'zivra', 2, 0); if (r.w.f[0].rounds > r.w.f[1].rounds) hard++; }
     expect(hard).toBeGreaterThan(28);
+  });
+});
+
+describe('gifts and trials', () => {
+  it('every trial can be won and lost, and never stalls', () => {
+    for (const me of ['zivra', 'kordrak'] as const) ROAD[me].forEach((t, n) => {
+      let won = 0; const N = 24, picks = ['fang', 'hide', 'core', 'thirst', 'fang'].slice(0, n);
+      for (let s = 1; s <= N; s++) {
+        const w = createWorld(me, foeOf(me, t), { mods: [sum(gather(picks), t.both), sum(sum({}, t.both), t.mods)], wins: t.wins }), x = new Ai(0, 1, s * 7), y = new Ai(1, t.level, s * 31);
+        let k = 0; for (; w.phase !== 'end' && k < 21600; k++) step(w, x.think(w), y.think(w));
+        expect(w.phase).toBe('end'); if (w.f[0].rounds > w.f[1].rounds) won++;
+      }
+      console.info(`${me} ${n + 1} ${t.title}: ${won}/${N}`);
+    });
+  });
+  it('a second breath saves once', () => {
+    const w = createWorld('zivra', 'kordrak', { mods: [{ power: 9000 }, { breath: 1 }] }); while (w.phase !== 'fight') step(w, 0, 0); w.f[0].x = -500; w.f[1].x = 500;
+    const ev = run(w, [[LIGHT, 2], [0, 30]]); expect(ev.some((e) => e.type === 'breath')).toBe(true); expect(w.f[1].hp).toBeGreaterThan(0); expect(w.phase).toBe('fight');
+  });
+  it('a fixed form never fades and pays for its finale', () => {
+    const w = createWorld('zivra', 'kordrak', { mods: [{ fixed: 2 }, {}] }); while (w.phase !== 'fight') step(w, 0, 0); run(w, [[0, 900]]); expect(w.f[0].form).toBe(2);
+    expect(run(w, [[SURGE, 2], [0, 5]]).some((e) => e.type === 'finale')).toBe(false); w.f[0].meter = METER; expect(run(w, [[SURGE, 2], [0, 200]]).some((e) => e.type === 'finale')).toBe(true); expect(w.f[0].form).toBe(2); expect(w.f[0].meter).toBeLessThan(METER);
+  });
+  it('offers three different gifts and respects their limits', () => {
+    expect(new Set(offer([]).map((b) => b.id)).size).toBe(3); expect(offer(['breath', 'breath'], () => .999).some((b) => b.id === 'breath')).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import { CHARS } from './chars';
 import {
   DASH, D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U,
-  type CharDef, type CharId, type Fighter, type Move, type Shot, type State, type World,
+  type CharDef, type CharId, type Fighter, type Mods, type Move, type Shot, type State, type World,
 } from './types';
 
 export const STAGE = 5600, METER = 1000, SURGE_TICKS = 600, ROUND_TICKS = 60 * 60, WINS = 2;
@@ -23,18 +23,25 @@ export const moveOf = (f: Fighter): Move | undefined => (f.state === 'attack' ? 
 /** 0 startup, 1 active, 2 recovery */
 export const stageOf = (m: Move, t: number): 0 | 1 | 2 => (t < m.startup ? 0 : t < m.startup + m.active ? 1 : 2);
 
-function fighter(char: CharId, side: 0 | 1, rounds = 0, meter = 0): Fighter {
+export const PLAIN: Readonly<Mods> = { hp: 100, power: 100, speed: 100, charge: 100, form: 100, leech: 0, riposte: 0, guard: 100, breath: 0, fixed: 0 };
+export const maxHp = (f: Pick<Fighter, 'char' | 'mods'>) => Math.trunc((CHARS[f.char].hp * f.mods.hp) / 100);
+const charge = (f: Fighter, n: number) => { f.meter = Math.min(METER, f.meter + Math.trunc((n * f.mods.charge) / 100)); };
+
+function fighter(char: CharId, side: 0 | 1, mods: Mods, rounds = 0, meter = 0): Fighter {
   return {
-    char, x: side ? 1700 : -1700, y: 0, vx: 0, vy: 0, facing: side ? -1 : 1, hp: CHARS[char].hp, meter, surge: 0, form: 0,
+    char, mods, x: side ? 1700 : -1700, y: 0, vx: 0, vy: 0, facing: side ? -1 : 1, hp: maxHp({ char, mods }), meter, surge: mods.fixed ? SURGE_TICKS : 0, form: mods.fixed,
     state: 'idle', t: 0, move: '', touched: false, lastHit: 0, armor: 0, stun: 0, crouching: false, airActions: 1,
     combo: 0, comboDamage: 0, prev: 0, buf: 0, bufT: 0, bufDir: 0, dir: 0, dirT: 0, btn: 0, tapDir: 0, tapT: 0, rounds, shotCooldown: 0, guard: GUARD_MAX, raised: 0, parryWait: 0, bounced: false,
   };
 }
 
-export function createWorld(a: CharId, b: CharId): World {
+export interface Setup { mods?: [Partial<Mods>, Partial<Mods>]; wins?: number; hp?: number }
+export function createWorld(a: CharId, b: CharId, o: Setup = {}): World {
+  const m = (i: 0 | 1): Mods => ({ ...PLAIN, ...o.mods?.[i] }), p = fighter(a, 0, m(0)), q = fighter(b, 1, m(1));
+  if (o.hp) p.hp = Math.min(p.hp, o.hp);
   return {
-    tick: 0, phase: 'intro', phaseT: 0, round: 1, clock: ROUND_TICKS, hitstop: 0, freeze: 0, freezeBy: 0, winner: -1,
-    f: [fighter(a, 0), fighter(b, 1)], shots: [], events: [],
+    tick: 0, phase: 'intro', phaseT: 0, round: 1, clock: ROUND_TICKS, hitstop: 0, freeze: 0, freezeBy: 0, winner: -1, wins: o.wins ?? WINS,
+    f: [p, q], shots: [], events: [],
   };
 }
 
@@ -46,7 +53,8 @@ function start(w: World, i: 0 | 1, id: string) {
   f.move = id; f.touched = false; f.lastHit = -99; f.armor = m.armor ? 1 : 0; f.bufT = 0; f.btn = f.buf;
   if (f.y === 0) f.vx = 0;
   if (id === 'finale') {
-    f.surge = m.startup + m.active + m.recovery;   // the form burns out together with the finale
+    if (f.mods.fixed) f.meter = 0;
+    else f.surge = m.startup + m.active + m.recovery;   // the form burns out together with the finale
     w.freeze = FREEZE; w.freezeBy = i;
     w.events.push({ type: 'finale', by: i });
   } else w.events.push({ type: 'swing', by: i, heavy: !!m.heavy, move: id });
@@ -72,7 +80,7 @@ function wanted(f: Fighter, input: number): string {
     case LIGHT: return air ? 'airLight' : aim & GUARD ? 'throw' : down ? 'low' : 'light';
     case HEAVY: return air ? 'airHeavy' : down ? 'sweep' : fwd ? 'lift' : 'heavy';
     case SPECIAL: return air ? 'dive' : down ? 'rise' : fwd ? 'rush' : 'shot';
-    case SURGE: return !air && f.surge > 0 ? 'finale' : '';
+    case SURGE: return !air && f.surge > 0 && (!f.mods.fixed || f.meter >= METER) ? 'finale' : '';
   }
   return '';
 }
@@ -112,9 +120,9 @@ function control(w: World, i: 0 | 1, input: number) {
   if (FREE.has(f.state)) {
     f.facing = foe.x >= f.x ? 1 : -1;
     const dir = input & R ? 1 : input & L ? -1 : 0;
-    if (f.bufT && f.buf === SURGE && f.form < 2 && f.meter >= METER) {
+    if (f.bufT && f.buf === SURGE && f.form < 2 && !f.mods.fixed && f.meter >= METER) {
       // A second full meter while evolved climbs one stage higher.
-      f.meter = 0; f.form = (f.form + 1) as 1 | 2; f.surge = SURGE_TICKS; f.bufT = 0; f.vx = 0; set(f, 'surging'); w.freeze = EVOLVE; w.freezeBy = i;
+      f.meter = 0; f.form = (f.form + 1) as 1 | 2; f.surge = Math.trunc((SURGE_TICKS * f.mods.form) / 100); f.bufT = 0; f.vx = 0; set(f, 'surging'); w.freeze = EVOLVE; w.freezeBy = i;
       w.events.push({ type: 'surge', by: i });
       return;
     }
@@ -127,7 +135,7 @@ function control(w: World, i: 0 | 1, input: number) {
       const dd = tapDash || dir || f.facing;
       f.bufT = 0; f.tapT = 0;
       set(f, dd === f.facing ? 'dash' : 'backdash');
-      f.vx = dd * d.dash;
+      f.vx = Math.trunc((dd * d.dash * f.mods.speed) / 100);
       w.events.push({ type: 'dash', by: i });
       return;
     }
@@ -138,7 +146,7 @@ function control(w: World, i: 0 | 1, input: number) {
     else if (f.crouching) s = 'crouch';
     else if (dir) {
       s = dir === f.facing ? 'walk' : 'back';
-      f.vx = Math.trunc((dir * (s === 'walk' ? d.walk : d.back) * boost) / 5);
+      f.vx = Math.trunc((dir * (s === 'walk' ? d.walk : d.back) * boost * f.mods.speed) / 500);
     }
     if (f.state !== s) set(f, s);
   } else if (f.state === 'air' && f.airActions > 0) {
@@ -174,7 +182,7 @@ function advance(w: World, i: 0 | 1) {
   if (f.state !== 'guard' && f.state !== 'blockstun' && w.tick % 6 === 0) f.guard = Math.min(GUARD_MAX, f.guard + 2);
   // The woken Core keeps charging on its own.
   if (f.form === 1 && f.state !== 'surging' && f.move !== 'finale') f.meter = Math.min(METER, f.meter + 1);
-  if (f.surge && f.state !== 'surging' && --f.surge === 0) { f.form = 0; w.events.push({ type: 'surgeEnd', by: i }); }
+  if (f.surge && !f.mods.fixed && f.state !== 'surging' && --f.surge === 0) { f.form = 0; w.events.push({ type: 'surgeEnd', by: i }); }
 
   switch (f.state) {
     case 'prejump': if (f.t >= 4) { f.vy = d.jump; f.y = 1; f.airActions = 1; set(f, 'air'); } break;
@@ -256,14 +264,14 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   if (!isShot) a.touched = true;
   if (guarding && v.state === 'guard' && v.raised <= PARRY && blocked) {
     // Parry: no damage, the attacker reels, the defender may answer at once.
-    set(v, 'idle'); v.raised = 99; v.parryWait = 0; v.meter = Math.min(METER, v.meter + 90); v.guard = Math.min(GUARD_MAX, v.guard + 25);
+    set(v, 'idle'); v.raised = 99; v.parryWait = 0; charge(v, 90); a.hp = Math.max(1, a.hp - (isShot ? 0 : v.mods.riposte)); v.guard = Math.min(GUARD_MAX, v.guard + 25);
     if (!isShot) { if (a.y > 0) { set(a, 'launched'); a.vx = -dir * 40; a.vy = 60; } else { set(a, 'hit'); a.stun = 26; a.vx = -dir * 70; } a.armor = 0; a.combo = 0; }
     w.hitstop = Math.max(w.hitstop, 14);
     w.events.push({ type: 'parry', x, y, by: (1 - by) as 0 | 1 });
     return;
   }
   if (blocked) {
-    v.guard -= m.heavy || isShot ? 24 : 10;
+    v.guard -= Math.trunc(((m.heavy || isShot ? 24 : 10) * 100) / v.mods.guard);
     if (v.guard <= 0) {
       v.guard = GUARD_MAX; set(v, 'hit'); v.stun = 52; v.vx = dir * 60; v.combo = 0; w.hitstop = Math.max(w.hitstop, 16);
       w.events.push({ type: 'break', x, y, by });
@@ -272,14 +280,14 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     v.hp = Math.max(1, v.hp - (m.heavy || isShot ? Math.trunc(baseDamage / 10) : 0));
     set(v, 'blockstun'); v.stun = m.blockstun; v.vx = dir * m.push;
     if (!isShot && Math.abs(v.x) > STAGE - 400) a.vx = -dir * m.push;
-    a.meter = Math.min(METER, a.meter + 12); v.meter = Math.min(METER, v.meter + 16);
+    charge(a, 12); charge(v, 16);
     w.hitstop = Math.max(w.hitstop, m.hitstop >> 1);
     w.events.push({ type: 'block', x, y, by });
     return;
   }
   const scale = Math.max(35, 100 - 9 * v.combo);
   const counter = v.state === 'attack' && stageOf(def(v).moves[v.move], v.t) === 0;
-  let dmg = Math.trunc((baseDamage * scale) / 100);
+  let dmg = Math.trunc((baseDamage * scale * a.mods.power) / 10000);
   if (a.form === 2 || (a.form && m.id !== 'finale')) dmg = Math.trunc((dmg * FORM_POWER[a.form]) / 100);
   if (counter) dmg = Math.trunc((dmg * 12) / 10);
   if (v.armor > 0 && v.state === 'attack' && !m.unblockable) {
@@ -289,9 +297,11 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     return;
   }
   v.hp = Math.max(0, v.hp - dmg);
+  if (a.mods.leech) a.hp = Math.min(maxHp(a), a.hp + Math.trunc((dmg * a.mods.leech) / 100));
+  if (v.hp === 0 && v.mods.breath > 0) { v.mods.breath--; v.hp = Math.trunc(maxHp(v) / 4); w.events.push({ type: 'breath', by: (1 - by) as 0 | 1 }); }
   v.combo++; v.comboDamage += dmg;
-  if (m.id !== 'finale') a.meter = Math.min(METER, a.meter + (22 + Math.trunc(dmg / 2)) * (a.form === 1 ? 2 : 1));
-  v.meter = Math.min(METER, v.meter + Math.trunc((dmg * 2) / 3));
+  if (m.id !== 'finale') charge(a, (22 + Math.trunc(dmg / 2)) * (a.form === 1 && !a.mods.fixed ? 2 : 1));
+  charge(v, Math.trunc((dmg * 2) / 3));
   v.facing = dir > 0 ? -1 : 1;
   v.armor = 0;
   const airborne = v.y > 0 || v.state === 'launched';
@@ -383,7 +393,7 @@ function separate(w: World) {
 function endRound(w: World, winner: number) {
   w.phase = 'ko'; w.phaseT = 0; w.winner = winner;
   if (winner >= 0) w.f[winner].rounds++;
-  else for (const f of w.f) f.rounds = Math.min(WINS - 1, f.rounds + 1);
+  else for (const f of w.f) f.rounds = Math.min(w.wins - 1, f.rounds + 1);
 }
 
 /** Advances the match by 1/60 s. Mutates and returns the world. */
@@ -438,7 +448,7 @@ export function step(w: World, a: number, b: number): World {
       endRound(w, p.hp <= 0 && q.hp <= 0 ? -1 : p.hp <= 0 ? 1 : 0);
     } else if (w.clock <= 0) {
       w.events.push({ type: 'timeup' });
-      const pp = p.hp * def(q).hp, qq = q.hp * def(p).hp;
+      const pp = p.hp * maxHp(q), qq = q.hp * maxHp(p);
       endRound(w, pp === qq ? -1 : pp > qq ? 0 : 1);
     }
   } else {
@@ -446,10 +456,10 @@ export function step(w: World, a: number, b: number): World {
     const win = w.winner >= 0 ? w.f[w.winner] : undefined;
     if (win && w.phaseT > 70 && win.y === 0 && win.state !== 'win') { win.vx = 0; set(win, 'win'); }
     if (w.phaseT >= 210) {
-      if (w.f.some((f) => f.rounds >= WINS)) { w.phase = 'end'; w.phaseT = 0; w.events.push({ type: 'matchEnd' }); }
+      if (w.f.some((f) => f.rounds >= w.wins)) { w.phase = 'end'; w.phaseT = 0; w.events.push({ type: 'matchEnd' }); }
       else {
         const [x, y] = w.f;
-        w.f = [fighter(x.char, 0, x.rounds, x.meter), fighter(y.char, 1, y.rounds, y.meter)];
+        w.f = [fighter(x.char, 0, x.mods, x.rounds, x.meter), fighter(y.char, 1, y.mods, y.rounds, y.meter)];
         w.phase = 'intro'; w.phaseT = 0; w.round++; w.clock = ROUND_TICKS; w.winner = -1;
       }
     }

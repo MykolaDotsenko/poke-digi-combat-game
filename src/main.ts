@@ -1,12 +1,13 @@
 import { Sound } from './audio/sound';
 import { View } from './render/view';
 import { Ai, type Level } from './sim/ai';
+import { BOONS, ROAD, foeOf, gather, grade, offer, sum, wave, type Place, type Tally } from './journey';
 import { CHARS } from './sim/chars';
-import type { CharId, World } from './sim/types';
-import { BURST, METER, SURGE_TICKS, WINS, createWorld, step, GUARD_MAX } from './sim/world';
+import type { CharId, Mods, World } from './sim/types';
+import { BURST, METER, SURGE_TICKS, createWorld, maxHp, step, GUARD_MAX } from './sim/world';
 import { DASH, D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U } from './sim/types';
 import { Coach, LESSONS } from './ui/coach';
-import { DEX, ECHO, ECHO_END, ENDING, TALE, VOW } from './story';
+import { DEX, ECHO, ENDING, TALE, VOW } from './story';
 import { DEFAULTS, Input, keyName, type Keys } from './ui/input';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s)!;
@@ -21,8 +22,8 @@ const EMBLEM: Record<CharId, string> = {
 };
 const KIND = ['Дитинча', 'Боєць', 'Нанотехнологічна', 'Божественна'];
 const FINALE: Record<CharId, string> = { zivra: 'Небо в іклах!', kordrak: 'Горно світанку!' };
-type Mode = 'cpu' | 'duo' | 'train';
-const cfg = { me: 'zivra' as CharId, foe: 'kordrak' as CharId, mode: 'cpu' as Mode, level: 1 as Level, music: true, sfx: true, shake: !matchMedia('(prefers-reduced-motion:reduce)').matches, keys: null as Keys | null, taught: false, fights: 0 };
+type Mode = 'road' | 'waves' | 'cpu' | 'duo' | 'train';
+const cfg = { me: 'zivra' as CharId, foe: 'kordrak' as CharId, mode: 'road' as Mode, place: 'temple' as Place | 'random', level: 1 as Level, music: true, sfx: true, shake: !matchMedia('(prefers-reduced-motion:reduce)').matches, keys: null as Keys | null, taught: false, fights: 0, record: 0, crowned: [] as CharId[], trip: null as null | { kind: 'road' | 'waves'; at: number; picks: string[]; hp?: number; me: CharId; level: Level } };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('riftfang') ?? '{}')); } catch { /* storage may be blocked */ }
 const save = () => { try { localStorage.setItem('riftfang', JSON.stringify(cfg)); } catch { /* fine without it */ } };
 
@@ -34,55 +35,75 @@ const view = new View($<HTMLCanvasElement>('#view'), opt);
 /** Behind the menu the chosen fighters simply stand ready. */
 const idle = { think: () => 0 };
 let world: World = createWorld(cfg.me, cfg.foe), ai: ({ think(w: World): number } | undefined)[] = [], screen: 'menu' | 'play' | 'pause' | 'over' = 'menu';
-let acc = 0, last = 0, clock = 0, lag = [1, 1], comboT = [0, 0], slowmo = 0, loading = true;
+let acc = 0, seen = 0, clock = 0, lag = [1, 1], comboT = [0, 0], slowmo = 0, loading = true;
 
 const again = (el: HTMLElement, cls: string) => { el.classList.remove('on', 'long'); void el.offsetWidth; el.classList.add(...cls.split(' ')); };
 const say = (t: string, long = false) => { call.textContent = t; again(call, long ? 'on long' : 'on'); };
 
 /** Short praise on the side of the fighter who earned it. */
 const note = (by: number, text: string, hot = false) => { const n = $(`.note.p${by + 1}`); n.textContent = text; n.classList.toggle('hot', hot); again(n, 'on'); };
+/** Name on the health bar; guardians of the road have their own. */
+let guest = '';
 function banner(by: number, text: string, sub = '') {
   cut.style.setProperty('--c', COLOR[world.f[by].char]); cut.classList.toggle('r', by === 1); const el = $('span', cut); el.textContent = text;
   if (sub) { const sm = document.createElement('small'); sm.textContent = sub; el.append(sm); }
   again(cut, 'on');
 }
+let place: Place = 'temple';
+const last = () => trip?.kind === 'road' && trip.at === ROAD[cfg.me].length - 1;
+const score = () => sound.play(screen === 'play' && last() ? 'boss' : place, screen !== 'play' && screen !== 'pause');
+async function travel(p: Place) { await view.go(p); place = p; score(); }
 async function begin(demo: boolean, dex: CharId | null = null) {
-  loading = true; opt.dex = dex; const a = dex ?? cfg.me, b = dex ?? cfg.foe;
-  world = createWorld(a, b);
+  loading = true; opt.dex = dex; const next = !demo && trip ? plan() : null, a = dex ?? cfg.me, b = dex ?? next?.foe ?? cfg.foe; guest = next?.name ?? '';
+  tally = { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 };
+  world = createWorld(a, b, next?.setup);
   if (demo) { world.phase = 'fight'; world.f[0].x = -1550; world.f[1].x = 1550; }
   if (dex) { world.f[0].x = -2050; world.f[1].x = 1000; }
   const seed = Math.floor(Math.random() * 1e9);
-  ai = demo ? [idle, idle] : [undefined, cfg.mode === 'cpu' ? new Ai(1, cfg.level, seed) : cfg.mode === 'train' ? coach : undefined];
+  ai = demo ? [idle, idle] : [undefined, next || cfg.mode === 'cpu' ? new Ai(1, next?.level ?? cfg.level, seed) : cfg.mode === 'train' ? coach : undefined];
   coach.start(!demo && cfg.mode === 'train' && !cfg.taught); hint = 0;
-  if (!demo && cfg.mode === 'cpu' && cfg.fights < 3) { cfg.fights++; hint = 60 * 14; save(); }
+  if (!demo && (next || cfg.mode === 'cpu') && cfg.fights < 3) { cfg.fights++; hint = 60 * 14; save(); }
   input.solo = cfg.mode !== 'duo'; input.clear();
-  await view.fighters(a, b, !dex && a === b);
+  await Promise.all([view.fighters(a, b, !dex && a === b), travel(dex ? (dex === 'zivra' ? 'meadow' : 'temple') : next?.place ?? scene())]);
   acc = 0; lag = [1, 1]; loading = false;
   world.f[0].prev = 1023;   // the press that chose “fight” must not skip the entrance
-  [cfg.me, cfg.foe].forEach((c, i) => {
+  [a, b].forEach((c, i) => {
     $(`.side.p${i + 1} .name`).textContent = NAME[c]; $(`.meter.p${i + 1}`).style.setProperty('--c', COLOR[c]);
   });
 }
 function show(s: typeof screen) {
   screen = s; opt.menu = s === 'menu'; menu.hidden = s === 'play'; hud.hidden = s !== 'play'; touch.hidden = s !== 'play' || !matchMedia('(pointer:coarse)').matches;
   if (s === 'play') game.dataset.playing = '1'; else delete game.dataset.playing;
-  sound.pause(s === 'pause'); if (s !== 'play') tip.hidden = true;
+  sound.pause(s === 'pause'); score(); if (s !== 'play') { tip.hidden = true; for (const e of [call, cut]) e.classList.remove('on', 'long'); }
 }
 const radio = (name: keyof typeof cfg, legend: string, o: [string, string][]) =>
   `<fieldset><legend>${legend}</legend>${o.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}" ${String(cfg[name]) === v ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
 
-const fighterCard = (side: 'me' | 'foe', legend: string) => `<div class="${side === 'me' ? 'a' : 'b'} sel" style="--c:${COLOR[cfg[side]]}"><fieldset><legend>${legend}</legend>${(['zivra', 'kordrak'] as const).map((c) =>
-  `<label class="tile" style="--c:${COLOR[c]}"><input type="radio" name="${side}" id="${side}-${c}" value="${c}" ${cfg[side] === c ? 'checked' : ''}>${EMBLEM[c]}${NAME[c]}</label>`).join('')}</fieldset>
+const fighterCard = (side: 'me' | 'foe', legend: string) => `<div class="${side === 'me' ? 'a ' : ''}sel" style="--c:${COLOR[cfg[side]]}"><fieldset><legend>${legend}</legend>${(['zivra', 'kordrak'] as const).map((c) =>
+  `<label class="tile" style="--c:${COLOR[c]}"><input type="radio" name="${side}" id="${side}-${c}" value="${c}" ${cfg[side] === c ? 'checked' : ''}>${EMBLEM[c]}${NAME[c]}${side === 'me' && cfg.crowned.includes(c) ? '<small>шлях пройдено</small>' : ''}</label>`).join('')}</fieldset>
   <div class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${STATS[cfg[side]][i] * 10}%"></i></u>`).join('')}</div></div>`;
 function home() {
   show('menu'); menu.className = 'panel';
   menu.innerHTML = `<h1>Ікла Розлому</h1><div class="deck">${fighterCard('me', 'Твій боєць')}<div class="mid">
-  ${radio('mode', 'Режим', [['cpu', 'Комп’ютер'], ['duo', 'Удвох'], ['train', 'Тренування']])}${radio('level', 'Складність', [['0', 'Легка'], ['1', 'Середня'], ['2', 'Важка']])}
-  <button class="btn go" id="go">До бою!</button><div class="row"><button class="btn" id="dex">Звірі</button><button class="btn" id="tale">Історія</button><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button></div></div>${fighterCard('foe', 'Суперник')}</div>`;
-  $('#go').onclick = async () => { sound.unlock(); sound.ui(true); await begin(false); show('play'); };
+  ${radio('mode', 'Режим', [['road', 'Шлях'], ['waves', 'Виживання'], ['cpu', 'Бій'], ['duo', 'Удвох'], ['train', 'Тренування']])}${radio('level', 'Складність', [['0', 'Легка'], ['1', 'Середня'], ['2', 'Важка']])}
+  <button class="btn go" id="go">${goLabel()}</button><div class="row"><button class="btn" id="dex">Звірі</button><button class="btn" id="tale">Історія</button><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button></div></div><div class="b"><div class="versus">${fighterCard('foe', 'Суперник')}</div><div class="about" id="about">${about()}</div>${radio('place', 'Арена', [['temple', 'Храм'], ['meadow', 'Луки'], ['random', 'Випадкова']])}</div></div>`;
+  menu.dataset.mode = cfg.mode;
+  $('#go').onclick = async () => {
+    sound.unlock(); sound.ui(true); const old = saved();
+    if (cfg.mode === 'road' || cfg.mode === 'waves') { trip = old ? { kind: old.kind, at: old.at, picks: [...old.picks], hp: old.hp } : { kind: cfg.mode, at: 0, picks: [] }; return briefing(); }
+    await begin(false); show('play');
+  };
   $('#how').onclick = () => help(home); $('#tale').onclick = tale; $('#dex').onclick = () => { sound.ui(); beasts(cfg.me); };
   $('#snd').onclick = toggleSound; if (matchMedia('(pointer:fine)').matches) $('#go').focus({ preventScroll: true });
 }
+const ABOUT: Record<Mode, string> = { road: 'Шість випробувань і бос. Після кожної перемоги Ядро дає дар.', waves: 'Хвилі без кінця, одне здоров’я на всіх. Скільки витримаєш?', cpu: 'Один матч проти комп’ютера.', duo: 'Двоє гравців за однією клавіатурою або з геймпадами.', train: 'Тринадцять коротких уроків, далі вільне тренування.' };
+/** Where the menu and free fights take place: the road shows its next stop. */
+const scene = (): Place => (cfg.mode === 'road' ? ROAD[cfg.me][saved()?.at ?? 0].place : cfg.mode === 'waves' ? wave(saved()?.at ?? 0, cfg.me, cfg.level).place : cfg.place === 'random' ? (Math.random() < .5 ? 'temple' : 'meadow') : cfg.place);
+const steps = (at: number) => `<ol class="road">${ROAD[cfg.me].map((x, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><span class="sr">${x.title}</span></li>`).join('')}</ol>`;
+const about = () => `${cfg.mode === 'road' ? `<h3>${ROAD[cfg.me][saved()?.at ?? 0].title}</h3>${steps(saved()?.at ?? 0)}` : cfg.mode === 'waves' ? `<h3>Рекорд: ${cfg.record}</h3>` : cfg.mode === 'train' ? '<h3>Уроки</h3>' : ''}<p>${ABOUT[cfg.mode]}</p>`;
+/** An unfinished journey of this very beast and difficulty can be continued. */
+const saved = () => (cfg.trip && cfg.trip.kind === cfg.mode && cfg.trip.me === cfg.me && cfg.trip.level === cfg.level && cfg.trip.at > 0 ? cfg.trip : null);
+const goLabel = () => (saved() ? `Далі: ${cfg.mode === 'road' ? 'випробування' : 'хвиля'} ${saved()!.at + 1}` : cfg.mode === 'road' ? 'У дорогу!' : 'До бою!');
 const soundLabel = () => (cfg.music && cfg.sfx ? 'Звук: увесь' : cfg.sfx ? 'Звук: без музики' : 'Звук: вимкнено');
 function toggleSound(e: Event) {
   if (cfg.music && cfg.sfx) cfg.music = false; else if (cfg.sfx) cfg.sfx = false; else cfg.music = cfg.sfx = true;
@@ -149,17 +170,62 @@ function pause() {
   $('#shk').onclick = (e) => { cfg.shake = opt.shake = opt.flash = input.shake = !cfg.shake; (e.target as HTMLElement).textContent = cfg.shake ? 'Тряска: є' : 'Тряска: нема'; save(); };
   $('#quit').onclick = toHome;
 }
-async function toHome() { sound.pause(false); home(); await begin(true); }
+async function toHome() { trip = null; sound.pause(false); home(); await begin(true); }
+const MARK = { S: 'Бездоганно', A: 'Блискуче', B: 'Впевнено', C: 'На характері' };
 function over() {
-  const i = world.f[0].rounds >= world.f[1].rounds ? 0 : 1, f = world.f[i];
+  const i = world.f[0].rounds >= world.f[1].rounds ? 0 : 1, f = world.f[i], alone = cfg.mode !== 'duo', g = grade(tally, world.f[0].rounds + world.f[1].rounds);
+  const sheet = `<div class="sheet">${alone && !i ? `<b class="mark m${g}">${g}</b>` : ''}<dl><div><dt>Найдовша серія</dt><dd>${tally.best}</dd></div><div><dt>Відбито ударів</dt><dd>${tally.parries}</dd></div><div><dt>Завдано шкоди</dt><dd>${tally.dealt}</dd></div><div><dt>Час</dt><dd>${Math.floor(tally.ticks / 3600)}:${String(Math.floor(tally.ticks / 60) % 60).padStart(2, '0')}</dd></div></dl></div>`;
   show('over'); menu.className = 'panel over';
-  menu.innerHTML = `<h1>${cfg.mode === 'cpu' ? (i ? 'Поразка' : 'Перемога!') : `Гравець ${i + 1} переміг`}</h1><p>${NAME[f.char]} виграє матч ${world.f[0].rounds}:${world.f[1].rounds}.</p><p>${cfg.me === cfg.foe ? ECHO_END : ENDING[f.char]}</p><button class="btn go" id="re">Реванш</button><button class="btn" id="quit">До меню</button>`;
+  if (trip) return afterTrial(i === 0, g, sheet);
+  menu.innerHTML = `<h1>${cfg.mode === 'cpu' ? (i ? 'Поразка' : 'Перемога!') : `Гравець ${i + 1} переміг`}</h1><p>${cfg.mode === 'cpu' && !i ? `${MARK[g]}. ` : ''}${NAME[f.char]} виграє матч ${world.f[0].rounds}:${world.f[1].rounds}.</p>${sheet}<button class="btn go" id="re">Реванш</button><button class="btn" id="quit">До меню</button>`;
   $('#re').onclick = async () => { sound.ui(true); await begin(false); show('play'); }; $('#re').focus(); $('#quit').onclick = toHome;
+}
+
+// ---- the road and survival: a chain of fights with a gift after each victory ----
+interface Trip { kind: 'road' | 'waves'; at: number; picks: string[]; hp?: number }
+let trip: Trip | null = null, tally: Tally = { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 };
+const store = () => { cfg.trip = trip ? { ...trip, me: cfg.me, level: cfg.level } : null; save(); };
+/** What the next fight of the journey looks like. */
+function plan() {
+  const t = trip!, mine = gather(t.picks);
+  if (t.kind === 'waves') { const v = wave(t.at, cfg.me, cfg.level); return { foe: v.foe, level: v.level, place: v.place, name: v.name, setup: { mods: [mine, sum({}, v.mods)] as [Mods, Mods], wins: 1, hp: t.hp } }; }
+  const r = ROAD[cfg.me][t.at]; return { foe: foeOf(cfg.me, r), level: Math.max(0, Math.min(2, r.level + cfg.level - 1)) as Level, place: r.place, name: r.name, setup: { mods: [sum(mine, r.both), sum(sum({}, r.mods), r.both)] as [Mods, Mods], wins: r.wins } };
+}
+const gifts = (picks: string[]) => { const n = new Map<string, number>(); for (const p of picks) n.set(p, (n.get(p) ?? 0) + 1); return n.size ? `<p class="gifts">${[...n].map(([id, k]) => `<span>${BOONS.find((b) => b.id === id)?.name ?? ''}${k > 1 ? ` ×${k}` : ''}</span>`).join('')}</p>` : ''; };
+function briefing() {
+  const t = trip!; store(); show('over'); menu.className = 'panel full trial'; void travel(plan().place);
+  if (t.kind === 'waves') { const v = wave(t.at, cfg.me, cfg.level); menu.innerHTML = `<p class="step">Виживання, рекорд ${cfg.record}</p><h2>Хвиля ${t.at + 1}</h2><p>${NAME[v.foe]}${v.mods.fixed ? `, ${KIND[v.mods.fixed + 1].toLowerCase()} форма` : ''}. Здоров’я переходить у наступну хвилю, перемога повертає третину.</p>${gifts(t.picks)}`; }
+  else { const r = ROAD[cfg.me][t.at]; menu.innerHTML = `${steps(t.at)}<h2>${r.title}</h2><p>${r.say}</p>${r.rule ? `<p class="rule">${r.rule}</p>` : ''}${gifts(t.picks)}`; }
+  menu.insertAdjacentHTML('beforeend', `<button class="btn go" id="on">До бою!</button><button class="btn" id="quit">До меню</button>`);
+  $('#on').onclick = async () => { sound.unlock(); sound.ui(true); await begin(false); show('play'); }; $('#on').focus(); $('#quit').onclick = toHome;
+}
+function afterTrial(won: boolean, g: string, sheet: string) {
+  const t = trip!, last = t.kind === 'road' && t.at === ROAD[cfg.me].length - 1;
+  if (!won && t.kind === 'waves') {
+    const best = t.at > cfg.record; if (best) cfg.record = t.at; trip = null; store();
+    menu.innerHTML = `<h1>${best ? 'Новий рекорд!' : 'Кінець'}</h1><p>Подолано хвиль: ${t.at}.${best ? '' : ` Рекорд: ${cfg.record}.`}</p>${sheet}<button class="btn go" id="re">Ще раз</button><button class="btn" id="quit">До меню</button>`;
+    $('#re').onclick = () => { trip = { kind: 'waves', at: 0, picks: [] }; briefing(); };
+  } else if (!won) {
+    menu.innerHTML = `<h1>Ще не час</h1><p>${NAME[cfg.me]} підводиться й повертається на Коло. Дари лишаються з тобою.</p>${sheet}<button class="btn go" id="re">Спробувати ще</button><button class="btn" id="quit">До меню</button>`;
+    $('#re').onclick = async () => { sound.ui(true); await begin(false); show('play'); };
+  } else if (last) {
+    trip = null; if (!cfg.crowned.includes(cfg.me)) cfg.crowned.push(cfg.me); store();
+    menu.innerHTML = `<h1>Розлом закрито</h1><p>${ENDING[cfg.me]}</p><p>${cfg.crowned.length < 2 ? `Ця історія має другий бік: пройди шлях за ${cfg.me === 'zivra' ? 'Кордрака' : 'Зівру'}.` : 'Обидві половини історії пройдено.'}</p>${sheet}<button class="btn go" id="re">До меню</button>`; $('#re').onclick = toHome;
+  } else {
+    const f = world.f[0]; t.at++; if (t.kind === 'waves') { if (t.at > cfg.record) cfg.record = t.at; t.hp = Math.min(maxHp(f), f.hp + Math.trunc(maxHp(f) / 3)); }
+    store(); const cards = offer(t.picks);
+    menu.innerHTML = `<h1>Перемога!</h1><p>${MARK[g as keyof typeof MARK]}. Ядро дає один дар на вибір.</p>${sheet}<div class="cards">${cards.map((b) => `<button class="btn card" data-id="${b.id}"><b>${b.name}</b><span>${b.text}</span></button>`).join('')}</div>`;
+    for (const b of menu.querySelectorAll<HTMLElement>('.card')) b.onclick = () => { sound.ui(true); t.picks.push(b.dataset.id!); if (t.hp && b.dataset.id === 'hide') t.hp += 120; briefing(); };
+    menu.querySelector<HTMLElement>('.card')?.focus(); return;
+  }
+  $('#re').focus(); const q = menu.querySelector<HTMLElement>('#quit'); if (q) q.onclick = toHome;
 }
 menu.addEventListener('change', (e) => {
   const t = e.target as HTMLInputElement; sound.unlock(); sound.ui();
   if (!(t.name in cfg)) return;
   Object.assign(cfg, { [t.name]: t.name === 'level' ? Number(t.value) : t.value }); save();
+  if (t.name === 'mode' || t.name === 'level') { $('#about').innerHTML = about(); $('#go').textContent = goLabel(); menu.dataset.mode = cfg.mode; }
+  if (t.name === 'mode' || t.name === 'place') void travel(scene());
   if (t.name === 'me' || t.name === 'foe') { home(); $('#' + t.id).focus(); void begin(true); }
 });
 $('#skip').onclick = () => { coach.skip(); if (!coach.lesson) finishLessons(); };
@@ -173,18 +239,20 @@ function react() {
   if (screen === 'menu' && opt.dex) { world.f[1].surge = 300; world.f[1].form = 1; world.f[1].facing = 1; }
   view.events(world);
   if (screen !== 'play') return;
+  if (world.phase === 'fight') tally.ticks++;
   sound.events(world);
   for (const e of world.events) {
-    if (e.type === 'round') say(world.f.every((f) => f.rounds === WINS - 1) ? 'Вирішальний раунд' : `Раунд ${world.round}`, true);
+    if (e.type === 'round') say(world.wins > 1 && world.f.every((f) => f.rounds === world.wins - 1) ? 'Вирішальний раунд' : world.wins > 1 ? `Раунд ${world.round}` : trip?.kind === 'waves' ? `Хвиля ${trip.at + 1}` : 'До бою', true);
     else if (e.type === 'fight') say('Бій!');
-    else if (e.type === 'ko') { say(world.winner < 0 ? 'Нічия!' : 'Нокаут!', true); slowmo = .9; if (opt.flash) flash.animate([{ opacity: .75 }, { opacity: 0 }], 260); }
+    else if (e.type === 'ko') { say(world.winner < 0 ? 'Нічия!' : 'Нокаут!', true); slowmo = world.f.some((f) => f.rounds >= world.wins) ? 1.9 : .9; if (opt.flash) flash.animate([{ opacity: .75 }, { opacity: 0 }], 260); }
     else if (e.type === 'timeup') say('Час!', true);
     else if (e.type === 'finale') { const c = world.f[e.by].char; banner(e.by, FINALE[c]); }
     else if (e.type === 'surge') { const f = world.f[e.by], n = f.form + 1; banner(e.by, DEX[f.char].stages[n].name, `${KIND[n]} стадія`); }
-    else if (e.type === 'roar') { const c = world.f[e.by].char; banner(e.by, NAME[c], cfg.me === cfg.foe && e.by ? ECHO : VOW[c]); }
+    else if (e.type === 'roar') { const c = world.f[e.by].char; banner(e.by, (e.by && guest) || NAME[c], world.f[0].char === world.f[1].char && e.by ? ECHO : VOW[c]); }
     else if (e.type === 'matchEnd') over();
-    else if (e.type === 'hit') { comboT[1 - e.by] = 55; if (cfg.mode === 'duo') { /* one phone, two players: no trembling */ } else if (e.by) input.buzz(e.heavy ? 45 : 25, e.heavy ? .9 : .5); else if (e.heavy) input.buzz(14, .35); if (e.counter) note(e.by, 'Контрудар', true); }
-    else if (e.type === 'parry') note(e.by, 'Відбито');
+    else if (e.type === 'hit') { comboT[1 - e.by] = 55; if (e.by) tally.taken += e.damage; else { tally.dealt += e.damage; tally.best = Math.max(tally.best, world.f[1].combo); } if (cfg.mode === 'duo') { /* one phone, two players: no trembling */ } else if (e.by) input.buzz(e.heavy ? 45 : 25, e.heavy ? .9 : .5); else if (e.heavy) input.buzz(14, .35); if (e.counter) note(e.by, 'Контрудар', true); }
+    else if (e.type === 'parry') { note(e.by, 'Відбито'); if (!e.by) tally.parries++; }
+    else if (e.type === 'breath') note(e.by, 'Другий подих', true);
     else if (e.type === 'break') note(e.by, 'Блок пробито', true);
     else if (e.type === 'burst') note(e.by, 'Зрив');
     else if (e.type === 'wall') note(1 - e.by, 'Об край', true);
@@ -224,24 +292,24 @@ function drawHud(dt: number) {
   if (screen === 'play') drawTip();
   $('#pad [data-b=surge]').classList.toggle('ready', world.f[0].meter >= METER || world.f[0].surge > 0 || (world.f[0].combo > 1 && world.f[0].meter >= BURST));
   world.f.forEach((f, i) => {
-    const p = `p${i + 1}`, v = f.hp / CHARS[f.char].hp, box = $(`.side.${p} .hp`);
-    const nm = DEX[f.char].stages[f.form + 1].name, ne = $(`.side.${p} .name`); if (ne.textContent !== nm) ne.textContent = nm;
+    const p = `p${i + 1}`, v = f.hp / maxHp(f), box = $(`.side.${p} .hp`);
+    const nm = (i && guest) || DEX[f.char].stages[f.form + 1].name, ne = $(`.side.${p} .name`); if (ne.textContent !== nm) ne.textContent = nm;
     if (!f.combo) lag[i] += (v - lag[i]) * Math.min(1, dt * 5); lag[i] = Math.max(v, lag[i]);
     $('.now', box).style.transform = `scaleX(${v})`; $('.lag', box).style.transform = `scaleX(${lag[i]})`; box.classList.toggle('low', v < .28);
     const g = $(`.side.${p} .grd`); g.classList.toggle('on', f.guard < GUARD_MAX); g.classList.toggle('weak', f.guard < 40); $('i', g).style.transform = `scaleX(${f.guard / GUARD_MAX})`;
-    const pips = $(`.side.${p} .pips`), html = Array.from({ length: WINS }, (_, k) => `<i class="${k < f.rounds ? 'on' : ''}"></i>`).join(''); if (pips.innerHTML !== html) pips.innerHTML = html;
-    const m = $(`.meter.${p}`), full = f.form > 0 || f.meter >= METER; m.classList.toggle('full', full); m.classList.toggle('divine', f.form === 2);
-    $('i', m).style.transform = `scaleX(${f.form === 2 ? 1 : f.meter / METER})`; $('u', m).style.transform = `scaleX(${f.surge / SURGE_TICKS})`; const lbl = f.state === 'attack' && f.move === 'finale' ? '' : f.form === 2 ? 'Божественний фінал готовий' : f.meter >= METER ? (f.form ? 'Божественна форма готова' : 'Еволюція готова') : f.form ? 'Фінал готовий' : ''; const who = !lbl || (i && cfg.mode !== 'duo') ? lbl : `${lbl}: ${input.name(SURGE, i)}`; if ($('b', m).textContent !== who) $('b', m).textContent = who;
+    const pips = $(`.side.${p} .pips`), html = Array.from({ length: world.wins }, (_, k) => `<i class="${k < f.rounds ? 'on' : ''}"></i>`).join(''); if (pips.innerHTML !== html) pips.innerHTML = html;
+    const m = $(`.meter.${p}`), full = (f.form > 0 && !f.mods.fixed) || f.meter >= METER; m.classList.toggle('full', full); m.classList.toggle('divine', f.form === 2);
+    $('i', m).style.transform = `scaleX(${f.form === 2 && !f.mods.fixed ? 1 : f.meter / METER})`; $('u', m).style.transform = `scaleX(${f.mods.fixed ? 0 : Math.min(1, f.surge / (SURGE_TICKS * f.mods.form / 100))})`; const lbl = f.mods.fixed ? (f.meter >= METER ? 'Фінал готовий' : '') : f.state === 'attack' && f.move === 'finale' ? '' : f.form === 2 ? 'Божественний фінал готовий' : f.meter >= METER ? (f.form ? 'Божественна форма готова' : 'Еволюція готова') : f.form ? 'Фінал готовий' : ''; const who = !lbl || (i && cfg.mode !== 'duo') ? lbl : `${lbl}: ${input.name(SURGE, i)}`; if ($('b', m).textContent !== who) $('b', m).textContent = who;
     const c = $(`.combo.p${2 - i}`); comboT[i] -= dt * 60;
     if (f.combo > 1) { const t = `${f.combo} ${hits(f.combo)}<small>${f.comboDamage} шкоди</small>`; if (c.dataset.n !== t) { c.dataset.n = t; c.innerHTML = t; again(c, 'on'); } } else if (comboT[i] < 0) { c.classList.remove('on'); }
     if (!f.combo) c.dataset.n = '';
   });
   const s = cfg.mode === 'train' ? '∞' : String(Math.max(0, Math.ceil(world.clock / 60))); if ($('#clock').textContent !== s) $('#clock').textContent = s;
-  sound.intense = world.f.some((f) => f.surge > 0 || f.hp < CHARS[f.char].hp * .28);
+  sound.intense = world.f.some((f) => f.surge > 0 || f.hp < maxHp(f) * .28);
 }
 function frame(now: number) {
   requestAnimationFrame(frame);
-  const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+  const dt = Math.min(.05, (now - seen) / 1000 || 0); seen = now;
   if (loading || manual) return;
   padMenu();
   let n = 0;

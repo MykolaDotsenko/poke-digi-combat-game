@@ -28,6 +28,9 @@ CLIPS = {
     'backflip': ('87_03', 29, 38, 52, 'hips'),
     'slip': ('90_17', 86, 95, 112, 'hips'),
     'fall': ('90_18', 26, 37, 56, 'hips'),
+    'low': ('144_20', 268, 280, 291, 'RightHand'),
+    'slam': ('29_23', 356, 396, 408, 'head'),          # both arms from overhead down
+    'getup': ('140_08', 104, 140, 166, 'head'),        # from the back, over one hand, to the feet
     'roar': ('29_23', 346, 372, 398, 'head'),
 }
 JOINTS = ['hips', 'spine', 'chest', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR']

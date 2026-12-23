@@ -50,7 +50,7 @@ export class Ai {
     this.wait = this.roll(t.idle + 1);
 
     if (f.meter >= METER && f.form < 2 && dist > (f.form ? 900 : 1700) && this.chance(60)) this.queue([SURGE, 2], [0, 2]);
-    else if (f.surge > 0 && dist < 2600 && (f.surge < 140 || e.hp < 200 || f.form === 2) && this.chance(35)) this.queue([SURGE, 2], [0, 2]);
+    else if (f.surge > 0 && (!f.mods.fixed || f.meter >= METER) && dist < 2600 && (f.surge < 140 || e.hp < 200 || f.form === 2) && this.chance(35)) this.queue([SURGE, 2], [0, 2]);
     else if (e.y > 600 && dist < 1900 && this.chance(t.guard)) this.queue([fwd | HEAVY, 2], [0, 2]);
     else if (dist > 3000) { if (this.chance(38)) this.queue([SPECIAL, 2], [0, 6]); else this.queue([fwd, 14 + this.roll(20)]); }
     else if (dist > reach) {
