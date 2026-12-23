@@ -11,7 +11,9 @@ import zivra3Map from '../assets/models/zivra3-surface.webp?inline';
 import kordrak3Map from '../assets/models/kordrak3-surface.webp?inline';
 import type { CharId, Fighter } from '../sim/types';
 import { Halo } from './halo';
-import { contour, hide, surface } from './skin';
+import { Wings } from './wings';
+import { contour, gilded, hide, jewel, surface } from './skin';
+import { forge } from './regalia';
 import { CHARS } from '../sim/chars';
 import { moveOf } from '../sim/world';
 import { JOINTS, LIMB, PARENT, Shape, direct, mirror, type Hold } from './motion';
@@ -29,8 +31,8 @@ export async function load(url: string) {
   loader.register((parser) => { (parser as unknown as { textureLoader: THREE.Loader }).textureLoader = new THREE.TextureLoader(loader.manager); return { name: 'img-textures' }; });
   return loader.parseAsync(buf.buffer, '');
 }
-/** Sculpts by evolution form: the fighter itself, nanotech, divine. */
-const SCULPT: Record<CharId, string[]> = { zivra: [zivraUrl, zivra3Url, zivra3Url], kordrak: [kordrakUrl, kordrak3Url, kordrak3Url] };
+/** Sculpts by evolution form: the fighter itself, nanotech, divine. The last one is the living beast again, in regalia. */
+const SCULPT: Record<CharId, string[]> = { zivra: [zivraUrl, zivra3Url, zivraUrl], kordrak: [kordrakUrl, kordrak3Url, kordrakUrl] };
 const SURFACE = new Map([[zivraUrl, zivraMap], [zivra3Url, zivra3Map], [kordrakUrl, kordrakMap], [kordrak3Url, kordrak3Map]]), maps = new Map<string, Promise<THREE.Texture>>();
 const surfaceMap = (url: string) => { if (!maps.has(url)) maps.set(url, new THREE.TextureLoader().loadAsync(SURFACE.get(url)!).then((t) => { t.flipY = false; return t; })); return maps.get(url)!; };
 /** The sculpts came out short-limbed. These factors give arms and legs a fighter's reach. */
@@ -75,7 +77,7 @@ const source = (url: string) => {
 };
 /** The last form of a beast in its resting pose, for the stone guardians of the arena. */
 export async function statue(char: CharId) {
-  const out: { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 }[] = [], { scene } = await source(SCULPT[char][2]); scene.updateMatrixWorld(true);
+  const out: { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 }[] = [], { scene } = await source(SCULPT[char][1]); scene.updateMatrixWorld(true);
   scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !/^(white|iris|mouth|tongue|line)$/.test((m.material as THREE.Material).name)) { const geometry = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) geometry.setAttribute(k, m.geometry.getAttribute(k)); geometry.setIndex(m.geometry.index); out.push({ geometry, matrix: m.matrixWorld.clone() }); } });
   return out;
 }
@@ -90,7 +92,8 @@ const STRETCH = ['foreL', 'handL', 'foreR', 'handR', 'shinL', 'footL', 'shinR', 
 export class Rig {
   readonly group = new THREE.Group();
   private body = new THREE.Group();
-  private bodies: Body[] = []; private bones = new Map<string, Bone>(); private halo: Halo; private worn = 0; private goal = 0; echo = false; private morph = -1;
+  private regalia: THREE.Object3D[] = [];
+  private bodies: Body[] = []; private bones = new Map<string, Bone>(); private halo: Halo; private wings!: Wings; private worn = 0; private goal = 0; echo = false; private morph = -1;
   /** Band of pure light between these two heights hides the change of body. */
   private veil = uniform(new THREE.Vector2(0, 0)); private divine = uniform(0); private ghost = uniform(0); private gone = uniform(-1);
   private aim = new Shape(); private shown = new Shape(); private cue = ''; private soft = 1; private since = 99;
@@ -110,7 +113,7 @@ export class Rig {
   private constructor(readonly char: CharId) { this.halo = new Halo(char); this.group.add(this.body, this.halo.group); }
 
   static async create(char: CharId, alt: boolean, echo = false) {
-    const r = new Rig(char); r.ghost.value = echo ? 1 : 0; r.echo = echo; r.line.value = char === 'zivra' ? .0042 : .007;   // fur tufts need a finer pen
+    const r = new Rig(char); r.ghost.value = echo ? 1 : 0; r.echo = echo; r.wings = new Wings(char, echo); r.group.add(r.wings.group); r.line.value = char === 'zivra' ? .0042 : .007;   // fur tufts need a finer pen
     for (let form = 0; form < 3; form++) r.bodies.push(await r.dress(form, alt));
     r.wear(0);
     return r;
@@ -118,6 +121,7 @@ export class Rig {
   private wear(form: number) {
     const b = this.bodies[form]; this.worn = form; this.bones = b.bones; this.restFoot = b.restFoot; this.leg = b.leg; this.hip = b.hip; this.divine.value = form === 2 ? 1 : 0;
     for (const o of this.bodies) o.model.visible = o.model === b.model;
+    for (const o of this.regalia) o.visible = form === 2;
   }
   private async dress(form: number, alt: boolean): Promise<Body> {
     const url = SCULPT[this.char][form], twin = SCULPT[this.char].indexOf(url);
@@ -146,6 +150,17 @@ export class Rig {
       const line = new THREE.SkinnedMesh(m.geometry, contour(c, pw));
       line.bind(m.skeleton, m.bindMatrix); line.frustumCulled = false; m.parent!.add(line);
       line.position.copy(m.position); line.quaternion.copy(m.quaternion); line.scale.copy(m.scale);
+    }
+    if (!form) {
+      const coat = meshes.find((m) => m.geometry.attributes.position.count > 9000)!;
+      if (!coat.geometry.attributes.paw) {
+        // How much of a paw each point is: paws keep their colour when the rest of the coat turns white.
+        const { skinIndex: si, skinWeight: sw, position: p } = coat.geometry.attributes, names = coat.skeleton.bones.map((b) => (/^(hand|foot)/.test(b.name) ? 1 : 0)), paw = new Float32Array(p.count);
+        for (let i = 0; i < p.count; i++) for (let j = 0; j < 4; j++) paw[i] += names[si.getComponent(i, j)] * sw.getComponent(i, j);
+        coat.geometry.setAttribute('paw', new THREE.BufferAttribute(paw, 1));
+      }
+      const set = forge(char, model);
+      for (const [g, mat] of [[set.gold, gilded(char, pw)], [set.stone, jewel(char, pw)]] as const) { const o = new THREE.SkinnedMesh(g, mat); o.bind(coat.skeleton, coat.bindMatrix); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.visible = false; coat.parent!.add(o); o.position.copy(coat.position); o.quaternion.copy(coat.quaternion); o.scale.copy(coat.scale); r.regalia.push(o); }
     }
     const at = (n: string) => bones.get(n)!.b.getWorldPosition(new THREE.Vector3()), [a, b, c] = [at('legL'), at('shinL'), at('footL')];
     return { model, bones, restFoot: c.y, leg: a.distanceTo(b) + b.distanceTo(c), hip: a.y, fit: JOINTS.map((n) => {
@@ -305,8 +320,23 @@ export class Rig {
     this.flash.value *= .72 ** Math.max(1, ticks);
     this.tint.value.copy(element); this.clock.value = time;
     this.glow.value += ((power ? .75 + .25 * Math.sin(time * 14) : f.state === 'taunt' ? .5 : 0) - this.glow.value) * .2;
-    this.halo.update(this.worn === 2 ? (this.morph < 0 ? 1 : Math.max(0, Math.min(1, (this.morph - MELT) / 30))) : 0, this.bones.get('chest')!.b, this.group, f.facing, time, lying);
+    const born = this.worn === 2 ? (this.morph < 0 ? 1 : Math.max(0, Math.min(1, (this.morph - MELT) / 30))) : 0;
+    this.halo.update(born, this.bones.get('head')!.b, this.group, f.facing, time, lying);
+    this.fly(f, born, ticks, time, lying, !!mv?.heavy, scene, !!hold);
     this.at('hand' + near, this.hand); this.at('jaw', this.mouth); this.at('chest', this.core); this.at('foot' + near, this.foot);
+  }
+  private nape = new THREE.Vector3(); private faces = new THREE.Quaternion(); private ahead = new THREE.Vector3(); private ears = [new THREE.Vector3(), new THREE.Vector3()]; private wasMove = '';
+  /** What the wings do about it all: rest half folded, open for a blow, beat in the air, fold when struck. */
+  private fly(f: Fighter, born: number, ticks: number, time: number, lying: boolean, heavy: boolean, scene: number, held: boolean) {
+    const c = this.bones.get('chest')!, cat = this.char === 'zivra', s = f.state, dive = s === 'attack' && f.move === 'dive';
+    c.b.getWorldQuaternion(this.faces).multiply(this.sq.copy(c.parent).multiply(c.rest).invert());
+    // The chest twists hard with every blow; the wings follow it only in part.
+    this.faces.slerp(this.pq.setFromAxisAngle(this.ahead.set(0, 1, 0), f.facing > 0 ? -.34 : Math.PI + .34), lying || held ? .1 : .5);
+    c.b.getWorldPosition(this.nape).sub(this.group.position); this.nape.add(this.ahead.set(cat ? -.12 : -.2, cat ? .16 : .2, 0).applyQuaternion(this.faces));
+    const h = this.bones.get('head')!; h.b.getWorldQuaternion(this.pq).multiply(this.sq.copy(h.parent).multiply(h.rest).invert()); for (const i of [0, 1]) h.b.getWorldPosition(this.ears[i]).sub(this.group.position).add(this.ahead.set(.05, .56, i ? .15 : -.15).multiplyScalar(this.body.scale.x).applyQuaternion(this.pq));
+    const want = lying ? .04 : held ? .3 : scene || s === 'win' || s === 'taunt' ? 1.12 : dive ? .22 : f.y > 0 ? 1 : s === 'hit' || s === 'blockstun' ? .3 : s === 'guard' || s === 'crouch' ? .42 : s === 'attack' ? (heavy ? .98 : .74) : .62 + Math.sin(time * 1.7) * .05;
+    const key = s === 'attack' ? f.move : s; if (key !== this.wasMove && s === 'attack' && heavy) this.wings.burst(.05); this.wasMove = key;
+    this.wings.update(born, want, f.y > 0 && !lying && !dive ? 1 : scene && !lying ? .5 : 0, this.nape, this.faces, this.ears, this.ahead.set(f.facing, 0, .25), ticks, time);
   }
   /** The body melts into light from the ground up, and the next one is built the same way. */
   private evolve(form: number, ticks: number) {
@@ -318,6 +348,8 @@ export class Rig {
     this.veil.value.set(up(MELT + 3, FORM), up(0, MELT - 2));
     if (this.morph > FORM) { this.morph = -1; this.veil.value.set(0, 0); }
   }
+  /** Everything this beast can ever wear, for one hidden picture that prepares all of it before the fight. */
+  reveal(all: boolean) { if (!all) return this.wear(this.worn); for (const o of [...this.bodies.map((b) => b.model), ...this.regalia, this.wings.group, this.halo.group]) o.visible = true; }
   /** Shows a form at once: the bestiary keeps one figure per stage. */
   show(form: 0 | 1 | 2) { this.goal = form; this.morph = -1; this.veil.value.set(0, 0); this.wear(form); }
   /** Two-bone solve in the fight plane: the sole meets the floor and the knee takes up the slack. */
@@ -385,7 +417,7 @@ export class Rig {
   }
   private whip = 0; private lashing = false; private tailUp = 0; private off = 0; private curl = 0; private ball = 0; private wake = 0; private wakeV = 0;
   /** 0 = whole, 1 = nothing left. */
-  dissolve(k: number) { this.gone.value = k > 0 ? k * 3.9 : -1; this.halo.group.visible = k < .1; }
+  dissolve(k: number) { this.gone.value = k > 0 ? k * 3.9 : -1; this.halo.group.visible = this.wings.group.visible = k < .1; }
   /** Where the last blow landed: 0 head, 1 body, 2 legs; 3 = slammed flat by a throw. */
   struck = 1;
   hitFlash(v: number, power = 0) { this.flash.value = v; this.jerkV += power; }

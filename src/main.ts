@@ -69,6 +69,7 @@ async function begin(demo: boolean, dex: CharId | null = null) {
   if (!demo && (next || cfg.mode === 'cpu') && cfg.fights < 3) { cfg.fights++; hint = 60 * 14; save(); }
   input.solo = cfg.mode !== 'duo'; input.clear();
   await Promise.all([view.fighters(a, b, !dex && a === b, !demo && a === b && cfg.mode !== 'duo'), travel(dex ? (dex === 'zivra' ? 'meadow' : 'temple') : next?.place ?? scene())]);
+  if (!demo && !dex) view.warm();
   acc = 0; lag = [1, 1]; loading = false;
   world.f[0].prev = 1023;   // the press that chose “fight” must not skip the entrance
   [a, b].forEach((c, i) => {

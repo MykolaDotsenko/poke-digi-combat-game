@@ -86,6 +86,8 @@ export class View {
     this.crown = null;
     if (this.opt.dex) { const [, two] = this.rigs, three = await Rig.create(a, false); two.show(1); three.show(2); this.crown = three; this.scene.add(three.group); }
   }
+  /** Later stages are prepared before the fight, so that the first evolution does not stutter. */
+  warm() { for (const r of this.rigs) r.reveal(true); if (this.useBloom) this.post.render(); else this.renderer.render(this.scene, this.cam); for (const r of this.rigs) r.reveal(false); }
   /** Turns this tick's simulation events into pictures. */
   events(w: World) {
     const { fx } = this;

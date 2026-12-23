@@ -1,12 +1,13 @@
 import * as THREE from 'three/webgpu';
 import {
-  cross, dFdx, dFdy, dot, float, mix, hue, mx_noise_float, mx_worley_noise_float, normalLocal, normalMap, normalViewGeometry, texture,
-  positionGeometry, positionLocal, positionView, sin, smoothstep, uniform, vec3,
+  attribute, cross, dFdx, dFdy, dot, float, mix, hue, mx_noise_float, mx_worley_noise_float, normalLocal, normalMap, normalViewGeometry, texture,
+  positionGeometry, positionLocal, positionView, sin, smoothstep, uniform, uv, vec3,
 } from 'three/tsl';
 import type { CharId } from '../sim/types';
 
 /* TSL node types are loose, so the shader code below works on `any`. */
 type N = any;
+const TWO = Math.PI * 2;
 
 export interface Power { flash: N; tint: N; glow: N; time: N; line: N; veil?: N; divine?: N; /** 1 = an echo from the Rift */ ghost?: N; /** everything below this height has turned to sparks */ gone?: N }
 /** Echoes fall apart cell by cell from the ground up. */
@@ -43,16 +44,23 @@ export function hide(char: CharId, src: THREE.MeshStandardMaterial, map: THREE.T
     // data pulses run along the glow lines from the Core
     charge = smoothstep(.86, 1, sin(p.y.sub(1.6).abs().mul(9).sub(pw.time.mul(5.5)))).mul(1.1);
     let steel: N = raw.mul(1.5).add(mix(vec3(.05, .055, .10), vec3(.24, .10, .05), copper));
-    if (pw.divine) {
-      // Divine stage: ivory and gold take over the plate.
-      const l: N = raw.dot(vec3(.3, .59, .11)), gold: N = mix(vec3(.62, .30, .05), vec3(1, .70, .26), storm ? smoothstep(0, .075, l) : smoothstep(0, .16, l)), ivory: N = mix(vec3(.5, .42, .5), vec3(1, .96, .88), smoothstep(.02, .4, l)), white: N = storm ? smoothstep(.3, .45, l) : float(0);
-      steel = mix(steel, mix(gold, ivory, white), pw.divine.mul(.96)); metal = plate.mul(mix(float(.92), white.oneMinus().mul(.95), pw.divine));
-      if (storm) paint = mix(paint, mix(vec3(.6, .55, .78), vec3(1, .97, 1), smoothstep(.08, .4, l)), pw.divine.mul(smoothstep(.03, .14, raw.b.sub(raw.r.max(raw.g)))).mul(smoothstep(.1, .22, l)));
-    } else metal = plate.mul(.92);
+    metal = plate.mul(.92);
     paint = mix(paint, steel, plate); rough = mix(rough, surf.g.mul(.2).add(.30), plate); relief = mix(relief, normalMap(texture(src.normalMap!), uniform(new THREE.Vector2(.55, .55))), plate).normalize();
   }
-  m.normalNode = relief; m.roughnessNode = rough.mul(lit.mul(-.6).add(1)).clamp(.12, 1); m.metalnessNode = metal; m.envMapIntensity = 1.3;
-  paint = paint.mul(shade);
+  if (!form && pw.divine) {
+    // Divine stage: the living beast again, washed white or lined with gold.
+    const l: N = raw.dot(vec3(.3, .59, .11)), D: N = pw.divine;
+    if (storm) {
+      const violet: N = smoothstep(.02, .1, raw.b.sub(raw.g.max(raw.r.mul(.72)))).mul(lit.oneMinus()), mark: N = smoothstep(.115, .06, l.div(shade.mul(.6).add(.4))).mul(violet), paw: N = smoothstep(.2, .7, attribute('paw', 'float')).max(smoothstep(2.42, 2.5, p.y));
+      const snow: N = mix(vec3(.44, .44, .78), vec3(.84, .92, 1.08), smoothstep(.03, .2, l)).mul(strand.mul(.12).add(1)), sun: N = vec3(1, .68, .24);
+      paint = mix(paint, mix(mix(snow, sun, mark), raw.mul(1.15), paw), D.mul(violet)); metal = mark.mul(D).mul(paw.oneMinus()).mul(.85); rough = mix(rough, float(.34), metal);
+    } else {
+      const seam: N = smoothstep(.62, .3, fold), horn: N = smoothstep(2.56, 2.62, p.y).mul(smoothstep(.1, .0, raw.b.sub(raw.r))).mul(smoothstep(.35, .1, l)), teal: N = smoothstep(.02, .1, raw.b.sub(raw.r));
+      const g2: N = seam.mul(teal).max(horn).mul(D); paint = mix(mix(paint, paint.mul(vec3(.75, .95, 1.1)), D.mul(teal)), vec3(1, .62, .18), g2); metal = g2.mul(.95); rough = mix(rough, float(.3), g2); charge = g2.mul(.0);
+    }
+  }
+  const lustre: N = metal; m.normalNode = relief; m.roughnessNode = rough.mul(lit.mul(-.6).add(1)).clamp(.12, 1); m.metalnessNode = metal; m.envMapIntensity = 1.3;
+  paint = paint.mul(mix(shade, float(1), form ? float(0) : lustre.mul(.8)));
   const facing: N = relief.z.abs().clamp(0, 1), rim: N = float(1).sub(g.z.abs()).clamp(0, 1), top: N = smoothstep(-.35, .65, g.y);
   const beat: N = sin(pw.time.mul(3).sub(p.y.mul(4))).mul(.5).add(.5);
   // Light caught in the outer hairs, or passing along the edge of wet scale.
@@ -75,6 +83,35 @@ export function hide(char: CharId, src: THREE.MeshStandardMaterial, map: THREE.T
   }
   scatter(m, p, pw);
   return m;
+}
+
+/** The same change of body and the same echo as the hide, for whatever is worn on it. */
+function worn(m: THREE.MeshStandardNodeMaterial, paint: N, emit: N, pw: Power, storm: boolean) {
+  const p: N = positionGeometry, rim: N = float(1).sub(normalViewGeometry.z.abs()).clamp(0, 1);
+  if (pw.ghost) { const l: N = paint.dot(vec3(.3, .55, .15)); paint = mix(paint, mix(storm ? vec3(.03, .025, .09) : vec3(.022, .016, .02), storm ? vec3(.36, .46, .8) : vec3(.4, .31, .29), smoothstep(.02, .7, l)), pw.ghost.mul(.86)); emit = mix(emit, (storm ? vec3(.35, .55, 1) : vec3(1, .22, .16)).mul(rim.pow(1.8)), pw.ghost.mul(.7)); }
+  if (pw.veil) {
+    const h: N = p.y.add(mx_worley_noise_float(p.mul(9)).mul(.5)), on: N = smoothstep(0, .02, h.sub(pw.veil.x)).mul(smoothstep(0, .02, pw.veil.y.sub(h)));
+    emit = mix(emit, mix(pw.tint, vec3(1, 1, 1), .6).mul(1.25), on); paint = paint.mul(on.oneMinus());
+  }
+  (m as any).colorNode = paint; m.emissiveNode = emit.add(vec3(1, .97, .9).mul(pw.flash).mul(rim.mul(.6).add(.25))); scatter(m, p, pw);
+}
+/** Hammered gold with an engraved border; `uv` runs around and along each plate. */
+export function gilded(char: CharId, pw: Power): THREE.Material {
+  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), storm = char === 'zivra', p: N = positionGeometry, u: N = uv(), n: N = normalViewGeometry;
+  const dent: N = mx_noise_float(p.mul(26)), grain: N = mx_noise_float(p.mul(vec3(90, 160, 90)));
+  const wave: N = storm ? sin(u.x.mul(TWO * 9).add(sin(u.y.mul(TWO * 1.5)).mul(2.2))) : sin(u.x.mul(TWO * 8)).mul(.55).add(sin(u.y.mul(TWO * 5)).mul(.55)), cut: N = smoothstep(storm ? .7 : .8, storm ? .95 : 1, wave.abs()).mul(smoothstep(.16, .26, u.y)).mul(smoothstep(.84, .74, u.y));
+  const deep: N = storm ? vec3(.52, .27, .07) : vec3(.50, .19, .03), gold: N = mix(deep, storm ? vec3(1, .76, .40) : vec3(1, .66, .22), smoothstep(-.7, .5, dent).mul(.35).add(.65).mul(cut.mul(storm ? -.4 : -.34).add(1)));
+  m.metalnessNode = float(1); m.roughnessNode = dent.mul(.07).add(grain.mul(.05)).add(cut.mul(.2)).add(.25).clamp(.1, 1); m.envMapIntensity = 1.75;
+  m.normalNode = n.add(vec3(dent.mul(.09).add(grain.mul(.04)), dent.mul(.07), 0)).normalize();
+  const rim: N = float(1).sub(n.z.abs()).clamp(0, 1), sky: N = smoothstep(-.2, .8, n.y);
+  worn(m, gold, gold.mul(sky.mul(.10).add(.05)).add(gold.mul(rim.pow(3)).mul(sky).mul(.45)).add(pw.tint.mul(cut).mul(pw.glow).mul(.35)), pw, storm); return m;
+}
+/** Stones hold a light of their own that beats with the Core. */
+export function jewel(char: CharId, pw: Power): THREE.Material {
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: .1, metalness: .1 }), storm = char === 'zivra', p: N = positionGeometry, n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1), v: N = uv().y;
+  const beat: N = sin(pw.time.mul(3).sub(p.y.mul(3))).mul(.5).add(.5), facet: N = sin(n.x.mul(5).add(n.y.mul(7)).add(p.y.mul(6))).mul(.5).add(.5);
+  const low: N = storm ? vec3(.02, .42, .34) : vec3(.78, .10, .01), high: N = storm ? vec3(.55, 1, .82) : vec3(1, .62, .16), c: N = mix(low, high, facet.mul(.55).add(v.mul(.45)));
+  m.envMapIntensity = 1.6; worn(m, c.mul(.55), c.mul(beat.mul(.3).add(.55)).add(high.mul(rim.pow(2.5)).mul(.7)).add(c.mul(pw.glow).mul(.5)), pw, storm); return m;
 }
 
 /** Hand-painted look: clean colour, drawn markings, crisp highlights and a rim from the sky. */
