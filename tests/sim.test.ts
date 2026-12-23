@@ -93,6 +93,38 @@ describe('combat rules', () => {
   });
 });
 
+describe('comfort', () => {
+  const moves = (w: World, p1: [number, number][], p2 = 0) => { const out: string[] = []; for (const [b, n] of p1) for (let i = 0; i < n; i++) { step(w, b, p2); for (const e of w.events) if (e.type === 'swing' && e.by === 0) out.push(e.move); } return out; };
+  it('tapping one button plays the whole string, and stops on a guard', () => {
+    const taps = Array.from({ length: 12 }, () => [[LIGHT, 2], [0, 5]] as [number, number][]).flat();
+    expect(moves(ready(), taps).slice(0, 4)).toEqual(['light', 'light2', 'heavy', 'rush']);
+    expect(moves(ready(), taps, GUARD).slice(0, 4)).not.toContain('rush');
+  });
+  it('holding away blocks high and mid, and low when crouching', () => {
+    const a = ready(); run(a, [[HEAVY, 2], [0, 30]], R); expect(a.f[1].hp).toBeGreaterThan(CHARS.kordrak.hp - 20);
+    const b = ready(); run(b, [[D | LIGHT, 2], [0, 30]], R); expect(b.f[1].hp).toBeLessThan(CHARS.kordrak.hp);
+    const c = ready(); run(c, [[D | LIGHT, 2], [0, 30]], R | D); expect(c.f[1].hp).toBe(CHARS.kordrak.hp);
+  });
+  it('a held guard has no gap between two blows', () => {
+    for (const hold of [GUARD, R]) { const w = ready(); for (let i = 0; i < 300; i++) { w.f[1].guard = GUARD_MAX; w.f[0].x = w.f[1].x - 1200; step(w, i % 7 < 2 ? LIGHT : 0, hold); } expect(w.f[1].combo).toBe(0); expect(w.f[1].hp).toBeGreaterThan(CHARS.kordrak.hp - 200); }
+  });
+  it('a direction counts when it comes slightly before or after the button', () => {
+    expect(moves(ready(), [[R, 4], [0, 2], [SPECIAL, 2], [0, 4]])).toEqual(['rush']);
+    expect(moves(ready(), [[HEAVY, 2], [HEAVY | R, 2], [0, 4]]).pop()).toBe('lift');
+    expect(moves(ready('zivra', 'kordrak', 800), [[LIGHT, 1], [LIGHT | GUARD, 2], [0, 4]]).pop()).toBe('throw');
+    expect(moves(ready(), [[R, 30], [0, 10], [HEAVY, 2], [0, 4]])).toEqual(['heavy']);
+    expect(moves(ready(), [[GUARD, 20], [LIGHT, 2], [0, 4]])).toEqual(['light']);   // letting the guard go is not a throw
+  });
+  it('forward and light grabs a guarding opponent and only then', () => {
+    expect(moves(ready('zivra', 'kordrak', 1200), [[0, 3], [R | LIGHT, 2], [0, 3]], GUARD)).toEqual(['throw']);
+    expect(moves(ready('zivra', 'kordrak', 1200), [[R | LIGHT, 2], [0, 3]])).toEqual(['light']);
+  });
+  it('a press gets a fallen fighter up sooner', () => {
+    const up = (press: number) => { const w = ready(); let n = 0; w.f[0].state = 'down'; w.f[0].t = 0; for (; w.f[0].state === 'down' || w.f[0].state === 'getup'; n++) step(w, n % 4 < 2 ? press : 0, 0); return n; };
+    expect(up(U)).toBeLessThan(up(0));
+  });
+});
+
 describe('defence', () => {
   const hitAt = (w: World, raise: number) => { const ev: World['events'] = []; for (let i = 0; i < 40; i++) { step(w, i < 2 ? HEAVY : 0, i >= raise ? GUARD : 0); ev.push(...w.events); } return ev; };
   it('a guard raised at the last moment parries, an early one only blocks', () => {

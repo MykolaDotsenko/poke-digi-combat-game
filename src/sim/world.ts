@@ -6,14 +6,16 @@ import {
 
 export const STAGE = 5600, METER = 1000, SURGE_TICKS = 600, ROUND_TICKS = 60 * 60, WINS = 2;
 /** A guard raised this many ticks before contact turns the blow back. */
-export const PARRY = 6, GUARD_MAX = 100, BURST = 600;
+export const PARRY = 8, GUARD_MAX = 100, BURST = 600;
 /** Damage in per cent for each form. */
 export const FORM_POWER = [100, 115, 130] as const;
 /** Fighters stand at arm's length, so a blow has room to straighten. */
 const SPACE = 450;
-const MAX_GAP = 7600, BUFFER = 9, FREEZE = 46, EVOLVE = 48;
+const MAX_GAP = 7600, BUFFER = 12, AIM = L | R | D | GUARD, FREEZE = 46, EVOLVE = 48;
 export const ENTRANCE = 146;
 const PRESS = LIGHT | HEAVY | SPECIAL | SURGE | DASH;
+/** Tapping the light button alone walks through a whole string. */
+const CHAIN: Record<string, string> = { light: 'light2', light2: 'heavy', heavy: 'rush', low: 'sweep', airLight: 'airHeavy', airHeavy: 'dive' };
 const FREE = new Set<State>(['idle', 'walk', 'back', 'crouch', 'guard']);
 
 export const def = (f: Fighter): CharDef => CHARS[f.char];
@@ -25,7 +27,7 @@ function fighter(char: CharId, side: 0 | 1, rounds = 0, meter = 0): Fighter {
   return {
     char, x: side ? 1700 : -1700, y: 0, vx: 0, vy: 0, facing: side ? -1 : 1, hp: CHARS[char].hp, meter, surge: 0, form: 0,
     state: 'idle', t: 0, move: '', touched: false, lastHit: 0, armor: 0, stun: 0, crouching: false, airActions: 1,
-    combo: 0, comboDamage: 0, prev: 0, buf: 0, bufT: 0, tapDir: 0, tapT: 0, rounds, shotCooldown: 0, guard: GUARD_MAX, raised: 0, parryWait: 0, bounced: false,
+    combo: 0, comboDamage: 0, prev: 0, buf: 0, bufT: 0, bufDir: 0, dir: 0, dirT: 0, btn: 0, tapDir: 0, tapT: 0, rounds, shotCooldown: 0, guard: GUARD_MAX, raised: 0, parryWait: 0, bounced: false,
   };
 }
 
@@ -41,7 +43,7 @@ function set(f: Fighter, s: State) { f.state = s; f.t = 0; }
 function start(w: World, i: 0 | 1, id: string) {
   const f = w.f[i], m = def(f).moves[id];
   set(f, 'attack');
-  f.move = id; f.touched = false; f.lastHit = -99; f.armor = m.armor ? 1 : 0; f.bufT = 0;
+  f.move = id; f.touched = false; f.lastHit = -99; f.armor = m.armor ? 1 : 0; f.bufT = 0; f.btn = f.buf;
   if (f.y === 0) f.vx = 0;
   if (id === 'finale') {
     f.surge = m.startup + m.active + m.recovery;   // the form burns out together with the finale
@@ -50,12 +52,24 @@ function start(w: World, i: 0 | 1, id: string) {
   } else w.events.push({ type: 'swing', by: i, heavy: !!m.heavy, move: id });
 }
 
+const backOf = (f: Fighter) => (f.facing > 0 ? L : R);
+/** Holding away from the opponent guards as well as the guard button does; only the button can parry. */
+export const defends = (f: Fighter) => f.state === 'guard' || f.state === 'blockstun' || (FREE.has(f.state) && !!(f.prev & (GUARD | backOf(f))));
+
+/** Remembers a press together with the direction it was meant for, even if the stick let go a moment earlier. */
+function remember(f: Fighter, input: number, buttons: number[]) {
+  const pressed = input & ~f.prev;
+  for (const b of buttons) if (pressed & b) { f.buf = b; f.bufT = BUFFER; f.bufDir = input & AIM || (f.dirT ? f.dir : 0); break; }
+  if (input & AIM & ~GUARD) { f.dir = input & AIM & ~GUARD; f.dirT = 3; } else if (f.dirT) f.dirT--;
+}
+
 /** Which move the buffered button means in the current stance. */
 function wanted(f: Fighter, input: number): string {
   if (!f.bufT) return '';
-  const air = f.y > 0, down = !!(input & D), fwd = !!(input & (f.facing > 0 ? R : L));
+  // A direction that lands just after the button still counts.
+  const aim = f.bufDir | (f.bufT > BUFFER - 4 ? input : 0), air = f.y > 0, down = !!(aim & D), fwd = !!(aim & (f.facing > 0 ? R : L));
   switch (f.buf) {
-    case LIGHT: return air ? 'airLight' : input & GUARD ? 'throw' : down ? 'low' : 'light';
+    case LIGHT: return air ? 'airLight' : aim & GUARD ? 'throw' : down ? 'low' : 'light';
     case HEAVY: return air ? 'airHeavy' : down ? 'sweep' : fwd ? 'lift' : 'heavy';
     case SPECIAL: return air ? 'dive' : down ? 'rise' : fwd ? 'rush' : 'shot';
     case SURGE: return !air && f.surge > 0 ? 'finale' : '';
@@ -73,7 +87,7 @@ function jump(w: World, i: 0 | 1, input: number) {
 function control(w: World, i: 0 | 1, input: number) {
   const f = w.f[i], foe = w.f[1 - i], d = def(f);
   const pressed = input & ~f.prev;
-  for (const b of [SURGE, SPECIAL, HEAVY, LIGHT, DASH]) if (pressed & b & PRESS) { f.buf = b; f.bufT = BUFFER; break; }
+  remember(f, input, [SURGE, SPECIAL, HEAVY, LIGHT, DASH]);
   let tapDash = 0;
   if (pressed & (L | R)) {
     const dir = pressed & R ? 1 : -1;
@@ -91,6 +105,8 @@ function control(w: World, i: 0 | 1, input: number) {
     w.hitstop = Math.max(w.hitstop, 12); w.events.push({ type: 'burst', by: i, x: f.x, y: f.y + 1000 });
     return;
   }
+  // Any press gets a fallen fighter up sooner.
+  if (f.state === 'down' && f.t >= 12 && pressed) { f.combo = 0; f.comboDamage = 0; f.bounced = false; f.bufT = 0; set(f, 'getup'); return; }
   const boost = f.surge > 0 ? 6 : 5;
 
   if (FREE.has(f.state)) {
@@ -102,7 +118,9 @@ function control(w: World, i: 0 | 1, input: number) {
       w.events.push({ type: 'surge', by: i });
       return;
     }
-    const id = wanted(f, input);
+    let id = wanted(f, input);
+    // Forward and light next to a guarding opponent grabs instead of hitting the guard.
+    if (id === 'light' && f.bufDir & (f.facing > 0 ? R : L) && foe.y === 0 && foe.state !== 'blockstun' && defends(foe) && Math.abs(foe.x - f.x) < d.moves.throw.box[2] + def(foe).width / 2) id = 'throw';
     if (id === 'shot' && (f.shotCooldown > 0 || w.shots.some((s) => s.owner === i))) { /* one shot at a time */ }
     else if (id) return start(w, i, id);
     if (tapDash || (f.bufT && f.buf === DASH)) {
@@ -129,12 +147,18 @@ function control(w: World, i: 0 | 1, input: number) {
   } else if (f.state === 'dash' && f.t > 5) {
     const id = wanted(f, input);
     if (id && id !== 'shot') start(w, i, id);
+    else if (input & U) jump(w, i, input);
+    else if (input & GUARD) { f.vx = 0; set(f, 'guard'); }
+  } else if (f.state === 'attack' && !f.touched && f.t <= 3 && f.y === 0 && ['light', 'heavy', 'shot'].includes(f.move) && input & f.btn && pressed & AIM) {
+    // Two buttons meant together rarely land on the same tick: the late one corrects the move.
+    const kept = f.bufT; f.buf = f.btn; f.bufT = BUFFER; f.bufDir = input & AIM; const id = wanted(f, input);
+    if (id && id !== f.move) start(w, i, id); else f.bufT = kept;
   } else if (f.state === 'attack' && f.touched) {
     const m = d.moves[f.move];
     if (m.jumpCancel && input & U && f.y === 0) return jump(w, i, input | (f.facing > 0 ? R : L));
     let id = wanted(f, input);
-    if (id === 'light' && f.move === 'light') id = 'light2';
-    if (id === 'low' && f.move === 'low') id = '';
+    if (id && f.buf === LIGHT && !m.cancel?.includes(id)) id = CHAIN[f.move] ?? id;
+    if (id === 'rush' && f.buf === LIGHT && !foe.combo) id = '';   // the string stops on a guard
     if (id && m.cancel?.includes(id) && !(id === 'shot' && w.shots.some((s) => s.owner === i))) start(w, i, id);
   }
 }
@@ -227,7 +251,7 @@ const overlap = (a: readonly number[], b: readonly number[]) => a[0] < b[2] && b
 
 function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: number, dir: number, isShot: boolean) {
   const a = w.f[by], v = w.f[1 - by], el = def(a).element;
-  const guarding = v.state === 'guard' || v.state === 'blockstun';
+  const guarding = defends(v);
   const blocked = guarding && !m.unblockable && !(m.level === 'low' && !v.crouching) && !(m.level === 'high' && v.crouching);
   if (!isShot) a.touched = true;
   if (guarding && v.state === 'guard' && v.raised <= PARRY && blocked) {
@@ -393,8 +417,8 @@ export function step(w: World, a: number, b: number): World {
     w.hitstop--;
     // Presses made during the impact freeze are remembered, not lost.
     for (const i of [0, 1] as const) {
-      const f = w.f[i], p = input[i] & ~f.prev;
-      for (const btn of [SURGE, SPECIAL, HEAVY, LIGHT]) if (p & btn) { f.buf = btn; f.bufT = BUFFER; break; }
+      const f = w.f[i];
+      remember(f, input[i], [SURGE, SPECIAL, HEAVY, LIGHT]);
       f.prev = input[i];
     }
     return w;

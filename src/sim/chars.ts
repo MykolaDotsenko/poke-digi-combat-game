@@ -6,27 +6,27 @@ const SPECIALS = ['shot', 'rush', 'rise', 'finale'] as const;
 export const CHARS: Record<string, CharDef> = {
   /** Fast storm lynx: short reach, long strings, slippery. */
   zivra: {
-    id: 'zivra', element: 'storm', hp: 1000, walk: 64, back: 48, dash: 150, jump: 178, jumpX: 62, gravity: 9, width: 620, height: 2150,
+    id: 'zivra', element: 'storm', hp: 1020, walk: 64, back: 48, dash: 150, jump: 178, jumpX: 62, gravity: 9, width: 620, height: 2150,
     moves: Object.fromEntries([
-      m('light', { startup: 4, active: 3, recovery: 7, damage: 32, hitstun: 15, blockstun: 10, push: 30, level: 'mid', box: [200, 1150, 1150, 1750], hitstop: 5, cancel: ['light2', 'heavy', 'low', 'lift', ...SPECIALS] }),
-      m('light2', { startup: 4, active: 3, recovery: 10, damage: 38, hitstun: 16, blockstun: 11, push: 34, level: 'mid', box: [200, 1100, 1250, 1750], hitstop: 6, drive: [30, 0], cancel: ['heavy', 'lift', ...SPECIALS] }),
-      m('heavy', { startup: 9, active: 4, recovery: 16, damage: 80, hitstun: 21, blockstun: 14, push: 62, level: 'mid', box: [200, 1000, 1560, 1950], hitstop: 10, drive: [34, 0], heavy: true, cancel: SPECIALS }),
-      m('low', { startup: 5, active: 3, recovery: 9, damage: 26, hitstun: 14, blockstun: 10, push: 30, level: 'low', box: [200, 0, 1250, 480], hitstop: 5, cancel: ['sweep', 'lift', ...SPECIALS] }),
-      m('sweep', { startup: 9, active: 4, recovery: 18, damage: 62, hitstun: 20, blockstun: 13, push: 40, level: 'low', box: [200, 0, 1620, 420], hitstop: 8, knockdown: true, heavy: true, cancel: ['shot'] }),
-      m('lift', { startup: 8, active: 4, recovery: 21, damage: 66, hitstun: 30, blockstun: 14, push: 20, level: 'mid', box: [100, 1000, 1100, 2600], hitstop: 11, launch: [34, 196], heavy: true, jumpCancel: true, cancel: ['finale'] }),
-      m('airLight', { startup: 4, active: 5, recovery: 9, damage: 34, hitstun: 18, blockstun: 10, push: 30, level: 'high', box: [100, 500, 1150, 1500], hitstop: 6, cancel: ['airHeavy', 'dive'] }),
-      m('airHeavy', { startup: 7, active: 5, recovery: 14, damage: 62, hitstun: 22, blockstun: 13, push: 60, level: 'high', box: [100, 300, 1350, 1600], hitstop: 9, heavy: true, cancel: ['dive'] }),
-      m('shot', { startup: 12, active: 2, recovery: 20, damage: 58, hitstun: 20, blockstun: 14, push: 46, level: 'mid', box: [0, 0, 0, 0], hitstop: 7, projectile: { speed: 150, y: 1350, r: 260, life: 90 } }),
-      m('rush', { startup: 10, active: 10, recovery: 17, damage: 82, hitstun: 24, blockstun: 15, push: 90, level: 'mid', box: [0, 500, 1150, 1800], hitstop: 10, drive: [60, 215], knockdown: true, heavy: true, cancel: ['finale'] }),
-      m('rise', { startup: 5, active: 12, recovery: 26, damage: 92, hitstun: 30, blockstun: 16, push: 30, level: 'mid', box: [-200, 600, 1050, 2700], hitstop: 11, launch: [50, 150], rise: 165, drive: [14, 34], invuln: [0, 8], heavy: true, cancel: ['finale'] }),
-      m('dive', { startup: 8, active: 40, recovery: 12, damage: 70, hitstun: 24, blockstun: 14, push: 50, level: 'high', box: [-100, -100, 950, 900], hitstop: 9, drive: [0, 140], rise: -150, heavy: true }),
-      m('throw', { startup: 5, active: 2, recovery: 24, damage: 105, hitstun: 30, blockstun: 0, push: 95, level: 'mid', box: [0, 600, 900, 1700], hitstop: 12, unblockable: true, launch: [95, 105] }),
+      m('light', { startup: 4, active: 3, recovery: 7, damage: 35, hitstun: 15, blockstun: 10, push: 30, level: 'mid', box: [200, 1150, 1150, 1750], hitstop: 5, cancel: ['light2', 'heavy', 'low', 'lift', ...SPECIALS] }),
+      m('light2', { startup: 4, active: 3, recovery: 10, damage: 42, hitstun: 16, blockstun: 11, push: 34, level: 'mid', box: [200, 1100, 1250, 1750], hitstop: 6, drive: [30, 0], cancel: ['heavy', 'lift', ...SPECIALS] }),
+      m('heavy', { startup: 9, active: 4, recovery: 16, damage: 88, hitstun: 21, blockstun: 14, push: 62, level: 'mid', box: [200, 1000, 1560, 1950], hitstop: 10, drive: [34, 0], heavy: true, cancel: SPECIALS }),
+      m('low', { startup: 5, active: 3, recovery: 9, damage: 29, hitstun: 14, blockstun: 10, push: 30, level: 'low', box: [200, 0, 1250, 480], hitstop: 5, cancel: ['sweep', 'lift', ...SPECIALS] }),
+      m('sweep', { startup: 9, active: 4, recovery: 18, damage: 68, hitstun: 20, blockstun: 13, push: 40, level: 'low', box: [200, 0, 1620, 420], hitstop: 8, knockdown: true, heavy: true, cancel: ['shot'] }),
+      m('lift', { startup: 8, active: 4, recovery: 21, damage: 73, hitstun: 30, blockstun: 14, push: 20, level: 'mid', box: [100, 1000, 1100, 2600], hitstop: 11, launch: [34, 196], heavy: true, jumpCancel: true, cancel: ['finale'] }),
+      m('airLight', { startup: 4, active: 5, recovery: 9, damage: 37, hitstun: 18, blockstun: 10, push: 30, level: 'high', box: [100, 500, 1150, 1500], hitstop: 6, cancel: ['airHeavy', 'dive'] }),
+      m('airHeavy', { startup: 7, active: 5, recovery: 14, damage: 68, hitstun: 22, blockstun: 13, push: 60, level: 'high', box: [100, 300, 1350, 1600], hitstop: 9, heavy: true, cancel: ['dive'] }),
+      m('shot', { startup: 12, active: 2, recovery: 20, damage: 64, hitstun: 20, blockstun: 14, push: 46, level: 'mid', box: [0, 0, 0, 0], hitstop: 7, projectile: { speed: 150, y: 1350, r: 260, life: 90 } }),
+      m('rush', { startup: 10, active: 10, recovery: 17, damage: 90, hitstun: 24, blockstun: 15, push: 90, level: 'mid', box: [0, 500, 1150, 1800], hitstop: 10, drive: [60, 215], knockdown: true, heavy: true, cancel: ['finale'] }),
+      m('rise', { startup: 5, active: 12, recovery: 26, damage: 101, hitstun: 30, blockstun: 16, push: 30, level: 'mid', box: [-200, 600, 1050, 2700], hitstop: 11, launch: [50, 150], rise: 165, drive: [14, 34], invuln: [0, 8], heavy: true, cancel: ['finale'] }),
+      m('dive', { startup: 8, active: 40, recovery: 12, damage: 77, hitstun: 24, blockstun: 14, push: 50, level: 'high', box: [-100, -100, 950, 900], hitstop: 9, drive: [0, 140], rise: -150, heavy: true }),
+      m('throw', { startup: 5, active: 2, recovery: 24, damage: 116, hitstun: 30, blockstun: 0, push: 95, level: 'mid', box: [0, 600, 900, 1700], hitstop: 12, unblockable: true, launch: [95, 105] }),
       m('finale', { startup: 6, active: 48, recovery: 34, damage: 25, hitstun: 26, blockstun: 12, push: 14, level: 'mid', box: [0, 0, 3400, 2700], hitstop: 1, rehit: 5, invuln: [0, 54], heavy: true, launch: [30, 40] }),
     ]),
   },
   /** Heavy ember drake: long arms, armour, few but painful hits. */
   kordrak: {
-    id: 'kordrak', element: 'ember', hp: 1060, walk: 44, back: 36, dash: 118, jump: 164, jumpX: 50, gravity: 9, width: 840, height: 2500,
+    id: 'kordrak', element: 'ember', hp: 1020, walk: 44, back: 36, dash: 118, jump: 164, jumpX: 50, gravity: 9, width: 840, height: 2500,
     moves: Object.fromEntries([
       m('light', { startup: 6, active: 3, recovery: 10, damage: 40, hitstun: 17, blockstun: 11, push: 38, level: 'mid', box: [200, 1200, 1500, 1850], hitstop: 6, cancel: ['light2', 'heavy', 'low', 'lift', ...SPECIALS] }),
       m('light2', { startup: 6, active: 3, recovery: 12, damage: 44, hitstun: 18, blockstun: 12, push: 40, level: 'mid', box: [200, 1100, 1550, 1850], hitstop: 7, drive: [26, 0], cancel: ['heavy', 'lift', ...SPECIALS] }),

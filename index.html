@@ -21,11 +21,12 @@
     <div class="meter p1"><i></i><u></u><b></b></div><div class="meter p2"><i></i><u></u><b></b></div>
     <button id="pause" aria-label="Пауза"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 4h4v16H7zM14 4h4v16h-4z" fill="currentColor"/></svg></button>
   </section>
+  <div id="coach" hidden aria-live="polite"><p><b></b><span></span></p><button class="btn" id="skip">Далі</button></div>
   <div id="call" aria-live="polite"></div>
   <div id="cut"><span></span></div>
   <section id="touch" hidden>
-    <div id="stick"><i></i></div>
-    <div id="pad"><button data-b="surge">Сплеск</button><button data-b="guard">Блок</button><button data-b="dash">Ривок</button><button data-b="light">Удар</button><button data-b="heavy">Сила</button><button data-b="special">Стихія</button></div>
+    <div id="zone"><div id="stick"><i></i></div></div>
+    <div id="pad"><b data-b="light">Удар</b><b data-b="heavy">Сила</b><b data-b="special">Стихія</b><b data-b="guard">Блок</b><b data-b="dash">Ривок</b><b data-b="surge">Сплеск</b></div>
   </section>
   <section id="menu" class="panel" hidden></section>
   <div id="load"><h1>Ікла Розлому</h1><p>Готую арену…</p></div>

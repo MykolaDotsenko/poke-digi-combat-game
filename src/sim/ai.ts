@@ -63,7 +63,7 @@ export class Ai {
       else this.queue([back, 8 + this.roll(12)]);
     } else if (this.chance(t.aggr)) {
       const r = this.roll(100);
-      if ((e.state === 'guard' || e.state === 'blockstun') && this.chance(48)) this.queue([GUARD, 2], [GUARD | LIGHT, 2], [0, 4]);
+      if ((e.state === 'guard' || e.state === 'blockstun' || e.state === 'back') && this.chance(48)) this.queue([GUARD, 2], [GUARD | LIGHT, 2], [0, 4]);
       else if (r < 44) this.queue([LIGHT, 2], [0, 1]);
       else if (r < 62) this.queue([D | LIGHT, 2], [D, 1]);
       else if (r < 76) this.queue([HEAVY, 2], [0, 1]);

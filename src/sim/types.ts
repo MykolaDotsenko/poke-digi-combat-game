@@ -81,6 +81,10 @@ export interface Fighter {
   prev: number;
   /** Buffered button and the ticks it stays valid. */
   buf: number; bufT: number;
+  /** Directions that belong to the buffered button, the last direction held and how long it still counts. */
+  bufDir: number; dir: number; dirT: number;
+  /** Button that began the current move. */
+  btn: number;
   tapDir: number; tapT: number;
   rounds: number;
   shotCooldown: number;
