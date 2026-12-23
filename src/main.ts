@@ -1,7 +1,7 @@
 import { Sound } from './audio/sound';
 import { View } from './render/view';
 import { Ai, type Level } from './sim/ai';
-import { BOONS, ROAD, foeOf, gather, grade, offer, sum, wave, type Place, type Tally } from './journey';
+import { BOONS, PLACES, ROAD, foeOf, gather, grade, offer, sum, wave, type Place, type Tally } from './journey';
 import { CHARS } from './sim/chars';
 import type { CharId, Mods, World } from './sim/types';
 import { BREAK, BURST, METER, SURGE_TICKS, createWorld, maxHp, rite, step, GUARD_MAX } from './sim/world';
@@ -68,7 +68,7 @@ async function begin(demo: boolean, dex: CharId | null = null) {
   coach.start(!demo && cfg.mode === 'train' && !cfg.taught); hint = 0;
   if (!demo && (next || cfg.mode === 'cpu') && cfg.fights < 3) { cfg.fights++; hint = 60 * 14; save(); }
   input.solo = cfg.mode !== 'duo'; input.clear();
-  await Promise.all([view.fighters(a, b, !dex && a === b, !demo && a === b && cfg.mode !== 'duo'), travel(dex ? (dex === 'zivra' ? 'meadow' : 'temple') : next?.place ?? scene())]);
+  await Promise.all([view.fighters(a, b, !dex && a === b, !demo && a === b && cfg.mode !== 'duo'), travel(dex ? (dex === 'zivra' ? 'meadow' : 'forge') : next?.place ?? scene())]);
   if (!demo && !dex) view.warm();
   acc = 0; lag = [1, 1]; loading = false;
   world.f[0].prev = 1023;   // the press that chose “fight” must not skip the entrance
@@ -81,6 +81,7 @@ function show(s: typeof screen) {
   if (s === 'play') game.dataset.playing = '1'; else delete game.dataset.playing;
   sound.pause(s === 'pause'); score(); if (s !== 'play') { tip.hidden = true; for (const e of [call, cut]) e.classList.remove('on', 'long'); }
 }
+const LAND: Record<Place, string> = { temple: 'Храм', meadow: 'Луки', forge: 'Тераси', mere: 'Плесо', rift: 'Розлом' };
 const radio = (name: keyof typeof cfg, legend: string, o: [string, string][]) =>
   `<fieldset><legend>${legend}</legend>${o.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}" ${String(cfg[name]) === v ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
 
@@ -91,7 +92,7 @@ function home() {
   show('menu'); menu.className = 'panel';
   menu.innerHTML = `<h1>Ікла Розлому</h1><div class="deck">${fighterCard('me', 'Твій боєць')}<div class="mid">
   ${radio('mode', 'Режим', [['road', 'Шлях'], ['waves', 'Виживання'], ['cpu', 'Бій'], ['duo', 'Удвох'], ['train', 'Тренування']])}${radio('level', 'Складність', [['0', 'Легка'], ['1', 'Середня'], ['2', 'Важка']])}
-  <button class="btn go" id="go">${goLabel()}</button><div class="row"><button class="btn" id="dex">Звірі</button><button class="btn" id="tale">Історія</button><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button></div></div><div class="b"><div class="versus">${fighterCard('foe', 'Суперник')}</div><div class="about" id="about">${about()}</div>${radio('place', 'Арена', [['temple', 'Храм'], ['meadow', 'Луки'], ['random', 'Випадкова']])}</div></div>`;
+  <button class="btn go" id="go">${goLabel()}</button><div class="row"><button class="btn" id="dex">Звірі</button><button class="btn" id="tale">Історія</button><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button></div></div><div class="b"><div class="versus">${fighterCard('foe', 'Суперник')}</div><div class="about" id="about">${about()}</div>${radio('place', 'Арена', [...PLACES.map((p): [string, string] => [p, LAND[p]]), ['random', 'Будь-яка']])}</div></div>`;
   menu.dataset.mode = cfg.mode;
   $('#go').onclick = async () => {
     sound.unlock(); sound.ui(true); const old = saved();
@@ -102,8 +103,10 @@ function home() {
   $('#snd').onclick = toggleSound; if (matchMedia('(pointer:fine)').matches) $('#go').focus({ preventScroll: true });
 }
 const ABOUT: Record<Mode, string> = { road: 'Шість випробувань і бос. Після кожної перемоги Ядро дає дар.', waves: 'Хвилі без кінця, одне здоров’я на всіх. Скільки витримаєш?', cpu: 'Один матч проти комп’ютера.', duo: 'Двоє гравців за однією клавіатурою або з геймпадами.', train: 'Тринадцять коротких уроків, далі вільне тренування.' };
+/** A random arena, never the one just seen. */
+const elsewhere = () => { const o = PLACES.filter((p) => p !== place); return o[Math.floor(Math.random() * o.length)]; };
 /** Where the menu and free fights take place: the road shows its next stop. */
-const scene = (): Place => (cfg.mode === 'road' ? ROAD[cfg.me][saved()?.at ?? 0].place : cfg.mode === 'waves' ? wave(saved()?.at ?? 0, cfg.me, cfg.level).place : cfg.place === 'random' ? (Math.random() < .5 ? 'temple' : 'meadow') : cfg.place);
+const scene = (): Place => (cfg.mode === 'road' ? ROAD[cfg.me][saved()?.at ?? 0].place : cfg.mode === 'waves' ? wave(saved()?.at ?? 0, cfg.me, cfg.level).place : cfg.place === 'random' ? elsewhere() : cfg.place);
 const steps = (at: number) => `<ol class="road">${ROAD[cfg.me].map((x, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><span class="sr">${x.title}</span></li>`).join('')}</ol>`;
 const about = () => `${cfg.mode === 'road' ? `<h3>${ROAD[cfg.me][saved()?.at ?? 0].title}</h3>${steps(saved()?.at ?? 0)}` : cfg.mode === 'waves' ? `<h3>Рекорд: ${cfg.record}</h3>` : cfg.mode === 'train' ? '<h3>Уроки</h3>' : ''}<p>${ABOUT[cfg.mode]}</p>`;
 /** An unfinished journey of this very beast and difficulty can be continued. */

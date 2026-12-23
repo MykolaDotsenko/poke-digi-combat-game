@@ -10,7 +10,18 @@ import { Fx, PALETTE } from './fx';
 import { MM, Rig, statue } from './rig';
 import { ASCEND, BREAK, rite } from '../sim/world';
 import type { Place } from '../journey';
+import { VENTS } from './lands';
 import { FIRES, RODS, Stage } from './stage';
+
+/** The air of every arena: colour and strength of each light, mist, and how strongly the sky shows in metal. */
+interface Air { sun: [string, number]; sky: [string, number]; ground: string; rift: [string, number]; kick: [string, number]; fog: string; shine: number; warm: string }
+const AIR: Record<Place, Air> = {
+  temple: { sun: ['#ffe4c8', 4.2], sky: ['#8a86c8', .32], ground: '#4a2a22', rift: ['#8aa0ff', 2.6], kick: ['#ffa055', 4.4], fog: '#3a2338', shine: 3.4, warm: '#ff5a28' },
+  meadow: { sun: ['#ffd9a0', 4.6], sky: ['#a9b8dc', .5], ground: '#4a4420', rift: ['#9fc0ff', 2.8], kick: ['#ffc66a', 3.6], fog: '#7c7466', shine: 3.4, warm: '#ff5a28' },
+  forge: { sun: ['#ffd2b0', 3.7], sky: ['#6a6690', .30], ground: '#a8381a', rift: ['#ff7a3c', 3.4], kick: ['#ff8a3a', 5.2], fog: '#4a1c14', shine: 3.2, warm: '#ff4a18' },
+  mere: { sun: ['#fff0e2', 4.3], sky: ['#a8c4ee', .62], ground: '#8fb0c8', rift: ['#8fd8ff', 3.2], kick: ['#ffb890', 4.2], fog: '#c9a9ae', shine: 2.1, warm: '#ffb08a' },
+  rift: { sun: ['#e6e2ff', 3.9], sky: ['#8a78e0', .45], ground: '#1f5a5c', rift: ['#5cf5e0', 4.4], kick: ['#b07aff', 4.6], fog: '#241a44', shine: 3.2, warm: '#a050ff' },
+};
 
 export interface ViewOptions { shake: boolean; flash: boolean; /** the menu shares the screen with the fighters */ menu: boolean; /** which growth line the bestiary shows */ dex: CharId | null; /** stage the bestiary looks at on tall screens */ focus: number }
 
@@ -53,11 +64,10 @@ export class View {
     });
   }
   /** Moves the fight to another place: scenery, light and reflections. */
-  async go(p: Place) { if (this.stage.place === p) return; await this.stage.go(p); this.light(p); }
+  async go(p: Place) { if (this.stage.place === p) return; await this.stage.go(p); if (this.stage.place === p) this.light(p); }
   private light(p: Place) {
-    const m = p === 'meadow', c = (l: THREE.Light, h: string, k: number) => { l.color.set(h); l.intensity = k; };
-    c(this.sun, m ? '#ffd9a0' : '#ffe4c8', m ? 4.6 : 4.2); c(this.sky, m ? '#a9b8dc' : '#8a86c8', m ? .5 : .32); this.sky.groundColor.set(m ? '#4a4420' : '#4a2a22');
-    c(this.rims[0], m ? '#9fc0ff' : '#8aa0ff', m ? 2.8 : 2.6); c(this.rims[1], m ? '#ffc66a' : '#ffa055', m ? 3.6 : 4.4); (this.scene.fog as THREE.Fog).color.set(m ? '#7c7466' : '#3a2338');
+    const a = AIR[p], c = (l: THREE.Light, [h, k]: [string, number]) => { l.color.set(h); l.intensity = k; };
+    c(this.sun, a.sun); c(this.sky, a.sky); this.sky.groundColor.set(a.ground); c(this.rims[0], a.rift); c(this.rims[1], a.kick); (this.scene.fog as THREE.Fog).color.set(a.fog);
     this.scene.environment = this.skies[p] ??= this.environment(p);
   }
   /** Reflections for metal and wet hide, painted from the same sky. */
@@ -65,9 +75,17 @@ export class View {
     const s = new THREE.Scene(), pm = new THREE.PMREMGenerator(this.renderer);
     const wall = (c: string, k: number, x: number, y: number, z: number, w: number, h: number) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
     s.background = new THREE.Color('#1a1226');
-    const u: any = uv(), far = new THREE.Mesh(new THREE.PlaneGeometry(44, 17.6), new THREE.MeshBasicNodeMaterial()); far.material.colorNode = texture(this.stage.backdrop[p], u).rgb.pow(vec3(2.2, 2.2, 2.2)).mul(3.4); far.position.set(0, 3, -13); s.add(far);
-    wall('#58c8ff', 5, 5, 5, -7, 1.6, 7); wall('#ffd8b0', 4.5, -5, 7, 6, 5, 3); wall('#ff5a28', 3, -9, 1, 0, 3, 3); wall('#3a2c40', 1, 0, -7, 0, 20, 20);
+    const u: any = uv(), far = new THREE.Mesh(new THREE.PlaneGeometry(44, 17.6), new THREE.MeshBasicNodeMaterial()); far.material.colorNode = texture(this.stage.backdrop[p], u).rgb.pow(vec3(2.2, 2.2, 2.2)).mul(AIR[p].shine); far.position.set(0, 3, -13); s.add(far);
+    wall('#58c8ff', 5, 5, 5, -7, 1.6, 7); wall('#ffd8b0', 4.5, -5, 7, 6, 5, 3); wall(AIR[p].warm, 3, -9, 1, 0, 3, 3); wall('#3a2c40', 1, 0, -7, 0, 20, 20);
     return pm.fromScene(s, .03).texture;
+  }
+  /** Small life in the air, about twenty times a second. */
+  private weather(p: Place) {
+    const at = this.look.x;
+    if (p === 'temple') { for (const [x, y, z] of FIRES) this.fx.brazier(x, y, z); this.fx.ember(at); }
+    else if (p === 'meadow') { if (Math.random() < .16) { const [x, y, z] = RODS[Math.random() < .5 ? 0 : 1]; this.fx.spark(x, y, z); } this.fx.firefly(at); }
+    else if (p === 'forge') { for (const [x, y, z] of VENTS) this.fx.brazier(x, y, z); this.fx.ember(at); this.fx.ember(at); }
+    else this.fx.mote(at, p === 'rift');
   }
   /** 0 = everything, 4 = the plainest picture that still looks right. */
   private level = 0; private auto = true; onslow = (_: number) => {};
@@ -281,12 +299,12 @@ export class View {
     this.sun.position.x = this.look.x - 3.5; this.sun.target.position.set(this.look.x, 0, 0); this.sun.target.updateMatrixWorld();
     // Lightning and furnace light the fighters through the rim lamps, which costs nothing extra.
     this.bolt *= Math.exp(-dt * 7); this.low += ((cinema ? 1 : 0) - this.low) * Math.min(1, dt * 8);
-    const m = this.stage.place === 'meadow', fire = CHARS[w.f[w.sceneBy].char].element === 'ember', blaze = this.opt.flash ? this.bolt : this.bolt * .35;
-    this.sun.intensity = (m ? 4.6 : 4.2) * (1 - this.low * .5) + blaze * (fire ? 2 : 1.4);
-    this.rims[0].intensity = (m ? 2.8 : 2.6) + this.low * 2.2 + (fire ? 0 : blaze * 9); this.rims[1].intensity = (m ? 3.6 : 4.4) + (fire ? blaze * 9 + this.low * 2 : 0);
+    const air = AIR[this.stage.place], fire = CHARS[w.f[w.sceneBy].char].element === 'ember', blaze = this.opt.flash ? this.bolt : this.bolt * .35;
+    this.sun.intensity = air.sun[1] * (1 - this.low * .5) + blaze * (fire ? 2 : 1.4);
+    this.rims[0].intensity = air.rift[1] + this.low * 2.2 + (fire ? 0 : blaze * 9); this.rims[1].intensity = air.kick[1] + (fire ? blaze * 9 + this.low * 2 : 0);
     this.stage.update(time, dt, this.look.x, this.orbit); this.split.value = this.opt.shake ? this.punch * .022 : 0;
     this.cool -= dt;
-    if (this.cool < 0) { this.cool = .045; if (this.stage.place === 'temple') { for (const [x, y, z] of FIRES) this.fx.brazier(x, y, z); this.fx.ember(this.look.x); } else { if (Math.random() < .16) { const [x, y, z] = RODS[Math.random() < .5 ? 0 : 1]; this.fx.spark(x, y, z); } this.fx.firefly(this.look.x); } }
+    if (this.cool < 0) { this.cool = .045; this.weather(this.stage.place); }
 
     if (!draw) return;
     // Weak devices drop resolution first, then glow.

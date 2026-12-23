@@ -216,6 +216,8 @@ export class Fx {
   /** A small discharge crawling over a lightning rod. */
   spark(x: number, y: number, z: number) { const p = PALETTE.storm, r = () => (Math.random() - .5) * .9; this.bolt(new THREE.Vector3(x, y + .3, z + .1), new THREE.Vector3(x + r(), y - .3 + r(), z + .3), .012, p.mid, .09, 2); }
   firefly(x: number) { if (Math.random() < .4) this.streak.add(hot(Math.random() < .7 ? '#ffd27a' : '#3fe8d0', 1.4), { x: x + (Math.random() - .5) * 15, y: .1 + Math.random() * 2, z: -5 + Math.random() * 5, vx: .5 + Math.random() * .9, vy: (Math.random() - .4) * .5, drag: .999, life: 2 + Math.random() * 2, size: .012 + Math.random() * .014 }); }
+  /** Ice dust that catches the light, or sparks sinking upwards into the Core. */
+  mote(x: number, rift: boolean) { if (Math.random() < .5) this.streak.add(hot(rift ? (Math.random() < .6 ? '#4dffe0' : '#b890ff') : Math.random() < .6 ? '#dff6ff' : '#ffd9c0', rift ? 1.6 : 1.3), { x: x + (Math.random() - .5) * 15, y: Math.random() * (rift ? 1.2 : 3), z: -5 + Math.random() * 6, vx: (Math.random() - .3) * .6, vy: rift ? .4 + Math.random() * 1.1 : (Math.random() - .6) * .3, drag: .999, life: 1.6 + Math.random() * 2, size: .011 + Math.random() * .014 }); }
   /** A flat streak of light burnt into the floor, fading slowly. */
   private scar(x: number, z: number, long: number, wide: number, c: string, life: number, turn = 0) {
     const m = this.temp(this.disc, hot(c, 1.5), x, .035, z, life, (o, k) => { o.scale.set(long * Math.min(1, .3 + k * 9), wide, 1); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = (1 - k) ** 1.4; }, 'disc');

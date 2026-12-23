@@ -8,7 +8,8 @@ import rockUrl from '../assets/arena/rock-relief.webp?inline';
 import ruinsUrl from '../assets/arena/ruins.glb.gz?inline';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { load } from './rig';
-import type { Place } from '../journey';
+import { PLACES, type Place } from '../journey';
+import { forge, mere, rift, type Grow } from './lands';
 
 type N = any;
 /** Lamp positions; the view hangs flames on them. */
@@ -24,11 +25,14 @@ const toView = (n: N): N => cameraViewMatrix.mul(vec4(n, 0)).xyz.normalize();
 /** Lightning rods of the meadow: foot x, height, foot z. */
 export const RODS: [number, number, number][] = [[-5.4, 4.6, -3.6], [5.4, 4.6, -3.6]];
 
-/** The two arenas: an old weather temple above the clouds, and the storm meadows where masts of the forgotten network still burn. */
+/** Arenas built elsewhere and grown on the first visit. */
+const LANDS: Partial<Record<Place, Grow>> = { forge, mere, rift };
+
+/** The arenas. Two live here: an old weather temple above the clouds, and the storm meadows where masts of the forgotten network still burn. */
 export class Stage {
   readonly group = new THREE.Group();
-  readonly temple = new THREE.Group(); readonly meadow = new THREE.Group(); place: Place = 'temple';
-  private parts = new Map<string, THREE.Mesh>(); private ring!: THREE.Texture[]; private grown?: Promise<void>; private keys: THREE.Light[] = [];
+  private lands = Object.fromEntries(PLACES.map((p) => [p, new THREE.Group()])) as Record<Place, THREE.Group>; readonly temple = this.lands.temple; readonly meadow = this.lands.meadow; place: Place = 'temple';
+  private parts = new Map<string, THREE.Mesh>(); private ring!: THREE.Texture[]; private grown: Partial<Record<Place, Promise<void>>> = {}; private live: Partial<Record<Place, ((time: number) => void)[]>> = {}; private keys: THREE.Light[] = [];
   readonly time = uniform(0);
   /** 0..1: the world darkens and speed lines appear during cinematics. */
   readonly drama = uniform(0);
@@ -40,11 +44,11 @@ export class Stage {
   /** The painted world, also used for reflections. */
   backdrop!: Record<Place, THREE.Texture>;
   private far: THREE.Mesh[] = []; private lines: THREE.Mesh; private shards!: THREE.InstancedMesh; private seeds: number[][] = []; private rock!: THREE.Texture;
-  private lamps: THREE.PointLight[] = []; private next = 3; private o = new THREE.Object3D();
+  private lamps = Object.fromEntries(PLACES.map((p) => [p, []])) as unknown as Record<Place, THREE.PointLight[]>; private next = 3; private o = new THREE.Object3D();
   readonly ready: Promise<void>;
 
   constructor() {
-    const g = this.temple, t: N = this.time; this.group.add(this.temple, this.meadow); this.meadow.visible = false;
+    const g = this.temple, t: N = this.time; for (const p of PLACES) { this.lands[p].visible = p === 'temple'; this.group.add(this.lands[p]); }
     // thin cloud drifting past the edge of the ring
     for (const [z, y, s, k] of [[-26, -4.6, 1, .55], [-12.5, -2.7, 1.7, .42]]) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(80, 7), new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false })), u: N = uv();
@@ -59,7 +63,7 @@ export class Stage {
       const p = [[.36, 0], [.36, .05], [.28, .1], [.12, .16], [.075, .3], [.095, .42], [.06, .5], [.055, y - .62], [.1, y - .52], [.07, y - .44], [.2, y - .36], [.38, y - .2], [.46, y - .04], [.49, y], [.44, y], [.3, y - .14], [0, y - .16]].map(([a, b]) => new THREE.Vector2(a, b));
       const q = new THREE.Mesh(new THREE.LatheGeometry(p, 40), bronze); q.castShadow = q.receiveShadow = true; o.add(q);
       for (let i = 0; i < 3; i++) { const h = new THREE.Mesh(new THREE.TorusGeometry(.09, .018, 8, 20), bronze), a = i * 2.094 + .5; h.position.set(Math.cos(a) * .47, y - .16, Math.sin(a) * .47); h.rotation.y = -a; o.add(h); }
-      const l = new THREE.PointLight('#ff8a3c', 26, 11, 1.7); l.position.set(0, y + .55, .3); o.add(l); this.lamps.push(l); g.add(o);
+      const l = new THREE.PointLight('#ff8a3c', 26, 11, 1.7); l.position.set(0, y + .55, .3); o.add(l); this.lamps.temple.push(l); g.add(o);
     }
     for (let i = 0; i < 60; i++) { const r = (k: number) => ((Math.sin(i * 91.7 + k * 47.3) * 43758.5) % 1 + 1) % 1; this.seeds.push([r(1), r(2), r(3), r(4), r(5)]); }
 
@@ -72,22 +76,22 @@ export class Stage {
     this.ready = this.build();
   }
 
-  /** Sculpted rock for anything built of stone: triplanar relief, baked shadow, worn edges, optional bronze. */
-  private masonry(tint: string, scale: number, baked: boolean, inlay = 1) {
+  /** Sculpted rock for anything built of stone: triplanar relief, baked shadow, worn edges, optional bronze; `top` = what settles on it: moss, ash or snow. */
+  private masonry(tint: string, scale: number, baked: boolean, inlay = 1, top: N = vec3(.035, .075, .05)) {
     const m = new THREE.MeshStandardNodeMaterial(), rock = this.rock, p: N = positionWorld.mul(scale), n: N = normalWorldGeometry.normalize();
     const w0: N = n.abs().pow(vec3(5, 5, 5)), w: N = w0.div(w0.x.add(w0.y).add(w0.z)), a: N = texture(rock, p.zy), b: N = texture(rock, p.xz), c: N = texture(rock, p.xy);
     const d: N = vec3(0, a.y.sub(.5), a.x.sub(.5)).mul(w.x).add(vec3(b.x.sub(.5), 0, b.y.sub(.5)).mul(w.y)).add(vec3(c.x.sub(.5), c.y.sub(.5), 0).mul(w.z));
     m.normalNode = toView(n.sub(d.mul(vec3(1, -1, 1)).mul(baked ? 1.5 : .8)).normalize());
     const h: N = a.z.mul(w.x).add(b.z.mul(w.y)).add(c.z.mul(w.z)), v: N = baked ? attribute('color', 'vec4') : vec4(1, 0, 0, 1), broad: N = mx_noise_float(positionWorld.mul(.55)).mul(.5).add(.5);
     let col: N = color(tint).mul(h.mul(1.5).add(.28)).mul(broad.mul(.5).add(.72)); col = col.add(vec3(.16, .13, .12).mul(v.y).mul(h));
-    const moss: N = smoothstep(.35, .8, n.y.add(broad.mul(.5)).sub(.3)).mul(smoothstep(.3, .7, h)).mul(.55); col = mix(col, vec3(.035, .075, .05), moss);
+    const moss: N = smoothstep(.35, .8, n.y.add(broad.mul(.5)).sub(.3)).mul(smoothstep(.3, .7, h)).mul(.55); col = mix(col, top, moss);
     const br: N = smoothstep(.35, .65, v.z).mul(inlay).mul(smoothstep(.12, .3, h)), pat: N = smoothstep(.45, .7, broad.mul(.5).add(h.mul(.5)));
     m.colorNode = mix(col, mix(vec3(.62, .33, .13), vec3(.10, .25, .20), pat), br).mul(v.x.mul(v.x).mul(.85).add(.15)); m.metalnessNode = br; m.roughnessNode = mix(h.mul(-.25).add(.98), mix(float(.3), float(.7), pat), br); m.envMapIntensity = .75; return m;
   }
 
   private async build() {
     const g = this.temple, t: N = this.time, [back, ringC, ringR, rock, ruins] = await Promise.all([image(backdropUrl, false), image(ringColorUrl, true), image(ringReliefUrl, false), image(rockUrl, false, true), load(ruinsUrl)]);
-    this.backdrop = { temple: back, meadow: back }; this.rock = rock; this.ring = [ringC, ringR];
+    this.backdrop = Object.fromEntries(PLACES.map((p) => [p, back])) as Record<Place, THREE.Texture>; this.rock = rock; this.ring = [ringC, ringR];
     // ---- the far world ----
     const bm = new THREE.MeshBasicNodeMaterial({ depthWrite: false, fog: false });
     {
@@ -146,10 +150,15 @@ export class Stage {
     const geo = new THREE.PlaneGeometry(110, 88), at = geo.getAttribute('uv'); for (let i = 0; i < at.count; i++) at.setY(i, at.getY(i) * 2);
     const f = new THREE.Mesh(geo, m); f.position.set(0, 30, -60); f.renderOrder = -5; g.add(f); this.far.push(f); }
 
-  /** Switches the arena; the meadow is grown on the first visit. */
+  private want: Place = 'temple';
+  /** Switches the arena; all but the temple are grown on the first visit. The last wish wins if several overlap. */
   async go(p: Place) {
-    if (p === 'meadow') await (this.grown ??= this.grow());
-    this.place = p; this.temple.visible = p === 'temple'; this.meadow.visible = p === 'meadow';
+    this.want = p; if (p !== 'temple') await (this.grown[p] ??= p === 'meadow' ? this.grow() : this.settle(p, LANDS[p]!)); if (this.want !== p) return;
+    this.place = p; for (const q of PLACES) this.lands[q].visible = q === p;
+  }
+  private async settle(p: Place, grow: Grow) {
+    const live: ((time: number) => void)[] = (this.live[p] = []);
+    this.backdrop[p] = await grow({ g: this.lands[p], t: this.time, storm: this.storm, rock: this.rock, ring: this.ring, parts: this.parts, lamps: this.lamps[p], paint: (u) => image(u, false), masonry: (...a) => this.masonry(...a), horizon: (m, g) => this.horizon(m, g), live }); this.lit(this.keys);
   }
 
   private grass?: THREE.InstancedMesh; private thick = 1;
@@ -211,7 +220,7 @@ export class Stage {
       const N1 = 6, half = (i: number) => .42 - .31 * (i / N1), y = (i: number) => (h - .5) * (1 - (1 - i / N1) ** 1.25), c = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
       for (let i = 0; i < N1; i++) for (let k = 0; k < 4; k++) { const [a, b] = c[k], [d, e] = c[(k + 1) % 4], u = half(i), v = half(i + 1); bar([a * u, y(i), b * u], [a * v, y(i + 1), b * v], .028); bar([a * u, y(i), b * u], [d * v, y(i + 1), e * v], .014); bar([a * v, y(i + 1), b * v], [d * v, y(i + 1), e * v], .014); }
       bar([0, h - .6, 0], [0, h + 1, 0], .022); const frame = new THREE.Mesh(mergeGeometries(bars), iron); frame.castShadow = true; q.add(frame); for (let i = 0; i < 3; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(.17 - i * .035, 20, 10).scale(1, .42, 1), glass); d.position.y = h - .28 + i * .2; q.add(d); }
-      const l = new THREE.PointLight('#4dffd0', 16, 10, 1.7); l.position.set(0, h - .4, .6); q.add(l); this.lamps.push(l); g.add(q);
+      const l = new THREE.PointLight('#4dffd0', 16, 10, 1.7); l.position.set(0, h - .4, .6); q.add(l); this.lamps.meadow.push(l); g.add(q);
     }
     // ---- a thin curtain of rain in the evening light ----
     const drop = new THREE.InstancedMesh(new THREE.PlaneGeometry(.006, .55), undefined, 420), dm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }); drop.material = dm; const at = new Float32Array(420 * 4);
@@ -223,8 +232,7 @@ export class Stage {
 
   /** Stone answers only to the key light and the fires; the rim lights belong to the fighters. */
   lit(from: THREE.Light[]) {
-    this.keys = from; const sets = [this.temple, this.meadow].map((_, i) => lights([...from, ...this.lamps.slice(i * 2, i * 2 + 2)]));
-    [this.temple, this.meadow].forEach((g, i) => g.traverse((o) => { const m = (o as THREE.Mesh).material as any; if (m?.isMeshStandardNodeMaterial) m.lightsNode = sets[i]; }));
+    this.keys = from; for (const p of PLACES) { if (!this.lamps[p].length) continue; const set = lights([...from, ...this.lamps[p]]); this.lands[p].traverse((o) => { const m = (o as THREE.Mesh).material as any; if (m?.isMeshStandardNodeMaterial && !m.userData.home) { m.lightsNode = set; m.userData.home = p; } }); }
   }
 
   /** Giant stone guardians: the last form of each beast, carved by those who built the ring. */
@@ -240,7 +248,11 @@ export class Stage {
     this.next -= dt;
     if (this.next < 0) { this.storm.value = .5 + Math.random() * .5; this.next = Math.random() < .3 ? .14 : 4 + Math.random() * 7; }
     this.storm.value *= Math.exp(-dt * 6);
-    this.lamps.forEach((l, i) => { l.intensity = i < 2 ? 24 + Math.sin(time * 11 + i * 2) * 3.5 + Math.sin(time * 23.7 + i) * 3 : 13 + Math.sin(time * 13) * Math.sin(time * 7.3) * 4 + this.storm.value * 30; });
+    this.lamps[this.place].forEach((l, i) => {
+      const fire = Math.sin(time * 11 + i * 2) * 3.5 + Math.sin(time * 23.7 + i) * 3, k = l.userData.power as number;
+      l.intensity = this.place === 'temple' ? 24 + fire : this.place === 'meadow' ? 13 + Math.sin(time * 13) * Math.sin(time * 7.3) * 4 + this.storm.value * 30 : this.place === 'forge' ? k + fire * 1.4 : k * (1 + Math.sin(time * 2.1 + i) * .18);
+    });
+    for (const f of this.live[this.place] ?? []) f(time);
     for (const f of this.far) { f.position.x = camX * .72 - Math.tan(orbit) * 44; f.rotation.y = orbit * .7; }   // mountains hundreds of metres away hardly move
     if (this.shards && this.temple.visible) {
       this.seeds.forEach(([a, b, c, d, e], i) => {

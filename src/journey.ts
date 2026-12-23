@@ -27,7 +27,8 @@ export function offer(picks: string[], random = Math.random): Boon[] {
   return out;
 }
 
-export type Place = 'temple' | 'meadow';
+export const PLACES = ['temple', 'meadow', 'forge', 'mere', 'rift'] as const;
+export type Place = (typeof PLACES)[number];
 export interface Trial { title: string; say: string; foe: 'echo' | 'friend'; level: Level; place: Place; name?: string; rule?: string; mods?: Partial<Mods>; both?: Partial<Mods>; wins?: number }
 const other = (c: CharId): CharId => (c === 'zivra' ? 'kordrak' : 'zivra');
 export const foeOf = (me: CharId, t: Trial): CharId => (t.foe === 'echo' ? me : other(me));
@@ -39,22 +40,22 @@ export const ROAD: Record<CharId, Trial[]> = {
     { title: 'Друг на межі', say: 'Кордрак чекає там, де луки переходять у камінь. «Спершу доведи, що дійдеш», каже він.', foe: 'friend', level: 0, place: 'meadow' },
     { title: 'Заряджене повітря', say: 'Небо гуде. Кожен удар у такому повітрі живить Ядро вдвічі швидше.', foe: 'echo', level: 1, place: 'meadow', rule: 'Шкала обох росте вдвічі швидше', both: { charge: 100 }, wins: 1 },
     { title: 'Панцир мережі', say: 'Стара погодна мережа зібрала вартового зі свого заліза. Він не знімає броні.', foe: 'echo', level: 1, place: 'temple', name: 'Вартова мережі', rule: 'Суперниця весь бій у нанотехнологічній формі', mods: { fixed: 1, hp: -12 } },
-    { title: 'Обіцянка', say: '«Шарф розірвали ми обоє. Піде лише один», каже Кордрак, і цього разу він не жартує.', foe: 'friend', level: 2, place: 'temple', rule: 'Кордрак б’ється на повну силу', mods: { hp: -28, power: -28 } },
-    { title: 'Серце Розлому', say: 'З тріщини виходить те, чим ти стала б без друга: світло, яке нікого не гріє.', foe: 'echo', level: 2, place: 'temple', name: 'Порожнє Сяйво', rule: 'Божественна форма до кінця бою', mods: { fixed: 2, hp: -5, power: -26 } },
+    { title: 'Обіцянка', say: '«Шарф розірвали ми обоє. Піде лише один», каже Кордрак, і цього разу він не жартує.', foe: 'friend', level: 2, place: 'forge', rule: 'Кордрак б’ється на повну силу', mods: { hp: -28, power: -28 } },
+    { title: 'Серце Розлому', say: 'З тріщини виходить те, чим ти стала б без друга: світло, яке нікого не гріє.', foe: 'echo', level: 2, place: 'rift', name: 'Порожнє Сяйво', rule: 'Божественна форма до кінця бою', mods: { fixed: 2, hp: -5, power: -26 } },
   ],
   kordrak: [
     { title: 'Відлуння в попелі', say: 'Попіл із твоїх терас долетів аж сюди й устав навпроти, важкий і мовчазний.', foe: 'echo', level: 0, place: 'temple', wins: 1 },
     { title: 'Подруга на межі', say: 'Зівра зустрічає тебе в траві. «Не наздоженеш, то й не ходи», каже вона.', foe: 'friend', level: 0, place: 'meadow' },
     { title: 'Заряджене повітря', say: 'На луках збирається буря. Кожен удар у такому повітрі живить Ядро вдвічі швидше.', foe: 'echo', level: 1, place: 'meadow', rule: 'Шкала обох росте вдвічі швидше', both: { charge: 100 }, wins: 1 },
     { title: 'Панцир мережі', say: 'Стара погодна мережа викувала вартового зі свого заліза. Він не знімає броні.', foe: 'echo', level: 1, place: 'temple', name: 'Вартовий мережі', rule: 'Суперник весь бій у нанотехнологічній формі', mods: { fixed: 1, hp: -12 } },
-    { title: 'Обіцянка', say: '«Я боюся грому, але не тебе», каже Зівра. Уперше вона зізналася в цьому вголос.', foe: 'friend', level: 2, place: 'meadow', rule: 'Зівра б’ється на повну силу', mods: { hp: -10, power: -8 } },
-    { title: 'Серце Розлому', say: 'З тріщини виходить те, чим ти став би без подруги: жар, який лише спалює.', foe: 'echo', level: 2, place: 'temple', name: 'Порожнє Горно', rule: 'Божественна форма до кінця бою', mods: { fixed: 2, hp: 0, power: -22 } },
+    { title: 'Обіцянка', say: '«Я боюся грому, але не тебе», каже Зівра. Уперше вона зізналася в цьому вголос.', foe: 'friend', level: 2, place: 'mere', rule: 'Зівра б’ється на повну силу', mods: { hp: -10, power: -8 } },
+    { title: 'Серце Розлому', say: 'З тріщини виходить те, чим ти став би без подруги: жар, який лише спалює.', foe: 'echo', level: 2, place: 'rift', name: 'Порожнє Горно', rule: 'Божественна форма до кінця бою', mods: { fixed: 2, hp: 0, power: -22 } },
   ],
 };
 /** Survival: every wave is a little harder, every fifth one wears a form. */
 export function wave(n: number, me: CharId, level: Level): { foe: CharId; level: Level; place: Place; mods: Partial<Mods>; name?: string } {
   const armed = n % 5 === 4, grow = Math.min(60, n * 4);
-  return { foe: n % 2 ? me : other(me), level: Math.min(2, Math.floor((n + level * 3) / 4)) as Level, place: Math.floor(n / 3) % 2 ? 'temple' : 'meadow', mods: { hp: -45 + grow, power: -15 + Math.floor(grow / 2), ...(armed ? { fixed: n % 10 === 9 ? 2 : 1 } : {}) }, name: armed ? 'Вартовий хвилі' : undefined };
+  return { foe: n % 2 ? me : other(me), level: Math.min(2, Math.floor((n + level * 3) / 4)) as Level, place: (['meadow', 'temple', 'mere', 'forge', 'rift'] as const)[Math.floor(n / 2) % 5], mods: { hp: -45 + grow, power: -15 + Math.floor(grow / 2), ...(armed ? { fixed: n % 10 === 9 ? 2 : 1 } : {}) }, name: armed ? 'Вартовий хвилі' : undefined };
 }
 export const sum = (a: Partial<Mods>, b: Partial<Mods> = {}): Mods => { const m = { ...PLAIN, ...a } as unknown as Record<string, number>; for (const [k, v] of Object.entries(b)) m[k] += v as number; return m as unknown as Mods; };
 

@@ -1,3 +1,4 @@
+import type { Place } from '../journey';
 import type { GameEvent, World } from '../sim/types';
 import { CHARS } from '../sim/chars';
 import { moveOf } from '../sim/world';
@@ -6,7 +7,7 @@ import { BOOMS, SWINGS, guarded, impact, pain, room, textures, type Desk, type G
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 interface Tune { bpm: number; root: number[]; chord: number[][]; hook: number[][] }
 /** Original score: roots, chord notes and a hook in sixteenth steps, eight bars each. */
-const TUNES: Record<'temple' | 'meadow' | 'boss', Tune> = {
+const TUNES: Record<Place | 'boss', Tune> = {
   // D minor, forged iron
   temple: { bpm: 156, root: [38, 38, 34, 36, 38, 41, 34, 33], chord: [[62, 65, 69], [62, 65, 69], [58, 62, 65], [60, 64, 67], [62, 65, 69], [65, 69, 72], [58, 62, 65], [57, 61, 64]], hook: [
   [74, 0, 0, 77, 0, 76, 0, 72, 0, 0, 69, 0, 72, 0, 0, 0], [74, 0, 0, 77, 0, 81, 0, 79, 0, 0, 77, 0, 76, 0, 72, 0],
@@ -20,6 +21,27 @@ const TUNES: Record<'temple' | 'meadow' | 'boss', Tune> = {
     [66, 0, 69, 74, 0, 0, 76, 0, 78, 0, 0, 76, 0, 74, 76, 0], [78, 0, 0, 0, 74, 0, 76, 0, 69, 0, 0, 0, 0, 0, 71, 0],
     [72, 0, 76, 79, 0, 0, 81, 0, 79, 0, 0, 78, 0, 76, 74, 0], [74, 0, 0, 79, 0, 0, 78, 0, 74, 0, 71, 0, 67, 0, 0, 0],
     [69, 0, 72, 76, 0, 0, 81, 0, 83, 0, 0, 81, 0, 78, 76, 0], [80, 0, 0, 76, 0, 0, 74, 0, 71, 0, 68, 0, 71, 0, 0, 0],
+  ] },
+  // C minor, hammers in an open forge
+  forge: { bpm: 140, root: [36, 36, 39, 34, 36, 44, 41, 43], chord: [[60, 63, 67], [60, 63, 67], [58, 63, 67], [58, 62, 65], [60, 63, 67], [60, 63, 68], [56, 60, 65], [59, 62, 67]], hook: [
+    [72, 0, 72, 0, 0, 75, 0, 0, 74, 0, 0, 0, 67, 0, 0, 0], [72, 0, 72, 0, 0, 79, 0, 0, 77, 0, 75, 0, 74, 0, 0, 0],
+    [75, 0, 75, 0, 0, 79, 0, 0, 82, 0, 0, 0, 79, 0, 0, 0], [74, 0, 74, 0, 0, 77, 0, 0, 70, 0, 0, 0, 0, 0, 71, 0],
+    [72, 0, 0, 79, 0, 0, 84, 0, 0, 0, 82, 0, 79, 0, 0, 0], [80, 0, 0, 79, 0, 0, 75, 0, 0, 0, 72, 0, 75, 0, 0, 0],
+    [77, 0, 80, 0, 0, 84, 0, 0, 80, 0, 0, 77, 0, 0, 75, 0], [74, 0, 0, 71, 0, 0, 74, 0, 79, 0, 0, 0, 83, 0, 0, 0],
+  ] },
+  // E lydian, light breaking through ice
+  mere: { bpm: 144, root: [40, 40, 42, 42, 37, 37, 45, 47], chord: [[64, 68, 71], [64, 68, 71], [61, 66, 70], [61, 66, 70], [61, 64, 68], [61, 64, 68], [61, 64, 69], [63, 66, 71]], hook: [
+    [83, 0, 0, 80, 0, 0, 76, 0, 82, 0, 0, 0, 80, 0, 0, 0], [83, 0, 0, 87, 0, 0, 88, 0, 0, 0, 87, 0, 83, 0, 0, 0],
+    [82, 0, 0, 78, 0, 0, 73, 0, 80, 0, 0, 0, 78, 0, 0, 0], [82, 0, 0, 85, 0, 0, 90, 0, 0, 0, 87, 0, 85, 0, 82, 0],
+    [80, 0, 0, 0, 76, 0, 78, 0, 80, 0, 0, 85, 0, 0, 0, 0], [83, 0, 0, 0, 80, 0, 82, 0, 83, 0, 0, 88, 0, 0, 0, 0],
+    [81, 0, 85, 0, 88, 0, 0, 85, 0, 81, 0, 0, 80, 0, 76, 0], [78, 0, 83, 0, 87, 0, 0, 90, 0, 87, 0, 0, 83, 0, 0, 0],
+  ] },
+  // F sharp minor with a leaning second, a pulse that never lands where expected
+  rift: { bpm: 160, root: [30, 30, 31, 30, 38, 38, 35, 37], chord: [[57, 61, 66], [57, 61, 66], [59, 62, 67], [57, 61, 66], [57, 62, 66], [57, 62, 66], [59, 62, 66], [56, 61, 65]], hook: [
+    [78, 0, 0, 81, 0, 0, 85, 0, 0, 84, 0, 0, 81, 0, 0, 0], [78, 0, 0, 81, 0, 0, 79, 0, 0, 78, 0, 0, 73, 0, 76, 0],
+    [79, 0, 0, 83, 0, 0, 86, 0, 0, 85, 0, 0, 83, 0, 79, 0], [78, 0, 0, 73, 0, 0, 78, 0, 0, 0, 0, 0, 85, 0, 84, 0],
+    [81, 0, 0, 86, 0, 0, 90, 0, 0, 88, 0, 0, 86, 0, 0, 0], [81, 0, 0, 86, 0, 0, 85, 0, 0, 81, 0, 0, 78, 0, 81, 0],
+    [83, 0, 0, 78, 0, 0, 83, 0, 0, 86, 0, 0, 90, 0, 88, 0], [89, 0, 0, 85, 0, 0, 80, 0, 0, 77, 0, 0, 73, 0, 0, 0],
   ] },
   // E phrygian, the voice of the Rift
   boss: { bpm: 168, root: [28, 28, 29, 29, 28, 31, 29, 35], chord: [[52, 55, 59], [52, 55, 59], [53, 57, 60], [53, 57, 60], [52, 55, 59], [55, 59, 62], [53, 57, 60], [54, 59, 63]], hook: [
@@ -77,8 +99,8 @@ export class Sound {
     s.connect(f).connect(g).connect(out); s.start(t, Math.random() * .8); s.stop(t + dur + .02);
   }
 
-  /** Temple stone answers for long; over the meadow there is little to answer. */
-  private hall(tune: keyof typeof TUNES) { if (this.ctx) this.wet.gain.setTargetAtTime(tune === 'meadow' ? .13 : .3, this.ctx.currentTime, .1); }
+  /** Temple stone answers for long, the void for longer; over the meadow there is little to answer. */
+  private hall(tune: keyof typeof TUNES) { if (this.ctx) this.wet.gain.setTargetAtTime({ temple: .3, meadow: .13, forge: .22, mere: .34, rift: .42, boss: .3 }[tune], this.ctx.currentTime, .1); }
   /** The music steps back for a heavy blow. */
   private dip(depth: number, hold: number) { const g = this.duck.gain, t = this.ctx!.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(1 - depth, t, .008); g.setTargetAtTime(1, t + hold, .16); }
   private seat(x: number) { return this.seats[Math.max(0, Math.min(6, Math.round(3 + x / 1900)))]; }

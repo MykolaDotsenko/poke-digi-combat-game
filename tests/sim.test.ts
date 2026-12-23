@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Ai } from '../src/sim/ai';
 import { CHARS } from '../src/sim/chars';
 import { D, GUARD, HEAVY, LIGHT, R, SPECIAL, SURGE, U, type CharId, type World } from '../src/sim/types';
-import { ROAD, foeOf, gather, offer, sum } from '../src/journey';
+import { PLACES, ROAD, foeOf, gather, offer, sum, wave } from '../src/journey';
 import { ASCEND, BURST, GUARD_MAX, METER, STAGE, createWorld, step, rite } from '../src/sim/world';
 
 function ready(a: CharId = 'zivra', b: CharId = 'kordrak', gap = 1000): World {
@@ -70,6 +70,10 @@ describe('combat rules', () => {
     while (w.freeze > 0) { seen.push(rite(w)); step(w, HEAVY, HEAVY); }
     expect(seen).toEqual(Array.from({ length: ASCEND }, (_, i) => i + 1)); expect(w.f.map((f) => f.hp)).toEqual(hp); expect(w.clock).toBe(clock); expect(w.f[1].state).toBe('idle'); expect(rite(w)).toBe(0);
     const nano = ready(); nano.f[0].meter = METER; run(nano, [[SURGE, 1]]); expect(nano.f[0].form).toBe(1); expect(rite(nano)).toBe(0);
+  });
+  it('the road and survival lead through every arena', () => {
+    const road = new Set(Object.values(ROAD).flatMap((r) => r.map((t) => t.place))), waves = new Set(Array.from({ length: 10 }, (_, i) => wave(i, 'zivra', 1).place));
+    for (const p of PLACES) { expect(road.has(p), p).toBe(true); expect(waves.has(p), p).toBe(true); }
   });
   it('every move has a sound of its own', () => {
     const heard = new Set<string>();
