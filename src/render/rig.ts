@@ -16,7 +16,7 @@ import { contour, gilded, hide, jewel, surface } from './skin';
 import { forge } from './regalia';
 import { CHARS } from '../sim/chars';
 import { ASCEND, BREAK, moveOf } from '../sim/world';
-import { JOINTS, LIMB, PARENT, Shape, direct, mirror, type Hold } from './motion';
+import { JOINTS, LIMB, PARENT, Shape, direct, mirror, type Blow, type Hold } from './motion';
 
 const RAD = Math.PI / 180;
 export const MM = 1 / 1000;
@@ -104,7 +104,7 @@ export class Rig {
   /** What is left of the previous movement: it melts away while the new one already plays. */
   private rest = JOINTS.map(() => new THREE.Quaternion()); private carry = { push: 0, lift: 0, jaw: 0, squint: 0 };
   private jerk = 0; private jerkV = 0; private bend = 0; private bendV = 0; private air = false; private leg = 1; private hip = 1;
-  private plant = { L: 1, R: 1 }; private touch = 99; private gait = 0; private based = 0; private base = [0, 0]; private heel = [0, 0]; private stride = 0;
+  private plant = { L: 1, R: 1 }; private touch = 99; private flight = -1; private goal90 = 90; private gait = 0; private based = 0; private base = [0, 0]; private heel = [0, 0]; private stride = 0;
   private flash = uniform(0);
   private tint = uniform(new THREE.Color('#ffffff'));
   private glow = uniform(0);
@@ -186,7 +186,15 @@ export class Rig {
     this.evolve(f.form, ticks, f.state === 'surging' ? scene : 0);
     const near = f.facing > 0 ? 'R' : 'L', cat = this.char === 'zivra', { aim, shown } = this;
     this.touch = f.y > 0 ? 0 : f.state === 'attack' || f.state === 'down' || f.state === 'getup' || f.state === 'dash' || f.state === 'backdash' || hold || scene ? 99 : this.touch + ticks;
-    const cue = direct(f, time, aim, this.struck, scene, hold, this.touch), key = cue.key + f.facing;
+    const flying = f.state === 'launched' || (f.state === 'ko' && f.y > 0), b = this.blow;
+    if (flying) {
+      // The turn is spread over the time left in the air, so the back always meets the floor.
+      const g = 9, left = (f.vy + Math.sqrt(Math.max(0, f.vy * f.vy + 2 * g * f.y))) / g, mark = f.combo * 8 + (f.state === 'ko' ? 1 : 0);
+      if (mark !== this.flight) { if (this.flight < 0) b.turn = 0; this.flight = mark; this.goal90 = 90 + (b.turn > 96 ? 360 : 0) + (left > (cat ? 34 : 40) && b.turn < 96 ? 360 : 0); }
+      b.turn += (this.goal90 - b.turn) * Math.min(1, ticks / Math.max(1, left + 1));
+    } else { this.flight = -1; b.turn = f.state === 'down' || f.state === 'ko' ? 90 : 0; }
+    b.landed = this.touch;
+    const cue = direct(f, time, aim, b, scene, hold), key = cue.key + f.facing;
     if (f.facing < 0) mirror(aim);
     if (aim.captured) { const { fit } = this.bodies[this.worn]; for (let i = 0; i < JOINTS.length; i++) { const p = PARENT[i]; aim.q[i].multiply(fit[i]); if (p >= 0) aim.q[i].premultiply(this.sq.copy(fit[p]).invert()); } }
     const calm = f.state === 'idle' || f.state === 'crouch' || f.state === 'guard' || f.state === 'win';
@@ -312,7 +320,7 @@ export class Rig {
     const dip = this.stride * (.02 + .018 * Math.cos(this.gait * 2)) + this.bend + Math.max(0, lunge) * .3;
     const stand = both < .5 ? (aim.plant[0] > aim.plant[1] ? yL : yR) : low + (high - low) * .42;
     const drop = hold ? (hold.by ? this.y('hips') - hold.own * MM : Math.min(this.y('hips') - hold.y * MM, low - this.restFoot)) + f.y * MM : aim.captured ? this.hip - (this.restFoot + this.leg * (.86 + aim.root.y)) + dip
-      : aim.free ? (lying ? this.y('hips') - (cat ? .3 : .42) - (f.y > 0 ? .5 : 0) : f.y > 0 || aim.loose ? 0 : low - this.restFoot) : stand - this.restFoot + dip + bob;
+      : aim.free ? (lying ? (this.y('hips') - (cat ? .3 : .42) - .5 * Math.min(1, f.y * MM / .7)) * (flying && b.zone < 3 ? Math.min(1, b.turn / 75) : 1) : aim.loose ? Math.min(aim.flat * (this.y('hips') - (cat ? .3 : .42)), low - this.restFoot + shown.lift) : f.y > 0 ? 0 : low - this.restFoot) : stand - this.restFoot + dip + bob;
     this.off += (drop - this.off) * (ticks > 0 ? Math.min(1, (hold ? .3 + hold.t * .07 : this.since < 8 ? .4 : .75) * ticks) : 0);
     this.body.position.y = f.y * MM - this.off + shown.lift + this.hover(f, scene, time);
     this.group.updateMatrixWorld(true);
@@ -435,7 +443,7 @@ export class Rig {
   /** 0 = whole, 1 = nothing left. */
   dissolve(k: number) { this.gone.value = k > 0 ? k * 3.9 : -1; this.halo.group.visible = this.wings.group.visible = k < .1; }
   /** Where the last blow landed: 0 head, 1 body, 2 legs; 3 = slammed flat by a throw. */
-  struck = 1;
+  readonly blow: Blow = { zone: 1, hard: false, side: 1, turn: 0, landed: 99 };
   hitFlash(v: number, power = 0) { this.flash.value = v; this.jerkV += power; }
   private world = new THREE.Quaternion(); private tq = new THREE.Quaternion(); private te = new THREE.Euler();
   private turn(x: number, y: number, z: number) { return this.tq.setFromEuler(this.te.set(x, y, z)); }

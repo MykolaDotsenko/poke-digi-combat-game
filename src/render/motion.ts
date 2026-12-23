@@ -36,6 +36,8 @@ export class Shape {
   tail = 0;
   /** Turning over on the floor: the height comes from `lift` alone, not from the lowest foot. */
   loose = false;
+  /** How far a loose body lies on the floor: 1 = flat on its back, 0 = hips at standing height. */
+  flat = 0;
   /** Where the feet stand while the body moves over them: forward of the fighter, in leg lengths, and how firmly (0..1). */
   readonly base = [0, 0]; based = 0;
   /** Lifted heels, degrees; the toes stay down. */
@@ -415,10 +417,61 @@ function retreat(f: Fighter, p: Record<string, Pose>, out: Shape): Cue {
   out.look = 0; out.free = true; out.captured = false; out.loose = true; out.plant[0] = out.plant[1] = 0; return { key: 'backdash', soft: 2.6 };
 }
 
+/** What the last blow did: 0 head, 1 body, 2 legs, 3 slammed flat by a throw; how hard; to which side; the turn of a flying body in degrees; ticks since it met the floor. */
+export interface Blow { zone: number; hard: boolean; side: number; turn: number; landed: number }
+const CALM: Blow = { zone: 1, hard: false, side: 1, turn: 0, landed: 99 };
+const twist = (s: Shape, joint: number, y: number) => s.q[joint].multiply(qa.setFromAxisAngle(ax.set(0, 1, 0), y * RAD));
+
+/** Struck on the feet. The body goes where the blow sends it, hangs there for a moment and gathers itself; a long stun leaves it swaying. */
+function reel(f: Fighter, b: Blow, p: Record<string, Pose>, stance: () => void, time: number, out: Shape): Cue {
+  const heavy = f.char === 'kordrak', zone = Math.min(2, b.zone), n = Math.max(9, f.stun), u = clamp(f.t / n), lost = n >= 40;
+  const mass = b.hard ? 1 : heavy ? .84 : 1, k = u < .36 ? 1 + .22 * Math.sin((u / .36) * Math.PI) : 1 - ease((u - .36) / .64);
+  stance(); under.copy(out);
+  if (lost) {
+    // Seeing stars: the hips draw a circle and the head rolls after them.
+    const a = time * 3.4, w = ease(clamp((f.t - 7) / 12)), up = n < 90 ? ease(clamp((f.t - n + 14) / 14)) : 0; tmp.copy(grounded(p[`crash${zone}`])); layer.copy(fromPose(p.daze));
+    blend(tmp, grounded(p.daze), w, out); bend(out, 1, 7 * Math.sin(a) * w, 8 * Math.cos(a) * w); bend(out, 3, 12 * Math.sin(a - .8) * w, 16 * Math.cos(a - .8) * w); bend(out, 4, 8 * Math.sin(a - 1.2) * w); bend(out, 7, 8 * Math.sin(a - 1.6) * w);
+    out.root.x = .07 * Math.sin(a) * w; if (up) { tmp.copy(out); blend(tmp, under, up, out); }
+    footed(f, out); out.look = up; return { key: `hit${f.combo}`, soft: 1.8 };
+  }
+  tmp.copy(grounded(p[`${b.hard ? 'crash' : 'ouch'}${zone}`])); blend(under, tmp, k * mass, out);
+  const s = b.side * k * mass;
+  if (zone === 0) { twist(out, 2, 16 * s); twist(out, 3, (b.hard ? 34 : 46) * s); bend(out, 3, 0, 14 * s); } else if (zone === 1) { twist(out, 2, 14 * s); bend(out, 3, -10 * k); } else bend(out, 0, 0, 7 * k);
+  footed(f, out); if (b.hard) { out.base[1] -= .16 * k; out.heel[0] = zone === 0 ? 16 * k : 0; out.root.x -= .1 * k; }   // a step back to stay on the feet
+  if (zone === 2) out.root.y -= (b.hard ? .1 : .05) * k;
+  out.look = clamp(1 - k); out.squint = k > .3 ? 1 : 0; out.tail = -10 * s; return { key: `hit${f.combo}:${b.side}`, soft: b.hard ? 1.8 : 1.4 };
+}
+/** Off the feet: the body turns over with the speed the blow gave it, arms and legs come after. */
+function flung(f: Fighter, b: Blow, p: Record<string, Pose>, time: number, out: Shape): Cue {
+  if (b.zone === 3) { out.copy(fromPose(p.splat)); roll(90, out); }
+  else {
+    blend(fromPose(p[`fling${b.zone}`]), fromPose(p.drop), ease(clamp((60 - f.vy) / 130)), out);
+    const a = time * 13; bend(out, 4, 9 * Math.sin(a)); bend(out, 7, 9 * Math.sin(a + 2)); bend(out, 10, 7 * Math.sin(a + 1)); bend(out, 13, 7 * Math.sin(a + 3)); twist(out, 2, 12 * b.side); roll(b.turn, out);
+  }
+  out.captured = false; out.free = true; out.look = 0; out.squint = 1; out.plant[0] = out.plant[1] = 0; return { key: b.zone === 3 ? 'flat' : `air${f.combo}`, soft: 3 };
+}
+/** Down: she bounces and comes to rest, he strikes the floor once and stays there. */
+function fallen(f: Fighter, b: Blow, t: number, p: Record<string, Pose>, time: number, out: Shape): Cue {
+  const heavy = f.char === 'kordrak', len = heavy ? 8 : 11, up = t < len ? Math.sin((t / len) * Math.PI) : 0, again = !heavy && t >= len && t < len + 7 ? Math.sin(((t - len) / 7) * Math.PI) : 0;
+  tmp.copy(fromPose(p.splat)); blend(tmp, fromPose(p.lie), ease(clamp((t - len * .6) / 12)), out);
+  if (up) { tmp.copy(out); blend(tmp, fromPose(p.drop), up * (heavy ? .35 : .6), out); }   // hands and feet strike the floor last
+  bend(out, 2, 2.4 * Math.sin(time * (heavy ? 3 : 5)) * (f.state === 'ko' ? .4 : 1)); twist(out, 3, 14 * b.side);
+  roll(90 - (heavy ? 3 : 9) * up + 4 * again, out); out.lift = (heavy ? .06 : .24) * up + .05 * again;
+  out.captured = false; out.free = true; out.look = 0; out.squint = 1; out.plant[0] = out.plant[1] = 0; return { key: 'lie', soft: 1.6 };
+}
+function arise(f: Fighter, p: Record<string, Pose>, out: Shape): Cue {
+  const heavy = f.char === 'kordrak', t = f.t, feet = heavy ? 13 : 12;
+  if (t >= feet) { out.copy(grounded(p.settle)); footed(f, out); out.root.y -= .05 * Math.exp(-(t - feet) / 3); out.look = .6; return { key: 'getup:1', soft: 3 }; }
+  const turn = heavy ? (t < 5 ? 90 - 46 * ease(t / 5) : 44 * (1 - ease(clamp((t - 5) / 6)))) : t < 5 ? 90 + 34 * ease(t / 5) : 124 - 130 * ease(clamp((t - 5) / 7));
+  through(t, heavy ? [[0, p.lie], [5, p.riseA], [11, p.riseB], [13, p.riseB]] : [[0, p.lie], [5, p.riseA], [9, p.riseB], [13, p.riseB]], false, out); roll(turn, out);
+  out.flat = 1 - ease(clamp((t - (heavy ? 3 : 5)) / (heavy ? 8 : 6))); out.loose = true;
+  out.captured = false; out.free = true; out.look = 0; out.plant[0] = out.plant[1] = 0; return { key: 'getup', soft: 2.6 };
+}
+
 /** What the body should do right now. `key` changes when a new movement begins; `soft` = ticks the change takes to settle. */
 export interface Cue { key: string; soft: number }
-export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene = 0, hold?: Hold, landed = 99): Cue {
-  out.loose = false; out.look = 1; out.tail = 0; out.based = 0; out.heel[0] = out.heel[1] = 0;
+export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, scene = 0, hold?: Hold): Cue {
+  out.loose = false; out.flat = 0; out.look = 1; out.tail = 0; out.based = 0; out.heel[0] = out.heel[1] = 0;
   if (hold) return grapple(hold, POSES[f.char], time, out);
   if (scene && f.state !== 'surging') return act(f.char, scene, POSES[f.char], time, out);
   const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => stand(heavy, p, time, out);
@@ -493,21 +546,10 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene =
     case 'air': return leap(f, p, time, out);
     case 'dash': return dash(f, p, stance, out);
     case 'backdash': return retreat(f, p, out);
-    case 'hit': {
-      // Snap into the blow, reel a little further, then gather.
-      const u = clamp(f.t / Math.max(8, f.stun)), hurt = struck === 2 ? p.hurtLeg : struck === 0 ? p.hurt : p.hurtLow;
-      blend(fromPose(p.standA), fromPose(hurt), u < .3 ? 1 + .22 * Math.sin((u / .3) * Math.PI) : 1 - ease((u - .3) / .7) * .85, out);
-      return { key: `hit${f.combo}`, soft: 1.6 };
-    }
-    case 'launched': case 'ko': {
-      if (f.state === 'ko' && f.y === 0) { sample('fall', 26 + Math.min(34, f.t * .5), out); out.free = true; out.squint = 1; return { key: 'lie', soft: 5 }; }
-      if (struck === 3) { sample('fall', 24 + Math.min(8, f.t * .4), out); out.root.x = 0; out.free = true; out.plant[0] = out.plant[1] = 0; out.squint = 1; out.jaw = -26; return { key: 'flat', soft: 3 }; }
-      const left = (f.vy + Math.sqrt(Math.max(0, f.vy * f.vy + 20 * f.y))) / 10, u = clamp(f.t / (f.t + left + 1));
-      sample('slip', 6 + u * 40, out); out.root.x = 0; out.root.z = 0; out.plant[0] = out.plant[1] = 0; out.free = true; out.jaw = -26; out.squint = 1;
-      return { key: `air${f.combo}`, soft: 3 };
-    }
-    case 'down': sample('fall', 22 + Math.min(20, f.t), out); out.root.x = 0; out.free = true; out.squint = 1; return { key: 'lie', soft: 4 };
-    case 'getup': sample('getup', 26 + 98 * ease(clamp(f.t / 18)), out); out.root.x *= .4; out.root.z = 0; return { key: 'getup', soft: 7 };
+    case 'hit': return reel(f, blow, p, stance, time, out);
+    case 'launched': case 'ko': return f.state === 'ko' && f.y === 0 ? fallen(f, blow, blow.landed, p, time, out) : flung(f, blow, p, time, out);
+    case 'down': return fallen(f, blow, f.t, p, time, out);
+    case 'getup': return arise(f, p, out);
     case 'surging':
       if (scene) {
         // Ascension: gather, float up curled around the Core, break open, hang on the wings, come down.
@@ -526,7 +568,7 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene =
       if (heavy) { sample('roar', 40 + 14 * Math.sin(Math.min(f.t, 50) * .03) + 3 * Math.sin(time * 3), out); out.root.x = 0; out.jaw = -30 - 8 * Math.sin(time * 5); return { key: 'win', soft: 16 }; }
       blend(fromPose(p.win), fromPose(p.surge), .10 + .10 * Math.sin(time * 2.7), out); return { key: 'win', soft: 14 };
   }
-  if (landed < (heavy ? 22 : 17)) return settle(f, landed, p, stance, out);
+  if (blow.landed < (heavy ? 22 : 17)) return settle(f, blow.landed, p, stance, out);
   stance();
   return { key: 'stance', soft: 9 };
 }

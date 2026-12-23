@@ -163,6 +163,9 @@ export const BOOMS: Record<string, (d: Desk) => void> = {
   'kordrak:dash': (d) => { d.tone('sine', 104, 46, 0, .13, .45); d.tone('sine', 96, 44, .13, .12, .36); d.air('hiss', 'bandpass', [240, 1300, 380], 0, .27, .6, 1.2, .4); d.air('stone', 'bandpass', [1200, 700], .13, .1, .2, .8, .1); },
   'zivra:backdash': (d) => { d.air('hiss', 'bandpass', [900, 2600, 1000], 0, .26, .5, 1.7, .45); d.tone('sine', 150, 80, .11, .05, .16); d.tone('sine', 128, 60, .25, .06, .24); },
   'kordrak:backdash': (d) => { d.tone('sine', 88, 40, .05, .16, .42); d.air('stone', 'bandpass', [700, 1500, 600], .04, .22, .42, .8, .4); d.tone('sine', 100, 42, .23, .14, .46); },
+  /** a light body bounces once, a heavy one does not */
+  'zivra:fall': (d) => { d.tone('sine', 140, 44, 0, .16, .7); d.air('hiss', 'lowpass', [1300, 160], 0, .14, .5, .9, .02); d.tone('sine', 120, 52, .18, .09, .3); d.air('hiss', 'bandpass', [1500, 700], .18, .1, .2, 1, .05); },
+  'kordrak:fall': (d) => { d.tone('sine', 98, 25, 0, .42, 1.05); d.tone('triangle', 62, 30, .004, .2, .4); d.air('hiss', 'lowpass', [1600, 90], 0, .3, .8, .9, .01); d.air('stone', 'bandpass', [1300, 700], .02, .42, .6, .7, .04); },
   /** she lands on all fours */
   'zivra:land': (d) => { d.tone('sine', 130, 62, 0, .06, .22); d.air('hiss', 'bandpass', [1300, 500], 0, .06, .24, 1, .05); },
   'kordrak:land': (d) => { d.tone('sine', 96, 36, 0, .16, .55); d.air('hiss', 'lowpass', [900, 160], 0, .12, .45, .9, .03); d.air('stone', 'bandpass', [1400, 900], .01, .18, .22, .8, .05); },

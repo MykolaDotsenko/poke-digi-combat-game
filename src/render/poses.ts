@@ -59,6 +59,29 @@ function set(heavy: boolean) {
       over: P({ hips: [0], spine: [20], chest: [22], head: [30], armN: [168, 14], foreN: [6], handN: [40], armF: [172, 12], foreF: [6], handF: [40], legN: [-12, 8], shinN: [-46], legF: [22, 6], shinF: [-30], footN: [-46], footF: [-46] }, { free: true, lift: .3 }),
       whip: P({ hips: [0], spine: [-18], chest: [-16], head: [10], armN: [112, 14], foreN: [26], armF: [124, 12], foreF: [20], legN: [74, 10], shinN: [-52], legF: [88, 8], shinF: [-60], footN: [-20], footF: [-20] }, { free: true, lift: .16 }),
     }),
+    /** Taking blows: where it landed and how hard. The chest and head also turn aside, see `reel` in motion.ts. */
+    ouch0: P({ hips: [6, 0, 26], spine: [8], chest: [12, 0, 12], head: [14], jaw: [-16], armN: [22, 26], foreN: [92], armF: [50, 22], foreF: [70], legN: [-28, 16], shinN: [-40], legF: [42, 10], shinF: [-34] }, { squint: 1 }),
+    crash0: P({ hips: [13, 0, 28], spine: [13], chest: [14, 0, 8], head: [6], jaw: [-34], armN: [-6, 56], foreN: [44], armF: [44, 56], foreF: [40], legN: [-40, 16], shinN: [-34], legF: [30, 10], shinF: [-8] }, { squint: 1 }),
+    ouch1: P({ hips: [-14, 0, 22], spine: [-16], chest: [-14, 0, 10], head: [10, 0, -10], jaw: [-20], armN: [40, 4], foreN: [92], armF: [54, 2], foreF: [84], legN: [-14, 16], shinN: [-48], legF: [52, 10], shinF: [-46] }, { squint: 1 }),
+    crash1: P({ hips: [-36, 0, 18], spine: [-28], chest: [-24, 0, 4], head: [2], jaw: [-36], armN: [62, -12], foreN: [98], armF: [74, -12], foreF: [94], legN: [2, 18], shinN: [-56], legF: [70, 10], shinF: [-48] }, { squint: 1, push: -.1 }),
+    ouch2: P({ hips: [-12, 0, 28], spine: [-6, 6], chest: [2, 6, 22], head: [12, 0, -24], jaw: [-18], armN: [26, 46], foreN: [36], armF: [84, 24], foreF: [26], legN: [-26, 18], shinN: [-74], legF: [62, 6], shinF: [-104] }, { squint: 1 }),
+    crash2: P({ hips: [-24, 0, 34], spine: [-10, 10], chest: [4, 8, 28], head: [16, 0, -28], jaw: [-28], armN: [-10, 62], foreN: [24], armF: [88, 10], foreF: [10], legN: [-14, 22], shinN: [-104], legF: [78, 4], shinF: [-124] }, { squint: 1 }),
+    daze: P({ hips: [-4, 0, 18], spine: [-14], chest: [-12, 0, 6], head: [-20], jaw: [-18], armN: [16, 14], foreN: [18], armF: [26, 14], foreF: [14], legN: [-16, 20], shinN: [-44], legF: [48, 14], shinF: [-50] }, { squint: .7 }),
+    /** In the air the limbs trail behind the body; on the floor they come down after it. */
+    fling0: P({ spine: [18], chest: [18], head: [32], jaw: [-34], armN: [34, 50], foreN: [26], armF: [70, 44], foreF: [22], legN: [26, 14], shinN: [-24], legF: [48, 10], shinF: [-46], footN: [-30], footF: [-30] }, { free: true, squint: 1 }),
+    fling1: P({ spine: [-28], chest: [-24], head: [-10], jaw: [-36], armN: [92, 24], foreN: [24], armF: [106, 20], foreF: [18], legN: [74, 12], shinN: [-20], legF: [88, 8], shinF: [-36], footN: [-34], footF: [-34] }, { free: true, squint: 1 }),
+    fling2: P({ spine: [-8], chest: [6], head: [-14], jaw: [-28], armN: [-30, 60], foreN: [24], armF: [110, 50], foreF: [20], legN: [84, 12], shinN: [-14], legF: [60, 10], shinF: [-50], footN: [-20], footF: [-30] }, { free: true, squint: 1 }),
+    drop: P({ spine: [-12], chest: [-10], head: [-22], jaw: [-26], armN: [100, 34], foreN: [26], armF: [124, 26], foreF: [20], legN: [46, 14], shinN: [-40], legF: [70, 10], shinF: [-62], footN: [-24], footF: [-24] }, { free: true, squint: 1 }),
+    splat: P({ spine: [4], chest: [6], head: [14], jaw: [-34], armN: [30, 84], foreN: [14], armF: [104, 74], foreF: [16], legN: [4, 20], shinN: [-4], legF: [16, 14], shinF: [-22], footN: [-24], footF: [-24] }, { free: true, squint: 1 }),
+    lie: P({ spine: [2], chest: [0], head: [6, 0, 24], jaw: [-12], armN: [24, 62], foreN: [22], armF: [140, 56], foreF: [24], legN: [4, 18], shinN: [-6], legF: [40, 10], shinF: [-76], footN: [-26], footF: [-8] }, { free: true, squint: 1 }),
+    /** Back on the feet: she whips her legs and springs, he props himself on a fist and a knee. */
+    ...(heavy ? {
+      riseA: P({ hips: [0, 0, 26], spine: [-24], chest: [-18, 0, 20], head: [-14, 0, -16], jaw: [-12], armN: [-46, 34], foreN: [10], armF: [50, 24], foreF: [60], legN: [44, 20], shinN: [-46], legF: [78, 14], shinF: [-104] }, { free: true, squint: .6 }),
+      riseB: P({ hips: [-40, 0, 24], spine: [-20], chest: [-12, 0, 20], head: [44, 0, -20], jaw: [-18], armN: [56, 20], foreN: [4], handN: [-20], armF: [44, 34], foreF: [72], legN: [16, 20], shinN: [-118], legF: [108, 14], shinF: [-104] }, { free: true, lift: -.3 }),
+    } : {
+      riseA: P({ spine: [-34], chest: [-26], head: [-26], armN: [150, 24], foreN: [96], armF: [160, 20], foreF: [92], legN: [128, 10], shinN: [-50], legF: [138, 8], shinF: [-56], footN: [-30], footF: [-30] }, { free: true, lift: .06 }),
+      riseB: P({ spine: [14], chest: [18], head: [22], armN: [96, 34], foreN: [24], armF: [120, 28], foreF: [18], legN: [4, 14], shinN: [-84], legF: [30, 8], shinF: [-96], footN: [-26], footF: [-24] }, { free: true, lift: .16 }),
+    }),
     walkA: mix(idle, { legN: [30, 8], shinN: [-34], legF: [-22, 6], shinF: [-30], hips: [-12, 0, 14] }),
     walkB: mix(idle, { legN: [-26, 8], shinN: [-34], legF: [36, 6], shinF: [-34], hips: [-12, 0, 14] }),
     guard: heavy

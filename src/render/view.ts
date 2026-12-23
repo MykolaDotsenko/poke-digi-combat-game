@@ -119,7 +119,7 @@ export class View {
       }
       if (e.type === 'hit') {
         const pw = e.heavy ? Math.min(1.25, .55 + e.damage / 160) : .22;
-        const v = w.f[1 - e.by], up = (e.y - v.y) / CHARS[v.char].height; this.rigs[1 - e.by].struck = w.f[e.by].move === 'throw' ? 3 : up > .54 ? 0 : up > .34 ? 1 : 2;
+        const v = w.f[1 - e.by], up = (e.y - v.y) / CHARS[v.char].height; const b = this.rigs[1 - e.by].blow; b.zone = w.f[e.by].move === 'throw' ? 3 : up > .54 ? 0 : up > .34 ? 1 : 2; b.hard = e.heavy; b.side = -b.side;
         fx.impact(e.x * MM, e.y * MM, e.element, pw, e.dir); this.rigs[1 - e.by].hitFlash(this.opt.flash ? .5 : .2, e.heavy ? .14 : .07);
         if (e.heavy) for (const c of this.cubs) c.hop();
         this.shake = Math.max(this.shake, pw * .24); if (e.heavy) { this.punch = Math.max(this.punch, pw * .5); if (e.damage > 90) fx.debris(e.x * MM, 9); }
@@ -131,7 +131,7 @@ export class View {
       else if (e.type === 'land') { const f = w.f[e.by], x = f.x * MM; if (f.state === 'attack' && f.move === 'dive') { const el = CHARS[f.char].element; fx.crater(x + (el === 'storm' ? f.facing * .4 : 0), el); this.shake = Math.max(this.shake, el === 'ember' ? .34 : .16); if (el === 'ember') this.punch = Math.max(this.punch, .35); } else if (f.char === 'kordrak') { fx.dust(x, 13, 1.5); fx.debris(x, 3); this.shake = Math.max(this.shake, .07); } else fx.dust(x, 6); }
       else if (e.type === 'jump') fx.dust(w.f[e.by].x * MM, w.f[e.by].char === 'kordrak' ? 9 : 5, .8);
       else if (e.type === 'dash') fx.dust(w.f[e.by].x * MM, 7, 1.3);
-      else if (e.type === 'fall') { fx.dust(w.f[e.by].x * MM, 14, 1.6); fx.debris(w.f[e.by].x * MM, 6); this.shake = Math.max(this.shake, .16); }
+      else if (e.type === 'fall') { const x = w.f[e.by].x * MM, big = w.f[e.by].char === 'kordrak'; fx.dust(x, big ? 22 : 12, big ? 2 : 1.4); fx.debris(x, big ? 11 : 4); if (big) fx.shock(x, .05, '#cdb8a6', 1.7, .3, true); this.shake = Math.max(this.shake, big ? .26 : .13); }
       else if (e.type === 'shotEnd') { fx.impact(e.x * MM, e.y * MM, CHARS[w.f[e.by].char].element, .3, 1); if (e.y < 120) { const c = PALETTE[CHARS[w.f[e.by].char].element].mid; fx.shock(e.x * MM, .05, c, 1.5, .3, true); fx.scar(e.x * MM, .1, .9, .2, c, .8); fx.debris(e.x * MM, 4); } }
       else if (e.type === 'surge' && w.f[e.by].form === 2) { this.stage.dramaColor.value.set('#ffd98a'); this.shake = .12; this.told = 0; fx.dust(w.f[e.by].x * MM, 10, 1.4); }
       else if (e.type === 'surge') { this.stage.dramaColor.value.set(w.f[e.by].form === 2 ? '#ffd98a' : PALETTE[CHARS[w.f[e.by].char].element].deep); const f = w.f[e.by], p = PALETTE[CHARS[f.char].element]; this.shake = .2; fx.shock(f.x * MM, .05, p.mid, 4.5, .6, true); fx.shock(f.x * MM, 1.4, p.core, 3, .4); fx.debris(f.x * MM, 16); fx.dust(f.x * MM, 16, 2); }
