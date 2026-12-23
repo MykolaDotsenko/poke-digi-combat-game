@@ -98,6 +98,27 @@ export const BOOMS: Record<string, (d: Desk) => void> = {
   },
   'zivra:dive': (d) => { d.tone('sine', 170, 42, 0, .22, .85); d.air('hiss', 'bandpass', [3800, 900], 0, .09, .8, 1, .02); d.air('spark', 'highpass', [2200, 4600], .01, .5, .85, .7, .04); d.tone('sawtooth', 1500, 110, 0, .2, .1); },
   'kordrak:dive': (d) => { d.tone('sine', 105, 23, 0, .8, 1.25); d.tone('triangle', 66, 28, .006, .42, .7); d.air('hiss', 'lowpass', [3800, 100], 0, .42, .9, .9, .01); d.air('stone', 'bandpass', [1300, 600], .03, 1, 1.4, .6, .05); d.air('fire', 'lowpass', [2200, 260], .01, .8, 1.5, .7, .06); },
+  /** Ascension: heartbeats and a rising choir, the break at 1.03 s, wings, and the landing at 1.86 s. */
+  'zivra:ascend': (d) => {
+    for (const t of [.02, .3, .54, .74, .9]) { d.tone('sine', 78, 40, t, .16, .5 + t * .3); d.tone('sine', 62, 36, t + .1, .12, .3); }
+    // Lightning answers four times on its way in.
+    for (const t of [.27, .53, .77, .92]) { d.air('spark', 'highpass', [2400, 5200], t, .22, .4 + t * .3, .7, .03); d.air('hiss', 'bandpass', [3200, 700], t, .1, .4, 1, .03); }
+    d.air('hiss', 'bandpass', [260, 3400], .1, .92, .5, 2, .97); [220, 277.2, 329.6, 440].forEach((f, i) => { d.tone('triangle', f * .5, f, .18 + i * .09, .9 - i * .09, .11, .6); d.tone('sine', f * .5 * 1.006, f * 1.006, .18 + i * .09, .9 - i * .09, .1, .6); });
+    d.tone('sine', 150, 30, 1.03, .8, 1.1); d.air('hiss', 'lowpass', [6000, 240], 1.03, .5, .8, .8, .01); d.air('spark', 'highpass', [1800, 5600], 1.04, .8, .75, .7, .03); d.cry('zivra', [1.3, 2.3, 1.7], 1.05, .75, .6);
+    [440, 554.4, 659.3, 880, 1318.5].forEach((f, i) => { d.tone('triangle', f, f, 1.03 + i * .018, 1.3 - i * .12, .13 - i * .012, .01); d.tone('sine', f * 2.003, f * 2, 1.03 + i * .018, .7, .035, .01); });
+    for (const [t, v] of [[1.05, .75], [1.36, .5], [1.62, .4]]) d.air('hiss', 'bandpass', [240, 1500, 380], t, .27, v, 1.2, .4);
+    d.tone('sine', 120, 44, 1.86, .18, .5); d.air('hiss', 'bandpass', [1200, 400], 1.86, .14, .4, 1, .04);
+  },
+  'kordrak:ascend': (d) => {
+    for (const t of [.02, .3, .54, .74, .9]) { d.tone('sine', 62, 30, t, .2, .7 + t * .3); d.tone('sine', 50, 28, t + .11, .14, .4); }
+    for (const t of [.27, .53, .77, .92]) { d.air('fire', 'bandpass', [420, 1500, 400], t, .34, .9, .6, .2); d.air('stone', 'bandpass', [1300, 700], t, .3, .5, .7, .05); }
+    d.air('fire', 'lowpass', [200, 2200], .1, .92, 1.1, .8, .97); [146.8, 185, 220, 293.7].forEach((f, i) => { d.tone('sawtooth', f * .5, f, .18 + i * .09, .9 - i * .09, .035, .6); d.tone('triangle', f * .5, f * 1.004, .18 + i * .09, .9 - i * .09, .12, .6); });
+    d.tone('sine', 110, 23, 1.03, 1, 1.25); d.air('hiss', 'lowpass', [4200, 130], 1.03, .55, .9, .8, .01); d.air('fire', 'bandpass', [600, 1700, 380], 1.03, 1, 1.5, .6, .06); d.cry('kordrak', [1, 1.8, 1.1], 1.05, .95, .8);
+    // A hammer on the anvil of dawn.
+    [587.3, 1245, 1890].forEach((f, i) => d.tone('triangle', f, f * .995, 1.03, .9 - i * .22, .17 - i * .045, .002)); [146.8, 220, 293.7, 370, 440].forEach((f, i) => d.tone('triangle', f, f, 1.03 + i * .02, 1.3 - i * .1, .12, .01));
+    for (const [t, v] of [[1.06, .85], [1.42, .55]]) d.air('hiss', 'bandpass', [170, 1000, 280], t, .34, v, 1.1, .4);
+    d.tone('sine', 95, 28, 1.86, .4, .95); d.air('stone', 'bandpass', [1400, 700], 1.87, .4, .7, .7, .05); d.air('hiss', 'lowpass', [1500, 160], 1.86, .22, .6, .9, .02);
+  },
   /** she lands on all fours */
   'zivra:land': (d) => { d.tone('sine', 130, 62, 0, .06, .22); d.air('hiss', 'bandpass', [1300, 500], 0, .06, .24, 1, .05); },
   'kordrak:land': (d) => { d.tone('sine', 96, 36, 0, .16, .55); d.air('hiss', 'lowpass', [900, 160], 0, .12, .45, .9, .03); d.air('stone', 'bandpass', [1400, 900], .01, .18, .22, .8, .05); },

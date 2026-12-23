@@ -60,7 +60,10 @@ class Pool {
   }
 }
 
-type Kind = 'glow' | 'ring' | 'disc' | 'flare' | 'slash' | 'orb';
+/** One feather, or one splinter of a blade, that sinks through the air. */
+function quill() { const g = new THREE.BufferGeometry(), p: number[] = [], u: number[] = [], ix: number[] = []; for (let i = 0; i <= 6; i++) { const v = i / 6, w = .24 * Math.sin(Math.PI * Math.min(1, v * .92 + .06)) ** .8; for (const s of [-1, 1]) { p.push(s * w + Math.sin(v * 2) * .12, v * 2 - 1, 0); u.push(s * .5 + .5, v); } if (i < 6) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); return g; }
+const quillMat = () => { const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }), x: N = uv().x.sub(.5).abs().mul(2); m.colorNode = vec3(1, 1, 1).mul(smoothstep(.22, 0, x).mul(.7).add(.75)); m.opacityNode = smoothstep(1, .75, x).mul(.85); return m; };
+type Kind = 'glow' | 'ring' | 'disc' | 'flare' | 'slash' | 'orb' | 'beam';
 interface Timed { o: THREE.Object3D; t: number; life: number; tick: (o: THREE.Object3D, k: number) => void }
 class Orb { group = new THREE.Group(); used = false }
 
@@ -94,6 +97,7 @@ export class Fx {
   private streak = new Pool(new THREE.PlaneGeometry(2, 2), 420, sparkMat());
   private puff = new Pool(new THREE.PlaneGeometry(4, 4), 130, smokeMat());
   private flame = new Pool(new THREE.PlaneGeometry(3, 3.6), 260, fireMat());
+  private quill = new Pool(quill(), 70, quillMat());
   private rock = new Pool(new THREE.DodecahedronGeometry(1), 90, new THREE.MeshStandardNodeMaterial({ roughness: .9 }));
   private timed: Timed[] = [];
   private time = clock;
@@ -110,7 +114,7 @@ export class Fx {
   private slash = this.crescent();
   private orbs = new Map<Shot, Orb>();
 
-  constructor() { this.group.add(...this.ribbons.map((r) => r.mesh), this.puff.mesh, this.rock.mesh, this.flame.mesh, this.streak.mesh); }
+  constructor() { this.group.add(...this.ribbons.map((r) => r.mesh), this.puff.mesh, this.rock.mesh, this.quill.mesh, this.flame.mesh, this.streak.mesh); }
 
   private crescent() { return new THREE.RingGeometry(.62, 1, 40, 1, -1.2, 2.5); }
   private slashMat() {
@@ -119,8 +123,8 @@ export class Fx {
     m.colorNode = mix(materialColor, vec3(1.5, 1.5, 1.5), smoothstep(.75, 1, edge.mul(tail))); m.opacityNode = edge.mul(tail).mul(n.mul(.8).add(.35)).mul(o); m.userData.o = o; return m;
   }
   /** Finished materials wait here for the next effect: building a shader in the middle of a blow would drop frames. */
-  private spare: Record<Kind, THREE.MeshBasicNodeMaterial[]> = { glow: [], ring: [], disc: [], flare: [], slash: [], orb: [] };
-  private build: Record<Kind, () => THREE.MeshBasicNodeMaterial> = { glow: () => glowMat({ side: THREE.DoubleSide }), ring: () => this.ringMat(), disc: () => this.discMat(), flare: () => this.flareMat(), slash: () => this.slashMat(), orb: () => this.orbMat() };
+  private spare: Record<Kind, THREE.MeshBasicNodeMaterial[]> = { glow: [], ring: [], disc: [], flare: [], slash: [], orb: [], beam: [] };
+  private build: Record<Kind, () => THREE.MeshBasicNodeMaterial> = { glow: () => glowMat({ side: THREE.DoubleSide }), ring: () => this.ringMat(), disc: () => this.discMat(), flare: () => this.flareMat(), slash: () => this.slashMat(), orb: () => this.orbMat(), beam: () => this.beamMat() };
   private take(kind: Kind) { const m = this.spare[kind].pop() ?? this.build[kind](); m.userData.kind = kind; if (m.userData.seed) m.userData.seed.value = Math.random() * 50; return m; }
   /** Puts one of everything in front of the camera, invisibly small, so that all shaders are ready before the first blow. */
   warm() {
@@ -311,6 +315,32 @@ export class Fx {
     if (storm) for (let i = 0; i < 9; i++) { const a = -.25 + (i / 8) * 3.64, r = 2.4 + Math.random() * 2; this.bolt(new THREE.Vector3(x, .15, .5), new THREE.Vector3(x + Math.cos(a) * r, Math.max(.06, Math.sin(a) * r * .8), .5), .035, i % 2 ? p.mid : '#ffffff', .3, 2); }
     else this.pillar(x, 60, 1);
   }
+  /** Light that comes down around the chosen beast: a bright shaft with threads rising in it. */
+  private beamMat() {
+    const m = glowMat(), p: N = uv(), x: N = p.x.sub(.5).abs().mul(2), o: N = uniform(1), n: N = mx_noise_float(vec3(p.x.mul(16), p.y.mul(2.2).sub(clock.mul(1.6)), 3)).mul(.5).add(.5);
+    const thread: N = smoothstep(.62, .85, n), body: N = smoothstep(1, 0, x).pow(1.7), wall: N = smoothstep(.16, 0, x.sub(.78).abs());
+    m.colorNode = mix(materialColor, vec3(1.3, 1.3, 1.25), body.pow(3).mul(.6)); m.opacityNode = body.mul(.42).add(wall.mul(.2)).add(thread.mul(body).mul(.5)).mul(smoothstep(0, .05, p.y)).mul(smoothstep(1, .55, p.y)).mul(o).clamp(0, 1); m.userData.o = o; return m;
+  }
+  /** `grow` seconds of swelling, then it opens wide and fades within `fade`. */
+  beam(x: number, grow: number, fade: number, c: string) {
+    const all = grow + fade, k0 = grow / all;
+    this.temp(this.disc, hot(c, 1.25), x, 4.4, -.35, all, (o, k) => { const u = Math.min(1, k / k0), v = Math.max(0, (k - k0) / (1 - k0)), w = .12 + u ** 2 * .75 + (v ? (1 - (1 - v) ** 3) * 1.7 : 0); o.scale.set(w, 4.6, 1); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = Math.min(1, u * 2.2) * (v ? (1 - v) ** 1.6 : 1); }, 'beam');
+  }
+  /** Threads of light run from all around into the Core. */
+  gather(at: THREE.Vector3, el: Element, k: number) {
+    const p = PALETTE[el]; for (let i = 0; i < 2 + k * 3; i++) { const a = Math.random() * 6.28, r = 1.7 + Math.random() * 1.6, life = .34 + Math.random() * .16, dx = Math.cos(a) * r, dy = Math.sin(a) * r * .9; this.streak.add(hot(i % 3 ? p.mid : '#ffe2a0', 1.5), { x: at.x + dx, y: Math.max(.08, at.y + dy), z: at.z + .2 + (Math.random() - .5) * .8, vx: -dx / life, vy: (at.y - Math.max(.08, at.y + dy)) / life, life, size: .018 + Math.random() * .022, long: .16 }); }
+  }
+  /** The new body breaks out: the old plating flies off in splinters. */
+  unfold(x: number, y: number, el: Element) {
+    const p = PALETTE[el]; this.shock(x, y, '#ffe2a0', 4.6, .5); this.shock(x, y, p.mid, 3, .34); this.shock(x, .05, p.mid, 5.6, .7, true);
+    this.temp(this.disc, hot('#ffe2a0', 1.8), x, y, -.5, .5, (o, k) => { o.scale.setScalar(2.6 + k * 2.4); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = .9 * (1 - k) ** 1.6; }, 'flare');
+    for (let i = 0; i < 34; i++) { const a = Math.random() * 6.28, v = 3.5 + Math.random() * 7; this.rock.add(new THREE.Color(i % 3 ? '#2c2f44' : el === 'storm' ? '#59466f' : '#6b3a20'), { x: x + Math.cos(a) * .35, y: y + Math.sin(a) * .7, z: (Math.random() - .3) * .8, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 2.5, vz: Math.random() * 2, g: 12, drag: .985, life: .8 + Math.random() * .5, size: .035 + Math.random() * .075, spin: (Math.random() - .5) * 18, bounce: true }); }
+    this.spray(x, y, 44, p.mid, 11, 2, .6); for (let i = 0; i < 16; i++) this.plume(x, y, el, 2.4);
+  }
+  /** Feathers of light, or embers of the forge, sink around it. */
+  plume(x: number, y: number, el: Element, v = .7) {
+    const storm = el === 'storm', a = Math.random() * 6.28; this.quill.add(hot(storm ? (Math.random() < .6 ? '#9affe0' : '#c9b8ff') : Math.random() < .6 ? '#ffb347' : '#ff6a24', 1.1), { x: x + Math.cos(a) * (.4 + Math.random() * 1.5), y: y + .3 + Math.random() * 1.2, z: (Math.random() - .5) * 1.4, vx: Math.cos(a) * v * (.5 + Math.random()), vy: Math.sin(a) * v * .8 + .3, vz: 0, g: storm ? .9 : 1.5, drag: .965, life: 1.1 + Math.random() * .9, size: storm ? .1 + Math.random() * .07 : .06 + Math.random() * .06, rot: Math.random() * 6.28, spin: (Math.random() - .5) * 3 });
+  }
   /** Fire out of the ground. */
   pillar(x: number, n: number, power: number) {
     const p = PALETTE.ember;
@@ -366,7 +396,7 @@ export class Fx {
   update(dt: number, time: number) {
     this.growFangs(dt);
     this.time.value = time;
-    this.streak.update(dt); this.puff.update(dt); this.flame.update(dt); this.rock.update(dt);
+    this.streak.update(dt); this.puff.update(dt); this.flame.update(dt); this.rock.update(dt); this.quill.update(dt);
     this.timed = this.timed.filter((e) => { e.t += dt; if (e.t >= e.life) { this.dispose(e.o); return false; } e.tick(e.o, e.t / e.life); return true; });
   }
 }

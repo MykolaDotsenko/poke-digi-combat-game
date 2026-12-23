@@ -8,6 +8,7 @@ import { ENTRANCE, moveOf, stageOf } from '../sim/world';
 import { Cub } from './cub';
 import { Fx, PALETTE } from './fx';
 import { MM, Rig, statue } from './rig';
+import { ASCEND, BREAK, rite } from '../sim/world';
 import type { Place } from '../journey';
 import { FIRES, RODS, Stage } from './stage';
 
@@ -108,6 +109,7 @@ export class View {
       else if (e.type === 'dash') fx.dust(w.f[e.by].x * MM, 7, 1.3);
       else if (e.type === 'fall') { fx.dust(w.f[e.by].x * MM, 14, 1.6); fx.debris(w.f[e.by].x * MM, 6); this.shake = Math.max(this.shake, .16); }
       else if (e.type === 'shotEnd') fx.impact(e.x * MM, e.y * MM, CHARS[w.f[e.by].char].element, .3, 1);
+      else if (e.type === 'surge' && w.f[e.by].form === 2) { this.stage.dramaColor.value.set('#ffd98a'); this.shake = .12; this.told = 0; fx.dust(w.f[e.by].x * MM, 10, 1.4); }
       else if (e.type === 'surge') { this.stage.dramaColor.value.set(w.f[e.by].form === 2 ? '#ffd98a' : PALETTE[CHARS[w.f[e.by].char].element].deep); const f = w.f[e.by], p = PALETTE[CHARS[f.char].element]; this.shake = .2; fx.shock(f.x * MM, .05, p.mid, 4.5, .6, true); fx.shock(f.x * MM, 1.4, p.core, 3, .4); fx.debris(f.x * MM, 16); fx.dust(f.x * MM, 16, 2); }
       else if (e.type === 'roar') { const f = w.f[e.by], p = PALETTE[CHARS[f.char].element]; this.shake = .1; fx.shock(f.x * MM, .06, p.mid, 3.2, .7, true); fx.dust(f.x * MM, 12, 1.6); }
       else if (e.type === 'beat') this.beat(w, e);
@@ -184,6 +186,21 @@ export class View {
     if (t >= 100 && t < 128) { fx.breath(rig.mouth, a.facing, vx, .9); this.shake = Math.max(this.shake, .08); this.bolt = Math.max(this.bolt, .55); }
     if (t >= 126) { fx.pillar(vx, 5, .3 + (t - 126) * .04); fx.debris(vx, 2); }
   }
+  private told = 0;
+  /** The ascension, moment by moment. */
+  private ascend(w: World, t: number) {
+    const { fx } = this, f = w.f[w.freezeBy], rig = this.rigs[w.freezeBy], el = CHARS[f.char].element, storm = el === 'storm', x = f.x * MM;
+    if (t < this.told) this.told = 0;
+    for (let i = this.told + 1; i <= t; i++) {
+      if (i === 24) fx.beam(x, (BREAK - 24) / 60, (ASCEND - BREAK) / 60 * .7, storm ? '#c8ffee' : '#ffd08a');
+      if (i > 4 && i < BREAK - 4) fx.gather(rig.core, el, i / BREAK);
+      if (i === 16 || i === 32 || i === 46 || i === 55) { const s = i === 32 ? 1 : i === 46 ? -1.5 : i === 16 ? -1 : 1.4; if (storm) { fx.fall(x + s * 1.1, .1); fx.shock(x + s * 1.1, .05, PALETTE.storm.mid, 1.3, .3, true); } else { fx.pillar(x + s * 1.1, 16, .75); fx.debris(x + s * 1.1, 4); } this.bolt = Math.max(this.bolt, .6); this.shake = Math.max(this.shake, .1); }
+      if (i === BREAK) { fx.unfold(x, rig.core.y, el); this.bolt = 1; this.punch = 1.1; this.shake = .4; for (const c of this.cubs) c.hop(3.8); }
+      if (i > BREAK && i < ASCEND - 8 && i % 2) fx.plume(x, rig.core.y, el);
+      if (i === ASCEND - 3) { fx.shock(x, .05, '#ffd98a', 3.4, .45, true); fx.dust(x, 18, 1.7); this.shake = Math.max(this.shake, storm ? .12 : .26); if (!storm) fx.debris(x, 10); }
+    }
+    this.told = t;
+  }
   private col = new THREE.Color();
   frame(w: World, ticks: number, dt: number, time: number, draw = true) {
     const [a, b] = w.f, // Poses keep snapping to the contact frame during hitstop; that is what sells the blow.
@@ -191,20 +208,21 @@ export class View {
     const after = w.f.some((f) => f.state === 'attack' && f.move === 'finale' && (!f.touched || f.t < 56)), cinema = w.sceneOn && w.sceneMove === 'finale', cine = w.freeze > 0 ? 1 : cinema ? .86 : after ? .7 : 0;
     this.stage.rays.value += ((w.freeze > 0 ? 1 : cinema || after ? 0 : this.stage.rays.value) - this.stage.rays.value) * Math.min(1, dt * 12);
     const hold = w.sceneOn && w.sceneMove === 'throw' && w.freeze === 0 ? grip(w.f[w.sceneBy].char, w.scene, w.sceneFrom) : undefined;
+    const holy = rite(w); if (holy) this.stage.rays.value *= holy < BREAK ? .15 : .55;   // still air first, then the light breaks out
     this.drama += (cine - this.drama) * Math.min(1, dt * 14); this.stage.drama.value = this.drama;
     // The held body moves first, so that the hands can find it.
     for (const i of (hold && w.sceneBy === 0 ? [1, 0] : [0, 1]) as (0 | 1)[]) {
       const f = w.f[i];
       // In the finale freeze only the attacker keeps moving, into its charge pose.
       const own = w.freeze > 0 && w.freezeBy === i;
-      this.rigs[i].update(f, own ? ticks : run, time, this.col.set(f.form === 2 ? '#ffd884' : PALETTE[CHARS[f.char].element].mid), w.hitstop > 0, w.f[1 - i], cinema && w.sceneBy === i ? w.scene : 0, hold && { ...hold, t: w.scene, by: w.sceneBy === i, char: w.f[w.sceneBy].char }, this.rigs[1 - i]);
+      this.rigs[i].update(f, own || holy ? ticks : run, time, this.col.set(f.form === 2 ? '#ffd884' : PALETTE[CHARS[f.char].element].mid), w.hitstop > 0, w.f[1 - i], own && holy ? holy : cinema && w.sceneBy === i ? w.scene : 0, hold && { ...hold, t: w.scene, by: w.sceneBy === i, char: w.f[w.sceneBy].char }, this.rigs[1 - i]);
       this.fx.swipe(i, this.rigs[i].blade(this.root, this.tip), this.root, this.tip, CHARS[f.char].element, ticks);
     }
     // A beaten echo goes back to sparks, and the sparks go to the winner.
     const lost = w.winner >= 0 && this.rigs[1 - w.winner].echo && w.f[w.winner].rounds >= w.wins ? 1 - w.winner : -1, fade = lost < 0 ? 0 : w.phase === 'end' ? 1 : w.phase === 'ko' ? Math.max(0, Math.min(1, (w.phaseT - 74) / 70)) : 0;
     if (lost >= 0) { this.rigs[lost].dissolve(fade); if (fade > 0 && fade < 1 && ticks) this.fx.motes(w.f[lost].x * MM, w.f[1 - lost].x * MM, CHARS[w.f[lost].char].element); }
     this.crown?.update({ ...b, x: 4150, form: 2 }, run, time + 1.3, this.col.set('#ffd884'), false);
-    if (ticks) this.play(w);
+    if (ticks) this.play(w); if (ticks && holy) this.ascend(w, holy);
     this.fx.shots(w.shots); this.fx.update(w.hitstop > 0 ? dt * .35 : dt, time);
 
     const mid = ((a.x + b.x) / 2) * MM, gap = Math.abs(a.x - b.x) * MM, top = Math.max(a.y, b.y) * MM;
@@ -212,9 +230,16 @@ export class View {
     // Classic framing: fighters under half the screen height, camera distance almost constant.
     tz = Math.max(tz, (gap + 2.3) / (.536 * this.cam.aspect));
     let rate = 6, turn = this.look.x * .018;
-    if (w.freeze > 0) { const f = w.f[w.freezeBy]; const cat = f.char === 'zivra' && f.state === 'attack'; tx = f.x * MM + f.facing * (cat ? .7 : .35); ty = cat ? 1.05 : 1.6; tz = (cat ? 5.6 : 6.4) * (this.cam.aspect < 1 && f.state === 'attack' ? 1.75 : 1); rate = 13; turn = f.facing * -.34; }
-    else if (w.phase === 'ko' && w.winner >= 0 && w.phaseT > 80) { tx = w.f[w.winner].x * MM; ty = 1.5; tz = 7; rate = 3; turn = Math.sin((w.phaseT - 80) * .012) * .3; }
     let up = .42;
+    if (holy) {
+      // Low and close while the beast gathers, back and up with it, then a slow half turn around the open wings.
+      const f = w.f[w.freezeBy], d = f.facing, far = Math.max(1, 1.45 / this.cam.aspect); tx = f.x * MM; rate = 7;
+      if (holy < 28) { tx += d * .3; ty = 1.15; tz = 5.4 * far; turn = d * -.45; up = -.6; }
+      else if (holy < BREAK) { ty = 2.0; tz = 7 * far; turn = d * -.2; up = -1.3; }
+      else if (holy < 98) { ty = 2.45; tz = 7.6 * far; turn = d * (.1 + (holy - BREAK) * .009); up = -1.2; rate = 10; }
+      else { ty = 1.7; tz = 8.8 * far; turn = d * .2; up = 0; rate = 9; }
+    } else if (w.freeze > 0) { const f = w.f[w.freezeBy]; const cat = f.char === 'zivra' && f.state === 'attack'; tx = f.x * MM + f.facing * (cat ? .7 : .35); ty = cat ? 1.05 : 1.6; tz = (cat ? 5.6 : 6.4) * (this.cam.aspect < 1 && f.state === 'attack' ? 1.75 : 1); rate = 13; turn = f.facing * -.34; }
+    else if (w.phase === 'ko' && w.winner >= 0 && w.phaseT > 80) { tx = w.f[w.winner].x * MM; ty = 1.5; tz = 7; rate = 3; turn = Math.sin((w.phaseT - 80) * .012) * .3; }
     if (hold) { tx = (a.x + b.x) / 2 * MM; ty = 1.6 + Math.max(0, hold.y - 1400) * MM * .22; tz = 8.4 * Math.max(1, 1.35 / this.cam.aspect); turn = w.sceneDir * -.16; rate = 7; }
     else if (cinema && w.freeze === 0) {
       // Each part of a finale has its own place for the camera; tall screens keep both beasts in the frame.

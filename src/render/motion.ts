@@ -257,7 +257,7 @@ export interface Cue { key: string; soft: number }
 export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene = 0, hold?: Hold): Cue {
   out.look = 1; out.tail = 0;
   if (hold) return grapple(hold, POSES[f.char], time, out);
-  if (scene) return act(f.char, scene, POSES[f.char], time, out);
+  if (scene && f.state !== 'surging') return act(f.char, scene, POSES[f.char], time, out);
   const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => {
     sample(heavy ? 'stanceK' : 'stanceZ', (time * (heavy ? 34 : 60)) % ((heavy ? 49 : 57) - 1), out);
     // The captured boxer tucks both arms in; a beast shows its reach: lead arm out towards the opponent, rear claw by the chin.
@@ -330,7 +330,17 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene =
     }
     case 'down': sample('fall', 22 + Math.min(20, f.t), out); out.root.x = 0; out.free = true; out.squint = 1; return { key: 'lie', soft: 4 };
     case 'getup': sample('getup', 26 + 98 * ease(clamp(f.t / 18)), out); out.root.x *= .4; out.root.z = 0; return { key: 'getup', soft: 7 };
-    case 'surging': return pose(f.t < 8 ? p.crouch : p.surge, 7, f.t < 8 ? 'gather' : 'burst');
+    case 'surging':
+      if (scene) {
+        // Ascension: gather, float up curled around the Core, break open, hang on the wings, come down.
+        if (scene < 28) return pose(p.crouch, 9, 'rite0');
+        const k = scene < 62 ? 0 : 1 - (1 - clamp((scene - 62) / 9)) ** 3, over = scene > 62 && scene < 84 ? .16 * Math.sin(((scene - 62) / 22) * Math.PI) : 0, down = ease(clamp((scene - 96) / 14));
+        blend(fromPose(p.guard), fromPose(p.surge), k + over, out); blend(out, fromPose(p.crouch), scene < 62 ? .45 : down * .8, out);
+        out.free = true; out.plant[0] = out.plant[1] = 0; if (scene < 62) out.squint = 1; else out.jaw = -34 * (1 - down);
+        return { key: scene < 62 ? 'rite1' : 'rite2', soft: scene < 62 ? 9 : 2.5 };
+      }
+      if (f.form === 2) return pose(f.t < 9 ? p.crouch : p.idle, f.t < 9 ? 5 : 8, f.t < 9 ? 'touch' : 'ready');
+      return pose(f.t < 8 ? p.crouch : p.surge, 7, f.t < 8 ? 'gather' : 'burst');
     case 'taunt':
       if (heavy) { sample('roar', f.t * 1.75, out); out.root.x = 0; out.jaw = -40 * ease(clamp((f.t - 14) / 12)); return { key: 'taunt', soft: 9 }; }
       return pose(f.t < 12 ? p.crouch : p.surge, 9, f.t < 12 ? 'gather' : 'burst');

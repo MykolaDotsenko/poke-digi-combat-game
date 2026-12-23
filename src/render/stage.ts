@@ -228,9 +228,11 @@ export class Stage {
   }
 
   /** Giant stone guardians: the last form of each beast, carved by those who built the ring. */
-  guardians(models: { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 }[][]) {
-    const m = this.masonry('#90808c', 1.1, false);
-    models.forEach((parts, i) => { const o = new THREE.Group(), s = i ? 1 : -1; o.position.set(s * 5.9, .94, -7.3); o.rotation.y = -Math.PI / 2 - s * .75; o.scale.setScalar(i ? 1.42 : 1.62); for (const p of parts) { const q = new THREE.Mesh(p.geometry, m); q.matrixAutoUpdate = false; q.matrix.copy(p.matrix); q.castShadow = false; q.receiveShadow = true; o.add(q); } this.temple.add(o); });
+  guardians(models: { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; part: 'body' | 'gold' | 'wing' }[][]) {
+    const m = this.masonry('#90808c', 1.1, false), wing = this.masonry('#90808c', 1.1, false), gold = new THREE.MeshStandardNodeMaterial({ metalness: 1 }); wing.side = THREE.DoubleSide;
+    // Old gilding: worn to bronze, green where the rain collects.
+    { const n: N = mx_fractal_noise_float(positionWorld.mul(4), 4).mul(.5).add(.5), pat: N = smoothstep(.46, .7, n); gold.colorNode = mix(vec3(.72, .42, .15), vec3(.12, .24, .19), pat.mul(.8)).mul(n.mul(.6).add(.6)); gold.roughnessNode = mix(.34, .8, pat); gold.side = THREE.DoubleSide; }
+    models.forEach((parts, i) => { const o = new THREE.Group(), s = i ? 1 : -1; o.position.set(s * 5.9, .94, -7.3); o.rotation.y = -Math.PI / 2 - s * .75; o.scale.setScalar(i ? 1.42 : 1.62); for (const p of parts) { const q = new THREE.Mesh(p.geometry, p.part === 'body' ? m : p.part === 'wing' ? wing : gold); q.matrixAutoUpdate = false; q.matrix.copy(p.matrix); q.castShadow = false; q.receiveShadow = true; o.add(q); } this.temple.add(o); });
   }
 
   update(time: number, dt: number, camX: number, orbit: number) {

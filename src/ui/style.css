@@ -31,6 +31,7 @@ h1,h2,#call,.name,#clock,.combo,#cut,.go{font-family:var(--display);font-weight:
 .meter i{position:absolute;inset:4px 4px 8px;transform-origin:left;background:linear-gradient(#fff9,#0000 45%),var(--c,var(--rift))}.meter.p2 i{transform-origin:right}
 .meter b{position:absolute;inset:0 0 4px;display:grid;place-items:center;font:400 12px/1 var(--display);color:#fff;text-shadow:0 0 4px #000,0 1px 2px #000}
 .meter u{position:absolute;left:4px;right:4px;bottom:4px;height:3px;transform-origin:left;transform:scaleX(0);background:#fff}.meter.p2 u{transform-origin:right}
+.meter b{white-space:nowrap}@media(max-width:620px){.meter b{font-size:10px}}
 .meter.divine b{color:#2a1400;text-shadow:none}
 .meter.divine i{background:linear-gradient(#fff9,#0000 45%),#ffc94a}
 .meter.full{animation:beat .45s infinite alternate}

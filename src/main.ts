@@ -4,7 +4,7 @@ import { Ai, type Level } from './sim/ai';
 import { BOONS, ROAD, foeOf, gather, grade, offer, sum, wave, type Place, type Tally } from './journey';
 import { CHARS } from './sim/chars';
 import type { CharId, Mods, World } from './sim/types';
-import { BURST, METER, SURGE_TICKS, createWorld, maxHp, step, GUARD_MAX } from './sim/world';
+import { BREAK, BURST, METER, SURGE_TICKS, createWorld, maxHp, rite, step, GUARD_MAX } from './sim/world';
 import { DASH, D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U } from './sim/types';
 import { Coach, LESSONS } from './ui/coach';
 import { DEX, ECHO, ENDING, TALE, VOW } from './story';
@@ -248,6 +248,7 @@ function react() {
   if (screen !== 'play') return;
   if (world.phase === 'fight') tally.ticks++;
   sound.events(world);
+  if (rite(world) === BREAK) { const by = world.freezeBy, f = world.f[by]; banner(by, DEX[f.char].stages[3].name, `${KIND[3]} стадія`); if (opt.flash) flash.animate([{ opacity: .6 }, { opacity: 0 }], 420); if (cfg.mode !== 'duo' && !by) input.buzz(120, 1); }
   for (const e of world.events) {
     if (e.type === 'round') say(world.wins > 1 && world.f.every((f) => f.rounds === world.wins - 1) ? 'Вирішальний раунд' : world.wins > 1 ? `Раунд ${world.round}` : trip?.kind === 'waves' ? `Хвиля ${trip.at + 1}` : 'До бою', true);
     else if (e.type === 'fight') say('Бій!');
@@ -255,6 +256,7 @@ function react() {
     else if (e.type === 'timeup') say('Час!', true);
     else if (e.type === 'finale') { const c = world.f[e.by].char; banner(e.by, FINALE[c]); }
     else if (e.type === 'beat') { if (e.id === 'crash') { if (opt.flash) flash.animate([{ opacity: .5 }, { opacity: 0 }], 300); if (cfg.mode !== 'duo') input.buzz(130, 1); } }
+    else if (e.type === 'surge' && world.f[e.by].form === 2) { /* named when the new body breaks out, see below */ }
     else if (e.type === 'surge') { const f = world.f[e.by], n = f.form + 1; banner(e.by, DEX[f.char].stages[n].name, `${KIND[n]} стадія`); }
     else if (e.type === 'roar') { const c = world.f[e.by].char; banner(e.by, (e.by && guest) || NAME[c], world.f[0].char === world.f[1].char && e.by ? ECHO : VOW[c]); }
     else if (e.type === 'matchEnd') over();
@@ -307,7 +309,7 @@ function drawHud(dt: number) {
     const g = $(`.side.${p} .grd`); g.classList.toggle('on', f.guard < GUARD_MAX); g.classList.toggle('weak', f.guard < 40); $('i', g).style.transform = `scaleX(${f.guard / GUARD_MAX})`;
     const pips = $(`.side.${p} .pips`), html = Array.from({ length: world.wins }, (_, k) => `<i class="${k < f.rounds ? 'on' : ''}"></i>`).join(''); if (pips.innerHTML !== html) pips.innerHTML = html;
     const m = $(`.meter.${p}`), full = (f.form > 0 && !f.mods.fixed) || f.meter >= METER; m.classList.toggle('full', full); m.classList.toggle('divine', f.form === 2);
-    $('i', m).style.transform = `scaleX(${f.form === 2 && !f.mods.fixed ? 1 : f.meter / METER})`; $('u', m).style.transform = `scaleX(${f.mods.fixed ? 0 : Math.min(1, f.surge / (SURGE_TICKS * f.mods.form / 100))})`; const lbl = f.mods.fixed ? (f.meter >= METER ? 'Фінал готовий' : '') : f.state === 'attack' && f.move === 'finale' ? '' : f.form === 2 ? 'Божественний фінал готовий' : f.meter >= METER ? (f.form ? 'Божественна форма готова' : 'Еволюція готова') : f.form ? 'Фінал готовий' : ''; const who = !lbl || (i && cfg.mode !== 'duo') ? lbl : `${lbl}: ${input.name(SURGE, i)}`; if ($('b', m).textContent !== who) $('b', m).textContent = who;
+    $('i', m).style.transform = `scaleX(${f.form === 2 && !f.mods.fixed ? 1 : f.meter / METER})`; $('u', m).style.transform = `scaleX(${f.mods.fixed ? 0 : Math.min(1, f.surge / (SURGE_TICKS * f.mods.form / 100))})`; const lbl = f.mods.fixed ? (f.meter >= METER ? 'Фінал готовий' : '') : f.state === 'attack' && f.move === 'finale' ? '' : f.form === 2 ? (innerWidth < 620 ? 'Фінал готовий' : 'Божественний фінал готовий') : f.meter >= METER ? (f.form && innerWidth >= 620 ? 'Божественна форма готова' : 'Еволюція готова') : f.form ? 'Фінал готовий' : ''; const who = !lbl || (i && cfg.mode !== 'duo') ? lbl : `${lbl}: ${input.name(SURGE, i)}`; if ($('b', m).textContent !== who) $('b', m).textContent = who;
     const c = $(`.combo.p${2 - i}`); comboT[i] -= dt * 60;
     if (f.combo > 1) { const t = `${f.combo} ${hits(f.combo)}<small>${f.comboDamage} шкоди</small>`; if (c.dataset.n !== t) { c.dataset.n = t; c.innerHTML = t; again(c, 'on'); } } else if (comboT[i] < 0) { c.classList.remove('on'); }
     if (!f.combo) c.dataset.n = '';

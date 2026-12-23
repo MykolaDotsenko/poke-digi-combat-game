@@ -15,7 +15,7 @@ import { Wings } from './wings';
 import { contour, gilded, hide, jewel, surface } from './skin';
 import { forge } from './regalia';
 import { CHARS } from '../sim/chars';
-import { moveOf } from '../sim/world';
+import { ASCEND, BREAK, moveOf } from '../sim/world';
 import { JOINTS, LIMB, PARENT, Shape, direct, mirror, type Hold } from './motion';
 
 const RAD = Math.PI / 180;
@@ -75,10 +75,14 @@ const source = (url: string) => {
   if (!cache.has(url)) cache.set(url, load(url).then((m) => { const char = SCULPT.zivra.includes(url) ? 'zivra' : 'kordrak'; lengthen(m.scene, LENGTH[char]); return m; }));
   return cache.get(url)!;
 };
-/** The last form of a beast in its resting pose, for the stone guardians of the arena. */
+/** The last form of a beast in its resting pose, regalia and wings included, for the stone guardians of the arena. */
+export interface Carved { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; part: 'body' | 'gold' | 'wing' }
 export async function statue(char: CharId) {
-  const out: { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4 }[] = [], { scene } = await source(SCULPT[char][1]); scene.updateMatrixWorld(true);
-  scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !/^(white|iris|mouth|tongue|line)$/.test((m.material as THREE.Material).name)) { const geometry = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) geometry.setAttribute(k, m.geometry.getAttribute(k)); geometry.setIndex(m.geometry.index); out.push({ geometry, matrix: m.matrixWorld.clone() }); } });
+  const out: Carved[] = [], { scene } = await source(SCULPT[char][2]); scene.updateMatrixWorld(true);
+  scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !/^(white|iris|mouth|tongue|line)$/.test((m.material as THREE.Material).name)) { const geometry = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) geometry.setAttribute(k, m.geometry.getAttribute(k)); geometry.setIndex(m.geometry.index); out.push({ geometry, matrix: m.matrixWorld.clone(), part: 'body' }); } });
+  const set = forge(char, scene), at = scene.getObjectByName('chest')!.getWorldPosition(new THREE.Vector3()), id = new THREE.Matrix4();
+  for (const g of [set.gold, set.stone]) { const geometry = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) geometry.setAttribute(k, g.getAttribute(k)); out.push({ geometry, matrix: id, part: 'gold' }); }
+  out.push({ geometry: Wings.still(char, at.add(new THREE.Vector3(char === 'zivra' ? -.12 : -.2, .18, 0))), matrix: id, part: 'wing' });
   return out;
 }
 /** Ticks until the old body has turned to light, and until the new one has fully formed. */
@@ -179,7 +183,7 @@ export class Rig {
 
   /** `ticks` = simulation steps since the last call; poses move only when the fight does. */
   update(f: Fighter, ticks: number, time: number, element: THREE.Color, stopped: boolean, foe?: Fighter, scene = 0, hold?: Hold, other?: Rig) {
-    this.evolve(f.form, ticks);
+    this.evolve(f.form, ticks, f.state === 'surging' ? scene : 0);
     const near = f.facing > 0 ? 'R' : 'L', cat = this.char === 'zivra', { aim, shown } = this;
     const cue = direct(f, time, aim, this.struck, scene, hold), key = cue.key + f.facing;
     if (f.facing < 0) mirror(aim);
@@ -307,7 +311,7 @@ export class Rig {
     const drop = hold ? (hold.by ? this.y('hips') - hold.own * MM : Math.min(this.y('hips') - hold.y * MM, low - this.restFoot)) + f.y * MM : aim.captured ? this.hip - (this.restFoot + this.leg * (.86 + aim.root.y)) + dip
       : aim.free ? (lying ? this.y('hips') - (cat ? .3 : .42) - (f.y > 0 ? .5 : 0) : f.y > 0 ? 0 : low - this.restFoot) : stand - this.restFoot + dip + bob;
     this.off += (drop - this.off) * (ticks > 0 ? Math.min(1, (hold ? .3 + hold.t * .07 : this.since < 8 ? .4 : .75) * ticks) : 0);
-    this.body.position.y = f.y * MM - this.off + shown.lift;
+    this.body.position.y = f.y * MM - this.off + shown.lift + this.hover(f, scene, time);
     this.group.updateMatrixWorld(true);
     this.back = this.body.worldToLocal(this.bones.get('footL')!.b.getWorldPosition(this.h)).x < this.body.worldToLocal(this.bones.get('footR')!.b.getWorldPosition(this.k)).x ? 'L' : 'R';
     for (const s of ['L', 'R'] as const) if (this.plant[s] > .02) this.stepOn(s, this.plant[s], s === near ? 0 : Math.PI);
@@ -320,7 +324,8 @@ export class Rig {
     this.flash.value *= .72 ** Math.max(1, ticks);
     this.tint.value.copy(element); this.clock.value = time;
     this.glow.value += ((power ? .75 + .25 * Math.sin(time * 14) : f.state === 'taunt' ? .5 : 0) - this.glow.value) * .2;
-    const born = this.worn === 2 ? (this.morph < 0 ? 1 : Math.max(0, Math.min(1, (this.morph - MELT) / 30))) : 0;
+    const born = this.worn !== 2 ? 0 : this.morph < 0 ? 1 : Math.max(0, Math.min(1, this.slow ? (this.morph - BREAK) / 7 : (this.morph - MELT) / 30));
+    if (this.slow && this.morph >= BREAK && !this.broke) { this.broke = true; this.wings.burst(.3); }
     this.halo.update(born, this.bones.get('head')!.b, this.group, f.facing, time, lying);
     this.fly(f, born, ticks, time, lying, !!mv?.heavy, scene, !!hold);
     this.at('hand' + near, this.hand); this.at('jaw', this.mouth); this.at('chest', this.core); this.at('foot' + near, this.foot);
@@ -338,15 +343,23 @@ export class Rig {
     const key = s === 'attack' ? f.move : s; if (key !== this.wasMove && s === 'attack' && heavy) this.wings.burst(.05); this.wasMove = key;
     this.wings.update(born, want, f.y > 0 && !lying && !dive ? 1 : scene && !lying ? .5 : 0, this.nape, this.faces, this.ears, this.ahead.set(f.facing, 0, .25), ticks, time);
   }
+  private slow = false; private broke = false;
+  /** Height above the floor during the ascension. */
+  private hover(f: Fighter, scene: number, time: number) {
+    if (f.state !== 'surging' || !scene) return 0;
+    const e = (a: number, b: number) => { const u = Math.max(0, Math.min(1, (scene - a) / (b - a))); return u * u * (3 - 2 * u); }, up = e(26, 60), down = Math.max(0, Math.min(1, (scene - 98) / (ASCEND - 99))) ** 2;
+    return (up * (this.char === 'zivra' ? 1.0 : .8) + e(BREAK, BREAK + 8) * .12 + Math.sin(time * 4) * .03 * up) * (1 - down);
+  }
   /** The body melts into light from the ground up, and the next one is built the same way. */
-  private evolve(form: number, ticks: number) {
-    if (form !== this.goal) { this.goal = form; this.morph = 0; }
+  private evolve(form: number, ticks: number, rite: number) {
+    if (form !== this.goal) { this.goal = form; this.morph = 0; this.slow = rite > 0; this.broke = false; }
     if (this.morph < 0) return;
-    this.morph += ticks;
-    if (this.morph >= MELT && this.worn !== this.goal) this.wear(this.goal);
+    this.morph = this.slow ? (rite || ASCEND) : this.morph + ticks;
+    if (this.morph >= (this.slow ? 38 : MELT) && this.worn !== this.goal) this.wear(this.goal);
     const up = (a: number, b: number) => { const t = Math.max(0, Math.min(1, (this.morph - a) / (b - a))); return t * 3.4; };
-    this.veil.value.set(up(MELT + 3, FORM), up(0, MELT - 2));
-    if (this.morph > FORM) { this.morph = -1; this.veil.value.set(0, 0); }
+    // In the ascension the body stays pure light until it breaks open.
+    if (this.slow) this.veil.value.set(up(BREAK, BREAK + 15), up(8, 34)); else this.veil.value.set(up(MELT + 3, FORM), up(0, MELT - 2));
+    if (this.morph > (this.slow ? BREAK + 16 : FORM)) { this.morph = -1; this.veil.value.set(0, 0); }
   }
   /** Everything this beast can ever wear, for one hidden picture that prepares all of it before the fight. */
   reveal(all: boolean) { if (!all) return this.wear(this.worn); for (const o of [...this.bodies.map((b) => b.model), ...this.regalia, this.wings.group, this.halo.group]) o.visible = true; }

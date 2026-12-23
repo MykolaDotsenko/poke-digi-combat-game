@@ -101,7 +101,7 @@ export function gilded(char: CharId, pw: Power): THREE.Material {
   const dent: N = mx_noise_float(p.mul(26)), grain: N = mx_noise_float(p.mul(vec3(90, 160, 90)));
   const wave: N = storm ? sin(u.x.mul(TWO * 9).add(sin(u.y.mul(TWO * 1.5)).mul(2.2))) : sin(u.x.mul(TWO * 8)).mul(.55).add(sin(u.y.mul(TWO * 5)).mul(.55)), cut: N = smoothstep(storm ? .7 : .8, storm ? .95 : 1, wave.abs()).mul(smoothstep(.16, .26, u.y)).mul(smoothstep(.84, .74, u.y));
   const deep: N = storm ? vec3(.52, .27, .07) : vec3(.50, .19, .03), gold: N = mix(deep, storm ? vec3(1, .76, .40) : vec3(1, .66, .22), smoothstep(-.7, .5, dent).mul(.35).add(.65).mul(cut.mul(storm ? -.4 : -.34).add(1)));
-  m.metalnessNode = float(1); m.roughnessNode = dent.mul(.07).add(grain.mul(.05)).add(cut.mul(.2)).add(.25).clamp(.1, 1); m.envMapIntensity = 1.75;
+  m.metalnessNode = float(1); m.roughnessNode = dent.mul(.07).add(grain.mul(.05)).add(cut.mul(.2)).add(.34).clamp(.24, 1); m.envMapIntensity = 1.75;
   m.normalNode = n.add(vec3(dent.mul(.09).add(grain.mul(.04)), dent.mul(.07), 0)).normalize();
   const rim: N = float(1).sub(n.z.abs()).clamp(0, 1), sky: N = smoothstep(-.2, .8, n.y);
   worn(m, gold, gold.mul(sky.mul(.10).add(.05)).add(gold.mul(rim.pow(3)).mul(sky).mul(.45)).add(pw.tint.mul(cut).mul(pw.glow).mul(.35)), pw, storm); return m;

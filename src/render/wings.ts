@@ -54,6 +54,13 @@ export class Wings {
     }
     return m;
   }
+  private wide = 0;
+  /** Wings spread for a sculptor: one fixed shape around the point between the shoulder blades. */
+  static still(char: CharId, root: THREE.Vector3) {
+    const w = new Wings(char, false), g = new THREE.BufferGeometry(), src = w.mesh.geometry; w.wide = 34; w.open = 1.02; w.born = true;
+    w.update(1, 1.02, 0, root, new THREE.Quaternion(), [new THREE.Vector3(), new THREE.Vector3()], new THREE.Vector3(1, 0, 0), 0, 0);
+    g.setAttribute('position', new THREE.BufferAttribute((w.pos.array as Float32Array).slice(), 3)); g.setIndex(src.index); g.computeVertexNormals(); return g;
+  }
   /** Spreads both wings at once, for the moment of birth and for great blows. */
   burst(k = .22) { this.openV += k; }
   /**
@@ -68,7 +75,7 @@ export class Wings {
     const o = Math.max(0, Math.min(1.35, this.open)), wave = Math.sin(this.flap) * (.05 + this.beat * .34), B = this.b.set(-1, 0, 0).applyQuaternion(this.q), U = this.u.set(0, 1, 0).applyQuaternion(this.q), O = this.o.set(0, 0, 1).applyQuaternion(this.q), P = this.pos.array as Float32Array, { storm } = this; let n = 0;
     const s1 = storm ? .52 : .46, s2 = storm ? .60 : .52, a1 = lerp(118, 58, o) * RAD + wave * .8, a2 = lerp(30, 34, o) * RAD + wave * 1.15, grow = .35 + .65 * Math.min(1, show * 1.1);
     for (let side = 0; side < 2; side++) {
-      const z = side ? 1 : -1, sweep = lerp(12, storm ? 38 : 34, o) * RAD, cs = Math.cos(sweep), sn = Math.sin(sweep) * z;
+      const z = side ? 1 : -1, sweep = (lerp(12, storm ? 38 : 34, o) + this.wide) * RAD, cs = Math.cos(sweep), sn = Math.sin(sweep) * z;
       for (const v of this.vanes) {
         // The arm: up from the shoulder blade to the wrist, then outwards.
         const k = v.i * 2, x0 = k < 1 ? Math.cos(a1) * s1 * k : Math.cos(a1) * s1 + Math.cos(a2) * s2 * (k - 1), y0 = k < 1 ? Math.sin(a1) * s1 * k : Math.sin(a1) * s1 + Math.sin(a2) * s2 * (k - 1);

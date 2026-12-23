@@ -186,7 +186,7 @@ export class Sound {
       case 'fall': this.tone('sine', 120, 36, t, .26, .8); this.hiss('lowpass', 900, 100, t, .22, .6); break;
       case 'throw': this.boom(`${w.f[e.by].char}:throw`, w.f[e.by].x); break;
       case 'roar': this.voice(w.f[e.by].char, 1.15, .95); break;
-      case 'surge': this.voice(w.f[e.by].char, .9, .8); for (let i = 0; i < 6; i++) this.tone('sawtooth', hz(50 + i * 5), hz(62 + i * 5), t + i * .045, .4, .13); this.hiss('bandpass', 300, 5200, t, .6, .5, 1.5); this.tone('sine', 60, 40, t + .28, .6, .8); break;
+      case 'surge': if (w.f[e.by].form === 2) { this.boom(`${w.f[e.by].char}:ascend`, w.f[e.by].x); this.dip(.7, 1.5); break; } this.voice(w.f[e.by].char, .9, .8); for (let i = 0; i < 6; i++) this.tone('sawtooth', hz(50 + i * 5), hz(62 + i * 5), t + i * .045, .4, .13); this.hiss('bandpass', 300, 5200, t, .6, .5, 1.5); this.tone('sine', 60, 40, t + .28, .6, .8); break;
       case 'finale': this.voice(w.f[e.by].char, 1, .9); this.tone('sawtooth', 70, 640, t, .74, .22); this.hiss('bandpass', 260, 6200, t, .74, .45, 2); this.tone('square', 1200, 2400, t, .1, .14); break;
       case 'beat': {
         const c = w.f[e.by].char;

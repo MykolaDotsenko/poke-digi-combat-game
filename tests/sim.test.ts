@@ -4,7 +4,7 @@ import { Ai } from '../src/sim/ai';
 import { CHARS } from '../src/sim/chars';
 import { D, GUARD, HEAVY, LIGHT, R, SPECIAL, SURGE, U, type CharId, type World } from '../src/sim/types';
 import { ROAD, foeOf, gather, offer, sum } from '../src/journey';
-import { BURST, GUARD_MAX, METER, STAGE, createWorld, step } from '../src/sim/world';
+import { ASCEND, BURST, GUARD_MAX, METER, STAGE, createWorld, step, rite } from '../src/sim/world';
 
 function ready(a: CharId = 'zivra', b: CharId = 'kordrak', gap = 1000): World {
   const w = createWorld(a, b);
@@ -63,6 +63,13 @@ describe('combat rules', () => {
       expect(hp - w.f[1].hp).toBe(hits.reduce((s, d) => s + d, 0)); expect(far).toBeLessThanOrEqual(STAGE);
       expect(w.sceneOn).toBe(false); expect(Math.abs(w.f[0].x - w.f[1].x)).toBeGreaterThan(300);
     }
+  });
+  it('the ascension runs undisturbed and lets nobody act', () => {
+    const w = ready('zivra', 'kordrak', 1500); w.f[0].form = 1; w.f[0].surge = 600; w.f[0].meter = METER; run(w, [[SURGE, 1]]);
+    expect(w.f[0].form).toBe(2); expect(w.freeze).toBe(ASCEND); const hp = w.f.map((f) => f.hp), clock = w.clock, seen: number[] = [];
+    while (w.freeze > 0) { seen.push(rite(w)); step(w, HEAVY, HEAVY); }
+    expect(seen).toEqual(Array.from({ length: ASCEND }, (_, i) => i + 1)); expect(w.f.map((f) => f.hp)).toEqual(hp); expect(w.clock).toBe(clock); expect(w.f[1].state).toBe('idle'); expect(rite(w)).toBe(0);
+    const nano = ready(); nano.f[0].meter = METER; run(nano, [[SURGE, 1]]); expect(nano.f[0].form).toBe(1); expect(rite(nano)).toBe(0);
   });
   it('every move has a sound of its own', () => {
     const heard = new Set<string>();
@@ -127,7 +134,7 @@ describe('combat rules', () => {
     const w = ready('zivra', 'kordrak', 5000);
     w.f[0].meter = METER; run(w, [[SURGE, 2], [0, 95]]);
     expect(w.f[0].form).toBe(1);
-    w.f[0].meter = METER; run(w, [[SURGE, 2], [0, 95]]);
+    w.f[0].meter = METER; run(w, [[SURGE, 2], [0, 95 + ASCEND - 48]]);   // this ceremony lasts longer than the first one
     expect(w.f[0].form).toBe(2);
     expect(w.f[0].meter).toBe(0);
     w.f[0].meter = METER; const ev = run(w, [[SURGE, 2], [0, 400]]);

@@ -14,6 +14,10 @@ export const FORM_POWER = [100, 115, 130] as const;
 /** Fighters stand at arm's length, so a blow has room to straighten. */
 const SPACE = 700;
 const MAX_GAP = 7600, BUFFER = 12, AIM = L | R | D | GUARD, FREEZE = 46, EVOLVE = 48;
+/** Length of the ascension to the divine stage, and the moment in it when the new body breaks out. Nobody can act or be hurt meanwhile. */
+export const ASCEND = 114, BREAK = 62;
+/** How far the ascension has come: 0 = none is under way. */
+export const rite = (w: World) => { const f = w.f[w.freezeBy]; return w.freeze > 0 && f.state === 'surging' && f.form === 2 ? Math.max(1, ASCEND - w.freeze + 1) : 0; };
 export const ENTRANCE = 146;
 const PRESS = LIGHT | HEAVY | SPECIAL | SURGE | DASH;
 /** Tapping the light button alone walks through a whole string. */
@@ -124,7 +128,7 @@ function control(w: World, i: 0 | 1, input: number) {
     const dir = input & R ? 1 : input & L ? -1 : 0;
     if (f.bufT && f.buf === SURGE && f.form < 2 && !f.mods.fixed && f.meter >= METER) {
       // A second full meter while evolved climbs one stage higher.
-      f.meter = 0; f.form = (f.form + 1) as 1 | 2; f.surge = Math.trunc((SURGE_TICKS * f.mods.form) / 100); f.bufT = 0; f.vx = 0; set(f, 'surging'); w.freeze = EVOLVE; w.freezeBy = i;
+      f.meter = 0; f.form = (f.form + 1) as 1 | 2; f.surge = Math.trunc((SURGE_TICKS * f.mods.form) / 100); f.bufT = 0; f.vx = 0; set(f, 'surging'); w.freeze = f.form === 2 ? ASCEND : EVOLVE; w.freezeBy = i;
       w.events.push({ type: 'surge', by: i });
       return;
     }
