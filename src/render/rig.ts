@@ -6,7 +6,7 @@ import { bytes, fetched, has } from '../depot';
 import type { CharId, Fighter } from '../sim/types';
 import { Halo } from './halo';
 import { Wings } from './wings';
-import { contour, features, gilded, hide, jewel, plume } from './skin';
+import { contour, features, gilded, hide, jewel, plume, type Power } from './skin';
 import { forge, melt } from './regalia';
 import { CHARS } from '../sim/chars';
 import { ASCEND, BREAK, moveOf } from '../sim/world';
@@ -18,6 +18,17 @@ import { JOINTS, PARENT, Shape, direct, mirror, type Blow, type Hold } from './m
 const RAD = Math.PI / 180;
 export const MM = 1 / 1000;
 
+const unpacked = new WeakMap<THREE.Texture, Promise<void>>();
+/** Unpacks a picture on another thread. Otherwise the page would stand still while the graphics driver asks for its pixels. */
+export function unpack(t: THREE.Texture): Promise<void> {
+  let p = unpacked.get(t);
+  if (!p) {
+    p = createImageBitmap(t.image as HTMLImageElement, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: t.flipY ? 'flipY' : 'none' }).then((b) => { t.image = b; t.flipY = false; t.needsUpdate = true; t.addEventListener('dispose', () => b.close()); }, () => { /* an old browser unpacks it by itself */ });
+    unpacked.set(t, p);
+  }
+  return p;
+}
+
 /** Reads a packed model from the folder of assets. */
 export async function load(path: string) {
   let buf = await bytes(path);   // a host may have unpacked it on the way
@@ -27,6 +38,7 @@ export async function load(path: string) {
   loader.register((parser) => { (parser as unknown as { textureLoader: THREE.Loader }).textureLoader = new THREE.TextureLoader(loader.manager); return { name: 'img-textures' }; });
   const gltf = await loader.parseAsync(buf.buffer as ArrayBuffer, ''), jobs: Promise<void>[] = [];
   gltf.scene.traverse((o) => { const u = (o as THREE.Mesh).geometry?.userData; if (u?.lods && !u.lists) jobs.push(Promise.all((u.lods as number[]).map((i) => gltf.parser.getDependency('accessor', i))).then((l) => { u.lists = l; })); });
+  gltf.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; for (const t of [m?.map, m?.normalMap]) if (t) jobs.push(unpack(t)); });
   await Promise.all(jobs); return gltf;
 }
 /** Sculpts by evolution form: the fighter itself, nanotech, divine. The last one is the living beast again, in regalia. */
@@ -35,7 +47,7 @@ const sculpt = (c: CharId, form: number) => (form === 1 ? BEASTS[c].sculpt.nano 
 const maps = new Map<string, Promise<THREE.Texture>>();
 const surfaceMap = (name: string): Promise<THREE.Texture | undefined> => {
   const file = `models/${name}-surface.webp`; if (!has(file)) return Promise.resolve(undefined);
-  return keep(maps, name, () => fetched(file, (u) => new THREE.TextureLoader().loadAsync(u)).then((t) => { t.flipY = false; return t; }));
+  return keep(maps, name, () => fetched(file, (u) => new THREE.TextureLoader().loadAsync(u)).then(async (t) => { t.flipY = false; await unpack(t); return t; }));
 };
 /** Remembers what has been loaded, and forgets what has failed, so that it can be tried again. */
 function keep<T>(m: Map<string, Promise<T>>, k: string, make: () => Promise<T>) { let p = m.get(k); if (!p) { p = make(); m.set(k, p); p.catch(() => m.delete(k)); } return p; }
@@ -133,9 +145,15 @@ export class Rig {
     r.wear(0);
     return r;
   }
+  /** Regalia of the divine stage: forged to the body, so it is only made for beasts that may reach it. */
+  private armour() {
+    const { char, pw } = this, { model, parts } = this.bodies[0], coat = parts[0].m, set = forge(char, model);
+    for (const [g, mat] of [[set.gold, gilded(char, pw)], [set.stone, jewel(char, pw)]] as const) { const o = new THREE.SkinnedMesh(g, mat); o.bind(coat.skeleton, coat.bindMatrix); o.frustumCulled = false; o.receiveShadow = true; o.visible = false; coat.parent!.add(o); o.position.copy(coat.position); o.quaternion.copy(coat.quaternion); o.scale.copy(coat.scale); this.regalia.push(o); }
+  }
+  private pw!: Power;
   private alt = false; private whole?: Promise<void>;
   /** Everything it can turn into. Must be ready before a fight, so that no evolution waits for the network. */
-  full() { return (this.whole ??= this.dress(1, this.alt).then((b) => { this.bodies[1] = b; this.wear(this.worn); }, (e) => { this.whole = undefined; throw e; })); }
+  full() { return (this.whole ??= this.dress(1, this.alt).then((b) => { this.bodies[1] = b; this.armour(); this.wear(this.worn); }, (e) => { this.whole = undefined; throw e; })); }
   /** A rig that has fought before starts its next fight with nothing left of the last one. */
   reset() {
     this.show(0); this.cue = ''; this.soft = 1; this.since = 99; this.rest.forEach((q) => q.identity()); this.carry = { push: 0, lift: 0, jaw: 0, squint: 0 };
@@ -169,6 +187,7 @@ export class Rig {
     model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
     joined(meshes);
     const pw = { flash: r.flash, tint: r.tint, glow: r.glow, time: r.clock, line: r.line, veil: r.veil, divine: r.divine, ...(r.echo ? { ghost: r.ghost, gone: r.gone } : {}) };   // only echoes pay for these effects
+    if (!form) r.pw = pw;
     const made = (src.userData.made ??= {}) as Record<string, THREE.BufferGeometry>, small: THREE.SkinnedMesh[] = [], hue = (m: THREE.SkinnedMesh) => { const { name, color } = m.material as THREE.MeshStandardMaterial, c = color.clone(); return (alt && name === 'cloth' ? c.offsetHSL(r.look.twin, 0, .01) : c).toArray(); };
     for (const m of meshes) {
       const std = m.material as THREE.MeshStandardMaterial; m.castShadow = std.name !== 'white'; m.frustumCulled = false; if (std.name !== 'skin') { small.push(m); continue; }
@@ -188,10 +207,8 @@ export class Rig {
         for (let i = 0; i < p.count; i++) for (let j = 0; j < 4; j++) paw[i] += names[si.getComponent(i, j)] * sw.getComponent(i, j);
         coat.geometry.setAttribute('paw', new THREE.BufferAttribute(paw, 1));
       }
-      const set = forge(char, model);
-      for (const [g, mat] of [[set.gold, gilded(char, pw)], [set.stone, jewel(char, pw)]] as const) { const o = new THREE.SkinnedMesh(g, mat); o.bind(coat.skeleton, coat.bindMatrix); o.frustumCulled = false; o.receiveShadow = true; o.visible = false; coat.parent!.add(o); o.position.copy(coat.position); o.quaternion.copy(coat.quaternion); o.scale.copy(coat.scale); r.regalia.push(o); }
     }
-    const parts = meshes.filter((m) => m.geometry.userData.lists).map((m) => ({ m, g: [m.geometry, lighter(m.geometry, 1)] })); for (const { m, g } of parts) m.geometry = g[r.detail];
+    const parts = meshes.filter((m) => !small.includes(m)).map((m) => ({ m, g: [m.geometry, lighter(m.geometry, 1)] })); for (const { m, g } of parts) m.geometry = g[r.detail];
     const at = (n: string) => bones.get(n)!.b.getWorldPosition(new THREE.Vector3()), [a, b, c] = [at('legL'), at('shinL'), at('footL')];
     return { model, parts, bones, restFoot: c.y, leg: a.distanceTo(b) + b.distanceTo(c), hip: a.y, fit: JOINTS.map((n) => {
       const next = ({ arm: 'fore', fore: 'hand', hand: 'hand', leg: 'shin', shin: 'foot' } as Record<string, string>)[n.slice(0, -1)], q = new THREE.Quaternion(), s = n.slice(-1); if (!next) return q;

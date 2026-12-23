@@ -12,7 +12,7 @@ interface Sample { p: V3; bone: string }
 
 export class Smith {
   gold: THREE.BufferGeometry[] = []; stone: THREE.BufferGeometry[] = [];
-  private skin: Sample[] = []; private index = new Map<string, number>(); private at = new Map<string, V3>();
+  private skin: Sample[] = []; private limbs = new Map<string, Sample[]>(); private index = new Map<string, number>(); private at = new Map<string, V3>();
   constructor(model: THREE.Object3D) {
     model.traverse((o) => {
       const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh || this.skin.length > 9000 || m.geometry.attributes.position.count < 9000) return;
@@ -20,6 +20,7 @@ export class Smith {
       const { position: p, skinIndex: si, skinWeight: sw } = m.geometry.attributes;
       for (let i = 0; i < p.count; i++) { let best = 0; for (let j = 1; j < 4; j++) if (sw.getComponent(i, j) > sw.getComponent(i, best)) best = j; this.skin.push({ p: V().fromBufferAttribute(p, i), bone: m.skeleton.bones[si.getComponent(i, best)].name }); }
     });
+    for (const s of this.skin) { const l = this.limbs.get(s.bone); if (l) l.push(s); else this.limbs.set(s.bone, [s]); }
   }
   bone(n: string) { return this.at.get(n)!.clone(); }
   /** Hands a finished part over to its bone. */
@@ -61,7 +62,7 @@ export class Smith {
     return (t: number, a: number, extra = 0) => { const h = t * len, out = rad(h, a) + pad + extra; return { p: from.clone().addScaledVector(axis, h).addScaledVector(e1, Math.cos(a) * out).addScaledVector(e2, Math.sin(a) * out), n: V().addScaledVector(e1, Math.cos(a)).addScaledVector(e2, Math.sin(a)) }; };
   }
   /** Where a ray from `c` along `d` leaves the body. */
-  surface(c: V3, d: V3, near: string[], cone = .965, reach = .6) { const set = new Set(near), q = V(); let best = 0; for (const s of this.skin) if (set.has(s.bone)) { q.copy(s.p).sub(c); const r = q.length(); if (r < reach && r > best && q.dot(d) > r * cone) best = r; } return best; }
+  surface(c: V3, d: V3, near: string[], cone = .965, reach = .6) { const q = V(); let best = 0; for (const n of near) for (const s of this.limbs.get(n) ?? []) { q.copy(s.p).sub(c); const r = q.length(); if (r < reach && r > best && q.dot(d) > r * cone) best = r; } return best; }
   /** Rounded plate over a joint, facing `dir`. Returns the way to put ornaments on it. */
   dome(o: { bone: string; c: V3; dir: V3; near: string[]; open: number; pad?: number; lift?: number; edge?: (a: number) => number }) {
     const { c, near, open, pad = .024, lift = 0 } = o, dir = o.dir.clone().normalize(), e1 = V(0, 1, 0).addScaledVector(dir, -dir.y).normalize(), e2 = dir.clone().cross(e1), N = 9, M = 20, R: number[][] = [];

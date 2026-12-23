@@ -62,7 +62,7 @@ const ground = (p: Place) => (cfg.hazards && cfg.mode !== 'train' ? groundOf(p) 
 const perilLabel = () => (cfg.hazards ? 'Пастки: є' : 'Пастки: нема');
 function togglePeril(e: Event) {
   cfg.hazards = !cfg.hazards; save(); sound.ui(); (e.target as HTMLElement).textContent = perilLabel(); if (screen !== 'pause') return;
-  const g = ground(place); if (g) world.hazard = hazard(g, world.tick + 1); else delete world.hazard; sign = 0; view.warm(g);
+  const g = ground(place); if (g) world.hazard = hazard(g, world.tick + 1); else delete world.hazard; sign = 0; void view.warm(g);
 }
 /** What to do about it, said the first few times. */
 const SIGN: Record<Ground, [string, string]> = {
@@ -92,13 +92,14 @@ async function begin(demo: boolean, dex: CharId | null = null): Promise<boolean>
   coach.start(!demo && cfg.mode === 'train' && !cfg.taught); hint = 0;
   if (!demo && (next || cfg.mode === 'cpu') && cfg.fights < 3) { cfg.fights++; hint = 60 * 14; save(); }
   input.solo = cfg.mode !== 'duo'; input.clear();
-  if (demo) view.ahead(); else view.warm(world.hazard?.ground);
-  acc = 0; lag = [1, 1]; loading = false;
+  acc = 0; lag = [1, 1];
   world.f[0].prev = 1023;   // the press that chose “fight” must not skip the entrance
   [a, b].forEach((c, i) => {
     $(`.side.p${i + 1} .name`).textContent = NAME[c]; $(`.meter.p${i + 1}`).style.setProperty('--c', COLOR[c]);
   });
-  return true;
+  // Nothing moves until every shader is ready, so that the fight opens without a stutter.
+  loading = true; await view.warm(world.hazard?.ground); if (mine !== turn) return false;
+  loading = false; if (demo) view.ahead(); return true;
 }
 /** Starts the next fight, or stays in the menu if its files did not come. */
 const fight = async () => { if (await begin(false)) show('play'); };

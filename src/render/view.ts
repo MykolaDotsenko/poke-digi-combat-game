@@ -27,7 +27,7 @@ export class View implements Desk {
   private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(30, 16 / 9, .1, 200);
   private root = new THREE.Vector3(); private tip = new THREE.Vector3();
   private stage = new Stage(); readonly fx = new Fx(); private peril = new Peril(); private rigs: Rig[] = []; private cubs: Cub[] = []; private crown: Rig | null = null;
-  private post!: THREE.RenderPipeline; private useBloom = true;
+  private post!: THREE.RenderPipeline; private pass!: ReturnType<typeof pass>; private useBloom = true;
   private look = new THREE.Vector3(0, 1.6, 0); private pos = new THREE.Vector3(0, 2, 11);
   shake = 0; punch = 0; bolt = 0; private memo = [{ x: 0 }, { x: 0 }]; private acted = 0; private low = 0; private rise = .42; private orbit = 0; private drama = 0; private sun: THREE.DirectionalLight; private slow = 0; private ratio = 1;
   private split = uniform(0); private cool = 0; private skies: Partial<Record<Place, THREE.RenderTarget>> = {}; private sky: THREE.HemisphereLight; private rims: THREE.DirectionalLight[];
@@ -50,7 +50,7 @@ export class View implements Desk {
     this.ready = this.renderer.init().then(() => {
       this.fx.warm();
       this.post = new THREE.RenderPipeline(this.renderer);
-      const tex: any = pass(this.scene, this.cam).getTextureNode(), u: any = uv(), off: any = u.sub(.5).mul(this.split);
+      this.pass = pass(this.scene, this.cam); const tex: any = this.pass.getTextureNode(), u: any = uv(), off: any = u.sub(.5).mul(this.split);
       // Colour fringes flare on heavy hits; the frame edges stay dark.
       const c: any = vec3(tex.sample(u.add(off)).r, tex.sample(u).g, tex.sample(u.sub(off)).b);
       const vig: any = smoothstep(1.02, .3, length(u.sub(.5).mul(vec2(1.25, 1.1))));
@@ -118,7 +118,14 @@ export class View implements Desk {
     spare(this.rested, 6, [...this.rigs, this.crown]); spare(this.young, 6, this.cubs);
   }
   /** Later stages are prepared before the fight, so that the first evolution does not stutter. */
-  warm(ground?: Ground) { this.peril.show(ground); this.peril.warm(true); for (const r of this.rigs) r.reveal(true); if (this.useBloom) this.post.render(); else this.renderer.render(this.scene, this.cam); for (const r of this.rigs) r.reveal(false); this.peril.warm(false); }
+  async warm(ground?: Ground) {
+    const { rigs } = this, all = (on: boolean) => { this.peril.warm(on); for (const r of rigs) r.reveal(on); };
+    this.peril.show(ground); all(true);
+    // The driver compiles on its own threads while the page stays alive; what is left takes one quick picture.
+    const job = this.useBloom ? this.pass.compileAsync(this.renderer) : this.renderer.compileAsync(this.scene, this.cam); all(false); await job.catch(() => {});
+    if (rigs !== this.rigs) return; all(true); this.paint(); all(false);
+  }
+  private paint() { if (this.useBloom) this.post.render(); else this.renderer.render(this.scene, this.cam); }
   /** Called once for every tick of the simulation, so that a slow screen misses no effect. */
   events(w: World) { this.happen(w); this.play(w); const holy = rite(w); if (holy) this.ascend(w, holy); }
   /** Turns this tick's simulation events into pictures. */
@@ -280,6 +287,6 @@ export class View implements Desk {
     // Weak devices drop resolution first, then glow.
     this.slow = dt > .024 ? this.slow + 1 : Math.max(0, this.slow - 2);
     if (this.slow > 80 && this.auto && this.level < 4 && !navigator.webdriver) { this.slow = 0; this.quality(this.level + 1, true); this.onslow(this.level); }
-    if (this.useBloom) this.post.render(); else this.renderer.render(this.scene, this.cam);
+    this.paint();
   }
 }

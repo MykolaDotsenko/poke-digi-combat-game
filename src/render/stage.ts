@@ -5,11 +5,11 @@ import type { Place } from '../lands';
 import { LANDS } from './lands';
 import { toView, type N } from './lands/kit';
 import { weld, weldable } from './light';
-import { load } from './rig';
+import { load, unpack } from './rig';
 
 const image = async (name: string, srgb: boolean, repeat = false) => {
   const t = await fetched(`arena/${name}.webp`, (u) => new THREE.TextureLoader().loadAsync(u)); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8;
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; await unpack(t); return t;
 };
 /** An arena that has been built: its scenery, lamps and everything that moves by itself. */
 interface Grown { group: THREE.Group; lamps: THREE.PointLight[]; far: THREE.Mesh[]; live: ((time: number, x: number, orbit: number) => void)[]; lush: ((share: number) => void)[]; back: THREE.Texture }
