@@ -16,7 +16,7 @@ import {
 } from 'three/tsl';
 import { DANGER, STRIP, type Ground, type Hazard } from '../sim/hazard';
 import type { GameEvent } from '../sim/types';
-import { STAGE } from '../sim/world';
+import { STAGE } from '../sim/constants';
 import { MM } from './rig';
 import type { Fx } from './fx';
 

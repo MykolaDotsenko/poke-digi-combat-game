@@ -1,5 +1,5 @@
 import { each } from '../cast';
-import { cue } from './finale';
+import { cue } from './cue';
 import { rulesOf } from './rules';
 import { HIP, type Key } from '../cast/beast';
 import type { CharId, Fighter, World } from './types';

@@ -1,6 +1,7 @@
 import type { CharId, GameEvent, World } from '../sim/types';
 import { CHARS } from '../sim/chars';
-import { HUSH, moveOf } from '../sim/world';
+import { HUSH } from '../sim/constants';
+import { moveOf } from '../sim/fighter';
 import { kit } from './kit';
 import { Score, type TuneId } from './score';
 import { BOOMS, impact, room, textures, type Desk, type Grain } from './foley';

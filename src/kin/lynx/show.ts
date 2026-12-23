@@ -1,5 +1,6 @@
-import { PALETTE } from '../../render/fx';
-import { least, type Act, type Desk, type Show } from '../../render/show';
+import { PALETTE } from '../../render/fx/pool';
+import { least, type Desk } from '../../render/desk';
+import { type Act, type Show } from '../../render/show';
 
 const P = PALETTE.storm;
 /** The paw draws a line of sparks. */

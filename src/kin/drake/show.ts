@@ -1,5 +1,6 @@
-import { PALETTE } from '../../render/fx';
-import { least, type Show } from '../../render/show';
+import { PALETTE } from '../../render/fx/pool';
+import { least } from '../../render/desk';
+import { type Show } from '../../render/show';
 import * as THREE from 'three/webgpu';
 
 const P = PALETTE.ember,

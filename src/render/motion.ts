@@ -1,6 +1,6 @@
 import type { CharId, Fighter } from '../sim/types';
 import { CHARS } from '../sim/chars';
-import { moveOf, stageOf } from '../sim/world';
+import { moveOf, stageOf } from '../sim/fighter';
 import {
   CLIPS,
   N,

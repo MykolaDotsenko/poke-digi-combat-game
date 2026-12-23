@@ -1,5 +1,5 @@
 import { D } from '../sim/types';
-import { stageOf } from '../sim/world';
+import { stageOf } from '../sim/fighter';
 import {
   Z,
   blend,

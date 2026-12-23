@@ -1,4 +1,4 @@
-import { cue, lerp } from '../../sim/finale';
+import { cue, lerp } from '../../sim/cue';
 import type { Rules } from '../../sim/rules';
 import { set } from '../../sim/state';
 

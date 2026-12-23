@@ -13,7 +13,9 @@ import { layer } from '../src/cast/aspect';
 import { ARENAS, PLACES, groundOf } from '../src/lands';
 import { STRINGS } from '../src/sim/strings';
 import { DANGER, GROUNDS, STRIP, type Ground } from '../src/sim/hazard';
-import { ASCEND, BURST, HUSH, SUPER, GUARD_MAX, METER, STAGE, createWorld, step, rite } from '../src/sim/world';
+import { ASCEND, BURST, HUSH, SUPER, GUARD_MAX, METER, STAGE } from '../src/sim/constants';
+import { createWorld, step } from '../src/sim/world';
+import { rite } from '../src/sim/scene';
 
 function ready(a: CharId = 'zivra', b: CharId = 'kordrak', gap = 1000): World {
   const w = createWorld(a, b);

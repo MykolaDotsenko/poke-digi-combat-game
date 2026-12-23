@@ -1,0 +1,56 @@
+import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, type Mods, type State } from './types';
+
+/** The numbers that every part of the rules agrees on. */
+
+export const STAGE = 5600,
+  METER = 1000,
+  SURGE_TICKS = 600,
+  ROUND_TICKS = 60 * 60,
+  WINS = 2;
+/** A guard raised this many ticks before contact turns the blow back. */
+export const PARRY = 8,
+  GUARD_MAX = 100,
+  BURST = 600;
+/** A super strike costs half the meter, and the world holds its breath for this long. */
+export const SUPER = 500,
+  HUSH = 30;
+/** Hoarfrost lasts this long after the last touch; a bound body stands still for so many ticks. */
+export const RIME = 420,
+  BOUND = 46;
+/** Damage in per cent for each form. */
+export const FORM_POWER = [100, 115, 130] as const;
+/** Fighters stand at arm's length, so a blow has room to straighten. */
+export const SPACE = 700;
+export const MAX_GAP = 7600,
+  BUFFER = 12,
+  AIM = L | R | D | GUARD,
+  FREEZE = 46,
+  EVOLVE = 48;
+/** Length of the ascension to the divine stage, and the moment in it when the new body breaks out. Nobody can act or be hurt meanwhile. */
+export const ASCEND = 114,
+  BREAK = 62;
+export const ENTRANCE = 146;
+export const PRESS = LIGHT | HEAVY | SPECIAL | SURGE | DASH;
+/** Tapping the light button alone walks through a whole string. */
+export const CHAIN: Record<string, string> = {
+  light: 'light2',
+  light2: 'heavy',
+  heavy: 'rush',
+  low: 'sweep',
+  airLight: 'airHeavy',
+  airHeavy: 'dive',
+};
+export const FREE = new Set<State>(['idle', 'walk', 'back', 'crouch', 'guard']);
+
+export const PLAIN: Readonly<Mods> = {
+  hp: 100,
+  power: 100,
+  speed: 100,
+  charge: 100,
+  form: 100,
+  leech: 0,
+  riposte: 0,
+  guard: 100,
+  breath: 0,
+  fixed: 0,
+};

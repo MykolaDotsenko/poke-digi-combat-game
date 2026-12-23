@@ -4,16 +4,20 @@ import { float, fract, length, mix, pass, sin, smoothstep, texture, uniform, uv,
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { CHARS } from '../sim/chars';
 import { CAST, type CharId, type World } from '../sim/types';
-import { BOUND, HUSH, ENTRANCE, STAGE, moveOf, stageOf } from '../sim/world';
+import { BOUND, HUSH, ENTRANCE, STAGE } from '../sim/constants';
+import { moveOf, stageOf } from '../sim/fighter';
 import { Cub } from './cub';
-import { Fx, PALETTE } from './fx';
+import { Fx } from './fx';
+import { PALETTE } from './fx/pool';
 import { MM, Rig, forget } from './rig';
-import { ASCEND, BREAK, rite } from '../sim/world';
+import { ASCEND, BREAK } from '../sim/constants';
+import { rite } from '../sim/scene';
 import type { Place } from '../lands';
 import { LANDS } from './lands';
 import { reveal } from './light';
 import { Peril } from './peril';
-import { showOf, type Beat, type Desk } from './show';
+import { showOf, type Beat } from './show';
+import { type Desk } from './desk';
 import { inStrip, type Ground } from '../sim/hazard';
 import { Stage } from './stage';
 

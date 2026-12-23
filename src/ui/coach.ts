@@ -1,6 +1,6 @@
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type GameEvent, type World } from '../sim/types';
 import { STRINGS, depth, type Str } from '../sim/strings';
-import { METER, SUPER } from '../sim/world';
+import { METER, SUPER } from '../sim/constants';
 
 type Name = (bit: number) => string;
 type Dummy = 'still' | 'hits' | 'guards';

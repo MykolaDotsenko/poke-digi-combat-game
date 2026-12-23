@@ -1,24 +1,12 @@
+import type { Desk } from './desk';
+import type { Fighter, GameEvent, Move, World } from '../sim/types';
+import type { Rig } from './rig';
 import type * as THREE from 'three/webgpu';
 import { aspect } from '../cast/aspect';
-import { crane } from '../kin/crane/show';
-import { drake } from '../kin/drake/show';
 import { lynx } from '../kin/lynx/show';
-import type { Fighter, GameEvent, Move, World } from '../sim/types';
-import type { Fx } from './fx';
-import type { Rig } from './rig';
+import { drake } from '../kin/drake/show';
+import { crane } from '../kin/crane/show';
 
-/** What a show can do to the picture besides drawing: shake it, push in, throw light on the fighters, startle the cubs. */
-export interface Desk {
-  readonly fx: Fx;
-  shake: number;
-  punch: number;
-  bolt: number;
-  hop(v?: number): void;
-}
-/** Raises one of the forces of the desk to at least `v`. */
-export const least = (k: Desk, what: 'shake' | 'punch' | 'bolt', v: number) => {
-  k[what] = Math.max(k[what], v);
-};
 /** One tick of a move. `n` counts from the first active tick, `st` is 0 startup, 1 active, 2 recovery; places are in metres. */
 export interface Act {
   k: Desk;

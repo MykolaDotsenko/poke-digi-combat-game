@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { PALETTE } from '../../render/fx';
-import { least, type Act, type Show } from '../../render/show';
+import { PALETTE } from '../../render/fx/pool';
+import { least } from '../../render/desk';
+import { type Act, type Show } from '../../render/show';
 import { slam } from '../lynx/show';
 import { STILL } from './rules';
 

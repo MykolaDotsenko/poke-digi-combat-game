@@ -22,7 +22,7 @@ import type { Manner, Cue, Play, Scene, Walk } from '../../render/manner';
 import { alight, clip, crown, footed, link, opening, rest, still, tremble, tumble } from '../../render/moves';
 import type { Poses } from '../../render/poses';
 import { D, type Fighter } from '../../sim/types';
-import { stageOf } from '../../sim/world';
+import { stageOf } from '../../sim/fighter';
 import { poses } from './poses';
 
 /** Zivra's sweep: she drops onto her hands and one paw, and the long leg comes round at floor height. */

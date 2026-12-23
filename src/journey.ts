@@ -1,7 +1,7 @@
 import { PLACES, type Place } from './lands';
 import { CAST, type CharId, type Mods } from './sim/types';
 import type { Level } from './sim/ai';
-import { PLAIN } from './sim/world';
+import { PLAIN } from './sim/constants';
 
 /** Gifts of the Core: one is chosen after every victory on the road and in survival. */
 export interface Boon {

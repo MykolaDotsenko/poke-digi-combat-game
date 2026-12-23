@@ -2,7 +2,8 @@ import { BEASTS } from '../cast';
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type Fighter, type World } from './types';
 import { KNOTS, STRINGS, depth } from './strings';
 import { DANGER, STRIP, inStrip } from './hazard';
-import { BURST, METER, STAGE, SUPER, def, moveOf, stageOf } from './world';
+import { BURST, METER, STAGE, SUPER } from './constants';
+import { def, moveOf, stageOf } from './fighter';
 
 export type Level = 0 | 1 | 2;
 const TUNE = [

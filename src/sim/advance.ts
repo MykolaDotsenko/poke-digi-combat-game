@@ -1,0 +1,203 @@
+import { U, type World } from './types';
+import { def, drag, moveOf, slick, stageOf } from './fighter';
+import { AIM, BUFFER, GUARD_MAX, METER, PRESS, STAGE } from './constants';
+import { set } from './state';
+import { start } from './control';
+
+/** What a tick does to a body: moves run on, falls end, gravity pulls. */
+
+export function advance(w: World, i: 0 | 1) {
+  const f = w.f[i],
+    d = def(f);
+  f.t++;
+  // Before contact a dialled button does not grow old; after it the line moves up.
+  const waits = f.state === 'attack' && !f.touched && f.path !== '' && f.t < def(f).moves[f.move].startup + def(f).moves[f.move].active;
+  if (f.bufT && !waits) f.bufT--;
+  if (f.state !== 'attack') f.queue.length = 0;
+  else if (!f.bufT && f.queue.length) {
+    const q = f.queue.shift()!;
+    f.buf = q & PRESS;
+    f.bufDir = q & AIM;
+    f.bufT = BUFFER;
+  }
+  if (f.tapT) f.tapT--;
+  if (f.shotCooldown) f.shotCooldown--;
+  if (f.parryWait) f.parryWait--;
+  if (f.raised < 99) f.raised++;
+  if (f.rimeT > 0) {
+    if (--f.rimeT === 0) f.rime = 0;
+  } else if (f.rimeT < 0) f.rimeT++;
+  if (f.state !== 'guard' && f.state !== 'blockstun' && w.tick % 6 === 0) f.guard = Math.min(GUARD_MAX, f.guard + 2);
+  // The woken Core keeps charging on its own.
+  if (f.form === 1 && f.state !== 'surging' && f.move !== 'finale') f.meter = Math.min(METER, f.meter + 1);
+  if (f.surge && !f.mods.fixed && f.state !== 'surging' && --f.surge === 0) {
+    f.form = 0;
+    w.events.push({ type: 'surgeEnd', by: i });
+  }
+
+  switch (f.state) {
+    case 'prejump':
+      if (f.t >= 4) {
+        f.vy = d.jump;
+        f.y = 1;
+        f.airActions = 1;
+        set(f, 'air');
+      }
+      break;
+    case 'dash':
+      if (f.t > 9) f.vx = Math.trunc((f.vx * 3) / 4);
+      if (f.t >= 15) set(f, 'idle');
+      break;
+    case 'backdash':
+      if (f.t > 8) f.vx = Math.trunc((f.vx * 3) / 4);
+      if (f.t >= 19) set(f, 'idle');
+      break;
+    case 'surging':
+      if (f.t >= 34) set(f, 'idle');
+      break;
+    case 'blockstun':
+    case 'hit':
+      f.vx = drag(w, f, 9);
+      if (f.t >= f.stun) {
+        f.combo = 0;
+        f.comboDamage = 0;
+        f.bounced = false;
+        set(f, 'idle');
+      }
+      break;
+    case 'down':
+      f.vx = drag(w, f, 8);
+      if (f.t >= 26) {
+        f.combo = 0;
+        f.comboDamage = 0;
+        f.bounced = false;
+        set(f, 'getup');
+      }
+      break;
+    case 'getup':
+      f.vx = 0;
+      if (f.t >= 18) set(f, 'idle');
+      break;
+    case 'ko':
+      if (f.y === 0) f.vx = Math.trunc((f.vx * 8) / 10);
+      break;
+    case 'attack': {
+      const m = d.moves[f.move],
+        st = stageOf(m, f.t);
+      if (m.drive && st !== 2) f.vx = f.facing * (m.brace && f.touched ? 0 : m.drive[st]);
+      else if (f.y === 0) f.vx = drag(w, f, 7);
+      if (m.rise && f.t < m.startup && (f.move === 'dive' || f.move === 'comet')) {
+        f.vy = f.move === 'comet' ? 26 : 12;
+        f.vx = 0;
+      }
+      if (m.volley) {
+        // Hanging among her own lightning.
+        f.vx = 0;
+        f.vy = st === 2 ? f.vy : 9;
+        for (const [t, vx, vy] of m.volley)
+          if (f.t === t) {
+            const x = f.x + f.facing * 420,
+              y = f.y + 900;
+            w.shots.push({
+              owner: i,
+              x,
+              y,
+              vx: f.facing * vx,
+              vy,
+              r: 230,
+              life: 90,
+              damage: m.damage,
+              element: d.element,
+              move: f.move,
+              hits: 1,
+              wait: 0,
+            });
+            w.events.push({ type: 'shot', by: i, x, y });
+          }
+      }
+      if (m.seek && f.t === m.startup - m.seek[0]) {
+        const foe = w.f[1 - i];
+        f.mark = Math.max(-STAGE, Math.min(STAGE, f.x + f.facing * Math.max(m.seek[1], Math.min(m.seek[2], (foe.x - f.x) * f.facing))));
+        w.events.push({ type: 'mark', by: i, x: f.mark, y: 0 });
+      }
+      if (f.t === m.startup) {
+        if (m.rise) {
+          f.vy = m.rise;
+          if (f.y === 0 && m.rise > 0) f.y = 1;
+        }
+        if (m.projectile) {
+          const p = m.projectile,
+            x = f.x + f.facing * 950;
+          w.shots.push({
+            owner: i,
+            x,
+            y: p.y,
+            vx: f.facing * p.speed,
+            vy: 0,
+            r: p.r,
+            life: p.life,
+            damage: m.damage,
+            element: d.element,
+            move: f.move,
+            hits: p.hits ?? 1,
+            wait: 0,
+          });
+          if (f.move === 'shot') f.shotCooldown = 34;
+          w.events.push({ type: 'shot', by: i, x, y: p.y });
+        }
+      }
+      if (f.t >= m.startup + m.active + m.recovery) {
+        if (f.y > 0) {
+          f.airActions = 0;
+          set(f, 'air');
+        } else {
+          if (!slick(w, f)) f.vx = 0;
+          set(f, 'idle');
+        }
+      }
+      break;
+    }
+  }
+
+  f.x += f.vx;
+  if (f.state === 'launched' && !f.bounced && Math.abs(f.x) >= STAGE && Math.abs(f.vx) >= 45) {
+    // The barrier at the edge throws a flying body back into reach.
+    f.bounced = true;
+    f.vx = -Math.trunc((f.vx * 4) / 10);
+    f.vy = 105;
+    f.x = Math.sign(f.x) * STAGE;
+    w.hitstop = Math.max(w.hitstop, 9);
+    w.events.push({ type: 'wall', x: f.x, y: f.y + 700, by: i });
+  }
+  if (f.y > 0) {
+    // Long juggles fall faster and faster, which caps every combo.
+    f.vy -= d.gravity + (f.state === 'launched' ? Math.min(Math.max(0, f.combo - 3), 14) - 1 : 0);
+    if (d.glide && f.state === 'air' && f.prev & U) f.vy = Math.max(-d.glide, f.vy);
+    f.y += f.vy;
+    if (f.y <= 0) {
+      f.y = 0;
+      f.vy = 0;
+      if (f.state === 'launched') {
+        set(f, 'down');
+        w.events.push({ type: 'fall', by: i });
+      } else if (f.state === 'ko') w.events.push({ type: 'fall', by: i });
+      else {
+        w.events.push({ type: 'land', by: i });
+        const then = moveOf(f)?.then;
+        if (then) {
+          f.vx = 0;
+          start(w, i, then);
+        } else if (f.state === 'attack' && f.move === 'dive') {
+          f.t = def(f).moves.dive.startup + def(f).moves.dive.active;
+          f.vx = 0;
+        } else if (f.state === 'attack' && f.move === 'rise') {
+          f.t = Math.max(f.t, def(f).moves.rise.startup + def(f).moves.rise.active + 8);
+          f.vx = 0;
+        } else {
+          if (!slick(w, f)) f.vx = 0;
+          set(f, 'idle');
+        }
+      }
+    }
+  }
+}
