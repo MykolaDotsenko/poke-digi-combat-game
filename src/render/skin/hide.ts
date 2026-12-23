@@ -4,6 +4,7 @@ import { bump, rgb, scatter, type N, type Power } from './parts';
 import { lookOf } from '../look';
 import {
   attribute,
+  cameraViewMatrix,
   float,
   hue,
   mix,
@@ -20,11 +21,23 @@ import {
   texture,
   uniform,
   vec3,
+  vec4,
 } from 'three/tsl';
+
+/** Where the sun of every arena stands, as seen from the fighters. */
+const SUN: N = vec3(-0.313, 0.715, 0.625);
 
 /** Living hide with physical light: fur, scale or nanotech plate. Mint (storm) or orange (ember) paint is what glows.
  *  `map` holds R = shadow in the folds, G = roughness. */
-export function hide(char: CharId, src: THREE.MeshStandardMaterial, map: THREE.Texture, pw: Power, alt: boolean, form = 0): THREE.Material {
+export function hide(
+  char: CharId,
+  src: THREE.MeshStandardMaterial,
+  map: THREE.Texture,
+  pw: Power,
+  alt: boolean,
+  form = 0,
+  hair = false,
+): THREE.Material {
   const m = new THREE.MeshStandardNodeMaterial(),
     { coat, echo } = lookOf(char),
     storm = coat === 'fur',
@@ -46,17 +59,24 @@ export function hide(char: CharId, src: THREE.MeshStandardMaterial, map: THREE.T
     metal: N = float(0),
     charge: N = float(0),
     plate: N = float(0);
+  // Drawn hair needs no painted strands under it.
   // strands lie along the body; scales carry a fine grain
-  const strand: N = mx_noise_float(p.mul(storm ? vec3(150, 34, 150) : vec3(64, 64, 64))),
-    clump: N = mx_noise_float(p.mul(storm ? vec3(34, 11, 34) : vec3(17, 17, 17)));
+  const strand: N = hair ? float(0) : mx_noise_float(p.mul(storm ? vec3(150, 34, 150) : vec3(64, 64, 64))),
+    clump: N = hair ? float(0) : mx_noise_float(p.mul(storm ? vec3(34, 11, 34) : vec3(17, 17, 17)));
   if (storm) {
     rough = clump.mul(0.08).add(0.7);
     relief = relief.add(vec3(strand.mul(0.2).add(clump.mul(0.12)), strand.mul(0.07), 0)).normalize();
     paint = paint.mul(strand.mul(0.22).add(clump.mul(0.13)).add(1.02));
   } else {
-    rough = surf.g.mul(0.42).add(0.14).add(strand.mul(0.07));
-    relief = relief.add(vec3(strand, clump, 0).mul(0.045)).normalize();
-    paint = paint.mul(clump.mul(0.12).add(1));
+    // Every scale is a small plate of its own: dull in the grooves, worn smooth in the middle, never one even sheen.
+    const cell: N = mx_worley_noise_float(p.mul(vec3(30, 26, 30))),
+      groove: N = smoothstep(0.3, 0.62, cell),
+      back: N = smoothstep(0.02, 0.12, raw.g.sub(raw.r));
+    rough = surf.g.mul(0.42).add(0.27).add(strand.mul(0.09)).add(clump.mul(0.12)).add(groove.mul(0.16).mul(back));
+    relief = mix(relief, bump(cell.mul(-1), 0.006), back.mul(0.42))
+      .add(vec3(strand, clump, 0).mul(0.05))
+      .normalize();
+    paint = paint.mul(clump.mul(0.2).add(1)).mul(groove.mul(back).mul(-0.24).add(1.04));
   }
   if (form) {
     // Nanotech plate: whatever is neither hide nor glow is metal.
@@ -116,14 +136,21 @@ export function hide(char: CharId, src: THREE.MeshStandardMaterial, map: THREE.T
   // Light caught in the outer hairs, or passing along the edge of wet scale.
   const halo: N = (storm ? facing.oneMinus().pow(2.2).mul(plate.oneMinus()) : facing.oneMinus().pow(4).mul(0.55)).mul(top).mul(shade);
   (m as any).colorNode = paint;
+  // Light that has gone into the skin comes out again nearby, redder, just past the edge of the shadow.
+  const facingSun: N = relief.dot(cameraViewMatrix.mul(vec4(SUN, 0)).xyz),
+    flesh: N = smoothstep(-0.42, 0.02, facingSun)
+      .mul(smoothstep(0.42, 0.02, facingSun))
+      .mul(metal.oneMinus())
+      .mul(shade);
   m.emissiveNode = paint
-    .mul(vec3(0.055, 0.05, 0.085))
+    .mul(vec3(0.03, 0.028, 0.045))
+    .add(paint.mul(vec3(0.34, 0.13, 0.09)).mul(flesh))
     .add(
       paint
         .mul(0.9)
         .add(vec3(0.1, 0.07, 0.09))
         .mul(halo)
-        .mul(storm ? 0.85 : 0.7),
+        .mul(storm ? 0.7 : 0.42),
     )
     .add(
       raw.mul(lit).mul(

@@ -1,12 +1,12 @@
 import type { CharId } from '../../sim/types';
+import { Lens } from './lens';
 import * as THREE from 'three/webgpu';
 import { Stage } from '../stage';
 import { Fx } from '../fx';
 import { Peril } from '../peril';
-import { float, fract, length, mix, pass, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { pass, texture, uv, vec3 } from 'three/tsl';
 import type { Place } from '../../lands';
 import { reveal } from '../light';
-import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { LANDS } from '../lands';
 
 export interface ViewOptions {
@@ -30,7 +30,7 @@ export class Scenery {
   protected useBloom = true;
   protected sun: THREE.DirectionalLight;
   protected ratio = 1;
-  protected split = uniform(0);
+  protected lens!: Lens;
   protected skies: Partial<Record<Place, THREE.RenderTarget>> = {};
   protected sky: THREE.HemisphereLight;
   protected rims: THREE.DirectionalLight[];
@@ -77,21 +77,7 @@ export class Scenery {
       this.fx.warm();
       this.post = new THREE.RenderPipeline(this.renderer);
       this.pass = pass(this.scene, this.cam);
-      const tex: any = this.pass.getTextureNode(),
-        u: any = uv(),
-        off: any = u.sub(0.5).mul(this.split);
-      // Colour fringes flare on heavy hits; the frame edges stay dark.
-      const c: any = vec3(tex.sample(u.add(off)).r, tex.sample(u).g, tex.sample(u.sub(off)).b);
-      const vig: any = smoothstep(1.02, 0.3, length(u.sub(0.5).mul(vec2(1.25, 1.1))));
-      const sum: any = c.add((bloom(tex, 0.32, 0.5, 1) as any).rgb).mul(vig.mul(0.75).add(float(0.25))),
-        lum: any = sum.dot(vec3(0.25, 0.6, 0.15));
-      // Grade: violet shadows, amber highlights, a little grain against banding.
-      const grain: any = fract(sin(u.x.mul(1270).add(u.y.mul(3110)).add(this.stage.time.mul(61))).mul(43758.5))
-        .sub(0.5)
-        .mul(0.014);
-      this.post.outputNode = mix(sum.mul(vec3(0.93, 0.92, 1.1)), sum.mul(vec3(1.05, 1, 0.93)), smoothstep(0.02, 0.5, lum))
-        .mul(grain.add(1))
-        .add(grain.mul(0.12));
+      this.lens = new Lens(this.post, this.pass, this.cam, this.stage.time);
       this.resize();
     });
   }

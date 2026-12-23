@@ -19,6 +19,7 @@ export class Troupe extends Scenery {
     this.slow = 0;
     this.ratio = [1, 0.8, 0.64, 0.52, 0.45][level];
     this.useBloom = level < 3;
+    this.lens.use(level < 2);
     this.trim();
     this.stage.lush(level < 2 ? 1 : level < 4 ? 0.55 : 0.25);
     this.resize();
@@ -28,7 +29,7 @@ export class Troupe extends Scenery {
   protected trim() {
     const weak = this.level > 1;
     for (const c of this.cubs) c.detail(this.dex && !weak ? 0 : weak ? 2 : 1);
-    for (const r of [...this.rigs, this.crown]) r?.thin(weak);
+    for (const r of [...this.rigs, this.crown]) r?.thin(weak ? 2 : this.level ? 1 : 0);
   }
   /** Beasts that have been on screen wait here for a rematch; only the last few, so that a long evening with dozens of them does not fill the memory. */
   protected rested = new Map<string, Promise<Rig>>();

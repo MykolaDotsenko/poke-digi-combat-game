@@ -222,6 +222,7 @@ export const forge: Land = {
     kick: ['#ff8a3a', 5.2],
     fog: '#4a1c14',
     shine: 3.2,
+    wet: 0.3,
     warm: '#ff4a18',
   },
   lamp: (i, power, time) => power + flame(i, time) * 1.4,

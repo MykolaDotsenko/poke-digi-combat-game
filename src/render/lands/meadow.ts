@@ -293,6 +293,7 @@ export const meadow: Land = {
     kick: ['#ffc66a', 3.6],
     fog: '#7c7466',
     shine: 3.4,
+    wet: 0.16,
     warm: '#ff5a28',
   },
   lamp: (_, power, time, storm) => power + Math.sin(time * 13) * Math.sin(time * 7.3) * 4 + storm * 30,

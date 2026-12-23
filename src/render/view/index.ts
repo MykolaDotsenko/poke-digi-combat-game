@@ -28,7 +28,8 @@ export class View extends Report {
     this.follow(this.shot(w, m), dt, time);
     this.lamps(w, m, dt);
     this.stage.update(time, dt, this.look.x, this.orbit);
-    this.split.value = this.opt.shake ? this.punch * 0.022 : 0;
+    this.lens.split.value = this.opt.shake ? this.punch * 0.022 : 0;
+    this.lens.frame(this.cam.aspect, this.pos.z, 1, LANDS[this.stage.place!].air.wet);
     this.cool -= dt;
     if (this.cool < 0) {
       this.cool = 0.045;
@@ -68,7 +69,9 @@ export class View extends Report {
         hold && { ...hold, t: w.scene, by: w.sceneBy === i, char: w.f[w.sceneBy].char },
         this.rigs[1 - i],
       );
-      this.fx.swipe(i, this.rigs[i].blade(this.root, this.tip), this.root, this.tip, CHARS[f.char].element, ticks);
+      const blow = this.rigs[i].blade(this.root, this.tip);
+      this.fx.swipe(i, blow, this.root, this.tip, CHARS[f.char].element, ticks);
+      if (ticks) this.trace(i, blow && run > 0 && w.hitstop === 0);
     }
     // A beaten echo goes back to sparks, and the sparks go to the winner.
     const lost = w.winner >= 0 && this.rigs[1 - w.winner].echo && w.f[w.winner].rounds >= w.wins ? 1 - w.winner : -1,
@@ -82,6 +85,21 @@ export class View extends Report {
     this.fx.shots(w.shots);
     this.fx.update(w.hitstop > 0 ? dt * 0.35 : dt, time);
   }
+  /** Tells the lens how far the striking limb has come since the last tick. */
+  private trace(i: 0 | 1, blow: boolean) {
+    const was = this.struck[i],
+      now = this.tip.clone().project(this.cam),
+      at = new THREE.Vector2(now.x * 0.5 + 0.5, 0.5 - now.y * 0.5);
+    const way = was && at.clone().sub(was),
+      far = way ? way.length() : 0;
+    // a leap of the limb between two pictures is a change of pose, not a movement
+    this.lens.smear(
+      i,
+      blow && way && far > 0.006 && far < 0.3 ? { tip: at, way: way.clampLength(0, 0.07), wide: 0.62 / this.pos.z } : null,
+    );
+    this.struck[i] = blow ? at : null;
+  }
+  private struck: (THREE.Vector2 | null)[] = [null, null];
   /** The young at the edge of the ring. */
   protected watch(dt: number, time: number) {
     this.cubs.forEach((c, i) => {

@@ -229,6 +229,7 @@ export const rift: Land = {
     kick: ['#b07aff', 4.6],
     fog: '#241a44',
     shine: 3.2,
+    wet: 0.42,
     warm: '#a050ff',
   },
   weather: (fx, at) => {

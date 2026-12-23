@@ -7,6 +7,7 @@ import { forge } from '../regalia';
 import { contour, gilded, jewel } from '../skin/regalia';
 import { features } from '../skin/features';
 import { hide } from '../skin/hide';
+import { layered, pelt } from '../skin/pelt';
 import { plume } from '../skin/plume';
 import { type Power } from '../skin/parts';
 import { bits, joined, lighter, shade, type Detail } from '../light';
@@ -20,6 +21,7 @@ export const MELT = 20,
 
 interface Body {
   model: THREE.Group;
+  /** a coat of real hair, drawn in layers */ hair?: { m: THREE.SkinnedMesh; g: THREE.BufferGeometry[] };
   /** big parts with their lighter versions */ parts: { m: THREE.SkinnedMesh; g: THREE.BufferGeometry[] }[];
   bones: Map<string, Bone>;
   restFoot: number;
@@ -89,10 +91,20 @@ export class Wardrobe extends Skeleton {
     ));
   }
   protected detail: Detail & (0 | 1) = 0;
-  /** Weak devices draw half of the triangles. */
-  thin(on: boolean) {
-    this.detail = on ? 1 : 0;
-    for (const b of new Set(this.bodies)) for (const { m, g } of b.parts) m.geometry = g[this.detail];
+  /** 0 = everything there is, 1 = fewer layers of hair, 2 = half of the triangles and no hair. */
+  thin(how: 0 | 1 | 2) {
+    this.detail = how > 1 ? 1 : 0;
+    this.bald = how;
+    for (const b of new Set(this.bodies)) {
+      for (const { m, g } of b.parts) m.geometry = g[this.detail];
+      this.comb(b);
+    }
+  }
+  private bald: 0 | 1 | 2 = 0;
+  private comb({ hair }: Body) {
+    if (!hair) return;
+    hair.m.visible = this.bald < 2;
+    hair.m.geometry = hair.g[Math.min(1, this.bald)];
   }
   protected wear(form: number) {
     const b = this.bodies[form];
@@ -151,6 +163,7 @@ export class Wardrobe extends Skeleton {
         small.push(m);
         continue;
       }
+      m.userData.std = std;
       m.material = map ? hide(char, std, map, pw, alt, form) : plume(pw, alt, form);
       if (!map) m.receiveShadow = true;
     }
@@ -181,10 +194,27 @@ export class Wardrobe extends Skeleton {
     }
     const parts = meshes.filter((m) => !small.includes(m)).map((m) => ({ m, g: [m.geometry, lighter(m.geometry, 1)] }));
     for (const { m, g } of parts) m.geometry = g[r.detail];
+    let hair: Body['hair'];
+    const [skin] = parts,
+      std = skin.m.userData.std as THREE.MeshStandardMaterial | undefined;
+    if (std && map && !form && r.look.coat === 'fur') {
+      const o = new THREE.SkinnedMesh(
+        skin.m.geometry,
+        pelt(hide(char, std, map, pw, alt, 0, true) as THREE.MeshStandardNodeMaterial, std.map!, pw),
+      );
+      o.bind(skin.m.skeleton, skin.m.bindMatrix);
+      o.frustumCulled = false;
+      o.position.copy(skin.m.position);
+      o.quaternion.copy(skin.m.quaternion);
+      o.scale.copy(skin.m.scale);
+      skin.m.parent!.add(o);
+      hair = { m: o, g: [layered(lighter(skin.m.geometry, 1), 7), layered(lighter(skin.m.geometry, 2), 5)] };
+    }
     const at = (n: string) => bones.get(n)!.b.getWorldPosition(new THREE.Vector3()),
       [a, b, c] = [at('legL'), at('shinL'), at('footL')];
-    return {
+    const body: Body = {
       model,
+      hair,
       parts,
       bones,
       restFoot: c.y,
@@ -204,6 +234,8 @@ export class Wardrobe extends Skeleton {
         );
       }),
     };
+    r.comb(body);
+    return body;
   }
   protected slow = false;
   protected broke = false;

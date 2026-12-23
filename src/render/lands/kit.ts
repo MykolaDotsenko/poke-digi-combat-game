@@ -31,6 +31,8 @@ export interface Air {
   kick: [string, number];
   fog: string;
   shine: number;
+  /** how much of a mirror the floor is: 0 = dry earth, 1 = still water */
+  wet: number;
   warm: string;
 }
 export interface Land {

@@ -318,6 +318,7 @@ export const temple: Land = {
     kick: ['#ffa055', 4.4],
     fog: '#3a2338',
     shine: 3.4,
+    wet: 0.3,
     warm: '#ff5a28',
   },
   lamp: (i, power, time) => power + flame(i, time),

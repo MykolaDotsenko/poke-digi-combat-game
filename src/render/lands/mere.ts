@@ -248,6 +248,7 @@ export const mere: Land = {
     kick: ['#ffb890', 4.2],
     fog: '#c9a9ae',
     shine: 2.1,
+    wet: 0.75,
     warm: '#ffb08a',
   },
   weather: (fx, at) => {
