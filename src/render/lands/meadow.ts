@@ -1,0 +1,80 @@
+import * as THREE from 'three/webgpu';
+import { attribute, exp, float, length, mix, mx_fractal_noise_float, mx_noise_float, positionLocal, positionWorld, sin, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { HALF, toView, type Land, type N } from './kit';
+
+/** Lightning rods of the meadow: foot x, height, foot z. */
+const RODS: [number, number, number][] = [[-5.4, 4.6, -3.6], [5.4, 4.6, -3.6]];
+
+const grow: Land['grow'] = async (k) => {
+  const { g, t, storm, rock, parts } = k, [ringC, ringR] = k.ring, back = await k.paint('meadow');
+  /** Gusts roll over the grass as bands of light. */
+  const gust = (p: N): N => mx_noise_float(vec3(p.x.mul(.32).sub(t.mul(.75)), p.z.mul(.5), t.mul(.12))).mul(.5).add(.5);
+  {
+    const bm = new THREE.MeshBasicNodeMaterial({ depthWrite: false, fog: false }), u: N = uv(), field: N = smoothstep(.375, .33, u.y), w: N = mx_noise_float(vec3(u.x.mul(46).sub(t.mul(.5)), u.y.mul(150), t.mul(.1)));
+    const s: N = texture(back, u.add(vec2(t.mul(.00004), 0)).add(vec2(w.mul(field).mul(.0007), w.mul(field).mul(.0009)))).rgb; let c: N = s.pow(vec3(2.2, 2.2, 2.2)).mul(2.9); c = c.mul(w.mul(field).mul(.22).add(1));
+    // lightning lights the thunderhead from inside
+    const cell: N = exp(length(vec2(u.x.sub(.66).mul(4), u.y.sub(.62).mul(5))).mul(-1.5)); c = c.add(vec3(.75, .8, 1).mul(storm).mul(cell).mul(s.b.mul(1.5).add(.2)).mul(1.5)); bm.colorNode = c; k.horizon(bm, g);
+  }
+  // ---- the old circle, half swallowed by the meadow ----
+  const fm = new THREE.MeshStandardNodeMaterial();
+  {
+    const p: N = positionWorld, at: N = vec2(p.x.div(HALF * 2).add(.5), p.z.div(HALF * -2).add(.5)), c: N = texture(ringC, at).rgb, r: N = texture(ringR, at), k: N = texture(rock, p.xz.mul(1.35)), k2: N = texture(rock, p.xz.mul(.42).add(.3));
+    const s: N = r.xy.sub(.5).mul(1.8).add(k.xy.sub(.5).mul(.9)).add(k2.xy.sub(.5).mul(.4)), n: N = mx_fractal_noise_float(vec3(p.x.mul(.7), p.z.mul(.7), 3), 4).mul(.5).add(.5), far: N = length(p.xz);
+    const hot: N = smoothstep(.18, .6, c.r.sub(c.b.mul(2.2)).sub(c.g.mul(.7))), grey: N = c.dot(vec3(.3, .5, .2));
+    const soil: N = smoothstep(.5, .72, n.add(smoothstep(4.5, 9, far).mul(.38))).mul(hot.oneMinus()), moss: N = smoothstep(.42, .62, n.add(k.z.mul(.2))).mul(.7);
+    fm.normalNode = toView(vec3(s.x.negate(), 1, s.y.negate()).normalize());
+    const stone: N = mix(vec3(.70, .67, .60).mul(grey.mul(2.9).add(.12)), vec3(.16, .19, .06), moss), earth: N = mix(vec3(.13, .085, .045), vec3(.26, .22, .07), k2.z);
+    fm.colorNode = mix(stone.mul(k.z.mul(.7).add(.62)), earth.mul(k.z.mul(.8).add(.5)), soil); fm.roughnessNode = mix(r.z.mul(.5).add(.38), float(.95), soil.max(moss));
+    const pulse: N = sin(length(p.xz).mul(2.4).sub(t.mul(2.2))).mul(.5).add(.5); fm.emissiveNode = vec3(.05, 1, .74).mul(hot).mul(pulse.pow(3).mul(1.7).add(.28)).add(vec3(.3, .9, 1).mul(hot).mul(storm).mul(1.4)); fm.envMapIntensity = .8;
+  }
+  const deck = new THREE.Mesh(new THREE.CircleGeometry(9.32, 96).rotateX(-Math.PI / 2), fm); deck.receiveShadow = true; g.add(deck);
+  // ---- the slope around it ----
+  const height = (x: number, z: number) => { const r = Math.hypot(x, z), k = Math.min(1, Math.max(0, (r - 8.6) / 8)); return -.03 - k * k * 1.7 + Math.sin(x * .41 + 1) * Math.cos(z * .37) * .34 * k; };
+  const slope = new THREE.RingGeometry(8.6, 34, 96, 14).rotateX(-Math.PI / 2), sp = slope.attributes.position; for (let i = 0; i < sp.count; i++) sp.setY(i, height(sp.getX(i), sp.getZ(i))); slope.computeVertexNormals();
+  const gm = new THREE.MeshStandardNodeMaterial({ roughness: 1 }), gp: N = positionWorld; gm.colorNode = mix(vec3(.10, .115, .03), vec3(.42, .31, .085), gust(gp)).mul(mx_noise_float(gp.mul(9)).mul(.4).add(.8)); const land = new THREE.Mesh(slope, gm); land.receiveShadow = true; g.add(land);
+  // ---- grass: every blade bends with the same gusts ----
+  const blade = new THREE.BufferGeometry(); blade.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, -.38, .45, .05, .38, .45, .05, -.2, .8, .16, .2, .8, .16, 0, 1, .3], 3)); blade.setAttribute('normal', new THREE.Float32BufferAttribute(Array(7).fill([0, .8, .6]).flat(), 3)); blade.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6]);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), spots: [number, number, number, number][] = [];
+  const put = (x: number, z: number, h: number, y = height(x, z)) => spots.push([x, y, z, h]);
+  for (let i = 0; i < 11500; i++) { const a = Math.PI * (1.02 + rnd() * .96), r = 7.4 + rnd() ** 1.5 * 13; put(Math.cos(a) * r * 1.12, Math.sin(a) * r, .34 + rnd() * .5 + (r > 9 ? .2 : -.12)); }
+  for (let i = 0; i < 260; i++) { const a = rnd() * 6.283, r = 2.6 + rnd() * 5.2, x = Math.cos(a) * r * 1.2, z = Math.sin(a) * r; if (z > -1.7 && z < 1.4) continue; for (let k = 0; k < 9; k++) put(x + (rnd() - .5) * .34, z + (rnd() - .5) * .34, .12 + rnd() * .24, 0); }
+  for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
+  const grass = new THREE.InstancedMesh(blade, undefined, spots.length), o = new THREE.Object3D(), mm = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: .8 }); grass.material = mm;
+  spots.forEach(([x, y, z, h], i) => { o.position.set(x, y, z); o.rotation.set(0, rnd() * 6.283, 0); o.scale.set(.022 + rnd() * .022 + (z < -11 ? .02 : 0), h, h); o.updateMatrix(); grass.setMatrixAt(i, o.matrix); });
+  { // positions leave the instance matrix first, so the wind pushes them in world space
+    const up: N = attribute('position', 'vec3').y, p: N = positionLocal, wind: N = gust(p), flick: N = sin(t.mul(5).add(p.x.mul(7)).add(p.z.mul(5))).mul(.05); const push: N = wind.mul(.62).add(flick).mul(up.mul(up)).mul(.55);
+    mm.positionNode = p.add(vec3(push, push.mul(-.28), push.mul(.12)));
+    const dry: N = mx_noise_float(vec3(positionWorld.x.mul(.5), positionWorld.z.mul(.5), 4)).mul(.5).add(.5); mm.colorNode = mix(mix(vec3(.035, .06, .015), vec3(.07, .05, .015), dry), mix(vec3(.38, .42, .10), vec3(.86, .60, .19), dry), up.mul(up.mul(.4).add(.6))).mul(wind.mul(.6).add(.7)); mm.normalNode = toView(vec3(0, 1, .35).normalize()); mm.envMapIntensity = .6;
+  }
+  // near and far blades are shuffled, so a shorter list only thins the field
+  k.lush.push((n) => { grass.count = Math.round(spots.length * n); }); grass.frustumCulled = false; grass.receiveShadow = true; g.add(grass);
+  // ---- standing stones ----
+  const wall = k.masonry('#a39f90', .5, true, 0), set = (n: string, x: number, y: number, z: number, turn = 0, s = 1) => { const q = new THREE.Mesh(parts.get(n)!.geometry, wall); q.position.set(x, y, z); q.rotation.y = turn; q.scale.setScalar(s); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
+  set('pillarB', -7.9, -.2, -5.2, .4, 1.05); set('pillarC', 7.7, -.2, -5.6, 1.4, 1.1); set('pillarC', -4.1, -.25, -9.2, 2, .95); set('pillarB', 3.9, -.3, -9.6, .9, .9); const down = set('pillarC', -1.1, .3, -9.9, 0, .8); down.rotation.set(0, -.4, Math.PI / 2 - .04);
+  for (let i = 0; i < 22; i++) { const a = Math.PI * (1.05 + rnd() * .9), r = 7.7 + rnd() * 2.4, q = set(`rock${i % 3}`, Math.cos(a) * r, .02, Math.sin(a) * r, rnd() * 6, .25 + rnd() ** 2 * 1.1); q.rotation.x = rnd() * 3; }
+  // ---- lightning rods with a caught storm on top ----
+  const iron = new THREE.MeshStandardNodeMaterial({ metalness: 1 }); { const n: N = mx_fractal_noise_float(positionWorld.mul(6), 4).mul(.5).add(.5), rust: N = smoothstep(.45, .68, n); iron.colorNode = mix(vec3(.30, .31, .34), vec3(.30, .11, .035), rust); iron.roughnessNode = mix(.34, .85, rust); iron.metalnessNode = rust.oneMinus().mul(.9); }
+  const glass = new THREE.MeshStandardNodeMaterial({ roughness: .15 }); glass.colorNode = vec3(.05, .3, .26); glass.emissiveNode = vec3(.08, 1, .78).mul(sin(t.mul(13)).mul(sin(t.mul(7.3))).mul(.3).add(1)).mul(storm.mul(2.5).add(1.5));
+  for (const [x, h, z] of RODS) {
+    const q = new THREE.Group(), bars: THREE.BufferGeometry[] = []; q.position.set(x, -.05, z); const bar = (a: number[], b: number[], r: number) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), m = new THREE.CylinderGeometry(r, r, A.distanceTo(B), 5, 1, true), mid = A.clone().add(B).multiplyScalar(.5); bars.push(m.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize())).translate(mid.x, mid.y, mid.z)); };
+    const N1 = 6, half = (i: number) => .42 - .31 * (i / N1), y = (i: number) => (h - .5) * (1 - (1 - i / N1) ** 1.25), c = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (let i = 0; i < N1; i++) for (let k = 0; k < 4; k++) { const [a, b] = c[k], [d, e] = c[(k + 1) % 4], u = half(i), v = half(i + 1); bar([a * u, y(i), b * u], [a * v, y(i + 1), b * v], .028); bar([a * u, y(i), b * u], [d * v, y(i + 1), e * v], .014); bar([a * v, y(i + 1), b * v], [d * v, y(i + 1), e * v], .014); }
+    bar([0, h - .6, 0], [0, h + 1, 0], .022); const frame = new THREE.Mesh(mergeGeometries(bars), iron); frame.castShadow = true; q.add(frame); for (let i = 0; i < 3; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(.17 - i * .035, 20, 10).scale(1, .42, 1), glass); d.position.y = h - .28 + i * .2; q.add(d); }
+    const l = new THREE.PointLight('#4dffd0', 16, 10, 1.7); l.position.set(0, h - .4, .6); q.add(l); l.userData.power = 13; k.lamps.push(l); g.add(q);
+  }
+  // ---- a thin curtain of rain in the evening light ----
+  const drop = new THREE.InstancedMesh(new THREE.PlaneGeometry(.006, .55), undefined, 420), dm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }); drop.material = dm; const at = new Float32Array(420 * 4);
+  for (let i = 0; i < 420; i++) { at.set([(rnd() - .5) * 24, rnd() * 9, -9 + rnd() * 12.5, .8 + rnd() * .5], i * 4); drop.setMatrixAt(i, o.matrix.identity()); } drop.geometry.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4));
+  { const a: N = attribute('at', 'vec4'), q: N = attribute('position', 'vec3'), y: N = a.y.sub(t.mul(a.w).mul(11)).mod(9); dm.positionNode = vec3(a.x.add(q.x).add(y.add(q.y).mul(.09)), y.add(q.y), a.z); dm.colorNode = vec3(.85, .80, .72); dm.opacityNode = smoothstep(0, .5, uv().y).mul(.20); }
+  drop.frustumCulled = false; g.add(drop);
+  return back;
+};
+
+/** The storm meadows, where masts of the forgotten network still burn. */
+export const meadow: Land = {
+  air: { sun: ['#ffd9a0', 4.6], sky: ['#a9b8dc', .5], ground: '#4a4420', rift: ['#9fc0ff', 2.8], kick: ['#ffc66a', 3.6], fog: '#7c7466', shine: 3.4, warm: '#ff5a28' },
+  lamp: (_, power, time, storm) => power + Math.sin(time * 13) * Math.sin(time * 7.3) * 4 + storm * 30,
+  weather: (fx, at) => { if (Math.random() < .16) { const [x, y, z] = RODS[Math.random() < .5 ? 0 : 1]; fx.spark(x, y, z); } fx.firefly(at); },
+  grow,
+};

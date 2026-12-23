@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { abs, atan, float, fract, length, mix, smoothstep, uniform, uv, vec3 } from 'three/tsl';
+import { kin } from '../cast';
 import type { CharId } from '../sim/types';
 
 /* TSL node types are loose, so the shader code below works on `any`. */
@@ -10,7 +11,7 @@ export class Halo {
   readonly group = new THREE.Group();
   private on = uniform(0); private clock = uniform(0); private size = 0; private p = new THREE.Vector3();
   constructor(char: CharId) {
-    const storm = char === 'zivra', frost = char === 'tykhovii', m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    const storm = kin(char) === 'lynx', frost = kin(char) === 'crane', m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
     const q: N = (uv() as N).sub(.5).mul(2), r: N = length(q), a: N = (atan(q.y, q.x) as N).div(Math.PI * 2), t: N = this.clock;
     const ring = (at: number, w: number): N => smoothstep(w, w * .35, abs(r.sub(at)));
     const cell = (k: number, spin: number): N => abs(fract(a.mul(k).add(t.mul(spin))).sub(.5)).mul(2);
@@ -27,6 +28,8 @@ export class Halo {
     m.colorNode = c.mul(v).mul(this.on).mul(1.15); m.opacityNode = v.clamp(0, 1).mul(this.on);
     const wheel = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75), m); wheel.renderOrder = -1; this.group.add(wheel); this.group.visible = false;
   }
+  rest() { this.size = 0; this.group.visible = false; }
+  free() { for (const o of this.group.children) (o as THREE.Mesh).geometry.dispose(); }
   /** `head` leads the wheel, `root` is the group both live in. */
   update(show: number, head: THREE.Object3D, root: THREE.Object3D, facing: number, time: number, lying: boolean) {
     this.size += ((lying ? show * .55 : show) - this.size) * .2; this.on.value = this.size; this.clock.value = time;

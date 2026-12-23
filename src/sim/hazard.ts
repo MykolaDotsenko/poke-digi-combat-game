@@ -4,7 +4,6 @@
  */
 export type Ground = 'forge' | 'mere' | 'rift';
 export const GROUNDS: readonly Ground[] = ['forge', 'mere', 'rift'];
-export const isGround = (p: string): p is Ground => (GROUNDS as readonly string[]).includes(p);
 
 /** Width of the dangerous strip along each edge, in thousandths of a metre. Wide enough for both the cornered fighter and the one who corners. */
 export const STRIP = 2000;

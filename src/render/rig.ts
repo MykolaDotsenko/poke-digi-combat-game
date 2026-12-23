@@ -1,21 +1,13 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import zivraUrl from '../assets/models/zivra.glb.gz?inline';
-import kordrakUrl from '../assets/models/kordrak.glb.gz?inline';
-import zivra3Url from '../assets/models/zivra3.glb.gz?inline';
-import kordrak3Url from '../assets/models/kordrak3.glb.gz?inline';
-import tykhoviiUrl from '../assets/models/tykhovii.glb.gz?inline';
-import tykhovii3Url from '../assets/models/tykhovii3.glb.gz?inline';
-import zivraMap from '../assets/models/zivra-surface.webp?inline';
-import kordrakMap from '../assets/models/kordrak-surface.webp?inline';
-import zivra3Map from '../assets/models/zivra3-surface.webp?inline';
-import kordrak3Map from '../assets/models/kordrak3-surface.webp?inline';
-import { CAST, type CharId, type Fighter } from '../sim/types';
+import { BEASTS, kin, row } from '../cast';
+import { bytes, fetched, has } from '../depot';
+import type { CharId, Fighter, Kin } from '../sim/types';
 import { Halo } from './halo';
 import { Wings } from './wings';
 import { contour, gilded, hide, jewel, plume, surface } from './skin';
-import { forge } from './regalia';
+import { forge, melt } from './regalia';
 import { CHARS } from '../sim/chars';
 import { ASCEND, BREAK, moveOf } from '../sim/world';
 import { JOINTS, LIMB, PARENT, Shape, direct, mirror, type Blow, type Hold } from './motion';
@@ -23,22 +15,27 @@ import { JOINTS, LIMB, PARENT, Shape, direct, mirror, type Blow, type Hold } fro
 const RAD = Math.PI / 180;
 export const MM = 1 / 1000;
 
-/** The models are embedded, so decode them without any network request. */
-export async function load(url: string) {
-  const bin = atob(url.slice(url.indexOf(',') + 1)); let buf = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-  if (buf[0] === 0x1f && buf[1] === 0x8b) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+/** Reads a packed model from the folder of assets. */
+export async function load(path: string) {
+  let buf = await bytes(path);   // a host may have unpacked it on the way
+  if (buf[0] === 0x1f && buf[1] === 0x8b) buf = new Uint8Array(await new Response(new Blob([buf as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   const loader = new GLTFLoader();
   // Decode textures through <img>: hosts with a strict security policy refuse fetch(), even for blobs.
   loader.register((parser) => { (parser as unknown as { textureLoader: THREE.Loader }).textureLoader = new THREE.TextureLoader(loader.manager); return { name: 'img-textures' }; });
-  return loader.parseAsync(buf.buffer, '');
+  return loader.parseAsync(buf.buffer as ArrayBuffer, '');
 }
 /** Sculpts by evolution form: the fighter itself, nanotech, divine. The last one is the living beast again, in regalia. */
-const SCULPT: Record<CharId, string[]> = { zivra: [zivraUrl, zivra3Url, zivraUrl], kordrak: [kordrakUrl, kordrak3Url, kordrakUrl], tykhovii: [tykhoviiUrl, tykhovii3Url, tykhoviiUrl] };
-const SURFACE = new Map([[zivraUrl, zivraMap], [zivra3Url, zivra3Map], [kordrakUrl, kordrakMap], [kordrak3Url, kordrak3Map]]), maps = new Map<string, Promise<THREE.Texture>>();
-const surfaceMap = (url: string): Promise<THREE.Texture | undefined> => { if (!SURFACE.has(url)) return Promise.resolve(undefined); if (!maps.has(url)) maps.set(url, new THREE.TextureLoader().loadAsync(SURFACE.get(url)!).then((t) => { t.flipY = false; return t; })); return maps.get(url)!; };
+const sculpt = (c: CharId, form: number) => (form === 1 ? BEASTS[c].sculpt.nano : BEASTS[c].sculpt.body);
+/** Baked shade of the folds. Not every sculpt has one. */
+const maps = new Map<string, Promise<THREE.Texture>>();
+const surfaceMap = (name: string): Promise<THREE.Texture | undefined> => {
+  const file = `models/${name}-surface.webp`; if (!has(file)) return Promise.resolve(undefined);
+  return keep(maps, name, () => fetched(file, (u) => new THREE.TextureLoader().loadAsync(u)).then((t) => { t.flipY = false; return t; }));
+};
+/** Remembers what has been loaded, and forgets what has failed, so that it can be tried again. */
+function keep<T>(m: Map<string, Promise<T>>, k: string, make: () => Promise<T>) { let p = m.get(k); if (!p) { p = make(); m.set(k, p); p.catch(() => m.delete(k)); } return p; }
 /** The sculpts came out short-limbed. These factors give arms and legs a fighter's reach. */
-const LENGTH: Record<CharId, { arm: number; leg: number }> = { zivra: { arm: 1.46, leg: 1.2 }, kordrak: { arm: 1.42, leg: 1.16 }, tykhovii: { arm: 1.12, leg: 1.04 } };
+const LENGTH: Record<Kin, { arm: number; leg: number }> = { lynx: { arm: 1.46, leg: 1.2 }, drake: { arm: 1.42, leg: 1.16 }, crane: { arm: 1.12, leg: 1.04 } };
 /** Stretches limbs along their bones in the resting pose, skin and skeleton together, and lifts the body so the soles stay on the ground. */
 function lengthen(scene: THREE.Group, by: { arm: number; leg: number }) {
   scene.updateMatrixWorld(true);
@@ -73,18 +70,24 @@ function lengthen(scene: THREE.Group, by: { arm: number; leg: number }) {
   scene.traverse((q) => { const m = q as THREE.SkinnedMesh; if (!m.isSkinnedMesh || seen.has(m.skeleton)) return; seen.add(m.skeleton); m.skeleton.bones.forEach((b, i) => { m.skeleton.boneInverses[i] = inv.copy(b.matrixWorld).invert().multiply(was.get(b.name)!).multiply(m.skeleton.boneInverses[i]).clone(); }); });
 }
 const cache = new Map<string, Promise<{ scene: THREE.Group }>>();
-const source = (url: string) => {
-  if (!cache.has(url)) cache.set(url, load(url).then((m) => { const char = CAST.find((c) => SCULPT[c].includes(url))!; lengthen(m.scene, LENGTH[char]); return m; }));
-  return cache.get(url)!;
-};
+const source = (char: CharId, form: number) => keep(cache, sculpt(char, form), () => load(`models/${sculpt(char, form)}.glb.gz`).then((m) => { lengthen(m.scene, LENGTH[kin(char)]); return m; }));
+/** Gives back the memory of a beast nobody is looking at any more. */
+export function forget(char: CharId) {
+  for (const form of [0, 1]) {
+    const name = sculpt(char, form);
+    void cache.get(name)?.then(({ scene }) => scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); const q = m.material as THREE.MeshStandardMaterial; q.map?.dispose(); q.normalMap?.dispose(); q.dispose(); })); cache.delete(name);
+    void maps.get(name)?.then((t) => t.dispose()); maps.delete(name);
+  }
+  melt(char);
+}
 /** The last form of a beast in its resting pose, regalia and wings included, for the stone guardians of the arena. */
 export interface Carved { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; part: 'body' | 'gold' | 'wing' }
 export async function statue(char: CharId) {
-  const out: Carved[] = [], { scene } = await source(SCULPT[char][2]); scene.updateMatrixWorld(true);
-  scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !/^(white|iris|mouth|tongue|line)$/.test((m.material as THREE.Material).name)) { const geometry = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) geometry.setAttribute(k, m.geometry.getAttribute(k)); geometry.setIndex(m.geometry.index); out.push({ geometry, matrix: m.matrixWorld.clone(), part: 'body' }); } });
+  const out: Carved[] = [], { scene } = await source(char, 2); scene.updateMatrixWorld(true);
+  scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !/^(white|iris|mouth|tongue|line)$/.test((m.material as THREE.Material).name)) { const geometry = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) geometry.setAttribute(k, m.geometry.getAttribute(k).clone()); geometry.setIndex(m.geometry.index); out.push({ geometry, matrix: m.matrixWorld.clone(), part: 'body' }); } });
   const set = forge(char, scene), at = scene.getObjectByName('chest')!.getWorldPosition(new THREE.Vector3()), id = new THREE.Matrix4();
-  for (const g of [set.gold, set.stone]) { const geometry = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) geometry.setAttribute(k, g.getAttribute(k)); out.push({ geometry, matrix: id, part: 'gold' }); }
-  out.push({ geometry: Wings.still(char, at.add(new THREE.Vector3(char === 'kordrak' ? -.2 : -.12, .18, 0))), matrix: id, part: 'wing' });
+  for (const g of [set.gold, set.stone]) { const geometry = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) geometry.setAttribute(k, g.getAttribute(k).clone()); out.push({ geometry, matrix: id, part: 'gold' }); }
+  out.push({ geometry: Wings.still(char, at.add(new THREE.Vector3(kin(char) === 'drake' ? -.2 : -.12, .18, 0))), matrix: id, part: 'wing' });
   return out;
 }
 /** Ticks until the old body has turned to light, and until the new one has fully formed. */
@@ -119,11 +122,24 @@ export class Rig {
 
   private constructor(readonly char: CharId) { this.halo = new Halo(char); this.group.add(this.body, this.halo.group); }
 
+  /** The beast as it stands in the menu. Its nanotech body follows with `full`. */
   static async create(char: CharId, alt: boolean, echo = false) {
-    const r = new Rig(char); r.ghost.value = echo ? 1 : 0; r.echo = echo; r.wings = new Wings(char, echo); r.group.add(r.wings.group); r.line.value = char === 'kordrak' ? .007 : .0042;   // fur tufts need a finer pen
-    for (let form = 0; form < 3; form++) r.bodies.push(await r.dress(form, alt));
+    const r = new Rig(char); r.alt = alt; r.ghost.value = echo ? 1 : 0; r.echo = echo; r.wings = new Wings(char, echo); r.group.add(r.wings.group); r.line.value = kin(char) === 'drake' ? .007 : .0042;   // fur tufts need a finer pen
+    r.bodies[0] = r.bodies[1] = r.bodies[2] = await r.dress(0, alt);
     r.wear(0);
     return r;
+  }
+  private alt = false; private whole?: Promise<void>;
+  /** Everything it can turn into. Must be ready before a fight, so that no evolution waits for the network. */
+  full() { return (this.whole ??= this.dress(1, this.alt).then((b) => { this.bodies[1] = b; this.wear(this.worn); }, (e) => { this.whole = undefined; throw e; })); }
+  /** A rig that has fought before starts its next fight with nothing left of the last one. */
+  reset() {
+    this.show(0); this.cue = ''; this.soft = 1; this.since = 99; this.rest.forEach((q) => q.identity()); this.carry = { push: 0, lift: 0, jaw: 0, squint: 0 };
+    this.jerk = this.jerkV = this.bend = this.bendV = this.gait = this.based = this.stride = this.speed = this.sway = this.jolt = 0; this.air = false; this.touch = 99; this.flight = -1;
+    this.flash.value = this.glow.value = 0; this.gone.value = -1; this.halo.rest(); this.wings.rest();
+  }
+  dispose() {
+    this.group.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isMesh) return; (m.material as THREE.Material).dispose(); m.skeleton?.dispose(); }); this.group.removeFromParent(); this.halo.free(); this.wings.free();
   }
   private wear(form: number) {
     const b = this.bodies[form]; this.worn = form; this.bones = b.bones; this.restFoot = b.restFoot; this.leg = b.leg; this.hip = b.hip; this.divine.value = form === 2 ? 1 : 0;
@@ -131,9 +147,7 @@ export class Rig {
     for (const o of this.regalia) o.visible = form === 2;
   }
   private async dress(form: number, alt: boolean): Promise<Body> {
-    const url = SCULPT[this.char][form], twin = SCULPT[this.char].indexOf(url);
-    if (twin < form) return this.bodies[twin];
-    const r = this, { char } = r, bones = new Map<string, Bone>(), [{ scene: src }, map] = await Promise.all([source(url), surfaceMap(url)]);
+    const r = this, { char } = r, bones = new Map<string, Bone>(), [{ scene: src }, map] = await Promise.all([source(this.char, form), surfaceMap(sculpt(this.char, form))]);
     const { clone } = await import('three/addons/utils/SkeletonUtils.js');
     const model = clone(src) as THREE.Group;
     r.body.add(model);
@@ -149,7 +163,7 @@ export class Rig {
     const pw = { flash: r.flash, tint: r.tint, glow: r.glow, time: r.clock, line: r.line, veil: r.veil, divine: r.divine, ...(r.echo ? { ghost: r.ghost, gone: r.gone } : {}) };   // only echoes pay for these effects
     for (const m of meshes) {
       const std = m.material as THREE.MeshStandardMaterial, n = std.name, c = std.color.clone();
-      if (alt && /^(main|cloth|trim|accent)$/.test(n)) c.offsetHSL(char === 'zivra' ? .42 : .5, 0, .01);
+      if (alt && /^(main|cloth|trim|accent)$/.test(n)) c.offsetHSL(kin(char) === 'lynx' ? .42 : .5, 0, .01);
       m.geometry.computeBoundingBox();
       const coat = n === 'skin';
       m.material = coat ? map ? hide(char, std, map, pw, alt, form) : plume(pw, alt, form) : surface(char, n, c, pw, m.geometry.boundingBox!); m.castShadow = n !== 'white'; m.frustumCulled = false; if (coat && !map) m.receiveShadow = true;
@@ -187,7 +201,7 @@ export class Rig {
   /** `ticks` = simulation steps since the last call; poses move only when the fight does. */
   update(f: Fighter, ticks: number, time: number, element: THREE.Color, stopped: boolean, foe?: Fighter, scene = 0, hold?: Hold, other?: Rig) {
     this.evolve(f.form, ticks, f.state === 'surging' ? scene : 0);
-    const near = f.facing > 0 ? 'R' : 'L', crane = this.char === 'tykhovii', cat = this.char !== 'kordrak', pace = crane ? 2.4 : cat ? 5.4 : 3.2, { aim, shown } = this;
+    const near = f.facing > 0 ? 'R' : 'L', crane = kin(this.char) === 'crane', cat = kin(this.char) !== 'drake', pace = crane ? 2.4 : cat ? 5.4 : 3.2, { aim, shown } = this;
     this.touch = f.y > 0 ? 0 : f.state === 'attack' || f.state === 'down' || f.state === 'getup' || f.state === 'dash' || f.state === 'backdash' || hold || scene ? 99 : this.touch + ticks;
     const flying = f.state === 'launched' || (f.state === 'ko' && f.y > 0), b = this.blow;
     if (flying) {
@@ -270,13 +284,13 @@ export class Rig {
     this.rotate('cloth1', cape ? -8 - s * 44 + w(.4, 9) : -s * 26 + w(.4, 4), 0, cape ? w(0, 12) : 0);
     this.rotate('cloth2', cape ? -4 - s * 22 + w(-.7, 14) : -s * 18 + w(-.7, 6), 0, cape ? w(-1, 18) : 0);
     // Eyes: blink when calm, squeeze shut when hurt.
-    const blink = calm && (time * .37 + { zivra: 0, kordrak: .4, tykhovii: .7 }[this.char]) % 1 > .955 ? 1 : 0;
+    const blink = calm && (time * .37 + { lynx: 0, drake: .4, crane: .7 }[kin(this.char)]) % 1 > .955 ? 1 : 0;
     this.squint += (Math.max(shown.squint, blink) - this.squint) * Math.min(1, .5 * Math.max(1, ticks));
     const eyes = this.bones.get('eyes');
     if (eyes) { const v = 1 - .84 * this.squint; eyes.b.scale.set(1, v, 1); if (eyes.b.name && Math.abs(eyes.rest.x) > .5) eyes.b.scale.set(1, 1, v); }
 
     // ---- the blow: how far along it is, which limb carries it and where it should land ----
-    const mv = scene || hold ? undefined : moveOf(f), which = mv && LIMB[this.char][mv.id], hitT = mv ? mv.startup : 0;
+    const mv = scene || hold ? undefined : moveOf(f), which = mv && row(LIMB, this.char, mv.id), hitT = mv ? mv.startup : 0;
     let force = 0;
     if (mv && which) force = f.t < hitT ? Math.max(0, (f.t - hitT * .35) / (hitT * .65)) ** 1.7 : 1 - Math.max(0, Math.min(1, (f.t - hitT - mv.active - mv.recovery * .3) / (mv.recovery * .5)));
     force = force * force * (3 - 2 * force);
@@ -354,7 +368,7 @@ export class Rig {
   private nape = new THREE.Vector3(); private faces = new THREE.Quaternion(); private ahead = new THREE.Vector3(); private ears = [new THREE.Vector3(), new THREE.Vector3()]; private wasMove = '';
   /** What the wings do about it all: rest half folded, open for a blow, beat in the air, fold when struck. */
   private fly(f: Fighter, born: number, ticks: number, time: number, lying: boolean, heavy: boolean, scene: number, held: boolean) {
-    const c = this.bones.get('chest')!, cat = this.char !== 'kordrak', crane = this.char === 'tykhovii', s = f.state, dive = s === 'attack' && f.move === 'dive';
+    const c = this.bones.get('chest')!, cat = kin(this.char) !== 'drake', crane = kin(this.char) === 'crane', s = f.state, dive = s === 'attack' && f.move === 'dive';
     c.b.getWorldQuaternion(this.faces).multiply(this.sq.copy(c.parent).multiply(c.rest).invert());
     // The chest twists hard with every blow; the wings follow it only in part.
     this.faces.slerp(this.pq.setFromAxisAngle(this.ahead.set(0, 1, 0), f.facing > 0 ? -.34 : Math.PI + .34), lying || held ? .1 : .5);
@@ -369,7 +383,7 @@ export class Rig {
   private hover(f: Fighter, scene: number, time: number) {
     if (f.state !== 'surging' || !scene) return 0;
     const e = (a: number, b: number) => { const u = Math.max(0, Math.min(1, (scene - a) / (b - a))); return u * u * (3 - 2 * u); }, up = e(26, 60), down = Math.max(0, Math.min(1, (scene - 98) / (ASCEND - 99))) ** 2;
-    return (up * (this.char === 'kordrak' ? .8 : 1.0) + e(BREAK, BREAK + 8) * .12 + Math.sin(time * 4) * .03 * up) * (1 - down);
+    return (up * (kin(this.char) === 'drake' ? .8 : 1.0) + e(BREAK, BREAK + 8) * .12 + Math.sin(time * 4) * .03 * up) * (1 - down);
   }
   /** The body melts into light from the ground up, and the next one is built the same way. */
   private evolve(form: number, ticks: number, rite: number) {
@@ -391,7 +405,7 @@ export class Rig {
     const local = (n: string, o: THREE.Vector3) => this.body.worldToLocal(this.bones.get(n + s)!.b.getWorldPosition(o));
     const H = local('leg', this.h), K = local('shin', this.k), A = local('foot', this.a);
     const l1 = Math.hypot(K.x - H.x, K.y - H.y), l2 = Math.hypot(A.x - K.x, A.y - K.y), w = this.stride, g = this.gait + phase;
-    const span = this.char === 'zivra' ? .19 : .24, side = s === 'L' ? 0 : 1, stood = (this.base[side] * this.leg - this.shown.push) / .92, heel = this.heel[side] * (1 - w * .5) * Math.PI / 180;
+    const span = kin(this.char) === 'lynx' ? .19 : .24, side = s === 'L' ? 0 : 1, stood = (this.base[side] * this.leg - this.shown.push) / .92, heel = this.heel[side] * (1 - w * .5) * Math.PI / 180;
     let tx = A.x + (stood - A.x) * this.based + Math.cos(g) * span * w;
     const step = this.aim.captured ? Math.max(0, this.aim.foot[s === 'L' ? 0 : 1] - .03) * this.leg * (1 - w) : 0, ty = (this.restFoot + step + Math.max(0, -Math.sin(g)) * .13 * w + Math.sin(heel) * this.leg * .2 - this.body.position.y) / this.body.scale.y;
     const max = (l1 + l2) * .995, dy = ty - H.y, reach = Math.sqrt(Math.max(.01, max * max - dy * dy));
@@ -432,12 +446,12 @@ export class Rig {
     this.swing(A.b, p1.sub(p0), elbow, w); B.b.getWorldPosition(p1); C.b.getWorldPosition(p2); this.swing(B.b, p2.sub(p1), v.copy(p0).addScaledVector(u, d).sub(p1), w);
   }
   private clasp(h: Hold, foe: Rig) {
-    const cat = this.char === 'zivra', crane = this.char === 'tykhovii', on = (a: number, b: number, c: number, d: number) => { const k = Math.min((h.t - a) / (b - a), (d - h.t) / (d - c)), u = Math.max(0, Math.min(1, k)); return u * u * (3 - 2 * u); };
+    const cat = kin(this.char) === 'lynx', crane = kin(this.char) === 'crane', on = (a: number, b: number, c: number, d: number) => { const k = Math.min((h.t - a) / (b - a), (d - h.t) / (d - c)), u = Math.max(0, Math.min(1, k)); return u * u * (3 - 2 * u); };
     const lead = (limb: string, bone: string, w: number, skin: number) => {
       if (w <= 0) return;
       const T = foe.bones.get(bone)!.b.getWorldPosition(this.target), S = this.bones.get(limb)!.b.getWorldPosition(this.h); T.addScaledVector(S.sub(T).normalize(), skin); this.reachFor(limb, T, w);
     };
-    const [near, far] = this.body.rotation.y < 1.2 ? ['R', 'L'] : ['L', 'R'], skin = foe.char === 'kordrak' ? .22 : .15;
+    const [near, far] = this.body.rotation.y < 1.2 ? ['R', 'L'] : ['L', 'R'], skin = kin(foe.char) === 'drake' ? .22 : .15;
     if (crane) { const w = on(-2, 4, 40, 43.5); lead('arm' + near, 'arm' + far, w, .08); lead('arm' + far, 'arm' + near, w, .08); return; }
     if (cat) {
       const w = on(-2, 4, 28, 33); lead('arm' + near, 'arm' + far, w, .1); lead('arm' + far, 'arm' + near, w, .1);
@@ -448,7 +462,7 @@ export class Rig {
   blade(root: THREE.Vector3, tip: THREE.Vector3) {
     if (this.lashing) { this.at('tail2', root); this.at('tail3', tip); this.p0.copy(tip).sub(root); tip.addScaledVector(this.p0, .9); root.copy(tip).addScaledVector(this.p0.normalize(), -.2); return true; }
     if (!this.live) return false;
-    const s = this.limb.slice(3), arm = this.limb.startsWith('arm'); this.at((arm ? 'fore' : 'shin') + s, root); this.at((arm ? 'hand' : 'foot') + s, tip); this.p0.copy(tip).sub(root).normalize(); tip.addScaledVector(this.p0, arm ? (this.char === 'tykhovii' ? .42 : .2) : .16); return true;
+    const s = this.limb.slice(3), arm = this.limb.startsWith('arm'); this.at((arm ? 'fore' : 'shin') + s, root); this.at((arm ? 'hand' : 'foot') + s, tip); this.p0.copy(tip).sub(root).normalize(); tip.addScaledVector(this.p0, arm ? (kin(this.char) === 'crane' ? .42 : .2) : .16); return true;
   }
   private whip = 0; private lashing = false; private tailUp = 0; private off = 0; private curl = 0; private ball = 0; private wake = 0; private wakeV = 0;
   private crook = .5; private nq = new THREE.Quaternion(); private q2 = new THREE.Quaternion();

@@ -1,3 +1,4 @@
+import { kin } from '../cast';
 import { CHARS } from './chars';
 import { SCORE, place } from './finale';
 import { GRAB, carry } from './grip';
@@ -384,7 +385,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     w.scene = 0; w.sceneOn = true; w.sceneMove = grabs ? 'throw' : 'finale'; w.sceneBy = by; w.sceneDir = dir as 1 | -1; w.sceneFrom = Math.abs(v.x - a.x); w.scenePower = Math.max(60, 100 - 5 * (v.combo - 1));
     v.rime = 0; v.rimeT = 0; a.facing = w.sceneDir; a.vx = 0; w.shots = []; v.vx = 0; v.vy = 0; set(v, 'hit'); v.stun = 99;
     if (grabs) { v.y = 0; set(v, 'thrown'); w.hitstop = 5; return; }
-    if (a.char === 'kordrak') { set(v, 'launched'); v.vy = 165; v.y = Math.max(1, v.y); } else if (a.char === 'tykhovii') v.y = 0; else if (v.y > 0) set(v, 'launched');
+    if (kin(a.char) === 'drake') { set(v, 'launched'); v.vy = 165; v.y = Math.max(1, v.y); } else if (kin(a.char) === 'crane') v.y = 0; else if (v.y > 0) set(v, 'launched');
     w.hitstop = Math.max(w.hitstop, m.hitstop);
     w.events.push({ type: 'hit', x, y, by, heavy: true, damage: dmg, element: el, special: true, dir, counter: false });
     return;
@@ -427,20 +428,20 @@ function scene(w: World) {
   if (a.mods.leech) a.hp = Math.min(maxHp(a), a.hp + Math.trunc((dmg * a.mods.leech) / 100));
   w.events.push({ type: 'hit', x: v.x, y: v.y + b.at, by, heavy: !!b.heavy, damage: dmg, element: def(a).element, special: !thrown, dir: a.facing, counter: false });
   if (thrown) charge(a, 22 + Math.trunc(dmg / 2));
-  w.hitstop = last ? (thrown ? 12 : 20) : b.heavy ? 9 : a.char === 'zivra' ? 3 : a.char === 'tykhovii' ? 2 : 1;
+  w.hitstop = last ? (thrown ? 12 : 20) : b.heavy ? 9 : kin(a.char) === 'lynx' ? 3 : kin(a.char) === 'crane' ? 2 : 1;
   if (last) {
     if (v.hp === 0 && v.mods.breath > 0) { v.mods.breath--; v.hp = Math.trunc(maxHp(v) / 4); w.events.push({ type: 'breath', by: (1 - by) as 0 | 1 }); }
     w.events.push({ type: 'beat', by, id: thrown ? 'slam' : 'crash', x: v.x, y: 0 });
-    const m = def(a).moves[w.sceneMove], out = a.char === 'zivra' || (a.char === 'tykhovii' && !thrown) ? -dir : dir;
-    set(v, v.hp ? 'launched' : 'ko'); v.vx = out * (thrown ? 44 : a.char === 'zivra' ? 96 : 62); v.vy = thrown ? 62 : a.char === 'zivra' ? 120 : 185; v.y = Math.max(1, v.y);
+    const m = def(a).moves[w.sceneMove], out = kin(a.char) === 'lynx' || (kin(a.char) === 'crane' && !thrown) ? -dir : dir;
+    set(v, v.hp ? 'launched' : 'ko'); v.vx = out * (thrown ? 44 : kin(a.char) === 'lynx' ? 96 : 62); v.vy = thrown ? 62 : kin(a.char) === 'lynx' ? 120 : 185; v.y = Math.max(1, v.y);
     a.y = 0; a.vx = 0; a.t = m.startup + m.active; a.touched = true; w.scene = 0; w.sceneOn = false;
     return;
   }
-  if (a.char === 'zivra') {
+  if (kin(a.char) === 'lynx') {
     if (b.t < 58) { set(v, v.y > 0 ? 'launched' : 'hit'); v.stun = 99; if (v.y > 0) v.vy = 30; }
     else if (b.t === 58) { set(v, 'launched'); v.y = Math.max(1, v.y); v.vy = 180; v.vx = 0; }
     else set(v, 'launched');
-  } else if (a.char === 'tykhovii') { set(v, 'hit'); v.stun = 99; }
+  } else if (kin(a.char) === 'crane') { set(v, 'hit'); v.stun = 99; }
   else if (b.t === 40) { set(v, 'launched'); v.vy = -330; }
   else if (b.t === 58) { set(v, 'launched'); v.y = 1; v.vy = 34; }
   else { set(v, 'hit'); v.stun = 99; v.vx = dir * 34; }

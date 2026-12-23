@@ -1,3 +1,5 @@
+import { each } from './cast';
+import { PLACES, type Place } from './lands';
 import { CAST, type CharId, type Mods } from './sim/types';
 import type { Level } from './sim/ai';
 import { PLAIN } from './sim/world';
@@ -27,43 +29,16 @@ export function offer(picks: string[], random = Math.random): Boon[] {
   return out;
 }
 
-export const PLACES = ['temple', 'meadow', 'forge', 'mere', 'rift'] as const;
-export type Place = (typeof PLACES)[number];
 export interface Trial { title: string; say: string; /** a shadow of yourself or one of the others */ foe: 'echo' | CharId; level: Level; place: Place; name?: string; rule?: string; mods?: Partial<Mods>; both?: Partial<Mods>; wins?: number }
 export const foeOf = (me: CharId, t: Trial): CharId => (t.foe === 'echo' ? me : t.foe);
 
 /** The road to the Rift: six trials, told by each of the three. */
-export const ROAD: Record<CharId, Trial[]> = {
-  zivra: [
-    { title: 'Відлуння в траві', say: 'Трава пам’ятає кожен твій крок. Цієї ночі вона склала з них тебе саму.', foe: 'echo', level: 0, place: 'meadow', wins: 1 },
-    { title: 'Друг на межі', say: 'Кордрак чекає там, де луки переходять у камінь. «Спершу доведи, що дійдеш», каже він.', foe: 'kordrak', level: 0, place: 'meadow' },
-    { title: 'Тихий свідок', say: 'Журавель на льоду не сходить із місця. «Ти рахуєш до двох, а треба до трьох», каже він і більше нічого не пояснює.', foe: 'tykhovii', level: 1, place: 'mere', rule: 'Шкала обох росте вдвічі швидше', both: { charge: 100 }, wins: 1 },
-    { title: 'Панцир мережі', say: 'Стара погодна мережа зібрала вартового зі свого заліза. Він не знімає броні.', foe: 'echo', level: 1, place: 'temple', name: 'Вартова мережі', rule: 'Суперниця весь бій у нанотехнологічній формі', mods: { fixed: 1, hp: -12 } },
-    { title: 'Обіцянка', say: '«Шарф розірвали ми обоє. Піде лише один», каже Кордрак, і цього разу він не жартує.', foe: 'kordrak', level: 2, place: 'forge', rule: 'Кордрак б’ється на повну силу', mods: { hp: -28, power: -28 } },
-    { title: 'Серце Розлому', say: 'З тріщини виходить те, чим ти стала б без друга: світло, яке нікого не гріє.', foe: 'echo', level: 2, place: 'rift', name: 'Порожнє Сяйво', rule: 'Божественна форма до кінця бою', mods: { fixed: 2, hp: -5, power: -26 } },
-  ],
-  kordrak: [
-    { title: 'Відлуння в попелі', say: 'Попіл із твоїх терас долетів аж сюди й устав навпроти, важкий і мовчазний.', foe: 'echo', level: 0, place: 'temple', wins: 1 },
-    { title: 'Подруга на межі', say: 'Зівра зустрічає тебе в траві. «Не наздоженеш, то й не ходи», каже вона.', foe: 'zivra', level: 0, place: 'meadow' },
-    { title: 'Тихий свідок', say: 'Лід під тобою співає. «Обережно, він пам’ятає вагу кожного», каже журавель. «І ту ніч теж».', foe: 'tykhovii', level: 1, place: 'mere', rule: 'Шкала обох росте вдвічі швидше', both: { charge: 100 }, wins: 1 },
-    { title: 'Панцир мережі', say: 'Стара погодна мережа викувала вартового зі свого заліза. Він не знімає броні.', foe: 'echo', level: 1, place: 'temple', name: 'Вартовий мережі', rule: 'Суперник весь бій у нанотехнологічній формі', mods: { fixed: 1, hp: -12 } },
-    { title: 'Обіцянка', say: '«Я боюся грому, але не тебе», каже Зівра. Уперше вона зізналася в цьому вголос.', foe: 'zivra', level: 2, place: 'forge', rule: 'Зівра б’ється на повну силу', mods: { hp: -10, power: -8 } },
-    { title: 'Серце Розлому', say: 'З тріщини виходить те, чим ти став би без подруги: жар, який лише спалює.', foe: 'echo', level: 2, place: 'rift', name: 'Порожнє Горно', rule: 'Божественна форма до кінця бою', mods: { fixed: 2, hp: 0, power: -22 } },
-  ],
-  tykhovii: [
-    { title: 'Відбиток на льоду', say: 'Озеро показує тобі ту ніч знову. Цього разу відбиток виходить назовні й стає в стійку.', foe: 'echo', level: 0, place: 'mere', wins: 1 },
-    { title: 'Та, що боїться грому', say: 'Зівра не чекає, доки ти договориш. Вона ніколи не чекає.', foe: 'zivra', level: 0, place: 'meadow' },
-    { title: 'Той, що нікуди не квапиться', say: 'Кордрак дихає на лід, і лід темніє. «Ти щось знаєш», каже він. «Кажи або бийся».', foe: 'kordrak', level: 1, place: 'temple', rule: 'Шкала обох росте вдвічі швидше', both: { charge: 100 }, wins: 1 },
-    { title: 'Панцир мережі', say: 'Стара погодна мережа викувала вартового, щоб ніхто не дійшов до третього уламка. Він не знімає броні.', foe: 'echo', level: 1, place: 'temple', name: 'Вартовий мережі', rule: 'Суперник весь бій у нанотехнологічній формі', mods: { fixed: 1, hp: -12 } },
-    { title: 'Правда', say: '«То весь цей час їх було три?» Зівра питає тихо, і це страшніше за грім.', foe: 'zivra', level: 2, place: 'forge', rule: 'Зівра б’ється на повну силу', mods: { hp: -18, power: -16 } },
-    { title: 'Серце Розлому', say: 'З тріщини виходить те, чим ти став би, якби промовчав і далі: лід, у якому вже нічого не лишилося.', foe: 'echo', level: 2, place: 'rift', name: 'Порожнє Дзеркало', rule: 'Божественна форма до кінця бою', mods: { fixed: 2, hp: 0, power: -22 } },
-  ],
-};
+export const ROAD = each((b) => b.road);
 /** Survival: every wave is a little harder, every fifth one wears a form. */
 export function wave(n: number, me: CharId, level: Level): { foe: CharId; level: Level; place: Place; mods: Partial<Mods>; name?: string } {
   const armed = n % 5 === 4, grow = Math.min(60, n * 4);
-  const [a, b] = CAST.filter((c) => c !== me);
-  return { foe: [a, b, me][n % 3], level: Math.min(2, Math.floor((n + level * 3) / 4)) as Level, place: (['meadow', 'temple', 'mere', 'forge', 'rift'] as const)[Math.floor(n / 2) % 5], mods: { hp: -45 + grow, power: -15 + Math.floor(grow / 2), ...(armed ? { fixed: n % 10 === 9 ? 2 : 1 } : {}) }, name: armed ? 'Вартовий хвилі' : undefined };
+  const all = CAST.filter((c) => c !== me);   // every third wave is an echo of yourself, the rest take turns
+  return { foe: n % 3 === 2 ? me : all[(n - Math.floor(n / 3)) % all.length], level: Math.min(2, Math.floor((n + level * 3) / 4)) as Level, place: PLACES[(Math.floor(n / 2) + 1) % PLACES.length], mods: { hp: -45 + grow, power: -15 + Math.floor(grow / 2), ...(armed ? { fixed: n % 10 === 9 ? 2 : 1 } : {}) }, name: armed ? 'Вартовий хвилі' : undefined };
 }
 export const sum = (a: Partial<Mods>, b: Partial<Mods> = {}): Mods => { const m = { ...PLAIN, ...a } as unknown as Record<string, number>; for (const [k, v] of Object.entries(b)) m[k] += v as number; return m as unknown as Mods; };
 

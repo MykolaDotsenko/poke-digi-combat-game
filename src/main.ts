@@ -1,9 +1,12 @@
 import { Sound } from './audio/sound';
 import { View } from './render/view';
 import { Ai, type Level } from './sim/ai';
-import { BOONS, PLACES, ROAD, foeOf, gather, grade, offer, sum, wave, type Place, type Tally } from './journey';
+import { BEASTS, each } from './cast';
+import { onload } from './depot';
+import { BOONS, ROAD, foeOf, gather, grade, offer, sum, wave, type Tally } from './journey';
+import { ARENAS, PLACES, groundOf, type Place } from './lands';
 import { CHARS } from './sim/chars';
-import { hazard, isGround, type Ground } from './sim/hazard';
+import { hazard, type Ground } from './sim/hazard';
 import { STRINGS, type Str } from './sim/strings';
 import { CAST, type CharId, type Mods, type World } from './sim/types';
 import { SUPER, BREAK, BURST, METER, SURGE_TICKS, createWorld, maxHp, rite, step, GUARD_MAX } from './sim/world';
@@ -13,23 +16,17 @@ import { DEX, ECHO, ENDING, TALE, VOW, WHOLE } from './story';
 import { DEFAULTS, Input, keyName, type Keys } from './ui/input';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s)!;
-const NAME: Record<CharId, string> = { zivra: 'Зівра', kordrak: 'Кордрак', tykhovii: 'Тиховій' };
-const COLOR: Record<CharId, string> = { zivra: '#3fe8b8', kordrak: '#ff7a22', tykhovii: '#8fd8ff' };
-const TITLE: Record<CharId, string> = { zivra: 'Грозова рись', kordrak: 'Жаровий ящер', tykhovii: 'Крижаний журавель' };
-/** Speed, strength, toughness out of ten. */
-const STATS: Record<CharId, number[]> = { zivra: [9, 6, 6], kordrak: [5, 9, 8], tykhovii: [7, 7, 6] };
-const EMBLEM: Record<CharId, string> = {
-  zivra: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M5 4l12 11h14L43 4l-3 21-9 7 3 3-10 11-10-11 3-3-9-7zM15 21l2 5 6 1zM33 21l-2 5-6 1z" fill-rule="evenodd"/></svg>',
-  kordrak: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M3 8c1 9 6 12 12 12l4-12 5 7 5-7 4 12c6 0 11-3 12-12 2 12-2 18-9 20l-4 12-8 6-8-6-4-12C5 26 1 20 3 8zM15 25l3 5 5 0zM33 25l-3 5-5 0z" fill-rule="evenodd"/></svg>',
-  tykhovii: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M8 2c5 1 9 4 11 8 6-3 13 0 15 6l12 6-13 1c-1 5-5 8-8 11-3 4-3 8 0 12H11c-3-7-1-13 4-18 3-3 4-6 3-9C12 19 7 16 4 11l9 2C10 10 8 6 8 2zM26 13a2.600 2.600 0 1 0 .01 0z" fill-rule="evenodd"/></svg>',
-};
+const NAME = each((b) => b.name), COLOR = each((b) => b.color), TITLE = each((b) => b.title), WHOM = each((b) => b.whom);
+
+const EMBLEM = each((b) => `<svg viewBox="0 0 48 48" aria-hidden="true">${b.emblem}</svg>`);
 const KIND = ['Дитинча', 'Боєць', 'Нанотехнологічна', 'Божественна'];
-/** Super strikes: on the ground and in the air. */
-const GREAT: Record<CharId, Record<string, string>> = { zivra: { super: 'Сім іскор!', comet: 'Грозовий град!' }, kordrak: { super: 'Мале сонце!', comet: 'Камінь із неба!' }, tykhovii: { super: 'Сім подихів!', comet: 'Білий дощ!' } };
-const FINALE: Record<CharId, string> = { zivra: 'Небо в іклах!', kordrak: 'Горно світанку!', tykhovii: 'Тиша' };
+
 type Mode = 'road' | 'waves' | 'cpu' | 'duo' | 'train';
 const cfg = { me: 'zivra' as CharId, foe: 'kordrak' as CharId, mode: 'road' as Mode, place: 'temple' as Place | 'random', level: 1 as Level, music: true, sfx: true, shake: !matchMedia('(prefers-reduced-motion:reduce)').matches, keys: null as Keys | null, hazards: true, met: {} as Partial<Record<Ground, number>>, taught: false, fights: 0, record: 0, gfx: 'auto' as 'auto' | 'high' | 'low', slow: 0, crowned: [] as CharId[], trip: null as null | { kind: 'road' | 'waves'; at: number; picks: string[]; hp?: number; falls?: number; me: CharId; level: Level } };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('riftfang') ?? '{}')); } catch { /* storage may be blocked */ }
+// What was saved may name a beast or an arena that this version does not have.
+for (const k of ['me', 'foe'] as const) if (!CAST.includes(cfg[k])) cfg[k] = CAST[k === 'me' ? 0 : 1];
+if (cfg.place !== 'random' && !PLACES.includes(cfg.place)) cfg.place = PLACES[0]; if (cfg.trip && !CAST.includes(cfg.trip.me)) cfg.trip = null;
 const save = () => { try { localStorage.setItem('riftfang', JSON.stringify(cfg)); } catch { /* fine without it */ } };
 
 const game = $('#game'), menu = $('#menu'), hud = $('#hud'), touch = $('#touch'), call = $('#call'), cut = $('#cut'), flash = $('#flash');
@@ -60,7 +57,7 @@ function banner(by: number, text: string, sub = '') {
 }
 let place: Place = 'temple';
 /** The danger of an arena, if it has one and it is wanted. Lessons go undisturbed. */
-const ground = (p: Place) => (cfg.hazards && cfg.mode !== 'train' && isGround(p) ? p : undefined);
+const ground = (p: Place) => (cfg.hazards && cfg.mode !== 'train' ? groundOf(p) : undefined);
 const perilLabel = () => (cfg.hazards ? 'Пастки: є' : 'Пастки: нема');
 function togglePeril(e: Event) {
   cfg.hazards = !cfg.hazards; save(); sound.ui(); (e.target as HTMLElement).textContent = perilLabel(); if (screen !== 'pause') return;
@@ -75,13 +72,18 @@ const SIGN: Record<Ground, [string, string]> = {
 let sign = 0;
 const warn = (g: Ground, ticks: number) => { const n = cfg.met[g] ?? 0; if (n >= 3) return; cfg.met = { ...cfg.met, [g]: n + 1 }; save(); sign = ticks; };
 const last = () => trip?.kind === 'road' && trip.at === ROAD[cfg.me].length - 1;
-const score = () => sound.play(screen === 'play' && last() ? 'boss' : place, screen !== 'play' && screen !== 'pause');
-async function travel(p: Place) { await view.go(p); place = p; score(); }
-const HOME: Record<CharId, Place> = { zivra: 'meadow', kordrak: 'forge', tykhovii: 'mere' };
-async function begin(demo: boolean, dex: CharId | null = null) {
-  loading = true; opt.dex = dex; const next = !demo && trip ? plan() : null, a = dex ?? cfg.me, b = dex ?? next?.foe ?? cfg.foe; guest = next?.name ?? (!demo && a === b && cfg.mode !== 'duo' ? 'Відлуння' : '');
-  tally = { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 };
-  const where = dex ? HOME[dex] : next?.place ?? scene(), seed = Math.floor(Math.random() * 1e9);
+const score = () => sound.play(screen === 'play' && last() ? 'boss' : ARENAS[place].tune, screen !== 'play' && screen !== 'pause', ARENAS[place].echo);
+async function travel(p: Place) { if (await view.go(p)) { place = p; score(); } }
+const wander = (p: Place) => void travel(p).catch(lost);
+/** Every wish to see somebody else gets a number: only the last one may change the picture. */
+let turn = 0;
+async function begin(demo: boolean, dex: CharId | null = null): Promise<boolean> {
+  const mine = ++turn, next = !demo && trip ? plan() : null, a = dex ?? cfg.me, b = dex ?? next?.foe ?? cfg.foe, twins = !dex && a === b, echo = twins && !demo && cfg.mode !== 'duo';
+  const where = dex ? BEASTS[dex].home : next?.place ?? scene(), seed = Math.floor(Math.random() * 1e9);
+  let enter: () => void; try { [enter] = await Promise.all([view.fighters(a, b, { alt: twins, echo, dex: !!dex, full: !demo }), travel(where)]); } catch (e) { if (mine === turn) lost(e); return false; }
+  if (mine !== turn) return false;
+  // From here to the end nothing waits, so the old picture gives way to the new one in a single step.
+  opt.dex = dex; enter(); guest = next?.name ?? (echo ? 'Відлуння' : ''); tally = { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 };
   world = createWorld(a, b, { ...next?.setup, ground: demo ? undefined : ground(where), seed }); sign = 0;
   if (demo) { world.phase = 'fight'; world.f[0].x = -1550; world.f[1].x = 1550; }
   if (dex) { world.f[0].x = -2050; world.f[1].x = 1000; }
@@ -89,36 +91,47 @@ async function begin(demo: boolean, dex: CharId | null = null) {
   coach.start(!demo && cfg.mode === 'train' && !cfg.taught); hint = 0;
   if (!demo && (next || cfg.mode === 'cpu') && cfg.fights < 3) { cfg.fights++; hint = 60 * 14; save(); }
   input.solo = cfg.mode !== 'duo'; input.clear();
-  await Promise.all([view.fighters(a, b, !dex && a === b, !demo && a === b && cfg.mode !== 'duo'), travel(where)]);
-  if (!demo && !dex) view.warm(world.hazard?.ground);
+  if (demo) view.ahead(); else view.warm(world.hazard?.ground);
   acc = 0; lag = [1, 1]; loading = false;
   world.f[0].prev = 1023;   // the press that chose “fight” must not skip the entrance
   [a, b].forEach((c, i) => {
     $(`.side.p${i + 1} .name`).textContent = NAME[c]; $(`.meter.p${i + 1}`).style.setProperty('--c', COLOR[c]);
   });
+  return true;
 }
+/** Starts the next fight, or stays in the menu if its files did not come. */
+const fight = async () => { if (await begin(false)) show('play'); };
+/** A slim line at the top while files are on their way; quick loads never show it. */
+const line = $('#wait'); let late = 0;
+onload((done, asked) => { line.style.setProperty('--k', String(done / asked)); $('#load').style.setProperty('--k', String(done / asked)); if (done < asked) late ||= window.setTimeout(() => line.classList.add('on'), 250); else { clearTimeout(late); late = 0; line.classList.remove('on'); } });
+let sorry = 0;
+function lost(e: unknown) { console.error(e); const t = $('#lost'); t.classList.add('on'); clearTimeout(sorry); sorry = window.setTimeout(() => t.classList.remove('on'), 6000); }
 function show(s: typeof screen) {
   screen = s; opt.menu = s === 'menu'; menu.hidden = s === 'play'; hud.hidden = s !== 'play'; touch.hidden = s !== 'play' || !matchMedia('(pointer:coarse)').matches;
   if (s === 'play') game.dataset.playing = '1'; else delete game.dataset.playing;
   sound.pause(s === 'pause'); score(); if (s !== 'play') { tip.hidden = true; for (const e of [call, cut]) e.classList.remove('on', 'long'); }
 }
-const LAND: Record<Place, string> = { temple: 'Храм', meadow: 'Луки', forge: 'Тераси', mere: 'Плесо', rift: 'Розлом' };
+
 const radio = (name: keyof typeof cfg, legend: string, o: [string, string][]) =>
   `<fieldset><legend>${legend}</legend>${o.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}" ${String(cfg[name]) === v ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
 
-const fighterCard = (side: 'me' | 'foe', legend: string) => `<div class="${side === 'me' ? 'a ' : ''}sel" style="--c:${COLOR[cfg[side]]}"><fieldset><legend>${legend}</legend>${CAST.map((c) =>
-  `<label class="tile" style="--c:${COLOR[c]}"><input type="radio" name="${side}" id="${side}-${c}" value="${c}" ${cfg[side] === c ? 'checked' : ''}>${EMBLEM[c]}${NAME[c]}${side === 'me' && cfg.crowned.includes(c) ? '<small>шлях пройдено</small>' : ''}</label>`).join('')}</fieldset>
-  <div class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${STATS[cfg[side]][i] * 10}%"></i></u>`).join('')}</div></div>`;
+/** One tile per beast. A handful stand side by side; a crowd becomes a grid that scrolls inside its card. */
+const crowd = CAST.length > 4;
+const fighterCard = (side: 'me' | 'foe', legend: string) => `<div class="${side === 'me' ? 'a ' : ''}sel" style="--c:${COLOR[cfg[side]]}">${crowd ? `<div class="who"><b>${NAME[cfg[side]]}</b><span>${TITLE[cfg[side]]}</span></div>` : ''}<fieldset class="roster${crowd ? ' crowd' : ''}"><legend>${legend}</legend>${CAST.map((c) =>
+  `<label class="tile" style="--c:${COLOR[c]}"><input type="radio" name="${side}" id="${side}-${c}" value="${c}" ${cfg[side] === c ? 'checked' : ''}>${EMBLEM[c]}<span>${NAME[c]}</span>${side === 'me' && cfg.crowned.includes(c) ? '<small>шлях пройдено</small>' : ''}</label>`).join('')}</fieldset>
+  <div class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${BEASTS[cfg[side]].stats[i] * 10}%"></i></u>`).join('')}</div></div>`;
+/** Keeps the chosen ones in sight when the lists are long. */
+const reveal = () => { for (const e of menu.querySelectorAll<HTMLElement>('.crowd input:checked')) { const t = e.closest('label')!, box = t.parentElement!; box.scrollTop += t.getBoundingClientRect().top - box.getBoundingClientRect().top - (box.clientHeight - t.offsetHeight) / 2; } };
 function home() {
   show('menu'); menu.className = 'panel';
   menu.innerHTML = `<h1>Ікла Розлому</h1><div class="deck">${fighterCard('me', 'Твій боєць')}<div class="mid">
   ${radio('mode', 'Режим', [['road', 'Шлях'], ['waves', 'Виживання'], ['cpu', 'Бій'], ['duo', 'Удвох'], ['train', 'Тренування']])}${radio('level', 'Складність', [['0', 'Легка'], ['1', 'Середня'], ['2', 'Важка']])}
-  <button class="btn go" id="go">${goLabel()}</button><div class="row"><button class="btn" id="dex">Звірі</button><button class="btn" id="tale">Історія</button><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="haz">${perilLabel()}</button></div></div><div class="b"><div class="versus">${fighterCard('foe', 'Суперник')}</div><div class="about" id="about">${about()}</div>${radio('place', 'Арена', [...PLACES.map((p): [string, string] => [p, LAND[p]]), ['random', 'Будь-яка']])}</div></div>`;
+  <button class="btn go" id="go">${goLabel()}</button><div class="row"><button class="btn" id="dex">Звірі</button><button class="btn" id="tale">Історія</button><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="haz">${perilLabel()}</button></div></div><div class="b"><div class="versus">${fighterCard('foe', 'Суперник')}</div><div class="about" id="about">${about()}</div>${radio('place', 'Арена', [...PLACES.map((p): [string, string] => [p, ARENAS[p].name]), ['random', 'Будь-яка']])}</div></div>`; if (PLACES.length > 8) $('#place-random').closest('fieldset')!.classList.add('crowd'); reveal();
   menu.dataset.mode = cfg.mode;
   $('#go').onclick = async () => {
     sound.unlock(); sound.ui(true); const old = saved();
     if (cfg.mode === 'road' || cfg.mode === 'waves') { trip = old ? { kind: old.kind, at: old.at, picks: [...old.picks], hp: old.hp, falls: old.falls } : { kind: cfg.mode, at: 0, picks: [] }; return briefing(); }
-    await begin(false); show('play');
+    await fight();
   };
   $('#how').onclick = () => help(home); $('#tale').onclick = tale; $('#dex').onclick = () => { sound.ui(); beasts(cfg.me); };
   $('#snd').onclick = toggleSound; $('#haz').onclick = togglePeril; if (matchMedia('(pointer:fine)').matches) $('#go').focus({ preventScroll: true });
@@ -148,9 +161,9 @@ function help(back: () => void) {
   <div class="keys"><h3>Найпростіше</h3>${r('Серія', 'Удар кілька разів')}${r('Блок', 'назад або Блок')}${r('Кидок того, хто в блоці', 'вперед + Удар')}${r('Встати швидше', 'будь-яка кнопка')}</div>
   ${touchOnly ? '' : `<div class="binds"><h3></h3><h3>Гравець 1</h3><h3>Гравець 2</h3>${ACTIONS.map(([b, t]) => `<span>${t}</span>${[0, 1].map((p) => `<button class="btn" data-p="${p}" data-k="${b}" aria-label="${t}, гравець ${p + 1}"></button>`).join('')}`).join('')}</div><button class="btn" id="reset">Повернути звичні клавіші</button>`}
   <div class="keys"><h3>Прийоми</h3>${r('Підкид, далі бий у повітрі', 'вперед + Сильний')}${r('Підсічка', 'вниз + Сильний')}${r('Снаряд', 'Стихія')}${r('Таран', 'вперед + Стихія')}${r('Удар угору / розлом', 'вниз + Стихія')}${r('Піке', 'Стихія в повітрі')}${r('Удар згори, пробиває присід', 'назад + Сильний')}${r('Крок крізь суперника / подих', 'назад + Стихія')}${r('Ковзання / удар плечем', 'Ривок, тоді Сильний')}${r('Ривок', 'двічі вбік або Ривок')}${r('Кидок будь-коли', 'Блок + Удар')}${r('Відбиття, повертає снаряд', 'Блок у мить удару')}${r('Зрив чужого комбо, 60% шкали', 'Сплеск, поки б’ють')}${r('Супер-удар, 50% шкали', 'вниз + Сплеск')}${r('Супер-удар із неба, 50% шкали', 'Сплеск у повітрі')}${r('Еволюція', 'Сплеск із повною шкалою')}${r('Фінал', 'Сплеск під час еволюції')}</div>
-  ${[cfg.me, ...CAST.filter((c) => c !== cfg.me)].map((c) => `<div class="keys rows"><h3>Серії: ${NAME[c]}</h3>${STRINGS[c].map((s) => `<div><span>${s.name}</span>${keysOf(s)}</div>`).join('')}</div>`).join('')}
-  <p>Кнопки серії тисни підряд, не чекаючи на удар: звір запам’ятає їх і проведе сам. Після «${STRINGS.zivra[1].name}», «${STRINGS.kordrak[1].name}» і «${STRINGS.tykhovii[1].name}» суперник у повітрі: стрибай і бий далі.</p>
-  <p>Тиховій б’ється інакше: його удари вкривають суперника інеєм, і після третього важкий удар приморожує до підлоги. Таємним прийомом він завмирає і карає того, хто вдарить. А якщо тримати стрибок, він планерує.</p>
+  ${[...new Set([cfg.me, cfg.foe])].map((c) => `<div class="keys rows"><h3>Серії: ${NAME[c]}</h3>${STRINGS[c].map((s) => `<div><span>${s.name}</span>${keysOf(s)}</div>`).join('')}</div>`).join('')}
+  <p>Кнопки серії тисни підряд, не чекаючи на удар: звір запам’ятає їх і проведе сам. Після «${STRINGS[cfg.me][1].name}» суперник у повітрі: стрибай і бий далі.</p>
+  ${[...new Set([cfg.me, cfg.foe])].filter((c) => BEASTS[c].hint).map((c) => `<p>${BEASTS[c].hint}</p>`).join('')}
   <p>Низькі удари блокуй у присіді, стрибкові стоячи. Блок не вічний: смужка під здоров’ям тане, і порожній блок пробивають. Повна шкала внизу піднімає звіра до нанотехнологічної стадії на десять секунд. Набереш шкалу ще раз, поки вона триває, і Сплеск відкриє божественну.</p>
   <p>Три арени мають пастки біля країв. На Терасах край тріщить і вивергається: відійди або тримай блок. У Розломі краями біжить розряд: підстрибни або відійди. На Плесі біля країв слизько. Пастки однакові для обох, не добивають і вимикаються в меню.</p>
   <button class="btn go" id="back">Зрозуміло</button>`;
@@ -187,16 +200,16 @@ function tale() {
 }
 function beasts(c: CharId) {
   menu.className = 'panel dex'; menu.style.setProperty('--c', COLOR[c]); const d = DEX[c];
-  menu.innerHTML = `<div class="row tabs">${CAST.map((k) => `<button class="btn" id="dex-${k}" aria-pressed="${k === c}">${NAME[k]}, ${TITLE[k].toLowerCase()}</button>`).join('')}<button class="btn" id="back">Назад</button></div>
+  menu.innerHTML = `<div class="row tabs"><div class="names">${CAST.map((k) => `<button class="btn" id="dex-${k}" aria-pressed="${k === c}">${crowd ? NAME[k] : `${NAME[k]}, ${TITLE[k].toLowerCase()}`}</button>`).join('')}</div><button class="btn" id="back">Назад</button></div>
   <div class="low"><ol class="line">${d.stages.map((s, i) => `<li><button type="button" data-i="${i}" aria-pressed="${i === opt.focus}"><small>${KIND[i]}</small><b>${s.name}</b><span>${s.when}</span></button></li>`).join('')}</ol><dl><div><dt>Де живе</dt><dd>${d.home}</dd></div><div><dt>Характер</dt><dd>${d.mind}</dd></div><div><dt>Звички</dt><dd>${d.habit}</dd></div></dl></div>`;
   for (const k of CAST) $(`#dex-${k}`).onclick = () => { sound.ui(); beasts(k); };
   for (const b of menu.querySelectorAll<HTMLElement>('.line button')) b.onclick = () => { sound.ui(); opt.focus = Number(b.dataset.i); for (const o of menu.querySelectorAll('.line button')) o.setAttribute('aria-pressed', String(o === b)); };
-  $('#back').onclick = () => void toHome(); $(`#dex-${c}`).focus(); void begin(true, c);
+  $('#back').onclick = () => void toHome(); $(`#dex-${c}`).focus(); $(`#dex-${c}`).scrollIntoView({ block: 'nearest', inline: 'center' }); void begin(true, c);
 }
 function pause() {
   show('pause'); menu.className = 'panel full';
-  menu.innerHTML = `<h2>Пауза</h2><button class="btn go" id="on">Продовжити</button><div class="row"><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="shk">${cfg.shake ? 'Тряска: є' : 'Тряска: нема'}</button><button class="btn" id="gfx">${QUALITY[cfg.gfx]}</button>${isGround(place) && cfg.mode !== 'train' ? `<button class="btn" id="haz">${perilLabel()}</button>` : ''}<button class="btn" id="re">Спочатку</button>${cfg.mode === 'train' ? '<button class="btn" id="teach">Уроки</button><button class="btn" id="rows">Серії</button>' : ''}<button class="btn" id="quit">До меню</button></div>`;
-  $('#re').onclick = async () => { await begin(false); show('play'); };
+  menu.innerHTML = `<h2>Пауза</h2><button class="btn go" id="on">Продовжити</button><div class="row"><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="shk">${cfg.shake ? 'Тряска: є' : 'Тряска: нема'}</button><button class="btn" id="gfx">${QUALITY[cfg.gfx]}</button>${groundOf(place) && cfg.mode !== 'train' ? `<button class="btn" id="haz">${perilLabel()}</button>` : ''}<button class="btn" id="re">Спочатку</button>${cfg.mode === 'train' ? '<button class="btn" id="teach">Уроки</button><button class="btn" id="rows">Серії</button>' : ''}<button class="btn" id="quit">До меню</button></div>`;
+  $('#re').onclick = async () => { await fight(); };
   if (cfg.mode === 'train') $('#rows').onclick = () => { cfg.taught = true; save(); hint = 0; coach.start(false); input.clear(); show('play'); };
   if (cfg.mode === 'train') $('#teach').onclick = () => { cfg.taught = false; coach.start(true); input.clear(); show('play'); };
   $('#on').onclick = () => { input.clear(); show('play'); }; $('#on').focus();
@@ -206,7 +219,7 @@ function pause() {
   $('#quit').onclick = toHome;
 }
 async function toHome() { trip = null; sound.pause(false); home(); await begin(true); }
-const WHOM: Record<CharId, string> = { zivra: 'Зівру', kordrak: 'Кордрака', tykhovii: 'Тиховія' };
+
 const MARK = { S: 'Бездоганно', A: 'Блискуче', B: 'Впевнено', C: 'На характері' };
 function over() {
   const i = world.f[0].rounds >= world.f[1].rounds ? 0 : 1, f = world.f[i], alone = cfg.mode !== 'duo', g = grade(tally, world.f[0].rounds + world.f[1].rounds);
@@ -214,7 +227,7 @@ function over() {
   show('over'); menu.className = 'panel over';
   if (trip) return afterTrial(i === 0, g, sheet);
   menu.innerHTML = `<h1>${cfg.mode === 'cpu' ? (i ? 'Поразка' : 'Перемога!') : `Гравець ${i + 1} переміг`}</h1><p>${cfg.mode === 'cpu' && !i ? `${MARK[g]}. ` : ''}${NAME[f.char]} виграє матч ${world.f[0].rounds}:${world.f[1].rounds}.</p>${sheet}<button class="btn go" id="re">Реванш</button><button class="btn" id="quit">До меню</button>`;
-  $('#re').onclick = async () => { sound.ui(true); await begin(false); show('play'); }; $('#re').focus(); $('#quit').onclick = toHome;
+  $('#re').onclick = async () => { sound.ui(true); await fight(); }; $('#re').focus(); $('#quit').onclick = toHome;
 }
 
 // ---- the road and survival: a chain of fights with a gift after each victory ----
@@ -229,11 +242,11 @@ function plan() {
 }
 const gifts = (picks: string[]) => { const n = new Map<string, number>(); for (const p of picks) n.set(p, (n.get(p) ?? 0) + 1); return n.size ? `<p class="gifts">${[...n].map(([id, k]) => `<span>${BOONS.find((b) => b.id === id)?.name ?? ''}${k > 1 ? ` ×${k}` : ''}</span>`).join('')}</p>` : ''; };
 function briefing() {
-  const t = trip!; store(); show('over'); menu.className = 'panel full trial'; void travel(plan().place);
+  const t = trip!; store(); show('over'); menu.className = 'panel full trial'; wander(plan().place);
   if (t.kind === 'waves') { const v = wave(t.at, cfg.me, cfg.level); menu.innerHTML = `<p class="step">Виживання, рекорд ${cfg.record}</p><h2>Хвиля ${t.at + 1}</h2><p>${NAME[v.foe]}${v.mods.fixed ? `, ${KIND[v.mods.fixed + 1].toLowerCase()} форма` : ''}. Здоров’я переходить у наступну хвилю, перемога повертає третину.</p>${gifts(t.picks)}`; }
   else { const r = ROAD[cfg.me][t.at]; menu.innerHTML = `${steps(t.at)}<h2>${r.title}</h2><p>${r.say}</p>${r.rule ? `<p class="rule">${r.rule}</p>` : ''}${gifts(t.picks)}`; }
   menu.insertAdjacentHTML('beforeend', `<button class="btn go" id="on">До бою!</button><button class="btn" id="quit">До меню</button>`);
-  $('#on').onclick = async () => { sound.unlock(); sound.ui(true); await begin(false); show('play'); }; $('#on').focus(); $('#quit').onclick = toHome;
+  $('#on').onclick = async () => { sound.unlock(); sound.ui(true); await fight(); }; $('#on').focus(); $('#quit').onclick = toHome;
 }
 function afterTrial(won: boolean, g: string, sheet: string) {
   const t = trip!, last = t.kind === 'road' && t.at === ROAD[cfg.me].length - 1;
@@ -244,9 +257,9 @@ function afterTrial(won: boolean, g: string, sheet: string) {
   } else if (!won) {
     t.falls = (t.falls ?? 0) + 1; store();
     menu.innerHTML = `<h1>Ще не час</h1><p>${NAME[cfg.me]} підводиться, і Ядро гріє сильніше: тепер у тебе більше здоров’я та сили. Дари лишаються з тобою.</p>${sheet}<button class="btn go" id="re">Спробувати ще</button><button class="btn" id="quit">До меню</button>`;
-    $('#re').onclick = async () => { sound.ui(true); await begin(false); show('play'); };
+    $('#re').onclick = async () => { sound.ui(true); await fight(); };
   } else if (last) {
-    trip = null; if (!cfg.crowned.includes(cfg.me)) cfg.crowned.push(cfg.me); store(); const rest = CAST.filter((c) => !cfg.crowned.includes(c));
+    trip = null; if (!cfg.crowned.includes(cfg.me)) cfg.crowned.push(cfg.me); store(); const rest = CAST.filter((c) => BEASTS[c].splinter && !cfg.crowned.includes(c));
     menu.innerHTML = `<h1>Розлом закрито</h1><p>${ENDING[cfg.me]}</p><p>${rest.length ? `Це лише частина правди. Пройди шлях за ${rest.map((c) => WHOM[c]).join(' і ')}, щоб дізнатися все.` : WHOLE}</p>${sheet}<button class="btn go" id="re">До меню</button>`; $('#re').onclick = toHome;
   } else {
     const f = world.f[0]; t.at++; t.falls = 0; if (t.kind === 'waves') { if (t.at > cfg.record) cfg.record = t.at; t.hp = Math.min(maxHp(f), f.hp + Math.trunc(maxHp(f) / 3)); }
@@ -262,7 +275,7 @@ menu.addEventListener('change', (e) => {
   if (!(t.name in cfg)) return;
   Object.assign(cfg, { [t.name]: t.name === 'level' ? Number(t.value) : t.value }); save();
   if (t.name === 'mode' || t.name === 'level') { $('#about').innerHTML = about(); $('#go').textContent = goLabel(); menu.dataset.mode = cfg.mode; }
-  if (t.name === 'mode' || t.name === 'place') void travel(scene());
+  if (t.name === 'mode' || t.name === 'place') wander(scene());
   if (t.name === 'me' || t.name === 'foe') { home(); $('#' + t.id).focus(); void begin(true); }
 });
 $('#skip').onclick = () => { const l = coach.lesson; coach.skip(); if (l && !coach.lesson) finishLessons(); };
@@ -286,8 +299,8 @@ function react() {
     else if (e.type === 'scald') { if (e.on) { /* the foe's trouble */ } else { tally.taken += e.damage; if (cfg.mode !== 'duo') input.buzz(e.blocked ? 25 : 60, e.blocked ? .4 : .9); } if (!e.blocked) { comboT[e.on] = 55; note(1 - e.on, e.ground === 'forge' ? 'У лаву' : 'Під розряд', true); } }
     else if (e.type === 'ko') { say(world.winner < 0 ? 'Нічия!' : 'Нокаут!', true); slowmo = world.f.some((f) => f.rounds >= world.wins) ? 1.9 : .9; if (opt.flash) flash.animate([{ opacity: .75 }, { opacity: 0 }], 260); }
     else if (e.type === 'timeup') say('Час!', true);
-    else if (e.type === 'super') { banner(e.by, GREAT[world.f[e.by].char][e.move]); if (cfg.mode !== 'duo' && !e.by) input.buzz(70, .8); }
-    else if (e.type === 'finale') { const c = world.f[e.by].char; banner(e.by, FINALE[c]); }
+    else if (e.type === 'super') { banner(e.by, BEASTS[world.f[e.by].char].great[e.move as 'super' | 'comet']); if (cfg.mode !== 'duo' && !e.by) input.buzz(70, .8); }
+    else if (e.type === 'finale') { const c = world.f[e.by].char; banner(e.by, BEASTS[c].last); }
     else if (e.type === 'beat') { if (e.id === 'crash') { if (opt.flash) flash.animate([{ opacity: .5 }, { opacity: 0 }], 300); if (cfg.mode !== 'duo') input.buzz(130, 1); } }
     else if (e.type === 'surge' && world.f[e.by].form === 2) { /* named when the new body breaks out, see below */ }
     else if (e.type === 'surge') { const f = world.f[e.by], n = f.form + 1; banner(e.by, DEX[f.char].stages[n].name, `${KIND[n]} стадія`); }

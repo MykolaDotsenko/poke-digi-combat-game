@@ -1,4 +1,5 @@
-import type { CharId } from '../sim/types';
+import { kin } from '../cast';
+import { CAST, type CharId, type Kin } from '../sim/types';
 
 /** Degrees: [swing in the fight plane, outward / towards camera, twist]. Positive swing = forward for limbs, backward lean for the torso. */
 export type Rot = readonly [number, number?, number?];
@@ -346,4 +347,7 @@ function crane() {
   for (const [n, p] of Object.entries(all)) if (n.endsWith('W') && !(n in base)) p.push ??= -.09;
   return all;
 }
-export const POSES: Record<CharId, Record<string, Pose>> = { zivra: set(false), kordrak: set(true), tykhovii: crane() };
+const KINS: Record<Kin, Record<string, Pose>> = { lynx: set(false), drake: set(true), crane: crane() };
+/** Poses of single beasts that differ from their kin's. */
+const OWN: Partial<Record<CharId, Record<string, Pose>>> = {};
+export const POSES = Object.fromEntries(CAST.map((c) => [c, { ...KINS[kin(c)], ...OWN[c] }])) as Record<CharId, Record<string, Pose>>;

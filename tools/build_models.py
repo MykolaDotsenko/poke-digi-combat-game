@@ -3,7 +3,7 @@
 Usage: python tools/build_models.py -- ivryk|zharyk
 Characters face +X in Blender (+X in the game too), Z is up, -Y is the camera side.
 """
-import math, os, sys
+import gzip, math, os, sys
 import bpy
 from mathutils import Vector as V
 
@@ -118,6 +118,7 @@ def finish(name, bones):
     body.modifiers.new('Armature', 'ARMATURE').object = arm
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'assets', 'models', name + '.glb')
     bpy.ops.export_scene.gltf(filepath=out, export_yup=True, export_animations=False, export_texcoords=False)
+    data = open(out, 'rb').read(); os.remove(out); out += '.gz'; open(out, 'wb').write(gzip.compress(data, 9, mtime=0))   # the game unpacks it by itself
     print('BUILT', name, len(body.data.vertices), 'verts', os.path.getsize(out) // 1024, 'KB')
 
 

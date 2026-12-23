@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import raw from '../assets/moves.json';
+import { kin, row, type ByKin } from '../cast';
 import type { CharId, Fighter, Move } from '../sim/types';
 import { D } from '../sim/types';
 import { STILL } from '../sim/finale';
@@ -92,27 +93,27 @@ function blend(a: Shape, b: Shape, t: number, out: Shape) {
 
 /** Captured strikes. `rate` speeds a clip up for quick animals; `sink` bends the knees. */
 /** The limb that lands each blow, on a body facing right. Moves that hit upwards or with the whole body only lunge. */
-export const LIMB: Record<CharId, Record<string, 'armL' | 'armR' | 'legL' | 'legR' | 'body'>> = {
-  zivra: { light: 'armL', light2: 'armR', heavy: 'legR', low: 'armR', sweep: 'legR', lift: 'body', shot: 'armR', rush: 'legR', airLight: 'armR', airHeavy: 'legL', dive: 'legR', crown: 'legR', lunge: 'legR', knee: 'body', flick: 'legR', hook: 'legR', fang: 'armR' },
-  kordrak: { light: 'armL', light2: 'armR', heavy: 'armR', low: 'armR', lift: 'body', rush: 'body', rise: 'body', sweep: 'body', airLight: 'armR', crown: 'body', lunge: 'body', elbow: 'body', butt: 'body', stamp: 'legR', tail: 'body', blast: 'armR' },
-  tykhovii: { light: 'armL', light2: 'armR', heavy: 'legR', low: 'legR', sweep: 'legR', lift: 'body', shot: 'armR', rush: 'body', airLight: 'armR', airHeavy: 'legR', dive: 'legR', crown: 'body', lunge: 'legR', reply: 'armR', wing: 'armR', step: 'legR', scrape: 'legR', whirl: 'body', pierce: 'body', super: 'armR' },
+export const LIMB: ByKin<'armL' | 'armR' | 'legL' | 'legR' | 'body'> = {
+  lynx: { light: 'armL', light2: 'armR', heavy: 'legR', low: 'armR', sweep: 'legR', lift: 'body', shot: 'armR', rush: 'legR', airLight: 'armR', airHeavy: 'legL', dive: 'legR', crown: 'legR', lunge: 'legR', knee: 'body', flick: 'legR', hook: 'legR', fang: 'armR' },
+  drake: { light: 'armL', light2: 'armR', heavy: 'armR', low: 'armR', lift: 'body', rush: 'body', rise: 'body', sweep: 'body', airLight: 'armR', crown: 'body', lunge: 'body', elbow: 'body', butt: 'body', stamp: 'legR', tail: 'body', blast: 'armR' },
+  crane: { light: 'armL', light2: 'armR', heavy: 'legR', low: 'legR', sweep: 'legR', lift: 'body', shot: 'armR', rush: 'body', airLight: 'armR', airHeavy: 'legR', dive: 'legR', crown: 'body', lunge: 'legR', reply: 'armR', wing: 'armR', step: 'legR', scrape: 'legR', whirl: 'body', pierce: 'body', super: 'armR' },
 };
 interface Strike { clip: ClipName; from: number; to: number; rate?: number; jaw?: number; travel?: number }
-const STRIKES: Record<CharId, Record<string, Strike>> = {
-  zivra: {
+const STRIKES: ByKin<Strike> = {
+  lynx: {
     light: { clip: 'jab', from: 8, to: 26, travel: .6 }, light2: { clip: 'cross', from: 3, to: 30, travel: .8 },
     heavy: { clip: 'roundhouse', from: 10, to: 62, jaw: -20, travel: .35 }, lift: { clip: 'backflip', from: 0, to: 46, jaw: -18, travel: .12 },
     shot: { clip: 'lunge', from: 8, to: 62, jaw: -24, travel: .3 }, rush: { clip: 'spinkick', from: 6, to: 42, jaw: -20, travel: .1 },
     low: { clip: 'low', from: 6, to: 44, travel: .3 }, airLight: { clip: 'cross', from: 2, to: 28, travel: 0 },
     rise: { clip: 'uppercut', from: 8, to: 52, jaw: -28, travel: 0 }, airHeavy: { clip: 'jumpkick', from: 26, to: 62, jaw: -18, travel: 0 },
   },
-  kordrak: {
+  drake: {
     light: { clip: 'jabK', from: 10, to: 30, travel: .6 }, light2: { clip: 'crossK', from: 3, to: 34, travel: .8 },
     heavy: { clip: 'overhand', from: 6, to: 58, jaw: -26, travel: .8 }, lift: { clip: 'uppercut', from: 4, to: 52, jaw: -30, travel: .5 },
     low: { clip: 'low', from: 4, to: 44, travel: .3 }, airLight: { clip: 'crossK', from: 2, to: 32, travel: 0 }, airHeavy: { clip: 'slam', from: 34, to: 104, jaw: -28, travel: 0 },
   },
   // The crane moves by hand-made poses alone: `quiet` below.
-  tykhovii: {},
+  crane: {},
 };
 
 const tilt = new THREE.Quaternion(), un = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), under = new Shape(), layer = new Shape();
@@ -172,7 +173,7 @@ function scythe(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void
 }
 /** Blows out of the sky. Zivra turns over once and comes down heel first; Kordrak rolls up and falls as a burning wheel. */
 function plunge(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, time: number, out: Shape): Cue {
-  const heavy = f.char === 'kordrak', late = f.t - m.startup - m.active;
+  const heavy = kin(f.char) === 'drake', late = f.t - m.startup - m.active;
   if (late >= 0 && f.y === 0) {
     const home = ease(clamp((late / m.recovery - .4) / .6)); under.copy(grounded(heavy ? p.pound : p.land));
     under.root.y -= .1 * Math.exp(-late / 3) * Math.cos(late * .7);
@@ -212,7 +213,7 @@ function crown(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void,
   if (after >= 0) out.root.y -= .07 * Math.exp(-after / 4);
   else if (f.t > top) { tilt.setFromAxisAngle(Z, .02 * Math.sin(time * 60)); out.q[1].premultiply(tilt); }
   rest(f, p, stance, ease(clamp((after / (m.active + m.recovery) - .42) / .58)), out);
-  if (f.char === 'zivra') out.plant[1] = after < 5 ? 0 : 1;
+  if (kin(f.char) === 'lynx') out.plant[1] = after < 5 ? 0 : 1;
   return { key: 'crown', soft: 5 };
 }
 /** Blows from the middle of a string. The coil is short, because the blow before it has already turned the body; contact is held, then the way home. */
@@ -221,7 +222,7 @@ function link(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, 
   // Past the mark, back onto it: the body has to catch its own weight.
   const over = after > 0 ? .1 * Math.sin(clamp(after / 7) * Math.PI) - (kick ? .55 * ease(clamp((after - m.active) / 7)) : 0) : 0;
   under.copy(grounded(p[id + 'W'])); blend(under, grounded(p[id]), go + over, out);
-  if (after >= 0 && !kick) out.root.y -= (f.char === 'kordrak' ? .07 : .045) * Math.exp(-after / 4) * Math.cos(after * .5);
+  if (after >= 0 && !kick) out.root.y -= (kin(f.char) === 'drake' ? .07 : .045) * Math.exp(-after / 4) * Math.cos(after * .5);
   if (id === 'knee') out.root.y += .05 * go * (1 - clamp(after / 8));   // up on the toes of the standing leg
   rest(f, p, stance, ease(clamp((after / (m.active + m.recovery) - .46) / .54)), out);
   if (kick || id === 'stamp') out.plant[1] = (kick ? after < m.active + 6 : after < 0) ? 0 : 1;
@@ -256,7 +257,7 @@ function bellows(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => voi
 /** Out of the run: her long slide on one hip, his shoulder with the whole mountain behind it. */
 function lunge(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, out: Shape): Cue {
   const late = f.t - m.startup - m.active;
-  if (f.char === 'zivra') {
+  if (kin(f.char) === 'lynx') {
     if (late < 2) { out.copy(fromPose(p.lunge)); out.look = 0; return { key: 'lunge:0', soft: m.startup * .55 }; }
     out.copy(grounded(p.land)); rest(f, p, stance, ease(clamp((late / m.recovery - .4) / .6)), out); return { key: 'lunge:1', soft: 3.5 };
   }
@@ -354,18 +355,18 @@ function crater(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void
 
 /** The finale outside its scene: the freeze, the opening attack, and what is left once the last blow has fallen. */
 function opening(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, time: number, out: Shape): Cue {
-  const heavy = f.char === 'kordrak', st = stageOf(m, f.t), late = f.t - m.startup - m.active, home = ease(clamp((late / m.recovery - .5) / .5));
+  const heavy = kin(f.char) === 'drake', st = stageOf(m, f.t), late = f.t - m.startup - m.active, home = ease(clamp((late / m.recovery - .5) / .5));
   if (st === 0) {
     // Gathering: the whole body trembles with it.
     const shake = f.t ? 0 : .035 * Math.sin(time * 74), go = clamp((f.t - m.startup * .4) / (m.startup * .6));
     if (heavy) { under.copy(grounded(p.finaleW)); tmp.copy(grounded(p.pound)); blend(under, tmp, go ** 2, out); out.captured = true; out.jaw = -30; }
-    else if (f.char === 'tykhovii') { under.copy(grounded(p.finaleW)); blend(under, grounded(p.rise2), go ** 2, out); out.captured = true; out.plant[1] = go > .6 ? 1 : 0; out.look = 0; return { key: 'finale:0', soft: 9 }; }
+    else if (kin(f.char) === 'crane') { under.copy(grounded(p.finaleW)); blend(under, grounded(p.rise2), go ** 2, out); out.captured = true; out.plant[1] = go > .6 ? 1 : 0; out.look = 0; return { key: 'finale:0', soft: 9 }; }
     else blend(fromPose(p.finaleW), fromPose(p.cut), go ** 2, out);
     tilt.setFromAxisAngle(Z, shake); out.q[1].premultiply(tilt); out.look = 0; return { key: 'finale:0', soft: 7 };
   }
   if (st === 1 && !f.touched) {
     if (heavy) { out.copy(grounded(p.pound)); out.captured = true; out.look = 0; return { key: 'finale:1', soft: 2 }; }
-    if (f.char === 'tykhovii') { out.copy(grounded(p.rise2)); out.captured = true; out.look = 0; return { key: 'finale:1', soft: 2 }; }
+    if (kin(f.char) === 'crane') { out.copy(grounded(p.rise2)); out.captured = true; out.look = 0; return { key: 'finale:1', soft: 2 }; }
     out.copy(fromPose(p.cut)); return { key: 'finale:1', soft: 2 };
   }
   under.copy(grounded(f.touched && f.lastHit < f.t ? (heavy ? p.roar : p.land) : heavy ? p.skid : p.stop));
@@ -382,8 +383,8 @@ function through(t: number, keys: readonly (readonly [number, Pose])[], solid: b
   under.copy(solid ? grounded(a) : fromPose(a)); blend(under, solid ? grounded(b) : fromPose(b), u, out);
 }
 function grapple(h: Hold, p: Record<string, Pose>, time: number, out: Shape): Cue {
-  const cat = h.char !== 'kordrak'; out.look = 0;
-  if (h.by && h.char === 'tykhovii') {
+  const cat = kin(h.char) !== 'drake'; out.look = 0;
+  if (h.by && kin(h.char) === 'crane') {
     // Every beat of the wings is one step higher; at the top he turns them both over.
     const beat = h.t > 8 && h.t < 30 ? .5 + .5 * Math.cos(((h.t - 10) / 8) * Math.PI * 2) : 0;
     through(h.t, [[0, p.grab], [8, p.gYank], [13, p.gBeatA], [29, p.gBeatA], [36, p.gTurn], [43, p.gTurn]], false, out); if (beat) { under.copy(out); blend(under, fromPose(p.gBeatB), beat, out); }
@@ -404,7 +405,7 @@ function grapple(h: Hold, p: Record<string, Pose>, time: number, out: Shape): Cu
 function act(char: CharId, t: number, p: Record<string, Pose>, time: number, out: Shape): Cue {
   const pose = (q: Pose, key: string, soft: number): Cue => { out.copy(fromPose(q)); out.look = 0; return { key: `act:${key}`, soft }; };
   const clip = (name: ClipName, frame: number, key: string, soft: number, jaw: number): Cue => { sample(name, frame, out); out.root.x = out.root.z = 0; out.jaw = jaw; return { key: `act:${key}`, soft }; };
-  if (char === 'zivra') {
+  if (kin(char) === 'lynx') {
     if (t <= 45) {
       const c = [7, 18, 27, 35, 42], i = c.findIndex((h) => t <= h + 3), k = i < 0 ? 4 : i;
       return t >= c[k] - 4 ? pose(p.cut, `cut${k}`, 1.6) : pose(p.stop, `stop${k}`, 2.2);
@@ -415,7 +416,7 @@ function act(char: CharId, t: number, p: Record<string, Pose>, time: number, out
     if (t < 103) { blend(fromPose(p.air), fromPose(p.sky), 1 + .05 * Math.sin(time * 60), out); out.look = 0; return { key: 'act:sky', soft: 5 }; }
     return pose(p.fall, 'fall', 3);
   }
-  if (char === 'tykhovii') {
+  if (kin(char) === 'crane') {
     if (t < 6) return pose(p.rise2, 'touch', 4);
     if (t <= STILL[0]) return pose(p.skate, 'skate', 7);
     if (t < STILL[1]) { out.copy(fromPose(p.still)); out.look = 1; out.squint = .8; return { key: 'act:still', soft: 6 }; }
@@ -462,14 +463,14 @@ function stand(heavy: boolean, p: Record<string, Pose>, time: number, out: Shape
   out.captured = true; out.free = false; out.based = 1; out.look = 1; out.jaw = 0; out.squint = 0; out.push = out.lift = 0; out.foot[0] = out.foot[1] = 0; out.plant[0] = out.plant[1] = 1;
 }
 
-const FEET = { zivra: [.5, -.48, 18], kordrak: [.5, -.46, 0], tykhovii: [.34, -.36, 0] } as const;
+const FEET = { lynx: [.5, -.48, 18], drake: [.5, -.46, 0], crane: [.34, -.36, 0] } as const;
 /** The feet take their places in the stance while the body above them does something else. */
-function footed(f: Fighter, out: Shape) { const [a, b, h] = FEET[f.char]; out.captured = true; out.free = false; out.based = 1; out.base[0] = a; out.base[1] = b; out.heel[0] = 0; out.heel[1] = h; out.plant[0] = out.plant[1] = 1; }
+function footed(f: Fighter, out: Shape) { const [a, b, h] = FEET[kin(f.char)]; out.captured = true; out.free = false; out.based = 1; out.base[0] = a; out.base[1] = b; out.heel[0] = 0; out.heel[1] = h; out.plant[0] = out.plant[1] = 1; }
 const roll = (deg: number, out: Shape) => { tilt.setFromAxisAngle(Z, deg * RAD); out.q[0].premultiply(tilt); };
 
 /** A leap follows the speed of the body, not the clock: stretched on the way up, folded at the top, reaching for the floor. */
 function leap(f: Fighter, p: Record<string, Pose>, time: number, out: Shape): Cue {
-  const top = CHARS[f.char].jump, u = clamp((top - f.vy) / (2 * top)), way = Math.sign(f.vx) * f.facing, flip = f.char === 'zivra' && way !== 0 && f.airActions > 0;
+  const top = CHARS[f.char].jump, u = clamp((top - f.vy) / (2 * top)), way = Math.sign(f.vx) * f.facing, flip = kin(f.char) === 'lynx' && way !== 0 && f.airActions > 0;
   const fold = flip ? p.tuck : p.hang;
   if (u < .5) blend(fromPose(p.soar), fromPose(fold), ease(clamp((u - (flip ? .1 : .13)) / (flip ? .16 : .2))), out);
   else blend(fromPose(fold), fromPose(p.reach), ease(clamp((u - (flip ? .66 : .64)) / .2)), out);
@@ -479,14 +480,14 @@ function leap(f: Fighter, p: Record<string, Pose>, time: number, out: Shape): Cu
 }
 /** The legs catch the fall and give it back: she drops onto one paw, he sinks with the whole mountain. */
 function settle(f: Fighter, t: number, p: Record<string, Pose>, stance: () => void, out: Shape): Cue {
-  const heavy = f.char === 'kordrak', moving = f.state !== 'idle' ? 1.7 : 1, home = ease(clamp((t * moving - (heavy ? 5 : 3)) / (heavy ? 17 : 14)));
+  const heavy = kin(f.char) === 'drake', moving = f.state !== 'idle' ? 1.7 : 1, home = ease(clamp((t * moving - (heavy ? 5 : 3)) / (heavy ? 17 : 14)));
   stance(); under.copy(out); blend(grounded(p.settle), under, home, out); footed(f, out);
   out.root.y -= (heavy ? .1 : .07) * Math.exp(-t / 3.4) * Math.cos(t * .5); out.look = .4 + .6 * home; return { key: 'settle', soft: 3 };
 }
 /** Forward: her long low pounce with nothing on the ground, his drive with the shoulder ahead and the legs pumping. */
 function dash(f: Fighter, p: Record<string, Pose>, stance: () => void, out: Shape): Cue {
   const t = f.t;
-  if (f.char !== 'kordrak') {
+  if (kin(f.char) !== 'drake') {
     if (t < 3) { out.copy(grounded(p.gather)); out.captured = true; return { key: 'dash:0', soft: 2.6 }; }
     if (t < 10) { out.copy(fromPose(p.bound)); out.lift += .07 * Math.sin(clamp((t - 3) / 7) * Math.PI); out.look = 0; return { key: 'dash:1', soft: 3 }; }
     out.copy(grounded(p.brake)); footed(f, out); out.look = .6; return { key: 'dash:2', soft: 3 };
@@ -499,9 +500,9 @@ function dash(f: Fighter, p: Record<string, Pose>, stance: () => void, out: Shap
 }
 /** Back out of danger: she goes over her hands, he rolls over his shoulder. */
 function retreat(f: Fighter, p: Record<string, Pose>, out: Shape): Cue {
-  const t = f.t, heavy = f.char === 'kordrak', end = heavy ? 14 : 15;
+  const t = f.t, heavy = kin(f.char) === 'drake', end = heavy ? 14 : 15;
   if (t >= end) { out.copy(grounded(p.settle)); footed(f, out); out.look = .5; return { key: 'backdash:1', soft: 3 }; }
-  if (f.char === 'tykhovii') {
+  if (kin(f.char) === 'crane') {
     // One beat of both wings carries him back.
     through(t, [[0, p.sit], [3, p.over], [9, p.over], [15, p.whip]], false, out); out.look = .6; out.free = true; out.captured = false; out.plant[0] = out.plant[1] = 0; return { key: 'backdash', soft: 2.6 };
   }
@@ -517,7 +518,7 @@ const twist = (s: Shape, joint: number, y: number) => s.q[joint].multiply(qa.set
 
 /** Struck on the feet. The body goes where the blow sends it, hangs there for a moment and gathers itself; a long stun leaves it swaying. */
 function reel(f: Fighter, b: Blow, p: Record<string, Pose>, stance: () => void, time: number, out: Shape): Cue {
-  const heavy = f.char === 'kordrak', zone = Math.min(2, b.zone), n = Math.max(9, f.stun), u = clamp(f.t / n), lost = n >= 40;
+  const heavy = kin(f.char) === 'drake', zone = Math.min(2, b.zone), n = Math.max(9, f.stun), u = clamp(f.t / n), lost = n >= 40;
   const mass = b.hard ? 1 : heavy ? .84 : 1, k = u < .36 ? 1 + .22 * Math.sin((u / .36) * Math.PI) : 1 - ease((u - .36) / .64);
   stance(); under.copy(out);
   if (lost) {
@@ -545,7 +546,7 @@ function flung(f: Fighter, b: Blow, p: Record<string, Pose>, time: number, out: 
 }
 /** Down: she bounces and comes to rest, he strikes the floor once and stays there. */
 function fallen(f: Fighter, b: Blow, t: number, p: Record<string, Pose>, time: number, out: Shape): Cue {
-  const heavy = f.char === 'kordrak', len = heavy ? 8 : 11, up = t < len ? Math.sin((t / len) * Math.PI) : 0, again = !heavy && t >= len && t < len + 7 ? Math.sin(((t - len) / 7) * Math.PI) : 0;
+  const heavy = kin(f.char) === 'drake', len = heavy ? 8 : 11, up = t < len ? Math.sin((t / len) * Math.PI) : 0, again = !heavy && t >= len && t < len + 7 ? Math.sin(((t - len) / 7) * Math.PI) : 0;
   tmp.copy(fromPose(p.splat)); blend(tmp, fromPose(p.lie), ease(clamp((t - len * .6) / 12)), out);
   if (up) { tmp.copy(out); blend(tmp, fromPose(p.drop), up * (heavy ? .35 : .6), out); }   // hands and feet strike the floor last
   bend(out, 2, 2.4 * Math.sin(time * (heavy ? 3 : 5)) * (f.state === 'ko' ? .4 : 1)); twist(out, 3, 14 * b.side);
@@ -553,7 +554,7 @@ function fallen(f: Fighter, b: Blow, t: number, p: Record<string, Pose>, time: n
   out.captured = false; out.free = true; out.look = 0; out.squint = 1; out.plant[0] = out.plant[1] = 0; return { key: 'lie', soft: 1.6 };
 }
 function arise(f: Fighter, p: Record<string, Pose>, out: Shape): Cue {
-  const heavy = f.char === 'kordrak', t = f.t, feet = heavy ? 13 : 12;
+  const heavy = kin(f.char) === 'drake', t = f.t, feet = heavy ? 13 : 12;
   if (t >= feet) { out.copy(grounded(p.settle)); footed(f, out); out.root.y -= .05 * Math.exp(-(t - feet) / 3); out.look = .6; return { key: 'getup:1', soft: 3 }; }
   const turn = heavy ? (t < 5 ? 90 - 46 * ease(t / 5) : 44 * (1 - ease(clamp((t - 5) / 6)))) : t < 5 ? 90 + 34 * ease(t / 5) : 124 - 130 * ease(clamp((t - 5) / 7));
   through(t, heavy ? [[0, p.lie], [5, p.riseA], [11, p.riseB], [13, p.riseB]] : [[0, p.lie], [5, p.riseA], [9, p.riseB], [13, p.riseB]], false, out); roll(turn, out);
@@ -567,12 +568,12 @@ export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, 
   out.loose = false; out.flat = 0; out.look = 1; out.tail = 0; out.based = 0; out.heel[0] = out.heel[1] = 0;
   if (hold) return grapple(hold, POSES[f.char], time, out);
   if (scene && f.state !== 'surging') return act(f.char, scene, POSES[f.char], time, out);
-  const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => (f.char === 'tykhovii' ? wait(f, p, time, out) : stand(heavy, p, time, out));
+  const p = POSES[f.char], heavy = kin(f.char) === 'drake', m = moveOf(f), stance = (): void => (kin(f.char) === 'crane' ? wait(f, p, time, out) : stand(heavy, p, time, out));
   const pose = (q: Pose, soft: number, key: string): Cue => { out.copy(fromPose(q)); return { key, soft }; };
   if (m) {
-    const st = stageOf(m, f.t), key = `${f.move}:${f.touched && f.move === 'throw' ? 1 : 0}`, back = clamp((f.t - m.startup - m.active) / m.recovery), s = STRIKES[f.char][f.move];
+    const st = stageOf(m, f.t), key = `${f.move}:${f.touched && f.move === 'throw' ? 1 : 0}`, back = clamp((f.t - m.startup - m.active) / m.recovery), s = row(STRIKES, f.char, f.move);
     if (f.move === 'finale') return opening(f, m, p, stance, time, out);
-    if (f.char === 'tykhovii' && f.y === 0 && !['sweep', 'dive', 'throw', 'comet'].includes(f.move!)) return quiet(f, m, p, stance, time, out);
+    if (kin(f.char) === 'crane' && f.y === 0 && !['sweep', 'dive', 'throw', 'comet'].includes(f.move!)) return quiet(f, m, p, stance, time, out);
     switch (f.move) {
       case 'crown': return crown(f, m, p, stance, time, out);
       case 'knee': case 'flick': case 'fang': case 'elbow': case 'butt': case 'stamp': case 'blast': return link(f, m, p, stance, out);
@@ -661,7 +662,7 @@ export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, 
       if (heavy) { sample('roar', f.t * 1.75, out); out.root.x = 0; out.jaw = -40 * ease(clamp((f.t - 14) / 12)); return { key: 'taunt', soft: 9 }; }
       return pose(f.t < 12 ? p.crouch : p.surge, 9, f.t < 12 ? 'gather' : 'burst');
     case 'win':
-      if (f.char === 'tykhovii') { blend(fromPose(p.idle), fromPose(p.win), ease(clamp(f.t / 40)), out); out.squint = f.t > 60 ? 1 : 0; bend(out, 3, -12 * ease(clamp((f.t - 50) / 40))); return { key: 'win', soft: 16 }; }   // and he is asleep
+      if (kin(f.char) === 'crane') { blend(fromPose(p.idle), fromPose(p.win), ease(clamp(f.t / 40)), out); out.squint = f.t > 60 ? 1 : 0; bend(out, 3, -12 * ease(clamp((f.t - 50) / 40))); return { key: 'win', soft: 16 }; }   // and he is asleep
       if (heavy) { sample('roar', 40 + 14 * Math.sin(Math.min(f.t, 50) * .03) + 3 * Math.sin(time * 3), out); out.root.x = 0; out.jaw = -30 - 8 * Math.sin(time * 5); return { key: 'win', soft: 16 }; }
       blend(fromPose(p.win), fromPose(p.surge), .10 + .10 * Math.sin(time * 2.7), out); return { key: 'win', soft: 14 };
   }

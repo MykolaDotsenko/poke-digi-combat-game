@@ -1,13 +1,16 @@
+import { existsSync } from 'node:fs';
 import { SWINGS } from '../src/audio/foley';
+import { BEASTS, row } from '../src/cast';
 import { describe, expect, it } from 'vitest';
 import { Ai } from '../src/sim/ai';
 import { CHARS } from '../src/sim/chars';
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, CAST, type CharId, type World } from '../src/sim/types';
 import { PIECES, sculpt } from '../src/audio/kit';
 import { TUNES, climb } from '../src/audio/score';
-import { PLACES, ROAD, foeOf, gather, offer, sum, wave } from '../src/journey';
+import { ROAD, foeOf, gather, offer, sum, wave } from '../src/journey';
+import { ARENAS, PLACES, groundOf } from '../src/lands';
 import { STRINGS } from '../src/sim/strings';
-import { DANGER, GROUNDS, STRIP, isGround, type Ground } from '../src/sim/hazard';
+import { DANGER, GROUNDS, STRIP, type Ground } from '../src/sim/hazard';
 import { ASCEND, BURST, HUSH, SUPER, GUARD_MAX, METER, STAGE, createWorld, step, rite } from '../src/sim/world';
 
 function ready(a: CharId = 'zivra', b: CharId = 'kordrak', gap = 1000): World {
@@ -83,7 +86,7 @@ describe('combat rules', () => {
     const heard = new Set<string>();
     for (const c of CAST) for (const id of Object.keys(CHARS[c].moves)) if (id !== 'finale') {
       const log: string[] = [], put = (...a: unknown[]) => { log.push(JSON.stringify(a)); for (const v of a.flat()) if (typeof v === 'number') expect(Number.isFinite(v)).toBe(true); };
-      expect(SWINGS[c][id], `${c} ${id}`).toBeTypeOf('function'); SWINGS[c][id]({ tone: put, air: put, cry: put }, CHARS[c].moves[id].startup / 60);
+      const play = row(SWINGS, c, id)!; expect(play, `${c} ${id}`).toBeTypeOf('function'); play({ tone: put, air: put, cry: put }, CHARS[c].moves[id].startup / 60);
       expect(log.length).toBeGreaterThan(0); heard.add(log.join());
     }
     expect(heard.size).toBe(CAST.reduce((n, c) => n + Object.keys(CHARS[c].moves).length - 1, 0));
@@ -294,7 +297,7 @@ describe('the score', () => {
       for (const r of u.root) { let last = r - 1; for (let k = 0; k < 9; k++) { const n = climb(r, k, u.scale); expect(n).toBeGreaterThan(last); last = n; } }
       riffs.add(JSON.stringify(u.riff));
     }
-    for (const p of PLACES) expect(TUNES[p], p).toBeDefined(); expect(riffs.size).toBe(Object.keys(TUNES).length);
+    for (const p of PLACES) expect(TUNES[ARENAS[p].tune], p).toBeDefined(); expect(riffs.size).toBe(Object.keys(TUNES).length);
   });
   it('every drum and voice is audible, clean and ends in silence', () => {
     for (const p of PIECES) for (const a of sculpt(p, 16000)) {
@@ -447,7 +450,7 @@ describe('gifts and trials', () => {
     for (const me of CAST) ROAD[me].forEach((t, n) => {
       let won = 0; const N = 24, picks = ['fang', 'hide', 'core', 'thirst', 'fang'].slice(0, n);
       for (let s = 1; s <= N; s++) {
-        const w = createWorld(me, foeOf(me, t), { mods: [sum(gather(picks), t.both), sum(sum({}, t.both), t.mods)], wins: t.wins, ground: isGround(t.place) ? t.place : undefined, seed: s }), x = new Ai(0, 1, s * 7), y = new Ai(1, t.level, s * 31);
+        const w = createWorld(me, foeOf(me, t), { mods: [sum(gather(picks), t.both), sum(sum({}, t.both), t.mods)], wins: t.wins, ground: groundOf(t.place), seed: s }), x = new Ai(0, 1, s * 7), y = new Ai(1, t.level, s * 31);
         let k = 0; for (; w.phase !== 'end' && k < 21600; k++) step(w, x.think(w), y.think(w));
         expect(w.phase).toBe('end'); if (w.f[0].rounds > w.f[1].rounds) won++;
       }
@@ -465,4 +468,20 @@ describe('gifts and trials', () => {
   it('offers three different gifts and respects their limits', () => {
     expect(new Set(offer([]).map((b) => b.id)).size).toBe(3); expect(offer(['breath', 'breath'], () => .999).some((b) => b.id === 'breath')).toBe(false);
   });
+});
+
+describe('a cast that can grow', () => {
+  it('knows everything about every beast before it is let into the ring', () => {
+    const names = new Set<string>();
+    for (const c of CAST) {
+      const b = BEASTS[c], { moves } = b.def; expect(b.def.id).toBe(c);
+      for (const f of [b.sculpt.body, b.sculpt.nano, b.sculpt.cub]) expect(existsSync(`src/assets/models/${f}.glb.gz`), `${c}: ${f}`).toBe(true);
+      for (const id of ['light', 'light2', 'heavy', 'low', 'sweep', 'lift', 'airLight', 'airHeavy', 'shot', 'rush', 'rise', 'dive', 'throw', 'crown', 'trick', 'lunge', 'super', 'comet', 'finale']) expect(moves[id], `${c} ${id}`).toBeDefined();
+      expect(b.strings.length).toBeGreaterThan(3); for (const s of b.strings) { expect(s.keys.length).toBe(s.moves.length); for (const id of s.moves) expect(moves[id], `${c} ${id}`).toBeDefined(); }
+      expect(b.road.length).toBe(6); for (const x of b.road) { expect(PLACES).toContain(x.place); if (x.foe !== 'echo') expect(CAST).toContain(x.foe); }
+      expect(b.dex.stages.length).toBe(4); for (const s of b.dex.stages) { expect(names.has(s.name), s.name).toBe(false); names.add(s.name); }
+      for (const text of [b.name, b.whom, b.title, b.vow, b.ending, b.last, b.great.super, b.great.comet]) expect(text.length).toBeGreaterThan(2);
+    }
+  });
+  it('keeps the painting of every arena at hand', () => { for (const p of PLACES) { expect(existsSync(`src/render/lands/${p}.ts`), p).toBe(true); expect(ARENAS[p].name.length).toBeGreaterThan(2); } });
 });

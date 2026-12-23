@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { abs, attribute, float, mix, mx_noise_float, sin, smoothstep, uniform, uv, vec3 } from 'three/tsl';
+import { kin } from '../cast';
 import type { CharId } from '../sim/types';
 
 /* TSL node types are loose, so the shader code below works on `any`. */
@@ -20,7 +21,7 @@ export class Wings {
   private tails?: { mesh: THREE.Mesh; pos: THREE.BufferAttribute; pts: THREE.Vector3[][] };
   private readonly storm: boolean; private readonly dawn: boolean;
   constructor(char: CharId, echo: boolean) {
-    const storm = this.storm = char !== 'kordrak'; this.dawn = char === 'tykhovii'; this.ghost.value = echo ? 1 : 0;
+    const storm = this.storm = kin(char) !== 'drake'; this.dawn = kin(char) === 'crane'; this.ghost.value = echo ? 1 : 0;
     const row = (n: number, r: number, len: (i: number) => number, w: number, gap = 0) => { for (let k = 0; k < n; k++) { const i = k / (n - 1); this.vanes.push({ i, len: len(i), w, row: r, gap }); } };
     if (storm) { row(11, 0, (i) => .78 + .72 * i ** .8, .092); row(10, 1, (i) => .46 + .34 * i, .078); row(9, 2, (i) => .24 + .14 * i, .062); }
     else { row(8, 0, (i) => .78 + .74 * Math.sin((.18 + i * .62) * Math.PI) ** 1.2, .112, .14); row(7, 1, (i) => .42 + .26 * i, .082, .03); }
@@ -56,6 +57,8 @@ export class Wings {
     return m;
   }
   private wide = 0;
+  rest() { this.on.value = 0; this.open = this.openV = this.beat = this.flap = 0; this.born = false; this.group.visible = false; }
+  free() { for (const o of this.group.children) (o as THREE.Mesh).geometry.dispose(); }
   /** Wings spread for a sculptor: one fixed shape around the point between the shoulder blades. */
   static still(char: CharId, root: THREE.Vector3) {
     const w = new Wings(char, false), g = new THREE.BufferGeometry(), src = w.mesh.geometry; w.wide = 34; w.open = 1.02; w.born = true;

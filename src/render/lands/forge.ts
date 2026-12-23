@@ -1,0 +1,65 @@
+import * as THREE from 'three/webgpu';
+import { exp, float, length, mix, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_vec2, normalWorldGeometry, positionWorld, sin, smoothstep, uv, vec2, vec3 } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toView, dice, far, sheet, floorOf, lay, setter, lamp, flame, prism, type Land, type N } from './kit';
+
+/** Where fire breaks out of the terraces. */
+const VENTS: [number, number, number][] = [[-6.35, -.1, -4.7], [6.35, -.1, -4.7]];
+
+const grow: Land['grow'] = async (k) => {
+  const { g, t, storm } = k, back = await k.paint('forge'), rnd = dice(23);
+  {
+    const m = sheet(), u: N = uv(), low: N = smoothstep(.46, .30, u.y), w: N = vec2(mx_noise_float(vec3(u.x.mul(60), u.y.mul(46).sub(t.mul(1.1)), t.mul(.3))), mx_noise_float(vec3(u.x.mul(60), u.y.mul(46).sub(t.mul(1.1)), 9)));
+    let c: N = far(back, u.add(w.mul(low.mul(.0011).add(.0001)))).mul(2.6); const hot: N = smoothstep(.5, 1.6, c.r.sub(c.b.mul(1.5)));
+    c = c.mul(mx_noise_float(vec3(u.x.mul(34), u.y.mul(50), t.mul(.55))).mul(hot).mul(.55).add(1));
+    // the crater breathes, and lightning runs through its smoke
+    const cr: N = length(vec2(u.x.sub(.428).mul(2.5), u.y.sub(.592))); c = c.add(vec3(1.3, .30, .05).mul(exp(cr.mul(-24))).mul(sin(t.mul(.9)).mul(.3).add(sin(t.mul(2.3)).mul(.15)).add(.5))).add(vec3(.8, .6, 1).mul(storm).mul(exp(length(vec2(u.x.sub(.44).mul(5), u.y.sub(.68).mul(4))).mul(-7))).mul(.9));
+    m.colorNode = c; k.horizon(m, g);
+  }
+  const heat = (h: N): N => vec3(2.9, h.mul(h).mul(.9).add(.34), h.pow(3).mul(.30).add(.02)).mul(h);
+  {
+    const m = new THREE.MeshStandardNodeMaterial(), { p, c, r, k: a, k2, hot, grey } = floorOf(k), s: N = r.xy.sub(.5).mul(2).add(a.xy.sub(.5).mul(.95)).add(k2.xy.sub(.5).mul(.45));
+    const gold: N = smoothstep(.08, .22, c.r.sub(c.b.mul(1.6))).mul(smoothstep(.62, .42, r.z)).mul(hot.oneMinus()), ash: N = smoothstep(.52, .78, mx_fractal_noise_float(vec3(p.x.mul(.55), 2, p.z.mul(.55)), 4).mul(.5).add(.5).add(smoothstep(5, 9, length(p.xz)).mul(.22)));
+    m.normalNode = toView(vec3(s.x.negate(), 1, s.y.negate()).normalize());
+    m.colorNode = mix(mix(vec3(.30, .275, .31).mul(grey.mul(2.6).add(.10)), vec3(.62, .31, .11).mul(c.r.mul(1.4).add(.3)), gold), vec3(.115, .10, .105), ash.mul(.75).mul(gold.oneMinus())).mul(a.z.mul(.8).add(.55));
+    m.roughnessNode = mix(r.z.mul(.45).add(.32), float(.95), ash); m.metalnessNode = gold.mul(.9);
+    const run: N = mx_noise_float(vec3(p.x.mul(.9), p.z.mul(.9).sub(t.mul(.25)), t.mul(.12))).mul(.5).add(.5); m.emissiveNode = heat(hot.mul(run.mul(.75).add(.42))).mul(1.5); m.envMapIntensity = .75; lay(k, m);
+  }
+  { // the lake: dark plates drifting on fire
+    const m = new THREE.MeshBasicNodeMaterial({ fog: false }), p: N = positionWorld, q: N = vec3(p.x.mul(.42).add(t.mul(.035)), p.z.mul(.42).add(t.mul(.02)), 0), bend: N = vec2(mx_noise_float(q.mul(1.7)), mx_noise_float(q.mul(1.7).add(5))).mul(.34), w: N = mx_worley_noise_vec2(q.xy.add(bend)), cr: N = w.y.sub(w.x), open: N = mx_noise_float(vec3(p.x.mul(.12), p.z.mul(.12).add(t.mul(.03)), 3)).mul(.5).add(.5);
+    const fire: N = smoothstep(open.mul(.34).add(.05), 0, cr).mul(mx_noise_float(vec3(p.x, p.z, t.mul(.5))).mul(.3).add(.85)), crust: N = mx_fractal_noise_float(vec3(p.x.mul(2.4), p.z.mul(2.4), 1), 3).mul(.5).add(.5);
+    const near: N = smoothstep(60, 16, length(p.xz)); m.colorNode = mix(vec3(.62, .165, .06), heat(fire).add(vec3(.085, .034, .028).mul(crust.add(.35))), near); const l = new THREE.Mesh(new THREE.RingGeometry(6, 58, 64, 4).rotateX(-Math.PI / 2), m); l.position.y = -2.7; g.add(l);
+  }
+  // Everything above the lake takes its glow from below.
+  const under = (m: THREE.MeshStandardNodeMaterial, power: number) => { const p: N = positionWorld, n: N = normalWorldGeometry; m.emissiveNode = vec3(1, .23, .035).mul(exp(p.y.add(2.7).mul(-.62))).mul(n.y.mul(-.5).add(.62)).mul(power).mul(sin(t.mul(1.1).add(p.x)).mul(.12).add(1)); return m; };
+  const dust: N = vec3(.10, .085, .09), stone = under(k.masonry('#5d545e', .5, true, 1, dust), .62), basalt = under(k.masonry('#4d4650', .42, false, 0, dust), .62), put = setter(k, stone);
+  { // the steps, each column of its own height
+    const list: THREE.BufferGeometry[] = [], R = .52, a = R * Math.sqrt(3), falls = [-7.6, 7.6];
+    for (let i = -16; i <= 16; i++) for (let j = -13; j <= 1; j++) {
+      const x = (i + (j & 1) * .5) * a, z = j * R * 1.5 - 1.2, r = Math.hypot(x, z); if (r < 9.35 || r > 17.5 || z > .6) continue;
+      const side = Math.abs(x) - 5.6, rise = side > 0 ? side * .62 + Math.max(0, r - 9.6) * .10 : -.9 - (r - 9.4) * .55, h = Math.floor(rise / .72) * .72 + rnd() * .30 + 2.9 - (r < 10.1 ? .25 : 0);
+      if (h < .35 || falls.some((f) => Math.abs(x - f * 1.13) < .55 && z < -5.2)) continue; list.push(prism(R * .985, h, 0, .985).rotateY(Math.PI / 6 + (rnd() - .5) * .05).translate(x, -2.95, z));
+    }
+    const q = new THREE.Mesh(mergeGeometries(list), basalt); q.castShadow = q.receiveShadow = true; g.add(q);
+  }
+  const crag = put('crag', 0, 0, 0, 0, 1, under(k.masonry('#4a4048', .16, true, 1, dust), .8)); crag.geometry = crag.geometry.clone(); { const p = crag.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.min(p.getY(i), Math.hypot(p.getX(i), p.getZ(i)) < 9.2 ? -.35 : .02)); }
+  put('pillarB', -4.5, -.05, -8.1, .4, .95); put('pillarC', 4.1, -.05, -8.2, 1.9, 1); const fallen = put('pillarC', -.6, .42, -8.6, 0, .74); fallen.rotation.set(0, -.3, Math.PI / 2 - .05);
+  for (let i = 0; i < 26; i++) { const an = Math.PI * (1.05 + rnd() * .9), r = 8 + rnd() * 1.1, q = put(`rock${i % 3}`, Math.cos(an) * r, .03, Math.sin(an) * r, rnd() * 6, .2 + rnd() ** 2 * .8); q.rotation.x = rnd() * 3; }
+  // ---- fire falling between the steps ----
+  for (const s of [-1, 1]) {
+    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, side: THREE.DoubleSide, fog: false }), u: N = uv(), x: N = u.x.sub(.5).abs().mul(2), n: N = mx_fractal_noise_float(vec3(u.x.mul(7), u.y.mul(3.2).add(t.mul(.62)), s), 4).mul(.5).add(.5), str: N = mx_noise_float(vec3(u.x.mul(16), u.y.mul(1.3).add(t.mul(.8)), 4)).mul(.5).add(.5), h: N = n.mul(.6).add(str.mul(.5)).add(x.mul(-.35)).add(.12).clamp(.12, 1.15);
+    m.colorNode = heat(h).mul(1.15); m.opacityNode = smoothstep(1, .82, x.add(n.sub(.5).mul(.35))); const f = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 5.4), m); f.position.set(s * 8.55, -.25, -5.9); f.rotation.y = -s * .62; g.add(f);
+    // hot spray where it meets the lake
+    const b = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }); b.colorNode = vec3(1.5, .42, .08).mul(exp(length(u.sub(.5)).mul(-9))).mul(sin(t.mul(3).add(s)).mul(.12).add(.9)).sub(.016).max(0); const q = new THREE.Mesh(new THREE.PlaneGeometry(6, 5), b); q.position.set(s * 8.3, -1.4, -5.5); g.add(q);
+    lamp(k, '#ff6a26', 34, s * 6.3, 1.3, -4.3, 12);
+  }
+  return back;
+};
+
+/** Kordrak's home: steps of basalt above a lake of fire. */
+export const forge: Land = {
+  air: { sun: ['#ffd2b0', 3.7], sky: ['#6a6690', .30], ground: '#a8381a', rift: ['#ff7a3c', 3.4], kick: ['#ff8a3a', 5.2], fog: '#4a1c14', shine: 3.2, warm: '#ff4a18' },
+  lamp: (i, power, time) => power + flame(i, time) * 1.4,
+  weather: (fx, at) => { for (const [x, y, z] of VENTS) fx.brazier(x, y, z); fx.ember(at); fx.ember(at); },
+  grow,
+};

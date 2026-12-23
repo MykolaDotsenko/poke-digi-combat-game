@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { kin } from '../cast';
 import type { CharId } from '../sim/types';
 
 /**
@@ -190,6 +191,8 @@ function dawn(s: Smith) {
 const made = new Map<CharId, Regalia>();
 /** `model` must stand in its resting pose. */
 export function forge(char: CharId, model: THREE.Object3D): Regalia {
-  if (!made.has(char)) { const s = new Smith(model); ({ zivra: storm, kordrak: ember, tykhovii: dawn })[char](s); made.set(char, s.finish()); }
+  if (!made.has(char)) { const s = new Smith(model); ({ lynx: storm, drake: ember, crane: dawn })[kin(char)](s); made.set(char, s.finish()); }
   return made.get(char)!;
 }
+/** Frees the armour of a beast that has left the scene for good. */
+export function melt(char: CharId) { const r = made.get(char); r?.gold.dispose(); r?.stone.dispose(); made.delete(char); }

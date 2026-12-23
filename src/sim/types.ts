@@ -3,9 +3,11 @@ export const L = 1, R = 2, U = 4, D = 8, LIGHT = 16, HEAVY = 32, SPECIAL = 64, G
 
 import type { Hazard } from './hazard';
 
-export type CharId = 'zivra' | 'kordrak' | 'tykhovii';
 /** Everyone who can be chosen, in the order of the menu. */
-export const CAST: readonly CharId[] = ['zivra', 'kordrak', 'tykhovii'];
+export const CAST = ['zivra', 'kordrak', 'tykhovii'] as const;
+export type CharId = (typeof CAST)[number];
+/** What a beast is built like: its kin lends it movements, sounds and armour (see src/cast). */
+export type Kin = 'lynx' | 'drake' | 'crane';
 export type Level = 'mid' | 'low' | 'high';
 export type Element = 'storm' | 'ember' | 'frost';
 
@@ -66,7 +68,7 @@ export interface Move {
 }
 
 export interface CharDef {
-  id: CharId;
+  id: CharId; kin: Kin; /** pitch of the throat against the usual one of its kin */ throat?: number;
   element: Element;
   hp: number;
   walk: number;

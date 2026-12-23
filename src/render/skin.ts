@@ -3,6 +3,7 @@ import {
   attribute, cross, dFdx, dFdy, dot, float, mix, hue, mx_noise_float, mx_worley_noise_float, normalLocal, normalMap, normalViewGeometry, texture,
   positionGeometry, positionLocal, step, positionView, sin, smoothstep, uniform, uv, vec3,
 } from 'three/tsl';
+import { kin } from '../cast';
 import type { CharId } from '../sim/types';
 
 /* TSL node types are loose, so the shader code below works on `any`. */
@@ -25,7 +26,7 @@ const col = (c: THREE.Color): N => uniform(c);
 /** Living hide with physical light: fur, scale or nanotech plate. Mint (storm) or orange (ember) paint is what glows.
  *  `map` holds R = shadow in the folds, G = roughness. */
 export function hide(char: CharId, src: THREE.MeshStandardMaterial, map: THREE.Texture, pw: Power, alt: boolean, form = 0): THREE.Material {
-  const m = new THREE.MeshStandardNodeMaterial(), storm = char === 'zivra', p: N = positionGeometry;
+  const m = new THREE.MeshStandardNodeMaterial(), storm = kin(char) === 'lynx', p: N = positionGeometry;
   for (const t of [src.map, src.normalMap, map]) if (t) t.anisotropy = 8;
   const raw: N = texture(src.map!).rgb, surf: N = texture(map), fold: N = surf.r, shade: N = smoothstep(.12, .95, fold).mul(.82).add(.18);
   const lit: N = storm
@@ -139,7 +140,7 @@ function worn(m: THREE.MeshStandardNodeMaterial, paint: N, emit: N, pw: Power, s
 }
 /** Hammered gold with an engraved border; `uv` runs around and along each plate. */
 export function gilded(char: CharId, pw: Power): THREE.Material {
-  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), storm = char !== 'kordrak', dawn = char === 'tykhovii', p: N = positionGeometry, u: N = uv(), n: N = normalViewGeometry;
+  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), storm = kin(char) !== 'drake', dawn = kin(char) === 'crane', p: N = positionGeometry, u: N = uv(), n: N = normalViewGeometry;
   const dent: N = mx_noise_float(p.mul(26)), grain: N = mx_noise_float(p.mul(vec3(90, 160, 90)));
   const wave: N = storm ? sin(u.x.mul(TWO * 9).add(sin(u.y.mul(TWO * 1.5)).mul(2.2))) : sin(u.x.mul(TWO * 8)).mul(.55).add(sin(u.y.mul(TWO * 5)).mul(.55)), cut: N = smoothstep(storm ? .7 : .8, storm ? .95 : 1, wave.abs()).mul(smoothstep(.16, .26, u.y)).mul(smoothstep(.84, .74, u.y));
   const deep: N = dawn ? vec3(.56, .24, .16) : storm ? vec3(.52, .27, .07) : vec3(.50, .19, .03), gold: N = mix(deep, dawn ? vec3(1, .70, .52) : storm ? vec3(1, .76, .40) : vec3(1, .66, .22), smoothstep(-.7, .5, dent).mul(.35).add(.65).mul(cut.mul(storm ? -.4 : -.34).add(1)));
@@ -150,15 +151,15 @@ export function gilded(char: CharId, pw: Power): THREE.Material {
 }
 /** Stones hold a light of their own that beats with the Core. */
 export function jewel(char: CharId, pw: Power): THREE.Material {
-  const m = new THREE.MeshStandardNodeMaterial({ roughness: .1, metalness: .1 }), storm = char !== 'kordrak', p: N = positionGeometry, n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1), v: N = uv().y;
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: .1, metalness: .1 }), storm = kin(char) !== 'drake', p: N = positionGeometry, n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1), v: N = uv().y;
   const beat: N = sin(pw.time.mul(3).sub(p.y.mul(3))).mul(.5).add(.5), facet: N = sin(n.x.mul(5).add(n.y.mul(7)).add(p.y.mul(6))).mul(.5).add(.5);
-  const dawn = char === 'tykhovii', low: N = dawn ? vec3(.04, .34, .72) : storm ? vec3(.02, .42, .34) : vec3(.78, .10, .01), high: N = dawn ? vec3(.72, .94, 1) : storm ? vec3(.55, 1, .82) : vec3(1, .62, .16), c: N = mix(low, high, facet.mul(.55).add(v.mul(.45)));
+  const dawn = kin(char) === 'crane', low: N = dawn ? vec3(.04, .34, .72) : storm ? vec3(.02, .42, .34) : vec3(.78, .10, .01), high: N = dawn ? vec3(.72, .94, 1) : storm ? vec3(.55, 1, .82) : vec3(1, .62, .16), c: N = mix(low, high, facet.mul(.55).add(v.mul(.45)));
   m.envMapIntensity = 1.6; worn(m, c.mul(.55), c.mul(beat.mul(.3).add(.55)).add(high.mul(rim.pow(2.5)).mul(.7)).add(c.mul(pw.glow).mul(.5)), pw, storm); return m;
 }
 
 /** Hand-painted look: clean colour, drawn markings, crisp highlights and a rim from the sky. */
 export function surface(char: CharId, name: string, base: THREE.Color, pw: Power, box: THREE.Box3): THREE.Material {
-  const m = new THREE.MeshStandardNodeMaterial({ color: base, roughness: /^(iris|gem|nose|teeth|claw|tongue|mouth)$/.test(name) ? .22 : .78 }), p: N = positionGeometry, c = col(base), storm = char === 'zivra';
+  const m = new THREE.MeshStandardNodeMaterial({ color: base, roughness: /^(iris|gem|nose|teeth|claw|tongue|mouth)$/.test(name) ? .22 : .78 }), p: N = positionGeometry, c = col(base), storm = kin(char) === 'lynx';
   const n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1);
   const shine = (tight: number, k: number): N => smoothstep(tight, tight + .025, dot(n, vec3(-.32, .62, .72).normalize())).mul(k);
   // Lit from above, richer towards the ground.
@@ -211,7 +212,7 @@ export function contour(base: THREE.Color, pw: Power): THREE.Material {
 export function pup(char: CharId, name: string, base: THREE.Color, k: number, face?: THREE.Box3): THREE.Material {
   const m = new THREE.MeshStandardNodeMaterial(), p: N = positionGeometry, c = col(base), n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1), top: N = smoothstep(-.5, .7, n.y), main = name === 'main';
   let paint: N = c;
-  if (char === 'zivra') {
+  if (kin(char) === 'lynx') {
     // Every layer and every part runs the same program and differs only in these numbers: compiling one per layer made the first frame half as slow again.
     const K: N = uniform(k), len: N = uniform(name === 'light' ? .034 : name === 'accent' ? .02 : .026), cut: N = uniform(k ? .30 + k * .32 : -1), spots: N = uniform(main ? 1 : 0), lamp: N = uniform(name === 'accent' ? 1 : 0);
     // short velvet around the eyes and muzzle, so the face stays readable

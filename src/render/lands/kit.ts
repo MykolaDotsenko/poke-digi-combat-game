@@ -1,0 +1,55 @@
+import * as THREE from 'three/webgpu';
+import { cameraViewMatrix, positionWorld, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl';
+import type { Fx } from '../fx';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/* TSL node types are loose, so the shader code of the lands works on `any`. */
+export type N = any;
+/** What the stage lends to every land it grows. */
+export interface Kit {
+  g: THREE.Group; t: N; storm: N; rock: THREE.Texture; ring: THREE.Texture[]; parts: Map<string, THREE.Mesh>; lamps: THREE.PointLight[];
+  paint: (url: string) => Promise<THREE.Texture>; masonry: (tint: string, scale: number, baked: boolean, inlay?: number, top?: N) => THREE.MeshStandardNodeMaterial; horizon: (m: THREE.Material, g: THREE.Group) => void;
+  /** grass and the like, thinned on weak devices: 1 = all of it */
+  lush: ((share: number) => void)[];
+  /** called on every frame while the land is on screen; `x` and `orbit` belong to the camera */
+  live: ((time: number, x: number, orbit: number) => void)[];
+}
+/** Light and mist of an arena: colour and strength of each lamp, and how strongly the sky shows in metal. */
+export interface Air { sun: [string, number]; sky: [string, number]; ground: string; rift: [string, number]; kick: [string, number]; fog: string; shine: number; warm: string }
+export interface Land {
+  air: Air;
+  /** Builds the scenery into `k.g` and answers with the painted sky, which metal reflects. */
+  grow: (k: Kit) => Promise<THREE.Texture>;
+  /** Strength of lamp `i` at this moment. */
+  lamp?: (i: number, power: number, time: number, storm: number) => number;
+  /** Small life in the air, about twenty times a second; `x` is where the camera looks. */
+  weather: (fx: Fx, x: number) => void;
+}
+
+/** Half the width of the sculpted floor map, in metres. */
+export const HALF = 9.4;
+/** Turns a normal from the world into the eye. */
+export const toView = (n: N): N => cameraViewMatrix.mul(vec4(n, 0)).xyz.normalize();
+export const dice = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+/** The far world as light: stored colour, already back in linear light. */
+export const far = (back: THREE.Texture, at: N): N => texture(back, at).rgb.pow(vec3(2.2, 2.2, 2.2));
+export const sheet = () => new THREE.MeshBasicNodeMaterial({ depthWrite: false, fog: false });
+/** Reads the sculpted circle and the rock detail under the feet. */
+export function floorOf({ rock, ring: [ringC, ringR] }: Kit) {
+  const p: N = positionWorld, at: N = vec2(p.x.div(HALF * 2).add(.5), p.z.div(HALF * -2).add(.5)), c: N = texture(ringC, at).rgb, r: N = texture(ringR, at), k: N = texture(rock, p.xz.mul(1.35)), k2: N = texture(rock, p.xz.mul(.42).add(.3));
+  return { p, c, r, k, k2, hot: smoothstep(.18, .6, c.r.sub(c.b.mul(2.2)).sub(c.g.mul(.7))) as N, grey: c.dot(vec3(.3, .5, .2)) as N };
+}
+export function lay({ g }: Kit, m: THREE.Material) { const d = new THREE.Mesh(new THREE.CircleGeometry(9.32, 96).rotateX(-Math.PI / 2), m); d.receiveShadow = true; g.add(d); }
+export function setter({ g, parts }: Kit, m: THREE.Material) {
+  return (n: string, x: number, y: number, z: number, turn = 0, s = 1, mat = m) => { const q = new THREE.Mesh(parts.get(n)!.geometry, mat); q.position.set(x, y, z); q.rotation.y = turn; q.scale.setScalar(s); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
+}
+/** The flicker of an open flame. */
+export const flame = (i: number, time: number) => Math.sin(time * 11 + i * 2) * 3.5 + Math.sin(time * 23.7 + i) * 3;
+export function lamp({ g, lamps }: Kit, c: string, power: number, x: number, y: number, z: number, reach = 11) { const l = new THREE.PointLight(c, power, reach, 1.7); l.position.set(x, y, z); l.userData.power = power; g.add(l); lamps.push(l); return l; }
+/** A six-sided column or crystal; tip > 0 ends it in a slanted point. */
+export function prism(r: number, h: number, tip: number, top = 1) {
+  const a = new THREE.CylinderGeometry(r * top, r, h, 6, 1, tip > 0).translate(0, h / 2, 0), parts: THREE.BufferGeometry[] = [a];
+  if (tip) { const c = new THREE.CylinderGeometry(0, r * top, tip, 6, 1, true).translate(0, h + tip / 2, 0), p = c.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > h + tip * .9) { p.setX(i, r * .28); p.setZ(i, -r * .12); } parts.push(c); }
+  const g = mergeGeometries(parts.map((q) => q.toNonIndexed())); g.computeVertexNormals(); return g;
+}
+

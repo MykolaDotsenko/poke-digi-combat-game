@@ -1,4 +1,3 @@
-import type { Place } from '../journey';
 import type { Kit, Piece } from './kit';
 
 /** An original score for the arenas: warehouse techno, war drums and a wordless choir, played live from `kit.ts`. */
@@ -15,7 +14,7 @@ interface Tune {
   root: number[]; chord: number[][]; hook: number[][];
 }
 /** Original score: roots, chord notes and a hook in sixteenth steps, eight bars each. */
-export const TUNES: Record<Place | 'boss', Tune> = {
+export const TUNES = {
   // D minor, forged iron
   temple: { bpm: 132, beat: 'four', lead: 'saw', guitar: true, metal: 'gong', scale: [2, 4, 5, 7, 9, 10, 0], riff: [[0, _, 0, _, 7, _, _, 0, _, 0, 7, _, 6, _, 4, _], [0, _, 0, _, 7, _, _, 0, _, 0, _, 8, 7, _, 6, 4]], root: [38, 38, 34, 36, 38, 41, 34, 33], chord: [[62, 65, 69], [62, 65, 69], [58, 62, 65], [60, 64, 67], [62, 65, 69], [65, 69, 72], [58, 62, 65], [57, 61, 64]], hook: [
   [74, 0, 0, 77, 0, 76, 0, 72, 0, 0, 69, 0, 72, 0, 0, 0], [74, 0, 0, 77, 0, 81, 0, 79, 0, 0, 77, 0, 76, 0, 72, 0],
@@ -58,7 +57,7 @@ export const TUNES: Record<Place | 'boss', Tune> = {
     [83, 0, 0, 84, 0, 83, 0, 0, 79, 0, 0, 76, 0, 79, 0, 0], [83, 0, 0, 86, 0, 84, 0, 83, 0, 0, 79, 0, 74, 0, 0, 0],
     [81, 0, 84, 0, 81, 0, 77, 0, 0, 76, 0, 77, 0, 81, 0, 0], [83, 0, 0, 78, 0, 75, 0, 0, 78, 0, 83, 0, 87, 0, 0, 0],
   ] },
-};
+} satisfies Record<string, Tune>;
 
 
 export type TuneId = keyof typeof TUNES;
