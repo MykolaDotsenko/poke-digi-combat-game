@@ -3,6 +3,7 @@ import { crane } from '../kin/crane/voice';
 import { drake } from '../kin/drake/voice';
 import { lynx } from '../kin/lynx/voice';
 import type { Desk, Surface } from './foley';
+import type { CharId, Fighter } from '../sim/types';
 
 /**
  * How a beast sounds: its throat, the air its blows cut, what they land with, and what the floor answers.
@@ -34,4 +35,29 @@ export interface Voice {
   on?: Record<string, string>;
   dips?: Record<string, readonly [number, number]>;
 }
-export const voiceOf = aspect<Voice>({ lynx, drake, crane }, import.meta.glob('../cast/*/voice.ts', { eager: true, import: 'default' }));
+const grown = aspect<Voice>({ lynx, drake, crane }, import.meta.glob('../cast/*/voice.ts', { eager: true, import: 'default' }));
+
+/** Whose throat: a beast, or the cub it once was. */
+export type Who = CharId | `${CharId} cub`;
+export const whoIs = (f: Pick<Fighter, 'char' | 'form'>): Who => (f.form < 0 ? `${f.char} cub` : f.char);
+const young = new Map<Who, Voice>();
+export function voiceOf(who: Who): Voice {
+  const c = who.split(' ')[0] as CharId,
+    v = grown(c);
+  if (c === who) return v;
+  let y = young.get(who);
+  // The same throat, short and thin; small paws cut less air, and nothing in the floor breaks under them.
+  if (!y)
+    young.set(
+      who,
+      (y = {
+        ...v,
+        throat: { ...v.throat, length: v.throat.length * 0.56, breath: v.throat.breath * 0.7 },
+        root: v.root + 12,
+        loud: v.loud * 0.72,
+        gain: [v.gain[0] * 0.8, v.gain[1] * 0.78],
+        stomp: undefined,
+      }),
+    );
+  return y;
+}

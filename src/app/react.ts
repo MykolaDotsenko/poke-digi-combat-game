@@ -10,7 +10,7 @@ import { cfg, save } from './settings';
 import { warn } from './hazards';
 import { BEASTS } from '../cast';
 import { over } from './result';
-import { STRINGS } from '../sim/strings';
+import { stringsOf } from '../sim/strings';
 import { LESSONS } from '../ui/coach';
 import { CHARS } from '../sim/chars';
 
@@ -84,7 +84,12 @@ export function react() {
       if (opt.flash) flash.animate([{ opacity: 0.75 }, { opacity: 0 }], 260);
     } else if (e.type === 'timeup') say('Час!', true);
     else if (e.type === 'super') {
-      banner(e.by, BEASTS[live.world.f[e.by].char].great[e.move as 'super' | 'comet']);
+      banner(
+        e.by,
+        (live.world.f[e.by].form < 0 ? BEASTS[live.world.f[e.by].char].cub : BEASTS[live.world.f[e.by].char]).great[
+          e.move as 'super' | 'comet'
+        ],
+      );
       if (cfg.mode !== 'duo' && !e.by) input.buzz(70, 0.8);
     } else if (e.type === 'finale') {
       const c = live.world.f[e.by].char;
@@ -99,7 +104,7 @@ export function react() {
     } else if (e.type === 'surge') {
       const f = live.world.f[e.by],
         n = f.form + 1;
-      banner(e.by, DEX[f.char].stages[n].name, `${KIND[n]} стадія`);
+      banner(e.by, DEX[f.char].stages[n].name, n > 1 ? `${KIND[n]} стадія` : 'Подорослішання!');
     } else if (e.type === 'roar') {
       const c = live.world.f[e.by].char;
       banner(e.by, (e.by && live.guest) || NAME[c], live.world.f[0].char === live.world.f[1].char && e.by ? ECHO : VOW[c]);
@@ -122,7 +127,7 @@ export function react() {
     } else if (e.type === 'breath') note(e.by, 'Другий подих', true);
     else if (e.type === 'break') note(e.by, 'Блок пробито', true);
     else if (e.type === 'string') {
-      note(e.by, STRINGS[live.world.f[e.by].char][e.n].name, true, true);
+      note(e.by, stringsOf(live.world.f[e.by])[e.n].name, true, true);
       if (cfg.mode !== 'duo') input.buzz(e.by ? 60 : 90, 1);
     } else if (e.type === 'burst') note(e.by, 'Зрив');
     else if (e.type === 'wall') note(1 - e.by, 'Об край', true);
@@ -144,7 +149,7 @@ export function train() {
       sound.ui(true);
       again(tip, 'ok');
       setTimeout(() => tip.classList.remove('ok'), 1100);
-      if (coach.s === STRINGS[live.world.f[0].char].length - 1) live.hint = 60 * 7;
+      if (coach.s === stringsOf(live.world.f[0]).length - 1) live.hint = 60 * 7;
     }
     if (live.world.f[1].hp < 90 && !live.world.f[1].combo) live.world.f[1].hp = CHARS[live.world.f[1].char].hp;
   }

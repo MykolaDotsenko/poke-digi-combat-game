@@ -1,8 +1,9 @@
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U } from '../sim/types';
 import { $, input, menu, sound } from './desk';
 import { cfg, save } from './settings';
-import { NAME } from './words';
-import { STRINGS, type Str } from '../sim/strings';
+import { stageName } from './words';
+import { STRINGS, stringsOf, type Str } from '../sim/strings';
+import { stages } from './match';
 import { BEASTS } from '../cast';
 import { DEFAULTS, keyName } from '../ui/input';
 
@@ -21,6 +22,12 @@ const ACTIONS: [number, string][] = [
   [SURGE, 'Сплеск'],
   [DASH, 'Ривок'],
 ];
+/** Whose strings to show: a cub has its own, all later stages share theirs. */
+const both = () => {
+  const [a, b] = stages(),
+    all = [[cfg.me, Math.min(1, a)] as const, [cfg.foe, Math.min(1, b)] as const];
+  return all.filter(([c, s], i) => !i || c !== all[0][0] || s !== all[0][1]);
+};
 export function help(back: () => void) {
   menu.className = 'panel full';
   const r = (a: string, b: string) => `<div><span>${a}</span><b>${b}</b></div>`,
@@ -30,7 +37,14 @@ export function help(back: () => void) {
   <div class="keys"><h3>Найпростіше</h3>${r('Серія', 'Удар кілька разів')}${r('Блок', 'назад або Блок')}${r('Кидок того, хто в блоці', 'вперед + Удар')}${r('Встати швидше', 'будь-яка кнопка')}</div>
   ${touchOnly ? '' : `<div class="binds"><h3></h3><h3>Гравець 1</h3><h3>Гравець 2</h3>${ACTIONS.map(([b, t]) => `<span>${t}</span>${[0, 1].map((p) => `<button class="btn" data-p="${p}" data-k="${b}" aria-label="${t}, гравець ${p + 1}"></button>`).join('')}`).join('')}</div><button class="btn" id="reset">Повернути звичні клавіші</button>`}
   <div class="keys"><h3>Прийоми</h3>${r('Підкид, далі бий у повітрі', 'вперед + Сильний')}${r('Підсічка', 'вниз + Сильний')}${r('Снаряд', 'Стихія')}${r('Таран', 'вперед + Стихія')}${r('Удар угору / розлом', 'вниз + Стихія')}${r('Піке', 'Стихія в повітрі')}${r('Удар згори, пробиває присід', 'назад + Сильний')}${r('Крок крізь суперника / подих', 'назад + Стихія')}${r('Ковзання / удар плечем', 'Ривок, тоді Сильний')}${r('Ривок', 'двічі вбік або Ривок')}${r('Кидок будь-коли', 'Блок + Удар')}${r('Відбиття, повертає снаряд', 'Блок у мить удару')}${r('Зрив чужого комбо, 60% шкали', 'Сплеск, поки б’ють')}${r('Супер-удар, 50% шкали', 'вниз + Сплеск')}${r('Супер-удар із неба, 50% шкали', 'Сплеск у повітрі')}${r('Еволюція', 'Сплеск із повною шкалою')}${r('Фінал', 'Сплеск під час еволюції')}</div>
-  ${[...new Set([cfg.me, cfg.foe])].map((c) => `<div class="keys rows"><h3>Серії: ${NAME[c]}</h3>${STRINGS[c].map((s) => `<div><span>${s.name}</span>${keysOf(s)}</div>`).join('')}</div>`).join('')}
+  ${both()
+    .map(
+      ([c, s]) =>
+        `<div class="keys rows"><h3>Серії: ${stageName(c, s ? 1 : 0)}</h3>${stringsOf({ char: c, form: s ? 0 : -1 })
+          .map((s) => `<div><span>${s.name}</span>${keysOf(s)}</div>`)
+          .join('')}</div>`,
+    )
+    .join('')}
   <p>Кнопки серії тисни підряд, не чекаючи на удар: звір запам’ятає їх і проведе сам. Після «${STRINGS[cfg.me][1].name}» суперник у повітрі: стрибай і бий далі.</p>
   ${[...new Set([cfg.me, cfg.foe])]
     .filter((c) => BEASTS[c].hint)

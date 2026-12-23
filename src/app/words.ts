@@ -1,3 +1,4 @@
+import { BEASTS } from '../cast';
 import { CAST, type CharId } from '../sim/types';
 import { DEX } from '../story';
 import { each } from '../cast';
@@ -11,6 +12,7 @@ export const NAME = each((b) => b.name),
 
 /** What a beast is called at this stage of growth. */
 export const stageName = (c: CharId, stage = 1) => DEX[c].stages[stage].name;
+export const titleOf = (c: CharId, stage = 1) => (stage ? TITLE[c] : BEASTS[c].cub.title);
 export const EMBLEM = each((b) => `<svg viewBox="0 0 48 48" aria-hidden="true">${b.emblem}</svg>`);
 export const KIND = ['Дитинча', 'Боєць', 'Нанотехнологічна', 'Божественна'];
 /** With more beasts than this the lists of the menu turn into a grid that scrolls. */

@@ -9,6 +9,7 @@ import { features } from './skin/features';
 import { furry, scaly } from './skin/hide';
 import { down } from './skin/pelt';
 import { plume } from './skin/plume';
+import type { Power } from './skin/parts';
 
 /** Layers of fur above the skin, the ones a weak device keeps first. */
 const LAYERS = [0, 1 / 7, 3 / 7, 5 / 7, 1, 2 / 7, 4 / 7, 6 / 7];
@@ -42,23 +43,36 @@ class Part {
 /** First-stage young: they watch the fight and hop at every heavy blow. */
 export class Cub {
   readonly group = new THREE.Group();
-  private bones = new Map<string, { b: THREE.Object3D; q: THREE.Quaternion }>();
+  /** Resting turn of every bone: its own, and that of its parent in the space of the body. */
+  private bones = new Map<string, { b: THREE.Object3D; q: THREE.Quaternion; up: THREE.Quaternion }>();
+  protected pw!: Power;
+  /** carries the sculpt; a fighter hangs it by its middle */ protected shift = new THREE.Group();
   private clock = uniform(0);
   private y = 0;
   private vy = 0;
   private e = new THREE.Euler();
   private q = new THREE.Quaternion();
   private parts: Part[] = [];
-  private constructor(readonly char: CharId) {}
-  static async create(char: CharId) {
-    const c = new Cub(char),
+  constructor(readonly char: CharId) {}
+  static async create(char: CharId, how: { alt?: boolean; echo?: boolean; make?: typeof Cub } = {}): Promise<Cub> {
+    const c = new (how.make ?? Cub)(char),
       model = (await load(`models/${BEASTS[char].sculpt.cub}.glb.gz`)).scene,
       meshes: THREE.SkinnedMesh[] = [];
-    const pw = { flash: uniform(0), tint: uniform(new THREE.Color()), glow: uniform(0), time: c.clock, line: uniform(0.003) };
+    const pw = {
+      flash: uniform(0),
+      tint: uniform(new THREE.Color()),
+      glow: uniform(0),
+      time: c.clock,
+      line: uniform(0.003),
+      ...(how.echo ? { ghost: uniform(1), gone: uniform(-1) } : {}),
+    };
+    c.pw = pw;
     model.traverse((o) => {
       if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh);
-      else if ((o as THREE.Bone).isBone) c.bones.set(o.name, { b: o, q: o.quaternion.clone() });
+      else if ((o as THREE.Bone).isBone) c.bones.set(o.name, { b: o, q: o.quaternion.clone(), up: new THREE.Quaternion() });
     });
+    model.updateMatrixWorld(true);
+    for (const t of c.bones.values()) t.b.parent!.getWorldQuaternion(t.up);
     const face = new THREE.Box3();
     for (const m of meshes)
       if (/^(white|iris)$/.test((m.material as THREE.Material).name)) {
@@ -69,7 +83,11 @@ export class Cub {
     const coat: THREE.SkinnedMesh[] = [],
       small: THREE.SkinnedMesh[] = [],
       name = (m: THREE.SkinnedMesh) => (m.material as THREE.MeshStandardMaterial).name,
-      hue = (m: THREE.SkinnedMesh) => (m.material as THREE.MeshStandardMaterial).color.toArray();
+      twin = new THREE.Color(),
+      hue = (m: THREE.SkinnedMesh) => {
+        twin.copy((m.material as THREE.MeshStandardMaterial).color);
+        return (how.alt && /^(main|accent|line)$/.test(name(m)) ? twin.offsetHSL(lookOf(char).twin || 0.4, 0, 0) : twin).toArray();
+      };
     for (const m of meshes) {
       m.castShadow = true;
       m.frustumCulled = false;
@@ -77,11 +95,11 @@ export class Cub {
         (/^(main|light|accent|claw)$/.test(name(m)) ? coat : small).push(m);
         continue;
       }
-      m.material = plume(pw, false);
+      m.material = plume(pw, !!how.alt);
       m.receiveShadow = true;
       c.parts.push(new Part(m));
       // a chick is mostly down: the same skin once more, in layers of fine hair
-      const o = new THREE.SkinnedMesh(m.geometry, down(plume(pw, false), pw, true));
+      const o = new THREE.SkinnedMesh(m.geometry, down(plume(pw, !!how.alt), pw, true));
       o.bind(m.skeleton, m.bindMatrix);
       o.frustumCulled = false;
       o.position.copy(m.position);
@@ -114,15 +132,36 @@ export class Cub {
               ? [is(m, 'light') ? 0.034 : is(m, 'accent') ? 0.02 : 0.026, is(m, 'main'), is(m, 'accent')]
               : [is(m, 'main'), is(m, 'accent'), is(m, 'claw')],
         }),
-      fur ? furry(face) : scaly(),
+      fur ? furry(face, pw, lookOf(char).echo) : scaly(pw, lookOf(char).echo),
       fur,
     );
     for (const m of [...coat, ...small]) {
       m.removeFromParent();
       m.geometry.dispose();
     }
-    c.group.add(model);
+    c.shift.add(model);
+    c.group.add(c.shift);
     return c;
+  }
+  protected has = (n: string) => this.bones.has(n);
+  protected bone = (n: string) => this.bones.get(n)?.b;
+  /** Turns a bone in the space of the body, degrees: up and down, to the side, over the shoulder. */
+  protected aim(n: string, z: number, y: number, x: number) {
+    const t = this.bones.get(n);
+    if (!t) return;
+    const d = Math.PI / 180;
+    this.q.setFromEuler(this.e.set(x * d, y * d, z * d));
+    t.b.quaternion.copy(t.up).invert().multiply(this.q).multiply(t.up).multiply(t.q);
+  }
+  /** 0 = open, 1 = shut. */
+  protected blink(k: number) {
+    const eyes = this.bones.get('eyes')?.b;
+    if (eyes) eyes.scale.set(1, 1, 1 - 0.86 * Math.min(1, k));
+  }
+  point(n: string, out: THREE.Vector3) {
+    const b = this.bones.get(n)?.b;
+    if (b) b.getWorldPosition(out);
+    return !!b;
   }
   dispose() {
     for (const p of this.parts) p.free();

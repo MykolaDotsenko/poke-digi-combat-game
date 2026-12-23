@@ -1,7 +1,7 @@
 import { Scenery } from './scenery';
 import { Rig } from '../rig';
 import { Cub } from '../cub';
-import { CAST, type CharId } from '../../sim/types';
+import { CAST, type CharId, type Form } from '../../sim/types';
 import { forget } from '../sculpt';
 import type { Ground } from '../../sim/hazard';
 
@@ -58,15 +58,23 @@ export class Troupe extends Scenery {
     return r;
   }
   /** Fetches everything for a pair of beasts and answers with the act of placing them, so that nothing on screen changes before all of it is here. */
-  async fighters(a: CharId, b: CharId, o: { alt: boolean; echo: boolean; dex: boolean; full: boolean; forms?: [0 | 1 | 2, 0 | 1 | 2] }) {
+  async fighters(a: CharId, b: CharId, o: { alt: boolean; echo: boolean; dex: boolean; full: boolean; forms?: [Form, Form] }) {
     // Three cubs watch: those of both fighters first, then the next ones in line.
-    const seats = o.dex ? [a] : [...new Set([a, b, ...CAST])].slice(0, 3).sort((x, y) => CAST.indexOf(x) - CAST.indexOf(y));
+    // Whoever fights as a cub cannot sit there too.
+    const busy = [a, b].filter((_, i) => o.forms && o.forms[i] < 0),
+      seats = o.dex
+        ? [a]
+        : [...new Set([a, b, ...CAST])]
+            .filter((c) => !busy.includes(c))
+            .slice(0, 3)
+            .sort((x, y) => CAST.indexOf(x) - CAST.indexOf(y));
     const [cubs, one, two, three] = await Promise.all([
       Promise.all(seats.map((c) => this.cub(c))),
       this.rig(a, false, false),
       this.rig(b, o.alt && !o.echo, o.echo, a === b && !o.alt ? ' second' : ''),
       o.dex ? this.rig(a, false, false, ' third') : null,
     ]);
+    await Promise.all([one, two].map((r, i) => (o.forms?.[i] ?? 0) < 0 && r.brood()));
     if (o.full || o.dex) await Promise.all([one, two, three].map((r) => r?.full()));
     return () => {
       for (const r of [...this.rigs, this.crown, ...this.cubs]) r?.group.removeFromParent();
@@ -78,9 +86,10 @@ export class Troupe extends Scenery {
       for (const r of [one, two, three]) r?.reset();
       // those who come fully grown step out of light
       [one, two].forEach((r, i) => {
-        const form = o.forms?.[i];
+        const form = o.forms?.[i] ?? 0;
+        r.young(form < 0);
+        if (form > 0) r.show(form as 1 | 2);
         if (!form) return;
-        r.show(form);
         r.greet();
       });
       for (const r of [one, two, three, ...cubs])

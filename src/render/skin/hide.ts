@@ -1,7 +1,7 @@
 import type { CharId } from '../../sim/types';
 import * as THREE from 'three/webgpu';
 import { SUN, bump, drawn, rgb, scatter, soften, vivid, type N, type Power } from './parts';
-import { lookOf } from '../look';
+import { lookOf, type Look } from '../look';
 import {
   attribute,
   cameraViewMatrix,
@@ -194,8 +194,27 @@ export function hide(
   return m;
 }
 
+/** What a fight does to the coat of a cub: the flash of a blow, the glow of power, and the cold look of an echo. */
+function awake(m: THREE.MeshStandardNodeMaterial, rim: N, pw: Power, echo: Look['echo']) {
+  if (pw.ghost) {
+    const c: N = m.colorNode,
+      l: N = c.dot(vec3(0.3, 0.55, 0.15));
+    m.colorNode = mix(c, mix(rgb(echo.dark), rgb(echo.pale), smoothstep(0.02, 0.7, l)), pw.ghost.mul(0.86));
+    m.emissiveNode = mix(m.emissiveNode as N, rgb(echo.glow).mul(rim.pow(1.8)), pw.ghost.mul(0.8));
+  }
+  m.emissiveNode = (m.emissiveNode as N)
+    .add(
+      pw.tint
+        .mul(pw.glow)
+        .mul(smoothstep(0.35, 0.8, rim))
+        .mul(0.8),
+    )
+    .add(vec3(1, 0.97, 0.9).mul(pw.flash).mul(rim.mul(0.6).add(0.3)));
+  scatter(m, positionGeometry, pw);
+}
+
 /** Fur of the young. `layer` (0..1) is the height of a layer of hair, 0 being the skin; `dye` = colour, `kind` = length of the hair, spots, inner light. */
-export function furry(face: THREE.Box3): THREE.Material {
+export function furry(face: THREE.Box3, pw: Power, echo: Look['echo']): THREE.Material {
   const m = new THREE.MeshStandardNodeMaterial(),
     p: N = positionGeometry,
     n: N = normalViewGeometry,
@@ -237,11 +256,12 @@ export function furry(face: THREE.Box3): THREE.Material {
   m.roughness = 0.82;
   m.emissiveNode = paint.mul(rim.pow(2.2).mul(top).mul(K.mul(0.55).add(0.05))).add(mix(paint.mul(0.05), c.mul(K.mul(0.5).add(0.3)), lamp));
   m.envMapIntensity = 0.9;
-  drawn(m, m.colorNode, lamp);
+  awake(m, rim, pw, echo);
+  drawn(m, m.colorNode as N, lamp);
   return m;
 }
 /** The hatchling wears wet little scales. `kind` = back, glowing crest, claw. */
-export function scaly(): THREE.Material {
+export function scaly(pw: Power, echo: Look['echo']): THREE.Material {
   const m = new THREE.MeshStandardNodeMaterial(),
     p: N = positionGeometry,
     c: N = attribute('dye', 'vec3'),
@@ -278,6 +298,7 @@ export function scaly(): THREE.Material {
   m.colorNode = paint.mul(smoothstep(0.75, 0.3, w).mul(0.35).add(0.72));
   m.roughnessNode = mix(float(0.38), float(0.4), claw);
   m.envMapIntensity = 0.9;
-  drawn(m, m.colorNode, crest);
+  awake(m, rim, pw, echo);
+  drawn(m, m.colorNode as N, crest);
   return m;
 }

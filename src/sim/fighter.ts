@@ -1,15 +1,18 @@
 import { GUARD, L, R, type CharDef, type CharId, type Fighter, type Mods, type Move, type World } from './types';
-import { CHARS } from './chars';
+import { CHARS, CUBS } from './chars';
 import { FREE, GUARD_MAX, METER, STAGE, SURGE_TICKS } from './constants';
 import { inStrip } from './hazard';
 
 /** One fighter: how it is born, what it is doing and where it can be hurt. */
 
-export const def = (f: Fighter): CharDef => CHARS[f.char];
+/** A cub that has grown up fights with the body and the moves of its elder. */
+export const def = (f: Pick<Fighter, 'char' | 'form'>): CharDef => (f.form < 0 ? CUBS : CHARS)[f.char];
+/** The stage a fighter falls back to when its form burns out. */
+export const own = (m: Mods) => (m.cub ? -1 : m.fixed);
 export const moveOf = (f: Fighter): Move | undefined => (f.state === 'attack' ? def(f).moves[f.move] : undefined);
 /** 0 startup, 1 active, 2 recovery */
 export const stageOf = (m: Move, t: number): 0 | 1 | 2 => (t < m.startup ? 0 : t < m.startup + m.active ? 1 : 2);
-export const maxHp = (f: Pick<Fighter, 'char' | 'mods'>) => Math.trunc((CHARS[f.char].hp * f.mods.hp) / 100);
+export const maxHp = (f: Pick<Fighter, 'char' | 'mods'>) => Math.trunc(((f.mods.cub ? CUBS : CHARS)[f.char].hp * f.mods.hp) / 100);
 export const charge = (f: Fighter, n: number) => {
   f.meter = Math.min(METER, f.meter + Math.trunc((n * f.mods.charge) / 100));
 };
@@ -26,7 +29,7 @@ export function fighter(char: CharId, side: 0 | 1, mods: Mods, rounds = 0, meter
     hp: maxHp({ char, mods }),
     meter,
     surge: mods.fixed ? SURGE_TICKS : 0,
-    form: mods.fixed,
+    form: own(mods),
     state: 'idle',
     t: 0,
     move: '',
@@ -85,7 +88,8 @@ export function hurtbox(f: Fighter): [number, number, number, number] {
     f.state === 'crouch' ||
     (f.crouching && (f.state === 'guard' || f.state === 'blockstun')) ||
     (f.state === 'attack' && (f.move === 'low' || f.move === 'sweep'));
-  const h = f.state === 'launched' ? 1300 : moveOf(f)?.flat ? 900 : low ? Math.trunc((d.height * 62) / 100) : d.height;
+  const h =
+    f.state === 'launched' ? 1300 : moveOf(f)?.flat ? Math.min(900, d.height >> 1) : low ? Math.trunc((d.height * 62) / 100) : d.height;
   return [f.x - w, f.y, f.x + w, f.y + h];
 }
 

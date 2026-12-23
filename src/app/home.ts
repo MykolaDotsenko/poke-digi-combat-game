@@ -1,5 +1,5 @@
 import { cfg, save, type Mode, type Stage } from './settings';
-import { COLOR, KIND, TITLE, stageName } from './words';
+import { COLOR, KIND, stageName, titleOf } from './words';
 import { FORM_POWER } from '../sim/constants';
 import { face, sight } from './faces';
 import { crowd } from './words';
@@ -28,11 +28,13 @@ const grown = (w: 'me' | 'foe'): Stage => (free() ? cfg.stage[w] : 1);
 const plate = (who: 'me' | 'foe') => {
   const c = cfg[who],
     s = grown(who),
-    [quick, strong, tough] = BEASTS[c].stats,
-    stats = [quick * 10, Math.min(100, (strong * FORM_POWER[s - 1]) / 10), tough * 10];
-  return `<button type="button" class="plate ${who}" id="side-${who}" aria-pressed="${side === who}" style="--c:${COLOR[c]}"><small>${who === 'me' ? 'Гравець 1' : cfg.mode === 'duo' ? 'Гравець 2' : 'Суперник'}</small><b>${stageName(c, s)}</b><span>${s > 1 ? KIND[s] : TITLE[c]}</span><span class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${stats[i]}%"></i></u>`).join('')}</span></button>`;
+    [quick, strong, tough] = (s ? BEASTS[c] : BEASTS[c].cub).stats,
+    stats = [quick * 10, Math.min(100, (strong * (FORM_POWER[s - 1] ?? 100)) / 10), tough * 10];
+  return `<button type="button" class="plate ${who}" id="side-${who}" aria-pressed="${side === who}" style="--c:${COLOR[c]}"><small>${who === 'me' ? 'Гравець 1' : cfg.mode === 'duo' ? 'Гравець 2' : 'Суперник'}</small><b>${stageName(c, s)}</b><span>${s > 1 ? KIND[s] : titleOf(c, s)}</span><span class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${stats[i]}%"></i></u>`).join('')}</span></button>`;
 };
-const STAGES = [1, 2, 3] as const;
+const STAGES = [0, 1, 2, 3] as const;
+/** Name of a tile; the fighter itself is the plain one. */
+const tile = (w: 'me' | 'foe', c: CharId, s: Stage) => `${w}-${c}${s === 1 ? '' : `-${s}`}`;
 /** The wall of portraits: a column for every beast, a row for every stage of its growth. Each can be the first fighter, the second one, or both at once. */
 const roster = () =>
   `<div class="wall"><h2>Обери бійця</h2><div class="roster${crowd ? ' crowd' : ''}" role="group" aria-label="Вибір бійця і стадії">${CAST.flatMap(
@@ -40,7 +42,7 @@ const roster = () =>
       STAGES.map((s) => {
         const name = stageName(c, s),
           on = (w: 'me' | 'foe') => cfg[w] === c && grown(w) === s;
-        return `<div class="tile s${s}" style="--c:${COLOR[c]}">${face(c, s)}<b>${name}</b>${(['me', 'foe'] as const).map((w) => `<label class="${w}"><input type="radio" name="${w}" id="${w}-${c}${s > 1 ? `-${s}` : ''}" value="${c}:${s}" ${on(w) ? 'checked' : ''} aria-label="${w === 'me' ? 'Твій боєць' : 'Суперник'}: ${name}, ${KIND[s].toLowerCase()}"><em aria-hidden="true">${w === 'me' ? 1 : 2}</em></label>`).join('')}${s === 1 && cfg.done.includes(`${c}/road`) ? '<small aria-hidden="true">★</small><span class="sr">шлях пройдено</span>' : ''}</div>`;
+        return `<div class="tile s${s}" style="--c:${COLOR[c]}">${face(c, s)}<b>${name}</b>${(['me', 'foe'] as const).map((w) => `<label class="${w}"><input type="radio" name="${w}" id="${tile(w, c, s)}" value="${c}:${s}" ${on(w) ? 'checked' : ''} aria-label="${w === 'me' ? 'Твій боєць' : 'Суперник'}: ${name}, ${KIND[s].toLowerCase()}"><em aria-hidden="true">${w === 'me' ? 1 : 2}</em></label>`).join('')}${s === 1 && cfg.done.includes(`${c}/road`) ? '<small aria-hidden="true">★</small><span class="sr">шлях пройдено</span>' : ''}</div>`;
       }),
   ).join('')}</div></div>`;
 const places = () =>
@@ -133,13 +135,13 @@ export function listen() {
   menu.addEventListener('keydown', (e) => {
     touched = false;
     const t = e.target as HTMLInputElement,
-      way = ({ ArrowLeft: -3, ArrowRight: 3, ArrowUp: -1, ArrowDown: 1 } as Record<string, number>)[e.key];
+      way = ({ ArrowLeft: -4, ArrowRight: 4, ArrowUp: -1, ArrowDown: 1 } as Record<string, number>)[e.key];
     if (!way || (t.name !== 'me' && t.name !== 'foe')) return;
     e.preventDefault();
     const all = [...menu.querySelectorAll<HTMLInputElement>(`[name=${t.name}]`)],
       i = all.indexOf(t),
       to = all[i + way];
-    if (!to?.checkVisibility() || (Math.abs(way) === 1 && Math.floor(i / 3) !== Math.floor((i + way) / 3))) return;
+    if (!to?.checkVisibility() || (Math.abs(way) === 1 && i >> 2 !== (i + way) >> 2)) return;
     to.click();
   });
   menu.addEventListener('click', (e) => {
@@ -187,7 +189,7 @@ export function listen() {
       const on = touched && both() && t.name === 'me';
       if (on) side = 'foe';
       home();
-      $(on ? '#foe-' + cfg.foe + (cfg.stage.foe > 1 ? `-${cfg.stage.foe}` : '') : '#' + t.id).focus({ preventScroll: true });
+      $(on ? '#' + tile('foe', cfg.foe, grown('foe')) : '#' + t.id).focus({ preventScroll: true });
       void begin(true);
     }
   });

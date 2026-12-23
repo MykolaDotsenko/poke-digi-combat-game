@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import type { World } from '../../sim/types';
 import { MM } from '../units';
 import { BREAK, ENTRANCE } from '../../sim/constants';
-import { showOf } from '../show';
+import { showFor, showOf } from '../show';
 
 /** What kind of moment is on the screen. */
 export interface Instant {
@@ -81,7 +81,7 @@ export class Camera extends Troupe {
       }
     } else if (w.freeze > 0) {
       const f = w.f[w.freezeBy];
-      const { pause } = showOf(f.char),
+      const { pause } = showFor(f),
         hits = f.state === 'attack',
         [ahead, high, near] = hits ? pause.attack : pause.form;
       tx = f.x * MM + f.facing * ahead;

@@ -4,7 +4,7 @@ import { charge, def, defends, hurtbox, invulnerable, maxHp, moveOf, overlap, st
 import { set } from './state';
 import { start } from './control';
 import { rulesOf } from './rules';
-import { KNOTS, depth } from './strings';
+import { depth, knotsOf } from './strings';
 
 /** Blows and missiles: who is hit, what it costs, and how it is answered. */
 
@@ -98,7 +98,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   const scale = Math.max(35, 100 - 9 * v.combo);
   const counter = v.state === 'attack' && stageOf(def(v).moves[v.move], v.t) === 0;
   let dmg = Math.trunc((baseDamage * scale * a.mods.power) / 10000);
-  if (a.form === 2 || (a.form && m.id !== 'finale')) dmg = Math.trunc((dmg * FORM_POWER[a.form]) / 100);
+  if (a.form === 2 || (a.form === 1 && m.id !== 'finale')) dmg = Math.trunc((dmg * FORM_POWER[a.form]) / 100);
   if (counter) dmg = Math.trunc((dmg * 12) / 10);
   if (v.armor > 0 && v.state === 'attack' && !m.unblockable) {
     v.armor--;
@@ -199,7 +199,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     dir,
     counter,
   });
-  const knot = isShot ? undefined : KNOTS[a.char][a.path],
+  const knot = isShot ? undefined : knotsOf(a)[a.path],
     long = depth(a.path);
   if (knot && knot.ends >= 0 && knot.move === m.id && v.combo >= long) {
     charge(a, 40);

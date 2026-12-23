@@ -17,6 +17,7 @@ export const CAST = ['zivra', 'kordrak', 'tykhovii'] as const;
 export type CharId = (typeof CAST)[number];
 /** What a beast is built like: its kin lends it movements, sounds and armour (see src/cast). */
 export type Kin = 'lynx' | 'drake' | 'crane';
+export type Form = -1 | 0 | 1 | 2;
 export type Level = 'mid' | 'low' | 'high';
 export type Element = 'storm' | 'ember' | 'frost';
 
@@ -133,6 +134,8 @@ export interface Mods {
   breath: number;
   /** A form that never fades: 0 none, 1 nanotech, 2 divine. Its finale costs a full meter. */
   fixed: 0 | 1 | 2;
+  /** Fights as a cub. A full meter makes it grow up, the way it lifts the others one stage higher. */
+  cub?: boolean;
 }
 
 export interface Fighter {
@@ -147,8 +150,8 @@ export interface Fighter {
   meter: number;
   /** Remaining ticks of the powered-up form. */
   surge: number;
-  /** Evolution above the fighter's own stage: 0 none, 1 nanotech, 2 divine. */
-  form: 0 | 1 | 2;
+  /** Stage of growth: -1 cub, 0 fighter, 1 nanotech, 2 divine. */
+  form: Form;
   state: State;
   t: number;
   move: string;

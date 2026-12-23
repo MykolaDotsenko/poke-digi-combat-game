@@ -1,3 +1,4 @@
+import type { Kid } from './kid';
 import type { Chapter } from '../tale';
 import type { Place } from '../lands';
 import type { Str } from '../sim/strings';
@@ -43,6 +44,7 @@ export interface Beast {
   /** Names of the sculpts in assets/models. A beast without a sculpt of its own nanotech stage may name its body twice. */
   sculpt: { body: string; nano: string; cub: string };
   def: CharDef;
+  /** the first stage as a fighter */ cub: Kid;
   strings: readonly Str[];
   great: Record<'super' | 'comet', string>;
   /** name of the finale */ last: string;

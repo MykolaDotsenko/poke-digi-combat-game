@@ -1,7 +1,7 @@
 import { Mixer } from './mixer';
 import type { CharId, World } from '../sim/types';
-import { voiceOf } from './voice';
-import { CHARS } from '../sim/chars';
+import { voiceOf, whoIs, type Who } from './voice';
+import { CHARS, CUBS } from '../sim/chars';
 import { BOOMS, type Desk, type Grain } from './foley';
 import { moveOf } from '../sim/fighter';
 import { HUSH } from '../sim/constants';
@@ -108,14 +108,15 @@ export class Throat extends Mixer {
     lfo.stop(end);
   }
   /** `throat` in CharDef raises or lowers the voice of the kin, so that no two beasts sound alike. */
-  protected voice(who: CharId, dur: number, vol: number, bend?: [number, number, number], at = 0, to?: AudioNode) {
+  protected voice(who: Who, dur: number, vol: number, bend?: [number, number, number], at = 0, to?: AudioNode) {
     const { kind, pitch, length, breath } = voiceOf(who).throat,
-      base = pitch * (CHARS[who].throat ?? 1),
+      [c, small] = who.split(' ') as [CharId, string?],
+      base = pitch * ((small ? CUBS : CHARS)[c].throat ?? 1),
       t = this.ctx!.currentTime + at;
     if (kind === 'call') this.call(base, t, dur * length, vol, breath, bend, to);
     else this.roar(base * (0.94 + Math.random() * 0.12), t, dur * length, vol, breath, bend, to);
   }
-  protected shout(c: CharId, dur: number, vol: number) {
+  protected shout(c: Who, dur: number, vol: number) {
     this.voice(c, dur, vol);
   }
 
@@ -225,7 +226,7 @@ export class Throat extends Mixer {
     s.start(t, g === 'stone' ? Math.random() * 0.15 : Math.random() * b.duration * 0.8);
     s.stop(t + dur + 0.02);
   }
-  protected desk(out: AudioNode, from?: CharId): Desk {
+  protected desk(out: AudioNode, from?: Who): Desk {
     const now = this.ctx!.currentTime;
     return {
       tone: (type, f0, f1, at, dur, vol, attack = 0.003) =>
@@ -253,7 +254,7 @@ export class Throat extends Mixer {
   protected swing(i: 0 | 1, w: World, move: string) {
     const f = w.f[i],
       m = moveOf(f),
-      { swings, loud } = voiceOf(f.char),
+      { swings, loud } = voiceOf(whoIs(f)),
       play = swings[move];
     if (!m || !play) return;
     this.quiet(i);
@@ -261,13 +262,13 @@ export class Throat extends Mixer {
     g.gain.value = loud;
     g.connect(this.seat(f.x));
     this.lines[i] = g;
-    play(this.desk(g, f.char), (m.startup + (m.cost ? HUSH : 0)) / 60); // a super strike sounds through the pause before it
+    play(this.desk(g, whoIs(f)), (m.startup + (m.cost ? HUSH : 0)) / 60); // a super strike sounds through the pause before it
   }
   protected boom(key: string, x: number) {
     BOOMS[key]?.(this.desk(this.seat(x)));
   }
   /** What the floor or the air answers to this very beast. */
-  protected body(c: CharId, what: string, x: number) {
+  protected body(c: Who, what: string, x: number) {
     const play = voiceOf(c).sounds[what];
     play?.(this.desk(this.seat(x), c));
     return !!play;
@@ -277,10 +278,10 @@ export class Throat extends Mixer {
   protected floor(w: World) {
     for (const i of [0, 1] as const) {
       const f = w.f[i],
-        { stomp } = voiceOf(f.char),
+        { stomp } = voiceOf(whoIs(f)),
         on = !!stomp && f.state === 'attack' && f.move === 'rise' && f.t >= CHARS[f.char].moves.rise.startup;
       if (on && !this.stomped[i]) {
-        this.body(f.char, 'rise', stomp === 'mark' ? f.mark : f.x + f.facing * 900);
+        this.body(whoIs(f), 'rise', stomp === 'mark' ? f.mark : f.x + f.facing * 900);
         this.dip(0.4, 0.16);
       }
       this.stomped[i] = on;
@@ -288,10 +289,10 @@ export class Throat extends Mixer {
   }
 
   /** Fur and bracers muffle a blow, plates ring; and pain is not one cry, it depends on how much of it there was. */
-  protected held(c: CharId, heavy: boolean) {
+  protected held(c: Who, heavy: boolean) {
     voiceOf(c).guarded(this.desk(this.out, c), heavy ? 1 : 0.7);
   }
-  protected hurt(c: CharId, damage: number) {
+  protected hurt(c: Who, damage: number) {
     voiceOf(c).pain(this.desk(this.out, c), Math.min(1, damage / 120));
   }
 }

@@ -3,7 +3,7 @@ import { $, coach, input, live, sound, tip } from './desk';
 import { LESSONS } from '../ui/coach';
 import { SIGN } from './hazards';
 import { GUARD, HEAVY, LIGHT, SPECIAL, SURGE } from '../sim/types';
-import { STRINGS } from '../sim/strings';
+import { stringsOf } from '../sim/strings';
 import { keysOf } from './help';
 import { BURST, GUARD_MAX, METER, SUPER, SURGE_TICKS } from '../sim/constants';
 import { maxHp } from '../sim/fighter';
@@ -43,7 +43,7 @@ function drawTip() {
     }
   }
   if (row) {
-    head = coach.resting ? `Є! ${row.name}` : `Серія ${coach.s + 1}/${STRINGS[live.world.f[0].char].length}. ${row.name}`;
+    head = coach.resting ? `Є! ${row.name}` : `Серія ${coach.s + 1}/${stringsOf(live.world.f[0]).length}. ${row.name}`;
     text = keysOf(row, coach.done);
   }
   tip.hidden = !head;
@@ -102,7 +102,7 @@ export function drawHud(dt: number) {
       won = live.row[i] ? `Перемог: ${live.row[i]}` : '';
     if (row.textContent !== won) row.textContent = won;
     const m = $(`.meter.${p}`),
-      full = (f.form > 0 && !f.mods.fixed) || f.meter >= METER;
+      full = ((f.form > 0 || (!!f.mods.cub && f.surge > 0)) && !f.mods.fixed) || f.meter >= METER;
     m.classList.toggle('full', full);
     m.classList.toggle('divine', f.form === 2);
     m.classList.toggle('half', !full && f.meter >= SUPER);
@@ -121,10 +121,12 @@ export function drawHud(dt: number) {
             ? 'Фінал готовий'
             : 'Божественний фінал готовий'
           : f.meter >= METER
-            ? f.form && innerWidth >= 620
-              ? 'Божественна форма готова'
-              : 'Еволюція готова'
-            : f.form
+            ? f.form < 0
+              ? 'Час дорослішати'
+              : f.form && innerWidth >= 620
+                ? 'Божественна форма готова'
+                : 'Еволюція готова'
+            : f.form > 0 || (f.mods.cub && f.surge)
               ? 'Фінал готовий'
               : f.meter >= SUPER
                 ? 'Супер-удар'

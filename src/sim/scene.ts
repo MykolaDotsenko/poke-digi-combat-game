@@ -1,6 +1,6 @@
 import type { Fighter, World } from './types';
 import { ASCEND, FORM_POWER, MAX_GAP, PARRY, SPACE, STAGE } from './constants';
-import { GRAB, carry } from './grip';
+import { carry, grabScore, grabSide } from './grip';
 import { SCORE, place } from './finale';
 import { rulesOf } from './rules';
 import { set } from './state';
@@ -22,7 +22,7 @@ export function scene(w: World) {
     v = w.f[1 - by],
     dir = w.sceneDir,
     thrown = w.sceneMove === 'throw',
-    s = (thrown ? GRAB : SCORE)[a.char],
+    s = thrown ? grabScore(a) : SCORE[a.char],
     rules = rulesOf(a.char);
   // Nothing may happen beyond the edge: the victim is eased far enough inside for both.
   const room = STAGE - 1500;
@@ -68,7 +68,7 @@ export function scene(w: World) {
     }
     w.events.push({ type: 'beat', by, id: thrown ? 'slam' : 'crash', x: v.x, y: 0 });
     const m = def(a).moves[w.sceneMove],
-      [side, vx, vy] = thrown ? [rules.grab.side, 44, 62] : rules.finale.away;
+      [side, vx, vy] = thrown ? [grabSide(a), 44, 62] : rules.finale.away;
     set(v, v.hp ? 'launched' : 'ko');
     v.vx = side * dir * vx;
     v.vy = vy;

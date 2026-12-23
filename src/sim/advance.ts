@@ -1,5 +1,5 @@
 import { U, type World } from './types';
-import { def, drag, moveOf, slick, stageOf } from './fighter';
+import { def, drag, moveOf, own, slick, stageOf } from './fighter';
 import { AIM, BUFFER, GUARD_MAX, METER, PRESS, STAGE } from './constants';
 import { set } from './state';
 import { start } from './control';
@@ -7,8 +7,8 @@ import { start } from './control';
 /** What a tick does to a body: moves run on, falls end, gravity pulls. */
 
 export function advance(w: World, i: 0 | 1) {
-  const f = w.f[i],
-    d = def(f);
+  const f = w.f[i];
+  let d = def(f);
   f.t++;
   // Before contact a dialled button does not grow old; after it the line moves up.
   const waits = f.state === 'attack' && !f.touched && f.path !== '' && f.t < def(f).moves[f.move].startup + def(f).moves[f.move].active;
@@ -31,7 +31,11 @@ export function advance(w: World, i: 0 | 1) {
   // The woken Core keeps charging on its own.
   if (f.form === 1 && f.state !== 'surging' && f.move !== 'finale') f.meter = Math.min(METER, f.meter + 1);
   if (f.surge && !f.mods.fixed && f.state !== 'surging' && --f.surge === 0) {
-    f.form = 0;
+    f.form = own(f.mods);
+    // small again in the middle of a blow: the blow is over
+    if (f.mods.cub && (f.state === 'attack' || f.state === 'dash')) set(f, f.y > 0 ? 'air' : 'idle');
+    if (f.mods.cub) f.path = '';
+    d = def(f);
     w.events.push({ type: 'surgeEnd', by: i });
   }
 

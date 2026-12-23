@@ -1,3 +1,4 @@
+import { cub } from './cub';
 import { story } from './story';
 import { HIP, SPECIALS, m, type Beast } from '../beast';
 
@@ -466,5 +467,6 @@ export const tykhovii: Beast = {
       { name: 'Світовій', when: 'Ядро сяє на повну: крила світанку над ним і дзеркало неба під ногами.' },
     ],
   },
+  cub,
   ...story,
 };

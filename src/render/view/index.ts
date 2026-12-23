@@ -46,7 +46,7 @@ export class View extends Report {
     return {
       after: w.f.some((f) => f.state === 'attack' && f.move === 'finale' && (!f.touched || f.t < 56)),
       cinema: w.sceneOn && w.sceneMove === 'finale',
-      hold: w.sceneOn && w.sceneMove === 'throw' && w.freeze === 0 ? grip(w.f[w.sceneBy].char, w.scene, w.sceneFrom) : undefined,
+      hold: w.sceneOn && w.sceneMove === 'throw' && w.freeze === 0 ? grip(w.f[w.sceneBy], w.scene, w.sceneFrom) : undefined,
       holy: rite(w),
     };
   }

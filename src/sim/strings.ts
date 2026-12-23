@@ -1,4 +1,5 @@
 import { each } from '../cast';
+import type { Fighter } from './types';
 
 /**
  * Strings: rows of buttons that a fighter has learned by heart. They can be dialled ahead of the blows; every contact pulls the next one.
@@ -10,6 +11,9 @@ export interface Str {
   moves: readonly string[];
 }
 export const STRINGS = each((b) => b.strings);
+const YOUNG = each((b) => b.cub.strings);
+type Who = Pick<Fighter, 'char' | 'form'>;
+export const stringsOf = (f: Who) => (f.form < 0 ? YOUNG : STRINGS)[f.char];
 
 export interface Knot {
   move: string;
@@ -27,5 +31,7 @@ const tree = (all: readonly Str[]) => {
   return map;
 };
 /** Every beginning of every string: the path of keys leads to the blow. */
-export const KNOTS = each((b) => tree(b.strings));
+const KNOTS = each((b) => tree(b.strings)),
+  TINY = each((b) => tree(b.cub.strings));
+export const knotsOf = (f: Who) => (f.form < 0 ? TINY : KNOTS)[f.char];
 export const depth = (path: string) => (path ? path.split(' ').length : 0);

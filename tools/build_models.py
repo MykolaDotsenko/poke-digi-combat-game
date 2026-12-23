@@ -38,7 +38,7 @@ def limb(pts):
 
 
 def part(objs, m, bone=None, vox=.035, smooth=6, ratio=1.0):
-    """Merge primitives into one smooth volume. bone=None means auto skinning."""
+    """Merge primitives into one smooth volume. bone: a name, or a function from a point to {name: weight}; None means auto skinning."""
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs:
         o.select_set(True)
@@ -96,7 +96,9 @@ def finish(name, bones):
     for o, bone in PARTS:
         groups = {}
         for v in o.data.vertices:
-            if bone:
+            if callable(bone):
+                w = {n: x for n, x in bone(o.matrix_world @ v.co).items() if x > .01}
+            elif bone:
                 w = {bone: 1}
             else:
                 raw = {n: (r / max(dist(v.co, a, b), .02)) ** 7 for n, (a, b, r) in segs.items()}
@@ -189,55 +191,100 @@ def move(start, k, pivot, to):
             v.co = V(to) + (o.matrix_world @ v.co - V(pivot)) * k
 
 
-def cub_bones(neck, k):
+def smooth(a, b, x):
+    t = min(1, max(0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def cub_bones(neck, k, fore, hind, tail):
+    """A small four-legged body: a spine that bends in the middle, a leg at each corner, ears and a tail that swing."""
     f = lambda x, z: (neck[0] + x * k, 0, neck[2] + z * k)
-    return {
-        'hips': (None, (-.12, 0, .3), (0, 0, .36), .5), 'head': ('hips', neck, f(.05, .3), 0),
+    bones = {
+        'hips': (None, (-.2, 0, .33), (-.06, 0, .35), 0), 'chest': ('hips', (-.05, 0, .35), (.1, 0, .38), 0), 'head': ('chest', neck, f(.05, .3), 0),
         'eyes': ('head', f(.0, .33), f(.2, .33), 0), 'jaw': ('head', f(.1, .08), f(.4, .05), 0),
-        'crest': ('head', f(-.05, .5), f(-.3, .7), 0), 'tail1': ('hips', (-.38, 0, .36), (-.6, 0, .46), 0),
+        'crest': ('head', f(-.05, .5), f(-.3, .7), 0),
     }
+    for i, (p, q) in enumerate(zip(tail, tail[1:])):
+        bones[f'tail{i + 1}'] = ('hips' if not i else f'tail{i}', p, q, 0)
+    for n, y in (('L', 1), ('R', -1)):
+        for w, (x, d, z), up in (('F', fore, 'chest'), ('B', hind, 'hips')):
+            bones['leg' + w + n] = (up, (x, d * y, z), (x + .01, d * y, .05), 0)
+        bones['ear' + n] = ('head', (neck[0] - .01, y * .2, neck[2] + .4), (neck[0] - .05, y * .25, neck[2] + .6), 0)
+    return bones
+
+
+def torso(fore, hind, top=.31, low=.15, tail=None):
+    """Skin of the trunk: the front half follows the chest, the back half the hips, and what hangs below goes with its leg."""
+    def w(p):
+        front = smooth(-.16, .06, p.x)
+        x, d, _ = fore if p.x > (fore[0] + hind[0]) / 2 else hind
+        leg = smooth(top, low, p.z) * smooth(.03, .09, abs(p.y)) * smooth(.24, .13, abs(p.x - x))
+        n = 'leg' + ('F' if p.x > (fore[0] + hind[0]) / 2 else 'B') + ('L' if p.y > 0 else 'R')
+        out = {'chest': front * (1 - leg), 'hips': (1 - front) * (1 - leg), n: leg}
+        if tail:
+            t = smooth(tail[0][0] + .08, tail[0][0] - .06, p.x)
+            t2, t3 = smooth(tail[1][0] + .07, tail[1][0] - .07, p.x), smooth(tail[2][0] + .06, tail[2][0] - .06, p.x)
+            out = {k: v * (1 - t) for k, v in out.items()} | {'tail1': t * (1 - t2), 'tail2': t * t2 * (1 - t3), 'tail3': t * t2 * t3}
+        return out
+    return w
+
+
+def ear(neck, k):
+    """The ears swing from their roots; the skull stays."""
+    def w(p):
+        e = smooth(neck[2] + .46 * k, neck[2] + .7 * k, p.z) * smooth(.1, .17, abs(p.y))
+        return {'head': 1 - e, 'earL' if p.y > 0 else 'earR': e}
+    return w
 
 
 def ivryk():
     """Stage one: a lynx kitten, all ears, paws and curiosity."""
     fur, cream, mint, dark = mat('main', '8059ea'), mat('light', 'fff3e2'), mat('accent', '35f5b5'), mat('line', '2b1650')
+    fore, hind, tail = (.14, .12, .3), (-.25, .135, .3), [(-.36, 0, .35), (-.46, 0, .41), (-.55, 0, .55)]
+    skin = torso(fore, hind)
     body = [ball((-.2, 0, .33), (.24, .2, .2)), ball((.08, 0, .37), (.2, .19, .2))]
     for s in (1, -1):
         body += limb([((.13, s * .11, .3), .08), ((.15, s * .12, .08), .066)]) + limb([((-.26, s * .13, .3), .12), ((-.26, s * .14, .08), .066)])
-    part(body, fur, 'hips', .022, 6, .7)
-    part([ball((.17, 0, .34), (.13, .13, .15))], cream, 'hips', 0)
+    part(body, fur, skin, .022, 6, .7)
+    part([ball((.17, 0, .34), (.13, .13, .15))], cream, 'chest', 0)
     for s in (1, -1):
-        for x in (.18, -.23):
-            part([ball((x, s * .13, .05), (.095, .078, .055))], cream, 'hips', 0)
+        for x, w in ((.18, 'F'), (-.23, 'B')):
+            part([ball((x, s * .13, .05), (.095, .078, .055))], cream, 'leg' + w + ('L' if s > 0 else 'R'), 0)
     spike([((-.38, 0, .36), .075), ((-.5, 0, .44), .06)], fur, 'tail1', .018)
-    spike([((-.48, 0, .43), .062), ((-.56, 0, .56), .006)], mint, 'tail1', .016)
+    spike([((-.48, 0, .43), .062), ((-.56, 0, .56), .006)], mint, 'tail2', .016)
     n = len(PARTS)
     lynx_head(fur, cream, mint, dark, True)
     move(n, .74, (.0, 0, 1.75), (.12, 0, .48))
-    finish('ivryk', cub_bones((.12, 0, .5), .74))
+    for i in range(n, len(PARTS)):  # everything that grows on the ears goes with them
+        o, bone = PARTS[i]
+        if bone == 'head':
+            PARTS[i] = (o, ear((.12, 0, .48), .74))
+    finish('ivryk', cub_bones((.12, 0, .5), .74, fore, hind, tail))
 
 
 def zharyk():
     """Stage one: a hatchling that keeps warm with one ember on its tail."""
     hide, belly, fire = mat('main', '0f9c98'), mat('light', 'ffe4a6'), mat('accent', 'ff7a1a')
     dark, horn = mat('line', '0c3b45'), mat('claw', 'fff3d6')
+    fore, hind, tail = (.14, .16, .32), (-.2, .2, .28), [(-.36, 0, .28), (-.53, 0, .2), (-.68, 0, .18), (-.84, 0, .3)]
+    skin = torso(fore, hind, .3, .14, tail)
     body = [ball((-.14, 0, .32), (.27, .24, .23)), ball((.08, 0, .4), (.19, .19, .2))] + limb([((-.3, 0, .3), .16), ((-.62, 0, .16), .07), ((-.8, 0, .24), .04)])
     for s in (1, -1):
         body += limb([((.12, s * .15, .32), .075), ((.2, s * .2, .08), .06)]) + limb([((-.22, s * .19, .26), .11), ((-.18, s * .23, .08), .07)])
-    part(body, hide, 'hips', .022, 6, .7)
-    part([ball((.12, 0, .33), (.14, .14, .18)), ball((-.06, 0, .22), (.2, .16, .13))], belly, 'hips', .02, 4, .7)
+    part(body, hide, skin, .022, 6, .7)
+    part([ball((.12, 0, .33), (.14, .14, .18)), ball((-.06, 0, .22), (.2, .16, .13))], belly, lambda p: {'chest': smooth(-.16, .06, p.x), 'hips': 1 - smooth(-.16, .06, p.x)}, .02, 4, .7)
     for s in (1, -1):
-        for x, y in ((.27, .21), (-.09, .24)):
+        for x, y, w in ((.27, .21, 'F'), (-.09, .24, 'B')):
             for i in (-1, 0, 1):
-                part(limb([((x, s * y + i * .035, .045), .03), ((x + .06, s * y + i * .045, .03), .008)]), horn, 'hips', 0, ratio=.6)
+                part(limb([((x, s * y + i * .035, .045), .03), ((x + .06, s * y + i * .045, .03), .008)]), horn, 'leg' + w + ('L' if s > 0 else 'R'), 0, ratio=.6)
     for i in range(4):
-        spike([((-.0 - i * .13, 0, .56 - i * .045), .05), ((-.09 - i * .13, 0, .66 - i * .06), .006)], fire, 'hips', .016)
+        spike([((-.0 - i * .13, 0, .56 - i * .045), .05), ((-.09 - i * .13, 0, .66 - i * .06), .006)], fire, skin, .016)
     for a in (-.5, 0, .5):
-        spike([((-.76, 0, .22), .05), ((-.86, a * .1, .34), .05), ((-.85, a * .2, .5 - abs(a) * .12), .005)], fire, 'hips', .015)
+        spike([((-.76, 0, .22), .05), ((-.86, a * .1, .34), .05), ((-.85, a * .2, .5 - abs(a) * .12), .005)], fire, 'tail3', .015)
     n = len(PARTS)
     lizard_head(hide, belly, dark, horn, fire, True)
     move(n, .68, (.12, 0, 2.0), (.12, 0, .5))
-    finish('zharyk', cub_bones((.12, 0, .5), .68))
+    finish('zharyk', cub_bones((.12, 0, .5), .68, fore, hind, tail))
 
 
 {'ivryk': ivryk, 'zharyk': zharyk}[sys.argv[-1]]()

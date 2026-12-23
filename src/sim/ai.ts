@@ -1,6 +1,6 @@
 import { BEASTS } from '../cast';
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type Fighter, type World } from './types';
-import { KNOTS, STRINGS, depth } from './strings';
+import { depth, knotsOf, stringsOf } from './strings';
 import { DANGER, STRIP, inStrip } from './hazard';
 import { BURST, METER, STAGE, SUPER } from './constants';
 import { def, moveOf, stageOf } from './fighter';
@@ -52,7 +52,7 @@ export class Ai {
     const fwd = e.x > f.x ? R : L,
       back = fwd === R ? L : R,
       dist = Math.abs(e.x - f.x),
-      { habits } = BEASTS[f.char];
+      { habits } = f.form < 0 ? BEASTS[f.char].cub : BEASTS[f.char];
     const reach = def(f).moves.light.box[2] + def(e).width / 2;
 
     const safe = this.beware(w, fwd, dist, reach);
@@ -142,7 +142,7 @@ export class Ai {
     }
     this.wait = this.roll(t.idle + 1);
 
-    if (f.meter >= METER && f.form < 2 && dist > (f.form ? 900 : 1700) && this.chance(60)) this.queue([SURGE, 2], [0, 2]);
+    if (f.meter >= METER && f.form < 2 && dist > (f.form > 0 ? 900 : 1700) && this.chance(60)) this.queue([SURGE, 2], [0, 2]);
     else if (
       f.surge > 0 &&
       (!f.mods.fixed || f.meter >= METER) &&
@@ -151,7 +151,7 @@ export class Ai {
       this.chance(35)
     )
       this.queue([SURGE, 2], [0, 2]);
-    else if (f.meter >= SUPER && f.meter < 850 && !f.form && dist < habits.super && e.y === 0 && this.chance(t.fancy >> 3))
+    else if (f.meter >= SUPER && f.meter < 850 && f.form < 1 && !f.surge && dist < habits.super && e.y === 0 && this.chance(t.fancy >> 3))
       this.queue([D | SURGE, 2], [0, 3]);
     else if (e.y > 600 && dist < 1900 && this.chance(t.guard)) this.queue([fwd | HEAVY, 2], [0, 2]);
     else if (dist > 3000) {
@@ -232,8 +232,8 @@ export class Ai {
   /** Picks one of the strings that go on from here; which one is decided anew at every knot, so they stay hard to read. */
   private recall(f: Fighter): boolean {
     const n = depth(f.path),
-      left = n ? STRINGS[f.char].filter((s) => s.keys.length > n && s.keys.slice(0, n).join(' ') === f.path) : [];
-    if (!left.length || KNOTS[f.char][f.path].move !== f.move || !this.chance(n > 1 ? TUNE[this.level].combo : TUNE[this.level].learned))
+      left = n ? stringsOf(f).filter((s) => s.keys.length > n && s.keys.slice(0, n).join(' ') === f.path) : [];
+    if (!left.length || knotsOf(f)[f.path].move !== f.move || !this.chance(n > 1 ? TUNE[this.level].combo : TUNE[this.level].learned))
       return false;
     const key = left[this.roll(left.length)].keys[n];
     this.queue([0, 1], [key === 'H' ? HEAVY : LIGHT, 2], [0, 1]);
@@ -247,7 +247,8 @@ export class Ai {
       f &&
       f.meter >= SUPER &&
       f.meter < 900 &&
-      !f.form &&
+      f.form < 1 &&
+      !f.surge &&
       ['heavy', 'rush', 'crown', 'lunge', 'trick', 'lift'].includes(move) &&
       this.chance(TUNE[this.level].fancy >> 3)
     )

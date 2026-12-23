@@ -42,6 +42,9 @@ export const CHAIN: Record<string, string> = {
 };
 export const FREE = new Set<State>(['idle', 'walk', 'back', 'crouch', 'guard']);
 
+/** What a fighter who enters as a cub is given: less to lose, and a meter in a hurry to grow up. */
+export const CUB: Partial<Mods> = { cub: true, charge: 130 };
+
 export const PLAIN: Readonly<Mods> = {
   hp: 100,
   power: 100,

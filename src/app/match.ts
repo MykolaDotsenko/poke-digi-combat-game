@@ -1,8 +1,9 @@
+import { CUB } from '../sim/constants';
 import { $, call, coach, cut, game, hud, idle, input, live, menu, opt, sound, tip, touch, view } from './desk';
 import { cfg, save, type Stage } from './settings';
 import { chapterOf, foeOf, open } from '../tale';
 import { ARENAS, PLACES, type Place } from '../lands';
-import type { CharId, Mods } from '../sim/types';
+import type { CharId, Form, Mods } from '../sim/types';
 import { BEASTS } from '../cast';
 import { createWorld } from '../sim/world';
 import { ground } from './hazards';
@@ -20,7 +21,8 @@ export const picture = () => view.quality(cfg.gfx === 'high' ? 0 : cfg.gfx === '
 /** In a free fight each side comes in the stage it has chosen; on a journey everybody has to grow. */
 export const free = () => cfg.mode === 'cpu' || cfg.mode === 'duo';
 export const stages = (): [Stage, Stage] => (free() && !live.trip ? [cfg.stage.me, cfg.stage.foe] : [1, 1]);
-const form = (s: Stage) => (s - 1) as 0 | 1 | 2;
+const form = (s: Stage) => (s - 1) as Form,
+  mods = (s: Stage): Partial<Mods> => (s ? { fixed: (s - 1) as 0 | 1 | 2 } : CUB);
 /** The chapter that is being played or is chosen in the menu. */
 export const chapter = () => {
   const c = chapterOf(cfg.me, live.trip?.chapter ?? cfg.chapter[cfg.me]);
@@ -77,7 +79,7 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
   live.guest = next?.name ?? (echo ? 'Відлуння' : '');
   live.tally = { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 };
   live.world = createWorld(a, b, {
-    mods: [{ fixed: form(grown[0]) }, { fixed: form(grown[1]) }],
+    mods: [mods(grown[0]), mods(grown[1])],
     ...next?.setup,
     ground: demo ? undefined : ground(where),
     seed,

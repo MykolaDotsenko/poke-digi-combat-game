@@ -1,6 +1,6 @@
-import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type Fighter, type State, type World } from './types';
+import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type Fighter, type Form, type State, type World } from './types';
 import { backOf, def, defends, slick } from './fighter';
-import { KNOTS } from './strings';
+import { knotsOf } from './strings';
 import { set } from './state';
 import { AIM, ASCEND, BUFFER, BURST, CHAIN, EVOLVE, FREE, FREEZE, HUSH, METER, PARRY, SUPER, SURGE_TICKS } from './constants';
 
@@ -12,7 +12,7 @@ export function start(w: World, i: 0 | 1, id: string, path?: string) {
   // The first blow of a string may come from any stance; the ones after it are named by the caller.
   if (path === undefined) {
     const key = keyOf(f.buf, id === 'low');
-    path = f.bufT && KNOTS[f.char][key]?.move === id ? key : '';
+    path = f.bufT && knotsOf(f)[key]?.move === id ? key : '';
     if (f.state !== 'attack') f.queue = [];
   }
   f.path = path;
@@ -159,7 +159,7 @@ export function control(w: World, i: 0 | 1, input: number) {
     if (f.bufT && f.buf === SURGE && f.form < 2 && !f.mods.fixed && f.meter >= METER && !((f.bufDir | input) & D)) {
       // A second full meter while evolved climbs one stage higher.
       f.meter = 0;
-      f.form = (f.form + 1) as 1 | 2;
+      f.form = (f.form + 1) as Form;
       f.surge = Math.trunc((SURGE_TICKS * f.mods.form) / 100);
       f.bufT = 0;
       f.vx = 0;
@@ -241,7 +241,7 @@ export function control(w: World, i: 0 | 1, input: number) {
     let id = wanted(f, input);
     // A learned string goes first, unless a direction asks for a blow that is possible here.
     const path = `${f.path} ${keyOf(f.buf)}`,
-      knot = f.path && id ? KNOTS[f.char][path] : undefined,
+      knot = f.path && id ? knotsOf(f)[path] : undefined,
       asked = (f.bufDir & (D | L | R)) !== 0 && m.cancel?.includes(id);
     if (knot && !asked) return start(w, i, knot.move, path);
     if (id && f.buf === LIGHT && !m.cancel?.includes(id)) id = CHAIN[f.move] ?? id;

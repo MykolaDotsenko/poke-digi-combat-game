@@ -5,10 +5,10 @@ import { rite } from '../../sim/scene';
 import { inStrip } from '../../sim/hazard';
 import { ASCEND, BOUND, BREAK, HUSH, STAGE } from '../../sim/constants';
 import { MM } from '../units';
-import { showOf, type Beat } from '../show';
+import { showFor, showOf, type Beat } from '../show';
 import { PALETTE } from '../fx/pool';
 import { CHARS } from '../../sim/chars';
-import { moveOf, stageOf } from '../../sim/fighter';
+import { def, moveOf, stageOf } from '../../sim/fighter';
 
 /** Height and tilt of the light that a heavy blow leaves in the air. */
 const ARCS: Record<string, readonly [number, number]> = {
@@ -53,8 +53,7 @@ export class Report extends Camera {
         )
           fx.skid(f.x * MM, f.vx);
     for (const e of w.events) {
-      if (e.type === 'hit' && w.f[e.by].move === 'super' && w.f[e.by].state === 'attack')
-        showOf(w.f[e.by].char).chain?.(this, e, w.f[e.by]);
+      if (e.type === 'hit' && w.f[e.by].move === 'super' && w.f[e.by].state === 'attack') showFor(w.f[e.by]).chain?.(this, e, w.f[e.by]);
       else if (e.type === 'rimed') {
         fx.shock(e.x * MM, e.y * MM, PALETTE.frost.core, 1.5, 0.3);
         fx.splinters(e.x * MM, e.y * MM, 10, 0, 4);
@@ -72,7 +71,7 @@ export class Report extends Camera {
       if (e.type === 'hit') {
         const pw = e.heavy ? Math.min(1.25, 0.55 + e.damage / 160) : 0.22;
         const v = w.f[1 - e.by],
-          up = (e.y - v.y) / CHARS[v.char].height;
+          up = (e.y - v.y) / def(v).height;
         const b = this.rigs[1 - e.by].blow;
         b.zone = w.f[e.by].move === 'throw' ? 3 : up > 0.54 ? 0 : up > 0.34 ? 1 : 2;
         b.hard = e.heavy;
@@ -106,7 +105,7 @@ export class Report extends Camera {
         fx.shock(e.x * MM, 0.05, q.mid, 3, 0.5, true);
         this.punch = Math.max(this.punch, 1);
         this.shake = Math.max(this.shake, 0.26);
-        showOf(w.f[e.by].char).cues.string?.(this, e.x * MM, e.y * MM, w, { ...e, type: 'beat', id: 'string' });
+        showFor(w.f[e.by]).cues.string?.(this, e.x * MM, e.y * MM, w, { ...e, type: 'beat', id: 'string' });
         this.hop(2.4);
       } else if (e.type === 'burst') {
         fx.shatter(e.x * MM, e.y * MM, PALETTE[CHARS[w.f[e.by].char].element].mid);
@@ -127,10 +126,10 @@ export class Report extends Camera {
           fx.crater(x + (el !== 'ember' ? f.facing * 0.4 : 0), el);
           this.shake = Math.max(this.shake, el === 'ember' ? 0.34 : 0.16);
           if (el === 'ember') this.punch = Math.max(this.punch, 0.35);
-        } else showOf(f.char).land(this, x);
-      } else if (e.type === 'jump') fx.dust(w.f[e.by].x * MM, showOf(w.f[e.by].char).jump, 0.8);
+        } else showFor(f).land(this, x);
+      } else if (e.type === 'jump') fx.dust(w.f[e.by].x * MM, showFor(w.f[e.by]).jump, 0.8);
       else if (e.type === 'dash') fx.dust(w.f[e.by].x * MM, 7, 1.3);
-      else if (e.type === 'fall') showOf(w.f[e.by].char).fall(this, w.f[e.by].x * MM);
+      else if (e.type === 'fall') showFor(w.f[e.by]).fall(this, w.f[e.by].x * MM);
       else if (e.type === 'shotEnd') {
         fx.impact(e.x * MM, e.y * MM, CHARS[w.f[e.by].char].element, 0.3, 1);
         if (e.y < 120) {
@@ -192,7 +191,7 @@ export class Report extends Camera {
         x = f.x * MM,
         y = f.y * MM,
         d = f.facing,
-        show = showOf(f.char),
+        show = showFor(f),
         big = show.size;
       if (f.state === 'taunt' && f.t > 12 && w.tick % 2 === 0) fx.aura(x, y, 2 * big, el, false);
       if (f.surge > 0 && w.tick % 2 === 0) fx.aura(x, y, 2.2 * big, el, f.state === 'surging');
@@ -216,7 +215,7 @@ export class Report extends Camera {
   protected beat(w: World, e: Beat) {
     const x = e.x * MM,
       { char } = w.f[e.by];
-    showOf(char).cues[e.id]?.(this, x, e.y * MM, w, e);
+    showFor(w.f[e.by]).cues[e.id]?.(this, x, e.y * MM, w, e);
     if (e.id === 'crash') {
       this.fx.crash(x, CHARS[char].element);
       this.shake = 0.62;

@@ -6,6 +6,12 @@ import type { Hold } from '../motion';
 import { near, type Moment } from './skeleton';
 import { BREAK } from '../../sim/constants';
 import { MELT } from './wardrobe';
+import { Pup } from '../pup';
+import { MM } from '../units';
+
+/** Ticks a cub swells with light before its elder steps out, and shrinks back afterwards. */
+const SWELL = 16,
+  SHRINK = 12;
 
 /** One beast on the screen: everything below put together, tick by tick. */
 export class Rig extends Ground {
@@ -26,6 +32,97 @@ export class Rig extends Ground {
     r.bodies[0] = r.bodies[1] = r.bodies[2] = await r.dress(0, alt);
     r.wear(0);
     return r;
+  }
+  private pup?: Pup;
+  private litter?: Promise<Pup>;
+  /** A cub stands in the ring in place of its elder. */
+  private small = false;
+  private swell = 0;
+  override get tiny() {
+    return this.small ? this.core : null;
+  }
+  /** Fetches the body of the first stage. */
+  async brood() {
+    this.litter ??= Pup.fighter(this.char, this.alt, this.echo);
+    this.litter.catch(() => (this.litter = undefined));
+    const p = await this.litter;
+    if (this.pup) return;
+    this.pup = p;
+    p.group.visible = false;
+    this.group.add(p.group);
+    p.detail(this.fine);
+  }
+  /** Starts a fight as a cub, or as itself. */
+  young(on: boolean) {
+    this.pup?.rest();
+    this.swell = 0;
+    this.swap(on && !!this.pup);
+  }
+  private swap(small: boolean) {
+    this.small = small;
+    this.body.visible = this.halo.group.visible = this.wings.group.visible = !small;
+    if (this.pup) this.pup.group.visible = small;
+  }
+  private fine: 0 | 1 | 2 = 0;
+  override thin(how: 0 | 1 | 2) {
+    super.thin(how);
+    this.fine = how;
+    this.pup?.detail(how);
+  }
+  override reveal(all: boolean) {
+    super.reveal(all);
+    if (!this.pup) return;
+    if (all) this.body.visible = this.pup.group.visible = true;
+    else this.swap(this.small);
+  }
+  override greet() {
+    super.greet();
+    this.pup?.flash(1.6);
+  }
+  override dissolve(k: number) {
+    super.dissolve(k);
+    if (!this.small) return;
+    this.halo.group.visible = this.wings.group.visible = false;
+    this.pup!.fade(k);
+  }
+  override hitFlash(v: number, power = 0) {
+    super.hitFlash(v, power);
+    if (this.small) this.pup!.flash(v);
+  }
+  override blade(root: THREE.Vector3, tip: THREE.Vector3) {
+    return this.small ? this.pup!.sweep(root, tip) : super.blade(root, tip);
+  }
+  /** The cub's share of a frame; false once the elder has taken over. */
+  private little(f: Fighter, ticks: number, time: number, element: THREE.Color, stopped: boolean, foe?: Fighter, hold?: Hold) {
+    const p = this.pup!;
+    if (f.form >= 0 && this.small) {
+      this.swell += ticks;
+      if (this.swell >= SWELL) {
+        this.swap(false);
+        this.reset();
+        this.show(f.form as 0 | 1 | 2);
+        this.morph = MELT - 1;
+        this.flash.value = 1.8;
+        return false;
+      }
+    } else if (f.form < 0 && !this.small) {
+      this.swap(true);
+      p.rest();
+      this.swell = SHRINK;
+      p.flash(1.8);
+    } else if (f.form < 0 && this.swell) this.swell = Math.max(0, this.swell - ticks);
+    if (!this.small) return false;
+    p.grown = f.form >= 0 ? this.swell / SWELL : this.swell / SHRINK;
+    this.group.position.set(0, 0, 0);
+    this.group.scale.setScalar(1);
+    p.play({ f, ticks, time, stopped, foe, hold, blow: this.blow }, element);
+    if (!p.point('legF' + near(f), this.hand)) p.point('wing' + near(f), this.hand);
+    p.point('jaw', this.mouth);
+    this.mouth.x += f.facing * 0.2;
+    p.middle(this.core);
+    if (!p.point('legB' + near(f), this.foot)) p.point('leg' + near(f), this.foot);
+    this.foot.y = Math.max(0.06, f.y * MM);
+    return true;
   }
   /** A rig that has fought before starts its next fight with nothing left of the last one. */
   reset() {
@@ -73,6 +170,7 @@ export class Rig extends Ground {
     hold?: Hold,
     other?: Rig,
   ) {
+    if (this.pup && this.little(f, ticks, time, element, stopped, foe, hold)) return;
     const p: Moment = { f, ticks, time, stopped, foe, scene, hold, flying: false, calm: false, breath: 0, dx: 0, force: 0, lying: false };
     this.evolve(f.form, ticks, f.state === 'surging' ? scene : 0);
     this.tumble(p);

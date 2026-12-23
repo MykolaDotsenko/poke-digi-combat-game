@@ -1,8 +1,10 @@
 import type { Desk } from './desk';
-import type { Fighter, GameEvent, Move, World } from '../sim/types';
+import type { CharId, Fighter, GameEvent, Move, World } from '../sim/types';
 import type { Rig } from './rig';
 import type * as THREE from 'three/webgpu';
 import { aspect } from '../cast/aspect';
+import { CHARS } from '../sim/chars';
+import { younger } from './pup/show';
 import { lynx } from '../kin/lynx/show';
 import { drake } from '../kin/drake/show';
 import { crane } from '../kin/crane/show';
@@ -77,4 +79,13 @@ export interface Show {
   /** The ascension: colour of the light, the four signs around the beast, and the return to the floor. */
   rite: { light: string; sign(k: Desk, x: number, t: number): void; down(k: Desk, x: number): void };
 }
+/** A cub makes a smaller show, and its own: see pup/show.ts. */
+const tiny = new Map<CharId, Show>();
+export const showFor = (f: Pick<Fighter, 'char' | 'form'>): Show => {
+  const big = showOf(f.char);
+  if (f.form >= 0) return big;
+  let s = tiny.get(f.char);
+  if (!s) tiny.set(f.char, (s = younger(big, CHARS[f.char].element)));
+  return s;
+};
 export const showOf = aspect<Show>({ lynx, drake, crane }, import.meta.glob('../cast/*/show.ts', { eager: true, import: 'default' }));

@@ -3,7 +3,7 @@ import { Throat } from './throat';
 import type { GameEvent, World } from '../sim/types';
 import { moveOf } from '../sim/fighter';
 import { impact } from './foley';
-import { voiceOf } from './voice';
+import { voiceOf, whoIs } from './voice';
 import { hz } from './mixer';
 
 /** What each event of a fight sounds like. */
@@ -45,13 +45,13 @@ export class Sound extends Throat {
               : a.state !== 'attack' || a.move === 'shot' || !!moveOf(a)?.volley || !!moveOf(a)?.projectile,
           d = this.desk(this.out);
         this.quiet(1 - e.by, 0.012);
-        impact(d, e, voiceOf(a.char), a.move, bolt);
-        if (e.heavy || e.damage > 60) this.hurt(v.char, e.damage);
+        impact(d, e, voiceOf(whoIs(a)), a.move, bolt);
+        if (e.heavy || e.damage > 60) this.hurt(whoIs(v), e.damage);
         this.dip(e.heavy ? 0.45 : 0.2, e.heavy ? 0.12 : 0.05);
         break;
       }
       case 'block':
-        this.held(w.f[1 - e.by].char, !!moveOf(w.f[e.by])?.heavy);
+        this.held(whoIs(w.f[1 - e.by]), !!moveOf(w.f[e.by])?.heavy);
         break;
       case 'parry':
         [1320, 1980, 2970].forEach((h, i) => this.tone('triangle', h, h * 0.97, t + i * 0.012, 0.5 - i * 0.1, 0.34 - i * 0.08));
@@ -112,15 +112,15 @@ export class Sound extends Throat {
         const f = w.f[e.by],
           big = f.move === 'super';
         if (big) this.dip(0.45, 0.3);
-        this.body(f.char, big ? 'sun' : f.move === 'comet' ? 'bolt' : 'shot', f.x);
+        this.body(whoIs(f), big ? 'sun' : f.move === 'comet' ? 'bolt' : 'shot', f.x);
         break;
       }
       case 'shotEnd':
-        if (this.body(w.f[e.by].char, 'shatter', e.x)) break;
+        if (this.body(whoIs(w.f[e.by]), 'shatter', e.x)) break;
         this.hiss('bandpass', 1800, 400, t, 0.2, 0.3);
         break;
       case 'jump':
-        this.body(w.f[e.by].char, 'jump', w.f[e.by].x);
+        this.body(whoIs(w.f[e.by]), 'jump', w.f[e.by].x);
         break;
       case 'land': {
         const f = w.f[e.by],
@@ -129,36 +129,36 @@ export class Sound extends Throat {
           this.quiet(e.by, 0.03);
           this.dip(0.35, 0.1);
         }
-        this.body(f.char, dive ? f.move : 'land', f.x);
+        this.body(whoIs(f), dive ? f.move : 'land', f.x);
         break;
       }
       case 'dash': {
         const f = w.f[e.by];
-        this.body(f.char, f.state === 'backdash' ? 'backdash' : 'dash', f.x);
+        this.body(whoIs(f), f.state === 'backdash' ? 'backdash' : 'dash', f.x);
         break;
       }
       case 'fall':
-        this.body(w.f[e.by].char, 'fall', w.f[e.by].x);
+        this.body(whoIs(w.f[e.by]), 'fall', w.f[e.by].x);
         break;
       case 'throw':
-        this.body(w.f[e.by].char, 'throw', w.f[e.by].x);
+        this.body(whoIs(w.f[e.by]), 'throw', w.f[e.by].x);
         break;
       case 'roar':
-        this.shout(w.f[e.by].char, 1.15, 0.95);
+        this.shout(whoIs(w.f[e.by]), 1.15, 0.95);
         break;
       case 'surge':
         if (w.f[e.by].form === 2) {
-          this.body(w.f[e.by].char, 'ascend', w.f[e.by].x);
+          this.body(whoIs(w.f[e.by]), 'ascend', w.f[e.by].x);
           this.dip(0.7, 1.5);
           break;
         }
-        this.shout(w.f[e.by].char, 0.9, 0.8);
+        this.shout(whoIs(w.f[e.by]), 0.9, 0.8);
         for (let i = 0; i < 6; i++) this.tone('sawtooth', hz(50 + i * 5), hz(62 + i * 5), t + i * 0.045, 0.4, 0.13);
         this.hiss('bandpass', 300, 5200, t, 0.6, 0.5, 1.5);
         this.tone('sine', 60, 40, t + 0.28, 0.6, 0.8);
         break;
       case 'finale':
-        this.shout(w.f[e.by].char, 1, 0.9);
+        this.shout(whoIs(w.f[e.by]), 1, 0.9);
         this.tone('sawtooth', 70, 640, t, 0.74, 0.22);
         this.hiss('bandpass', 260, 6200, t, 0.74, 0.45, 2);
         this.tone('square', 1200, 2400, t, 0.1, 0.14);
@@ -178,11 +178,11 @@ export class Sound extends Throat {
         if (e.type === 'erupt') this.dip(0.4, 0.25);
         break;
       case 'scald':
-        if (e.blocked) this.held(w.f[e.on].char, true);
+        if (e.blocked) this.held(whoIs(w.f[e.on]), true);
         else {
           this.quiet(e.on);
           this.boom(`${e.ground}:scald`, e.x);
-          this.hurt(w.f[e.on].char, e.damage * 1.6);
+          this.hurt(whoIs(w.f[e.on]), e.damage * 1.6);
         }
         break;
       case 'surgeEnd':
@@ -200,7 +200,7 @@ export class Sound extends Throat {
         break;
       case 'ko':
         this.score?.close();
-        if (w.winner >= 0) this.shout(w.f[1 - w.winner].char, 0.9, 0.7);
+        if (w.winner >= 0) this.shout(whoIs(w.f[1 - w.winner]), 0.9, 0.7);
         this.tone('sine', 220, 28, t, 1.1, 1);
         this.hiss('lowpass', 6500, 90, t, 1.1, 0.9);
         break;

@@ -1,7 +1,7 @@
 import { Poser } from './poser';
 import { near, type Moment } from './skeleton';
 import { Strand } from './strand';
-import { moveOf } from '../../sim/fighter';
+import { def, moveOf } from '../../sim/fighter';
 import { mannerOf } from '../manner';
 import { MM } from '../units';
 import { CHARS } from '../../sim/chars';
@@ -93,7 +93,7 @@ export class Ground extends Poser {
     if (force > 0 && mv && which) {
       const dir = f.facing,
         box = mv.id === 'shot' ? 1.5 : mv.box[2] * MM,
-        gap = foe ? (foe.x - f.x) * dir * MM - CHARS[foe.char].width * MM * 0.42 : 9,
+        gap = foe ? (foe.x - f.x) * dir * MM - def(foe).width * MM * 0.42 : 9,
         end = gap > 0 && gap < box + 0.35 ? gap : box,
         leg = which.startsWith('leg');
       if (mv.id === 'rush' && which === 'body') {
@@ -320,11 +320,16 @@ export class Ground extends Poser {
       const w = on(when),
         l = side(limb);
       if (w <= 0) continue;
-      const T = foe.bones.get(side(to))!.b.getWorldPosition(this.target),
+      // a cub is held around the middle: it has no shoulders to speak of
+      const T = foe.tiny ? this.target.copy(foe.tiny) : foe.bones.get(side(to))!.b.getWorldPosition(this.target),
         S = this.bones.get(l)!.b.getWorldPosition(this.h);
       T.addScaledVector(S.sub(T).normalize(), gap);
       this.reachFor(l, T, w);
     }
+  }
+  /** The middle of the body while a cub stands in this place. */
+  get tiny(): THREE.Vector3 | null {
+    return null;
   }
   /** Path of the striking limb for the light it leaves in the air: joint and tip. */
   blade(root: THREE.Vector3, tip: THREE.Vector3) {
