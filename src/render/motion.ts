@@ -76,6 +76,11 @@ function blend(a: Shape, b: Shape, t: number, out: Shape) {
 }
 
 /** Captured strikes. `rate` speeds a clip up for quick animals; `sink` bends the knees. */
+/** The limb that lands each blow, on a body facing right. Moves that hit upwards or with the whole body only lunge. */
+export const LIMB: Record<CharId, Record<string, 'armL' | 'armR' | 'legL' | 'legR' | 'body'>> = {
+  zivra: { light: 'armL', light2: 'armR', heavy: 'legR', low: 'armR', sweep: 'legR', lift: 'body', shot: 'armR', rush: 'legR', airLight: 'armR', airHeavy: 'legL' },
+  kordrak: { light: 'armL', light2: 'armR', heavy: 'armR', low: 'armR', lift: 'body', rush: 'body', airLight: 'armR' },
+};
 interface Strike { clip: ClipName; from: number; to: number; rate?: number; jaw?: number; travel?: number }
 const STRIKES: Record<CharId, Record<string, Strike>> = {
   zivra: {
@@ -102,7 +107,7 @@ export function direct(f: Fighter, time: number, out: Shape): Cue {
     const st = stageOf(m, f.t), key = `${f.move}:${f.touched && f.move === 'throw' ? 1 : 0}`, back = clamp((f.t - m.startup - m.active) / m.recovery), s = STRIKES[f.char][f.move];
     if (s) {
       const c = CLIPS[s.clip], hit = c.key, rate = Math.max(1, Math.min(2.6, (hit - s.from) / m.startup)) * (s.rate ?? 1), hold = Math.min(m.active, 3) * .5;
-      sample(s.clip, st === 0 ? hit - (m.startup - f.t) * rate : st === 1 ? hit + Math.min(f.t - m.startup, 3) * .5 : hit + hold + (s.to - hit - hold) * (1 - (1 - back) ** 1.35), out);
+      sample(s.clip, st === 0 ? hit - (m.startup - f.t) * rate : st === 1 ? hit + Math.min(f.t - m.startup, 3) * .5 : hit + hold + (s.to - hit - hold) * back ** 1.5, out);
       const start = c.root[Math.max(0, Math.round(hit - m.startup * rate)) * 3]; out.root.x = (out.root.x - start) * (s.travel ?? 1); out.root.z = 0;
       if (f.y > 0) { out.root.y = Math.min(out.root.y, 0); out.plant[0] = out.plant[1] = 0; out.free = true; }
       out.jaw = (s.jaw ?? -6) * (st === 0 ? clamp(f.t / m.startup) ** 2 : 1 - back);

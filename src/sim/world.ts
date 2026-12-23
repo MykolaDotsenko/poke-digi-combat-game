@@ -9,6 +9,8 @@ export const STAGE = 5600, METER = 1000, SURGE_TICKS = 600, ROUND_TICKS = 60 * 6
 export const PARRY = 6, GUARD_MAX = 100, BURST = 600;
 /** Damage in per cent for each form. */
 export const FORM_POWER = [100, 115, 130] as const;
+/** Fighters stand at arm's length, so a blow has room to straighten. */
+const SPACE = 450;
 const MAX_GAP = 7600, BUFFER = 9, FREEZE = 46, EVOLVE = 48;
 export const ENTRANCE = 146;
 const PRESS = LIGHT | HEAVY | SPECIAL | SURGE | DASH;
@@ -340,7 +342,7 @@ function separate(w: World) {
   const [a, b] = w.f;
   const solid = (f: Fighter) => f.state !== 'down' && f.state !== 'ko' && f.state !== 'launched';
   if (solid(a) && solid(b) && Math.abs(a.y - b.y) < 1500) {
-    const need = (def(a).width + def(b).width) >> 1, gap = b.x - a.x, dist = Math.abs(gap);
+    const need = ((def(a).width + def(b).width) >> 1) + SPACE, gap = b.x - a.x, dist = Math.abs(gap);
     if (dist < need) {
       const push = (need - dist + 1) >> 1, dir = gap > 0 || (gap === 0 && a.facing > 0) ? 1 : -1;
       a.x -= dir * push; b.x += dir * push;

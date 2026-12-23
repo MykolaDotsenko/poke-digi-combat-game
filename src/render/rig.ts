@@ -12,7 +12,9 @@ import kordrak3Map from '../assets/models/kordrak3-surface.webp?inline';
 import type { CharId, Fighter } from '../sim/types';
 import { Halo } from './halo';
 import { contour, hide, surface } from './skin';
-import { JOINTS, PARENT, Shape, direct, mirror } from './motion';
+import { CHARS } from '../sim/chars';
+import { moveOf } from '../sim/world';
+import { JOINTS, LIMB, PARENT, Shape, direct, mirror } from './motion';
 
 const RAD = Math.PI / 180;
 export const MM = 1 / 1000;
@@ -31,9 +33,44 @@ export async function load(url: string) {
 const SCULPT: Record<CharId, string[]> = { zivra: [zivraUrl, zivra3Url, zivra3Url], kordrak: [kordrakUrl, kordrak3Url, kordrak3Url] };
 const SURFACE = new Map([[zivraUrl, zivraMap], [zivra3Url, zivra3Map], [kordrakUrl, kordrakMap], [kordrak3Url, kordrak3Map]]), maps = new Map<string, Promise<THREE.Texture>>();
 const surfaceMap = (url: string) => { if (!maps.has(url)) maps.set(url, new THREE.TextureLoader().loadAsync(SURFACE.get(url)!).then((t) => { t.flipY = false; return t; })); return maps.get(url)!; };
+/** The sculpts came out short-limbed. These factors give arms and legs a fighter's reach. */
+const LENGTH: Record<CharId, { arm: number; leg: number }> = { zivra: { arm: 1.26, leg: 1.14 }, kordrak: { arm: 1.22, leg: 1.1 } };
+/** Stretches limbs along their bones in the resting pose, skin and skeleton together, and lifts the body so the soles stay on the ground. */
+function lengthen(scene: THREE.Group, by: { arm: number; leg: number }) {
+  scene.updateMatrixWorld(true);
+  const bones = new Map<string, THREE.Bone>(), was = new Map<string, THREE.Matrix4>(), V = () => new THREE.Vector3();
+  scene.traverse((o) => { if ((o as THREE.Bone).isBone) { bones.set(o.name, o as THREE.Bone); was.set(o.name, o.matrixWorld.clone()); } });
+  const at = (n: string) => V().setFromMatrixPosition(was.get(n)!), next: Record<string, [string, number]> = {};
+  for (const s of ['L', 'R']) Object.assign(next, { ['arm' + s]: ['fore' + s, by.arm], ['fore' + s]: ['hand' + s, by.arm], ['leg' + s]: ['shin' + s, by.leg], ['shin' + s]: ['foot' + s, by.leg] });
+  const rise = (by.leg - 1) * (at('legL').y - at('footL').y), move = new Map<string, { o: THREE.Vector3; head: THREE.Vector3; axis: THREE.Vector3; len: number; k: number }>();
+  const plan = (n: string): THREE.Vector3 => {
+    const have = move.get(n); if (have) return have.o;
+    const up = bones.get(n)!.parent as THREE.Bone, from = up?.isBone ? move.get((plan(up.name), up.name))! : undefined, o = from ? from.o.clone() : new THREE.Vector3(0, rise, 0);
+    if (from && next[up.name]?.[0] === n) o.addScaledVector(from.axis, from.len * (from.k - 1));
+    const [child, k] = next[n] ?? ['', 1], head = at(n), axis = child ? at(child).sub(head) : V(), len = axis.length(); if (len) axis.divideScalar(len);
+    move.set(n, { o, head, axis, len, k }); return o;
+  };
+  for (const n of bones.keys()) plan(n);
+  const v = V(), sum = V(), done = new Set<THREE.BufferGeometry>();
+  scene.traverse((q) => {
+    const m = q as THREE.SkinnedMesh; if (!m.isSkinnedMesh || done.has(m.geometry)) return; done.add(m.geometry);
+    const p = m.geometry.attributes.position, si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, list = m.skeleton.bones.map((b) => move.get(b.name)!);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i); sum.set(0, 0, 0); let all = 0;
+      for (let j = 0; j < 4; j++) { const w = sw.getComponent(i, j); if (!w) continue; const b = list[si.getComponent(i, j)]; all += w; sum.addScaledVector(b.o, w); if (b.k !== 1) sum.addScaledVector(b.axis, w * (b.k - 1) * Math.max(0, Math.min(b.len, (v.x - b.head.x) * b.axis.x + (v.y - b.head.y) * b.axis.y + (v.z - b.head.z) * b.axis.z))); }
+      if (all) v.addScaledVector(sum, 1 / all); p.setXYZ(i, v.x, v.y, v.z);
+    }
+    p.needsUpdate = true; m.geometry.computeBoundingSphere();
+  });
+  const pq = new THREE.Quaternion();
+  for (const [n, b] of bones) { const up = b.parent!; if (!(up as THREE.Bone).isBone) b.position.add(new THREE.Vector3(0, rise, 0).applyQuaternion(up.getWorldQuaternion(pq).invert())); else if (next[up.name]?.[0] === n) b.position.multiplyScalar(next[up.name][1]); }
+  scene.updateMatrixWorld(true);
+  const seen = new Set<THREE.Skeleton>(), inv = new THREE.Matrix4();
+  scene.traverse((q) => { const m = q as THREE.SkinnedMesh; if (!m.isSkinnedMesh || seen.has(m.skeleton)) return; seen.add(m.skeleton); m.skeleton.bones.forEach((b, i) => { m.skeleton.boneInverses[i] = inv.copy(b.matrixWorld).invert().multiply(was.get(b.name)!).multiply(m.skeleton.boneInverses[i]).clone(); }); });
+}
 const cache = new Map<string, Promise<{ scene: THREE.Group }>>();
 const source = (url: string) => {
-  if (!cache.has(url)) cache.set(url, load(url));
+  if (!cache.has(url)) cache.set(url, load(url).then((m) => { const char = SCULPT.zivra.includes(url) ? 'zivra' : 'kordrak'; lengthen(m.scene, LENGTH[char]); return m; }));
   return cache.get(url)!;
 };
 /** The last form of a beast in its resting pose, for the stone guardians of the arena. */
@@ -46,7 +83,9 @@ export async function statue(char: CharId) {
 const MELT = 20, FORM = 52;
 
 interface Body { model: THREE.Group; bones: Map<string, Bone>; restFoot: number; /** thigh plus shin */ leg: number; /** height of the hip joint at rest */ hip: number; /** turns every resting limb straight down, so captured motion fits any build */ fit: THREE.Quaternion[] }
-interface Bone { b: THREE.Bone; rest: THREE.Quaternion; parent: THREE.Quaternion; inv: THREE.Quaternion }
+interface Bone { /** resting place, for limbs that stretch at full reach */ pos: THREE.Vector3; b: THREE.Bone; rest: THREE.Quaternion; parent: THREE.Quaternion; inv: THREE.Quaternion }
+
+const STRETCH = ['foreL', 'handL', 'foreR', 'handR', 'shinL', 'footL', 'shinR', 'footR'];
 
 export class Rig {
   readonly group = new THREE.Group();
@@ -92,7 +131,7 @@ export class Rig {
     model.traverse((o) => {
       if (!(o as THREE.Bone).isBone) return;
       const parent = (o.parent as THREE.Object3D).getWorldQuaternion(wq).clone();
-      bones.set(o.name, { b: o as THREE.Bone, rest: o.quaternion.clone(), parent, inv: parent.clone().invert() });
+      bones.set(o.name, { pos: o.position.clone(), b: o as THREE.Bone, rest: o.quaternion.clone(), parent, inv: parent.clone().invert() });
     });
     const meshes: THREE.SkinnedMesh[] = [];
     model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
@@ -124,7 +163,7 @@ export class Rig {
   }
 
   /** `ticks` = simulation steps since the last call; poses move only when the fight does. */
-  update(f: Fighter, ticks: number, time: number, element: THREE.Color, stopped: boolean) {
+  update(f: Fighter, ticks: number, time: number, element: THREE.Color, stopped: boolean, foe?: Fighter) {
     this.evolve(f.form, ticks);
     const near = f.facing > 0 ? 'R' : 'L', cat = this.char === 'zivra', { aim, shown } = this;
     const cue = direct(f, time, aim), key = cue.key + f.facing;
@@ -197,7 +236,14 @@ export class Rig {
     const eyes = this.bones.get('eyes');
     if (eyes) { const v = 1 - .84 * this.squint; eyes.b.scale.set(1, v, 1); if (eyes.b.name && Math.abs(eyes.rest.x) > .5) eyes.b.scale.set(1, 1, v); }
 
-    this.yaw += ((f.facing > 0 ? -.42 : Math.PI + .42) - this.yaw) * (ticks > 0 ? Math.min(1, .3 * ticks) : 0);
+    // ---- the blow: how far along it is, which limb carries it and where it should land ----
+    const mv = moveOf(f), which = mv && LIMB[this.char][mv.id], hitT = mv ? mv.startup : 0;
+    let force = 0;
+    if (mv && which) force = f.t < hitT ? Math.max(0, (f.t - hitT * .35) / (hitT * .65)) ** 1.7 : 1 - Math.max(0, Math.min(1, (f.t - hitT - mv.active - mv.recovery * .12) / (mv.recovery * .5)));
+    force = force * force * (3 - 2 * force);
+    if (which && which !== 'body') this.limb = f.facing > 0 ? which : (which.slice(0, 3) + (which.endsWith('L') ? 'R' : 'L')) as 'armL';
+    const open = .42 - .3 * force;   // shoulders swing into line with the blow
+    this.yaw += ((f.facing > 0 ? -open : Math.PI + open) - this.yaw) * (ticks > 0 ? Math.min(1, (force ? .5 : .3) * ticks) : 0);
     this.group.position.set(f.x * MM, 0, 0);
     this.body.rotation.y = this.yaw;
     this.body.position.set(0, 0, 0); this.body.scale.setScalar(1 + Math.min(1.1, this.wake) * .08);
@@ -205,7 +251,22 @@ export class Rig {
     this.jolt = stopped && (f.state === 'hit' || f.state === 'launched' || f.state === 'blockstun') ? (Math.floor(time * 60) % 2 ? .035 : -.035) : 0;
     this.group.position.x += this.jolt;
     this.group.position.x += shown.push * f.facing;
+    for (const n of STRETCH) { const b = this.bones.get(n)!; b.b.position.copy(b.pos); }
     this.group.updateMatrixWorld(true);
+    // Weight goes into the blow: the hips travel until the limb can land at full length, or lean back when the target is too close.
+    let lunge = 0;
+    if (force > 0 && mv && which) {
+      const dir = f.facing, box = mv.id === 'shot' ? 1.5 : mv.box[2] * MM, gap = foe ? (foe.x - f.x) * dir * MM - CHARS[foe.char].width * MM * .42 : 9, end = gap > 0 && gap < box + .35 ? gap : box, leg = which.startsWith('leg');
+      if (which === 'body') lunge = Math.max(0, Math.min(.35, end - .75));
+      else {
+        const S = this.bones.get(this.limb)!.b.getWorldPosition(this.target), tip = this.bones.get((leg ? 'foot' : 'hand') + this.limb.slice(3))!.b.getWorldPosition(this.tmp), L = this.span(this.limb) * 1.0, y = tip.y - this.off * (f.y > 0 ? 0 : 1) + f.y * MM, dy = Math.min(L * .8, Math.abs(tip.y - S.y));
+        const tail = leg ? .1 : .15; lunge = end - tail - (S.x - f.x * MM) * dir - Math.sqrt(L * L - dy * dy); lunge = Math.max(-.32, Math.min(leg ? .42 : .55, lunge));
+        this.target.set(f.x * MM + (end - tail) * dir, Math.max(mv.box[1] * MM + f.y * MM + .12, Math.min(mv.box[3] * MM + f.y * MM - .1, y)), tip.z * .4 + .14);
+      }
+      lunge *= force; if (f.y > 0) lunge *= .4;
+      this.group.position.x += lunge * dir; this.group.updateMatrixWorld(true);
+    }
+    this.lunge = lunge;
     const yL = this.y('footL'), yR = this.y('footR'), low = Math.min(yL, yR), high = Math.max(yL, yR);
     const lying = f.state === 'down' || f.state === 'ko' || f.state === 'launched';
     const walking = f.state === 'walk' || f.state === 'back';
@@ -216,15 +277,18 @@ export class Rig {
       this.plant[s] += (w - this.plant[s]) * (1 - .5 ** ticks);
     }
     const both = Math.min(aim.plant[0], aim.plant[1]), bob = calm && !aim.captured ? Math.sin(time * (cat ? 5.4 : 3.2) + .6) * .014 : 0;
-    const dip = this.stride * (.04 + .025 * Math.cos(this.gait * 2)) + this.bend;
+    const dip = this.stride * (.04 + .025 * Math.cos(this.gait * 2)) + this.bend + Math.max(0, lunge) * .3;
     const stand = both < .5 ? (aim.plant[0] > aim.plant[1] ? yL : yR) : low + (high - low) * .42;
     const drop = aim.captured ? this.hip - (this.restFoot + this.leg * (.86 + aim.root.y)) + dip
       : aim.free ? (lying ? this.y('hips') - (cat ? .3 : .42) - (f.y > 0 ? .5 : 0) : f.y > 0 ? 0 : low - this.restFoot) : stand - this.restFoot + dip + bob;
     this.off += (drop - this.off) * (ticks > 0 ? Math.min(1, (this.since < 8 ? .4 : .75) * ticks) : 0);
     this.body.position.y = f.y * MM - this.off + shown.lift;
     this.group.updateMatrixWorld(true);
+    this.back = this.body.worldToLocal(this.bones.get('footL')!.b.getWorldPosition(this.h)).x < this.body.worldToLocal(this.bones.get('footR')!.b.getWorldPosition(this.k)).x ? 'L' : 'R';
     for (const s of ['L', 'R'] as const) if (this.plant[s] > .02) this.stepOn(s, this.plant[s], s === near ? 0 : Math.PI);
     this.group.updateMatrixWorld(true);
+    this.live = !!which && which !== 'body' && force > .25;
+    if (force > 0 && which && which !== 'body') this.reachFor(this.limb, this.target, force);
 
     this.flash.value *= .72 ** Math.max(1, ticks);
     this.tint.value.copy(element); this.clock.value = time;
@@ -253,6 +317,7 @@ export class Rig {
     let tx = A.x + (H.x + .02 + Math.cos(g) * span - A.x) * w;
     const step = this.aim.captured ? Math.max(0, this.aim.foot[s === 'L' ? 0 : 1] - .03) * this.leg * (1 - w) : 0, ty = (this.restFoot + step + Math.max(0, -Math.sin(g)) * .2 * w - this.body.position.y) / this.body.scale.y;
     const max = (l1 + l2) * .995, dy = ty - H.y, reach = Math.sqrt(Math.max(.01, max * max - dy * dy));
+    if (this.lunge && this.aim.plant[s === 'L' ? 0 : 1] > .5) tx += s === this.back ? -this.lunge : this.lunge * .25;   // the back foot holds the floor
     tx = Math.max(H.x - reach, Math.min(H.x + reach, tx));
     const dist = Math.max(Math.abs(l1 - l2) + .02, Math.min(max, Math.hypot(tx - H.x, dy)));
     const thigh = Math.atan2(dy, tx - H.x) + Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist))));
@@ -269,6 +334,29 @@ export class Rig {
     this.side.set(0, 0, 1).applyQuaternion(this.body.getWorldQuaternion(this.sq));
     b.parent!.getWorldQuaternion(this.pq).invert();
     b.quaternion.premultiply(this.sq.setFromAxisAngle(this.side.applyQuaternion(this.pq), by)); b.updateMatrixWorld(true);
+  }
+  private span(limb: string) { const s = limb.slice(3), arm = limb.startsWith('arm'); return this.bones.get((arm ? 'fore' : 'shin') + s)!.pos.length() + this.bones.get((arm ? 'hand' : 'foot') + s)!.pos.length(); }
+   private lunge = 0; private back: 'L' | 'R' = 'L'; private limb: 'armL' | 'armR' | 'legL' | 'legR' = 'armR'; private target = new THREE.Vector3(); private live = false;
+  private p0 = new THREE.Vector3(); private p1 = new THREE.Vector3(); private p2 = new THREE.Vector3(); private u = new THREE.Vector3(); private v = new THREE.Vector3(); private rq = new THREE.Quaternion();
+  /** World turn that takes direction `from` to `to`, by `w`, applied to one bone. */
+  private swing(b: THREE.Bone, from: THREE.Vector3, to: THREE.Vector3, w: number) {
+    this.rq.setFromUnitVectors(from.normalize(), to.normalize()); this.rq.slerp(this.sq.identity(), 1 - w);
+    b.parent!.getWorldQuaternion(this.pq); b.quaternion.premultiply(this.pq).premultiply(this.rq).premultiply(this.pq.invert()); b.updateMatrixWorld(true);
+  }
+  /** Two-bone reach in space: the joint keeps its bend direction, the limb goes straight at full distance and may stretch a little beyond it. */
+  private reachFor(limb: string, T: THREE.Vector3, w: number) {
+    const s = limb.slice(3), arm = limb.startsWith('arm'), A = this.bones.get(limb)!, B = this.bones.get((arm ? 'fore' : 'shin') + s)!, C = this.bones.get((arm ? 'hand' : 'foot') + s)!, { p0, p1, p2, u, v } = this;
+    const l1 = B.pos.length(), l2 = C.pos.length(); A.b.getWorldPosition(p0);
+    const want = p0.distanceTo(T), k = 1 + Math.max(0, Math.min(.14, want / ((l1 + l2) * .985) - 1)) * w; B.b.position.copy(B.pos).multiplyScalar(k); C.b.position.copy(C.pos).multiplyScalar(k); A.b.updateMatrixWorld(true);
+    const a = l1 * k, b = l2 * k, d = Math.max(Math.abs(a - b) + .02, Math.min(want, (a + b) * .985)); B.b.getWorldPosition(p1); u.copy(T).sub(p0).normalize();
+    v.copy(p1).sub(p0); v.addScaledVector(u, -v.dot(u)); if (v.lengthSq() < 1e-5) v.set(0, -1, 0).addScaledVector(u, u.y); v.normalize();
+    const c = Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))), elbow = u.clone().multiplyScalar(a * c).addScaledVector(v, a * Math.sqrt(1 - c * c));
+    this.swing(A.b, p1.sub(p0), elbow, w); B.b.getWorldPosition(p1); C.b.getWorldPosition(p2); this.swing(B.b, p2.sub(p1), v.copy(p0).addScaledVector(u, d).sub(p1), w);
+  }
+  /** Path of the striking limb for the light it leaves in the air: joint and tip. */
+  blade(root: THREE.Vector3, tip: THREE.Vector3) {
+    if (!this.live) return false;
+    const s = this.limb.slice(3), arm = this.limb.startsWith('arm'); this.at((arm ? 'fore' : 'shin') + s, root); this.at((arm ? 'hand' : 'foot') + s, tip); this.p0.copy(tip).sub(root).normalize(); tip.addScaledVector(this.p0, arm ? .2 : .16); return true;
   }
   private tailUp = 0; private off = 0; private curl = 0; private wake = 0; private wakeV = 0;
   hitFlash(v: number, power = 0) { this.flash.value = v; this.jerkV += power; }

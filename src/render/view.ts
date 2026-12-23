@@ -14,6 +14,7 @@ export interface ViewOptions { shake: boolean; flash: boolean; /** the menu shar
 export class View {
   readonly renderer: THREE.WebGPURenderer;
   private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(30, 16 / 9, .1, 200);
+  private root = new THREE.Vector3(); private tip = new THREE.Vector3();
   private stage = new Stage(); private fx = new Fx(); private rigs: Rig[] = []; private cubs: Cub[] = []; private crown: Rig | null = null;
   private post!: THREE.RenderPipeline; private useBloom = true;
   private look = new THREE.Vector3(0, 1.6, 0); private pos = new THREE.Vector3(0, 2, 11);
@@ -127,7 +128,8 @@ export class View {
     [a, b].forEach((f, i) => {
       // In the finale freeze only the attacker keeps moving, into its charge pose.
       const own = w.freeze > 0 && w.freezeBy === i;
-      this.rigs[i].update(f, own ? ticks : run, time, this.col.set(f.form === 2 ? '#ffd884' : PALETTE[CHARS[f.char].element].mid), w.hitstop > 0);
+      this.rigs[i].update(f, own ? ticks : run, time, this.col.set(f.form === 2 ? '#ffd884' : PALETTE[CHARS[f.char].element].mid), w.hitstop > 0, w.f[1 - i]);
+      if (i < 2) this.fx.swipe(i, this.rigs[i].blade(this.root, this.tip), this.root, this.tip, CHARS[f.char].element, ticks);
     });
     this.crown?.update({ ...b, x: 4150, form: 2 }, run, time + 1.3, this.col.set('#ffd884'), false);
     this.fx.shots(w.shots); this.fx.update(w.hitstop > 0 ? dt * .35 : dt, time);

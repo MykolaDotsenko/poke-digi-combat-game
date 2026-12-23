@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { atan, cos, exp, float, instanceIndex, length, materialColor, mix, mx_fractal_noise_float, mx_noise_float, positionLocal, sin, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { attribute, atan, cos, exp, float, instanceIndex, length, materialColor, mix, mx_fractal_noise_float, mx_noise_float, positionLocal, sin, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { MM } from './rig';
 import type { Element, Shot } from '../sim/types';
 
@@ -64,7 +64,31 @@ type Kind = 'glow' | 'ring' | 'disc' | 'flare' | 'slash' | 'orb';
 interface Timed { o: THREE.Object3D; t: number; life: number; tick: (o: THREE.Object3D, k: number) => void }
 class Orb { group = new THREE.Group(); used = false }
 
+/** Light a striking limb leaves in the air: a ribbon through the last places of its joint and tip. */
+class Ribbon {
+  static N = 12;
+  private pos = new THREE.BufferAttribute(new Float32Array(Ribbon.N * 6), 3); private fade = new THREE.BufferAttribute(new Float32Array(Ribbon.N * 4), 2);
+  private past: { a: THREE.Vector3; b: THREE.Vector3; age: number }[] = [];
+  readonly mesh: THREE.Mesh;
+  constructor() {
+    const g = new THREE.BufferGeometry(), idx: number[] = []; g.setAttribute('position', this.pos.setUsage(THREE.DynamicDrawUsage)); g.setAttribute('fade', this.fade.setUsage(THREE.DynamicDrawUsage));
+    for (let i = 0; i < Ribbon.N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(idx);
+    const m = glowMat(), f: N = attribute('fade', 'vec2'); m.opacityNode = f.x.pow(2.4).mul(f.y).mul(.7); m.colorNode = mix(materialColor, vec3(1.4, 1.4, 1.4), f.x.pow(9).mul(f.y));
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4;
+  }
+  update(on: boolean, a: THREE.Vector3, b: THREE.Vector3, c: THREE.Color, ticks: number) {
+    if (!ticks) return;
+    for (const p of this.past) p.age += ticks; this.past = this.past.filter((p) => p.age < 9);
+    if (on) { this.past.unshift({ a: a.clone(), b: b.clone(), age: 0 }); this.past.length = Math.min(this.past.length, Ribbon.N); }
+    (this.mesh.material as THREE.MeshBasicNodeMaterial).color.copy(c);
+    for (let i = 0; i < Ribbon.N; i++) { const p = this.past[Math.min(i, this.past.length - 1)], k = p && i < this.past.length ? 1 - p.age / 9 : 0; if (p) { this.pos.setXYZ(i * 2, p.a.x, p.a.y, p.a.z); this.pos.setXYZ(i * 2 + 1, p.b.x, p.b.y, p.b.z); } this.fade.setXY(i * 2, 0, k); this.fade.setXY(i * 2 + 1, 1, k); }
+    this.pos.needsUpdate = this.fade.needsUpdate = true;
+  }
+}
+
 export class Fx {
+  private ribbons = [new Ribbon(), new Ribbon()];
+  swipe(i: number, on: boolean, a: THREE.Vector3, b: THREE.Vector3, el: Element, ticks: number) { this.ribbons[i].update(on, a, b, hot(PALETTE[el].mid, 1.1), ticks); }
   readonly group = new THREE.Group();
   private streak = new Pool(new THREE.PlaneGeometry(2, 2), 420, sparkMat());
   private puff = new Pool(new THREE.PlaneGeometry(4, 4), 130, smokeMat());
@@ -85,7 +109,7 @@ export class Fx {
   private slash = this.crescent();
   private orbs = new Map<Shot, Orb>();
 
-  constructor() { this.group.add(this.puff.mesh, this.rock.mesh, this.flame.mesh, this.streak.mesh); }
+  constructor() { this.group.add(...this.ribbons.map((r) => r.mesh), this.puff.mesh, this.rock.mesh, this.flame.mesh, this.streak.mesh); }
 
   private crescent() { return new THREE.RingGeometry(.62, 1, 40, 1, -1.2, 2.5); }
   private slashMat() {
@@ -108,9 +132,9 @@ export class Fx {
   }
 
   impact(x: number, y: number, el: Element, power: number, dir: number) {
-    const p = PALETTE[el], z = .75, size = .42 + power * .5;
+    const p = PALETTE[el], z = .75, size = .36 + power * .32; x += dir * .16;   // the flash sits behind the point of contact, so the limb stays in view
     const light = (o: THREE.Object3D, k: number) => { o.scale.setScalar(size * 2.1 * (1 + k * .3)); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = .32 * (1 - k) ** 2; };
-    this.temp(this.disc, hot(p.deep, .9), x, y, z, .3, light, 'disc');
+    this.temp(this.disc, hot(p.deep, .9), x, y, -.7, .3, light, 'disc');
     const flare = this.temp(this.disc, hot(p.mid, 1.7), x, y, z + .05, .17, (o, k) => { o.scale.setScalar(size * (1.25 + k * 1.3)); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = (1 - k) ** 1.4; }, 'flare'); flare.rotation.z = (Math.random() - .5) * .5;
     for (let i = 0; i < 2 + power * 4; i++) this.puff.add(new THREE.Color('#6a5a64'), { x, y, z: .5, vx: dir * (.6 + Math.random() * 2), vy: .4 + Math.random() * 1.2, drag: .93, life: .5 + Math.random() * .4, size: .16 + power * .16 });
     if (power > .95) this.shock(x, y, p.mid, .3 + power * .7, .2); if (power > .5) this.shock(x, .04, p.mid, 1 + power, .32, true);
