@@ -133,3 +133,7 @@ npx vite preview # подивитися зібране; просто відкр�
 Рухи: CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu, створена за підтримки NSF EIA-0196217, у BVH-версії Bruce Hahne. Базу дозволено використовувати вільно, зокрема комерційно.
 
 Гра малює через WebGL 2. `?webgpu` в адресі вмикає експериментальний WebGPU.
+
+## Відкрита сторінка
+
+Кожна зміна в `main`, що пройшла перевірки, сама потрапляє на https://mykoladotsenko.github.io/poke-digi-combat-game/. Один раз треба ввімкнути це: Settings → Pages → Source: GitHub Actions. На телефоні гру можна поставити на екран «Додому» через меню браузера.

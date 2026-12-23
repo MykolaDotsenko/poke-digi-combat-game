@@ -1,0 +1,12 @@
+{
+  "name": "Ікла Розлому",
+  "short_name": "Ікла Розлому",
+  "description": "Файтинг звірів із цифрового світу Кодрія",
+  "lang": "uk",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0c0912",
+  "theme_color": "#0c0912",
+  "icons": [{ "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}
