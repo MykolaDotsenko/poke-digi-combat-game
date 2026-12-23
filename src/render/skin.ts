@@ -19,48 +19,46 @@ export function bump(h: N, strength: number): N {
 }
 const col = (c: THREE.Color): N => uniform(c);
 
-/** Three painted tones with soft, brush-like borders between them. */
-const ramp = (() => {
-  const n = 128, d = new Uint8Array(n), s = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  for (let i = 0; i < n; i++) { const x = i / (n - 1); d[i] = Math.round(255 * (.62 * s(.47, .52, x) + .38 * s(.7, .78, x))); }
-  const t = new THREE.DataTexture(d, n, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
-})();
-
-/** Sculpted hide with a painted texture. Mint (storm) or orange (ember) paint is what glows. */
-export function hide(char: CharId, src: THREE.MeshStandardMaterial, pw: Power, alt: boolean, form = 0): THREE.Material {
-  const m = new THREE.MeshToonNodeMaterial({ gradientMap: ramp }), storm = char === 'zivra', p: N = positionGeometry;
-  for (const t of [src.map, src.normalMap]) if (t) t.anisotropy = 4;
-  const raw: N = texture(src.map!).rgb, relief: N = normalMap(texture(src.normalMap!), uniform(new THREE.Vector2(1, 1).multiplyScalar(form ? .32 : storm ? .55 : .85)));
-  m.normalNode = relief;
-  const n: N = relief, lit: N = storm
+/** Living hide with physical light: fur, scale or nanotech plate. Mint (storm) or orange (ember) paint is what glows.
+ *  `map` holds R = shadow in the folds, G = roughness. */
+export function hide(char: CharId, src: THREE.MeshStandardMaterial, map: THREE.Texture, pw: Power, alt: boolean, form = 0): THREE.Material {
+  const m = new THREE.MeshStandardNodeMaterial(), storm = char === 'zivra', p: N = positionGeometry;
+  for (const t of [src.map, src.normalMap, map]) if (t) t.anisotropy = 8;
+  const raw: N = texture(src.map!).rgb, surf: N = texture(map), fold: N = surf.r, shade: N = smoothstep(.12, .95, fold).mul(.82).add(.18);
+  const lit: N = storm
     ? smoothstep(.1, .3, raw.g.sub(raw.r.max(raw.b.mul(.82))))
     : smoothstep(.16, .42, raw.r.sub(raw.b.mul(1.3))).mul(smoothstep(.1, .3, raw.r.sub(raw.g.mul(1.45)))).mul(smoothstep(.02, .1, raw.g.sub(raw.b.mul(1.1))));
-  let paint: N = alt ? mix(hue(raw, float(storm ? 2.35 : 2.8)), raw, lit) : raw;
-  paint = paint.mul(mix(.82, 1.12, smoothstep(.05, 2.2, p.y)));
-  const rim: N = float(1).sub(n.z.abs()).clamp(0, 1), top: N = smoothstep(-.1, .6, n.y), edge: N = smoothstep(.5, .78, rim);
-  const shine: N = smoothstep(.93, .97, dot(n, vec3(-.32, .62, .72).normalize())).mul(storm ? .05 : .16);
-  let plate: N = float(0), sheen: N = float(0), charge: N = float(0);
+  const g: N = normalViewGeometry; let relief: N = normalMap(texture(src.normalMap!), uniform(new THREE.Vector2(1, 1).multiplyScalar(form ? .7 : storm ? 1 : 1.15)));
+  let paint: N = alt ? mix(hue(raw, float(storm ? 2.35 : 2.8)), raw, lit) : raw, rough: N, metal: N = float(0), charge: N = float(0), plate: N = float(0);
+  // strands lie along the body; scales carry a fine grain
+  const strand: N = mx_noise_float(p.mul(storm ? vec3(150, 34, 150) : vec3(64, 64, 64))), clump: N = mx_noise_float(p.mul(storm ? vec3(34, 11, 34) : vec3(17, 17, 17)));
+  if (storm) { rough = clump.mul(.08).add(.70); relief = relief.add(vec3(strand.mul(.20).add(clump.mul(.12)), strand.mul(.07), 0)).normalize(); paint = paint.mul(strand.mul(.22).add(clump.mul(.13)).add(1.02)); }
+  else { rough = surf.g.mul(.42).add(.14).add(strand.mul(.07)); relief = relief.add(vec3(strand, clump, 0).mul(.045)).normalize(); paint = paint.mul(clump.mul(.12).add(1)); }
   if (form) {
-    // Nanotech plate: whatever is neither hide nor glow is metal, with sky and ember streaks sliding over it.
+    // Nanotech plate: whatever is neither hide nor glow is metal.
     const hi: N = raw.r.max(raw.g).max(raw.b), lo: N = raw.r.min(raw.g).min(raw.b), sat: N = hi.sub(lo).div(hi.add(.02)), copper: N = smoothstep(.1, .2, raw.r.sub(raw.b)).mul(smoothstep(.45, .3, raw.g)).mul(storm ? 0 : 1);
     plate = (storm ? smoothstep(.66, .52, sat) : smoothstep(.42, .24, sat)).max(copper).mul(float(1).sub(lit));
-    const g: N = normalViewGeometry, sweep: N = g.y.mul(.8).add(g.x.mul(.45));   // broad shapes only: relief would turn it into camouflage
-    sheen = plate.mul(smoothstep(.52, .6, sweep).mul(smoothstep(.8, .7, sweep)).mul(.16).add(smoothstep(-.3, -.5, sweep).mul(.1)));
     // data pulses run along the glow lines from the Core
     charge = smoothstep(.86, 1, sin(p.y.sub(1.6).abs().mul(9).sub(pw.time.mul(5.5)))).mul(1.1);
+    let steel: N = raw.mul(1.5).add(mix(vec3(.05, .055, .10), vec3(.24, .10, .05), copper));
     if (pw.divine) {
       // Divine stage: ivory and gold take over the plate.
-      const l: N = raw.dot(vec3(.3, .59, .11)), gold: N = mix(vec3(.42, .2, .03), vec3(1, .66, .17), storm ? smoothstep(0, .075, l) : smoothstep(0, .16, l)), ivory: N = mix(vec3(.5, .42, .5), vec3(1, .97, .9), smoothstep(.02, .4, l));
-      paint = mix(paint, mix(gold, ivory, storm ? smoothstep(.3, .45, l) : float(0)), pw.divine.mul(plate).mul(.95));
+      const l: N = raw.dot(vec3(.3, .59, .11)), gold: N = mix(vec3(.62, .30, .05), vec3(1, .70, .26), storm ? smoothstep(0, .075, l) : smoothstep(0, .16, l)), ivory: N = mix(vec3(.5, .42, .5), vec3(1, .96, .88), smoothstep(.02, .4, l)), white: N = storm ? smoothstep(.3, .45, l) : float(0);
+      steel = mix(steel, mix(gold, ivory, white), pw.divine.mul(.96)); metal = plate.mul(mix(float(.92), white.oneMinus().mul(.95), pw.divine));
       if (storm) paint = mix(paint, mix(vec3(.6, .55, .78), vec3(1, .97, 1), smoothstep(.08, .4, l)), pw.divine.mul(smoothstep(.03, .14, raw.b.sub(raw.r.max(raw.g)))).mul(smoothstep(.1, .22, l)));
-      sheen = sheen.mul(pw.divine.mul(1.6).add(1));
-    }
+    } else metal = plate.mul(.92);
+    paint = mix(paint, steel, plate); rough = mix(rough, surf.g.mul(.2).add(.30), plate); relief = mix(relief, normalMap(texture(src.normalMap!), uniform(new THREE.Vector2(.55, .55))), plate).normalize();
   }
+  m.normalNode = relief; m.roughnessNode = rough.mul(lit.mul(-.6).add(1)).clamp(.12, 1); m.metalnessNode = metal; m.envMapIntensity = 1.3;
+  paint = paint.mul(shade);
+  const facing: N = relief.z.abs().clamp(0, 1), rim: N = float(1).sub(g.z.abs()).clamp(0, 1), top: N = smoothstep(-.35, .65, g.y);
   const beat: N = sin(pw.time.mul(3).sub(p.y.mul(4))).mul(.5).add(.5);
+  // Light caught in the outer hairs, or passing along the edge of wet scale.
+  const halo: N = (storm ? facing.oneMinus().pow(2.2).mul(plate.oneMinus()) : facing.oneMinus().pow(4).mul(.55)).mul(top).mul(shade);
   (m as any).colorNode = paint;
-  m.emissiveNode = paint.mul(vec3(.3, .26, .4)).add(shine).add(paint.add(.1).mul(edge).mul(top).mul(.5))
-    .add(raw.mul(lit).mul(beat.mul(.3).add(.45).add(charge).add(pw.glow.mul(form ? 1.1 : 2.1)))).add(mix(vec3(.75, .9, 1), vec3(1, .85, .55), pw.divine ?? float(0)).mul(sheen))
-    .add(pw.tint.mul(pw.glow).mul(smoothstep(.45, .75, rim)).mul(form ? .3 : .7)).add(vec3(1, .97, .9).mul(pw.flash).mul(rim.mul(.6).add(.3)));
+  m.emissiveNode = paint.mul(vec3(.055, .05, .085)).add(paint.mul(.9).add(vec3(.10, .07, .09)).mul(halo).mul(storm ? .85 : .7))
+    .add(raw.mul(lit).mul(beat.mul(.35).add(.75).add(charge).add(pw.glow.mul(form ? 1.5 : 2.4))))
+    .add(pw.tint.mul(pw.glow).mul(smoothstep(.45, .85, rim)).mul(form ? .3 : .6)).add(vec3(1, .97, .9).mul(pw.flash).mul(rim.mul(.6).add(.25)));
   if (pw.veil) {
     // Evolution: hexagon-sized cells flip to light and back as the front climbs the body.
     const h: N = p.y.add(mx_worley_noise_float(p.mul(9)).mul(.5)), on: N = smoothstep(0, .02, h.sub(pw.veil.x)).mul(smoothstep(0, .02, pw.veil.y.sub(h))), seam: N = smoothstep(.16, 0, h.sub(pw.veil.x).abs()).mul(smoothstep(0, .05, pw.veil.x));
@@ -72,7 +70,7 @@ export function hide(char: CharId, src: THREE.MeshStandardMaterial, pw: Power, a
 
 /** Hand-painted look: clean colour, drawn markings, crisp highlights and a rim from the sky. */
 export function surface(char: CharId, name: string, base: THREE.Color, pw: Power, box: THREE.Box3): THREE.Material {
-  const m = new THREE.MeshToonNodeMaterial({ color: base, gradientMap: ramp }), p: N = positionGeometry, c = col(base), storm = char === 'zivra';
+  const m = new THREE.MeshStandardNodeMaterial({ color: base, roughness: /^(iris|gem|nose|teeth|claw|tongue|mouth)$/.test(name) ? .22 : .78 }), p: N = positionGeometry, c = col(base), storm = char === 'zivra';
   const n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1);
   const shine = (tight: number, k: number): N => smoothstep(tight, tight + .025, dot(n, vec3(-.32, .62, .72).normalize())).mul(k);
   // Lit from above, richer towards the ground.
@@ -106,9 +104,10 @@ export function surface(char: CharId, name: string, base: THREE.Color, pw: Power
   } else if (name === 'light' && !storm) emit = vec3(1, .32, .04).mul(smoothstep(-.15, -.6, n.y)).mul(pw.glow.mul(1.6).add(.25));
   else if (name === 'nose' || name === 'dark') spec = shine(.9, .5);
   else if (name === 'tongue' || name === 'mouth') spec = shine(.93, .2);
-  (m as any).colorNode = paint;
+  if (/^(main|belly|light|accent)$/.test(name)) { const st: N = mx_noise_float(p.mul(storm ? vec3(120, 34, 120) : vec3(46, 46, 46))); paint = paint.mul(st.mul(.26).add(1)); m.normalNode = n.add(vec3(st.mul(.22), st.mul(.1), 0)).normalize(); }
+  (m as any).colorNode = paint.mul(.82);
   const edge: N = smoothstep(.58, .74, rim), top: N = smoothstep(-.1, .6, n.y);
-  m.emissiveNode = emit.add(paint.mul(vec3(.27, .22, .4))).add(vec3(1, 1, 1).mul(spec)).add(paint.add(.12).mul(edge).mul(top).mul(.55))
+  m.emissiveNode = emit.mul(name === 'white' ? .6 : 1).add(paint.mul(vec3(.05, .045, .08))).add(vec3(1, 1, 1).mul(spec).mul(.4)).add(paint.add(.06).mul(edge).mul(top).mul(.4))
     .add(pw.tint.mul(pw.glow).mul(smoothstep(.45, .7, rim)).mul(.8)).add(vec3(1, .97, .9).mul(pw.flash).mul(rim.mul(.6).add(.3)));
   return m;
 }

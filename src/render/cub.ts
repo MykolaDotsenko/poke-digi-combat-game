@@ -13,7 +13,7 @@ export class Cub {
   private constructor(readonly char: CharId) {}
   static async create(char: CharId) {
     const c = new Cub(char), model = (await load(char === 'zivra' ? ivrykUrl : zharykUrl)).scene, meshes: THREE.SkinnedMesh[] = [];
-    const pw = { flash: uniform(0), tint: uniform(new THREE.Color()), glow: uniform(0), time: c.clock, line: uniform(.009) };
+    const pw = { flash: uniform(0), tint: uniform(new THREE.Color()), glow: uniform(0), time: c.clock, line: uniform(.003) };
     model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); else if ((o as THREE.Bone).isBone) c.bones.set(o.name, { b: o, q: o.quaternion.clone() }); });
     for (const m of meshes) {
       const { name, color } = m.material as THREE.MeshStandardMaterial; m.geometry.computeBoundingBox();

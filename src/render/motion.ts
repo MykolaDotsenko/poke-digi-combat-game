@@ -1,0 +1,158 @@
+import * as THREE from 'three/webgpu';
+import raw from '../assets/moves.json';
+import type { CharId, Fighter } from '../sim/types';
+import { moveOf, stageOf } from '../sim/world';
+import { POSES, type Joint, type Pose } from './poses';
+
+/** Every joint turns relative to its parent, measured from the body standing at ease and facing right. */
+export const JOINTS = ['hips', 'spine', 'chest', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR'] as const;
+export const PARENT = [-1, 0, 1, 2, 2, 4, 5, 2, 7, 8, 0, 10, 11, 0, 13, 14];
+const N = JOINTS.length, RAD = Math.PI / 180;
+/** Index of the same joint on the other side. */
+const TWIN = [0, 1, 2, 3, 7, 8, 9, 4, 5, 6, 13, 14, 15, 10, 11, 12];
+
+interface Clip { n: number; key: number; q: Float32Array; root: Float32Array; foot: Float32Array }
+const ints = (s: string, k: number) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return Float32Array.from(new Int16Array(u.buffer), (v) => v / k); };
+export type ClipName = keyof typeof raw;
+const CLIPS = Object.fromEntries(Object.entries(raw).map(([k, c]) => [k, { n: c.n, key: c.key, q: ints(c.q, 32767), root: ints(c.root, 8192), foot: ints(c.foot, 8192) }])) as Record<ClipName, Clip>;
+
+/** One evaluated moment of the body. */
+export class Shape {
+  readonly q = Array.from({ length: N }, () => new THREE.Quaternion());
+  /** Forward, up, sideways, in leg lengths; `up` counts from a straight-legged stand. */
+  readonly root = new THREE.Vector3();
+  /** Ankle height above rest for the left and right foot, in leg lengths. */
+  readonly foot = [0, 0];
+  /** 1 = this foot carries weight. */
+  readonly plant = [1, 1];
+  jaw = 0; squint = 0;
+  /** Captured clips know the height of the hips; posed ones are set on the ground by their feet. */
+  captured = false; push = 0; lift = 0; free = false;
+  copy(o: Shape) { o.q.forEach((q, i) => this.q[i].copy(q)); this.root.copy(o.root); for (const i of [0, 1]) { this.foot[i] = o.foot[i]; this.plant[i] = o.plant[i]; } Object.assign(this, { jaw: o.jaw, squint: o.squint, captured: o.captured, push: o.push, lift: o.lift, free: o.free }); return this; }
+}
+
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler();
+/** Spherical blend that may run past the end: that is the overshoot of a heavy blow. */
+function toward(a: THREE.Quaternion, b: THREE.Quaternion, t: number, out: THREE.Quaternion) {
+  if (t <= 1) return out.copy(a).slerp(b, Math.max(0, t));
+  qb.copy(a).invert().premultiply(b); if (qb.w < 0) qb.set(-qb.x, -qb.y, -qb.z, -qb.w);
+  const an = 2 * Math.acos(Math.min(1, qb.w)), s = Math.sqrt(Math.max(1e-9, 1 - qb.w * qb.w));
+  return out.setFromAxisAngle(ax.set(qb.x / s, qb.y / s, qb.z / s), an * (t - 1)).multiply(b);
+}
+const ax = new THREE.Vector3();
+
+function sample(name: ClipName, frame: number, out: Shape) {
+  const c = CLIPS[name], f = Math.max(0, Math.min(c.n - 1.001, frame)), i = Math.floor(f), t = f - i, j = Math.min(c.n - 1, i + 1);
+  for (let k = 0; k < N; k++) out.q[k].fromArray(c.q, (i * N + k) * 4).slerp(qa.fromArray(c.q, (j * N + k) * 4), t);
+  const m = (a: Float32Array, w: number, o: number) => a[i * w + o] * (1 - t) + a[j * w + o] * t;
+  out.root.set(m(c.root, 3, 0), m(c.root, 3, 1), m(c.root, 3, 2));
+  for (const s of [0, 1]) { out.foot[s] = m(c.foot, 2, s); out.plant[s] = 1 - Math.min(1, Math.max(0, (out.foot[s] - .16) / .12)); }
+  Object.assign(out, { jaw: 0, squint: 0, captured: true, push: 0, lift: 0, free: false });
+}
+
+/** Turns a hand-made pose (near and far limbs, degrees) into joint turns for a body facing right. */
+const posed = new Map<Pose, Shape>();
+function fromPose(p: Pose): Shape {
+  let s = posed.get(p);
+  if (s) return s;
+  s = new Shape();
+  JOINTS.forEach((j, i) => {
+    const m = /^(arm|fore|hand|leg|shin|foot)(L|R)$/.exec(j), near = m?.[2] === 'R', key = (m ? m[1] + (near ? 'N' : 'F') : j) as Joint, side = near ? 'N' : 'F', at = (k: string) => p.j[k as Joint]?.[0] ?? 0;
+    let v = p.j[key] ?? [0];
+    if (m?.[1] === 'foot' && !p.j[key]) v = [-(at('hips') + at('leg' + side) + at('shin' + side))];
+    const [z, x = 0, y = 0] = v, sg = near ? 1 : -1;
+    s!.q[i].setFromEuler(m ? eu.set(-sg * x * RAD, sg * -y * RAD, z * RAD, 'ZXY') : eu.set(x * RAD, -y * RAD, z * RAD, 'ZXY'));
+  });
+  s.jaw = p.j.jaw?.[0] ?? 0; s.squint = p.squint ?? 0; s.push = p.push ?? 0; s.lift = p.lift ?? 0; s.free = !!p.free;
+  const lifted = (n: 'N' | 'F') => (p.free || p.up === n || p.j[`foot${n}`] ? 0 : 1);
+  s.plant[0] = lifted('F'); s.plant[1] = lifted('N');
+  posed.set(p, s); return s;
+}
+function blend(a: Shape, b: Shape, t: number, out: Shape) {
+  for (let i = 0; i < N; i++) toward(a.q[i], b.q[i], t, out.q[i]);
+  const u = Math.max(0, Math.min(1, t)), m = (x: number, y: number) => x + (y - x) * u;
+  out.root.copy(a.root).lerp(b.root, u); for (const i of [0, 1]) { out.foot[i] = m(a.foot[i], b.foot[i]); out.plant[i] = m(a.plant[i], b.plant[i]); }
+  Object.assign(out, { jaw: m(a.jaw, b.jaw), squint: m(a.squint, b.squint), captured: false, push: m(a.push, b.push), lift: m(a.lift, b.lift), free: u > .5 ? b.free : a.free });
+}
+
+/** Captured strikes. `rate` speeds a clip up for quick animals; `sink` bends the knees. */
+interface Strike { clip: ClipName; from: number; to: number; rate?: number; jaw?: number; travel?: number }
+const STRIKES: Record<CharId, Record<string, Strike>> = {
+  zivra: {
+    light: { clip: 'jab', from: 8, to: 26, travel: .6 }, light2: { clip: 'cross', from: 3, to: 30, travel: .8 },
+    heavy: { clip: 'roundhouse', from: 10, to: 62, jaw: -20, travel: .35 }, lift: { clip: 'backflip', from: 0, to: 46, jaw: -18, travel: .12 },
+    shot: { clip: 'lunge', from: 8, to: 62, jaw: -24, travel: .3 }, rush: { clip: 'spinkick', from: 6, to: 42, jaw: -20, travel: .1 },
+    rise: { clip: 'uppercut', from: 8, to: 52, jaw: -28, travel: 0 }, airHeavy: { clip: 'jumpkick', from: 26, to: 62, jaw: -18, travel: 0 },
+  },
+  kordrak: {
+    light: { clip: 'jabK', from: 10, to: 30, travel: .6 }, light2: { clip: 'crossK', from: 3, to: 34, travel: .8 },
+    heavy: { clip: 'overhand', from: 6, to: 58, jaw: -26, travel: .8 }, lift: { clip: 'uppercut', from: 4, to: 52, jaw: -30, travel: .5 },
+  },
+};
+
+const ease = (t: number) => t * t * (3 - 2 * t), clamp = (t: number) => Math.max(0, Math.min(1, t));
+const tmp = new Shape();
+
+/** What the body should do right now. `key` changes when a new movement begins; `soft` = ticks the change takes to settle. */
+export interface Cue { key: string; soft: number }
+export function direct(f: Fighter, time: number, out: Shape): Cue {
+  const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => sample(heavy ? 'stanceK' : 'stanceZ', (time * (heavy ? 34 : 60)) % ((heavy ? 49 : 57) - 1), out);
+  const pose = (q: Pose, soft: number, key: string): Cue => { out.copy(fromPose(q)); return { key, soft }; };
+  if (m) {
+    const st = stageOf(m, f.t), key = `${f.move}:${f.touched && f.move === 'throw' ? 1 : 0}`, back = clamp((f.t - m.startup - m.active) / m.recovery), s = STRIKES[f.char][f.move];
+    if (s) {
+      const c = CLIPS[s.clip], hit = c.key, rate = Math.max(1, Math.min(2.6, (hit - s.from) / m.startup)) * (s.rate ?? 1), hold = Math.min(m.active, 3) * .5;
+      sample(s.clip, st === 0 ? hit - (m.startup - f.t) * rate : st === 1 ? hit + Math.min(f.t - m.startup, 3) * .5 : hit + hold + (s.to - hit - hold) * (1 - (1 - back) ** 1.35), out);
+      const start = c.root[Math.max(0, Math.round(hit - m.startup * rate)) * 3]; out.root.x = (out.root.x - start) * (s.travel ?? 1); out.root.z = 0;
+      if (f.y > 0) { out.root.y = Math.min(out.root.y, 0); out.plant[0] = out.plant[1] = 0; out.free = true; }
+      out.jaw = (s.jaw ?? -6) * (st === 0 ? clamp(f.t / m.startup) ** 2 : 1 - back);
+      return { key, soft: Math.min(4, m.startup * .6) };
+    }
+    const id = f.move === 'rise' ? 'rise2' : f.move, hit = f.move === 'throw' ? (f.touched ? p.throw : p.grab) : p[id], wind = p[f.move + 'W'] ?? p.windup;
+    const rest = f.y > 0 ? p.air : f.move === 'low' || f.move === 'sweep' ? p.crouch : p.idle;
+    if (st === 0) blend(fromPose(wind), fromPose(hit), clamp((f.t - m.startup * .5) / (m.startup * .5)) ** 2.4 * .92, out);
+    else if (st === 1) { const u = f.t - m.startup; blend(fromPose(wind), fromPose(hit), .92 + .16 * Math.sin(clamp((u + 1) / 6) * Math.PI) + .08 * clamp(u / 4), out); }
+    else blend(fromPose(hit), fromPose(rest), ease(clamp((back - .12) / .88)), out);
+    return { key, soft: Math.min(5, m.startup * .7) };
+  }
+  switch (f.state) {
+    case 'crouch': return pose(p.crouch, 6, 'crouch');
+    case 'guard': case 'blockstun': return pose(f.crouching ? p.crouchGuard : p.guard, 4, 'guard' + f.crouching);
+    case 'prejump': return pose(p.prejump, 3, 'prejump');
+    case 'air': blend(fromPose(p.air), fromPose(p.rise), ease(clamp((f.vy + 70) / 190)), out); return { key: 'air', soft: 6 };
+    case 'dash': return pose(p.dash, 5, 'dash');
+    case 'backdash': return pose(p.backdash, 5, 'backdash');
+    case 'hit': {
+      // Snap into the blow, reel a little further, then gather.
+      const u = clamp(f.t / Math.max(8, f.stun)), hurt = f.combo % 2 ? p.hurt : p.hurtLow;
+      blend(fromPose(p.idle), fromPose(hurt), u < .3 ? 1 + .22 * Math.sin((u / .3) * Math.PI) : 1 - ease((u - .3) / .7) * .85, out);
+      return { key: `hit${f.combo}`, soft: 1.6 };
+    }
+    case 'launched': case 'ko': {
+      if (f.state === 'ko' && f.y === 0) { sample('fall', 26 + Math.min(34, f.t * .5), out); out.free = true; out.squint = 1; return { key: 'lie', soft: 5 }; }
+      const left = (f.vy + Math.sqrt(Math.max(0, f.vy * f.vy + 20 * f.y))) / 10, u = clamp(f.t / (f.t + left + 1));
+      sample('slip', 6 + u * 40, out); out.root.x = 0; out.root.z = 0; out.plant[0] = out.plant[1] = 0; out.free = true; out.jaw = -26; out.squint = 1;
+      return { key: `air${f.combo}`, soft: 3 };
+    }
+    case 'down': sample('fall', 22 + Math.min(20, f.t), out); out.root.x = 0; out.free = true; out.squint = 1; return { key: 'lie', soft: 4 };
+    case 'getup': blend(fromPose(p.getup), fromPose(p.crouch), ease(clamp((f.t - 5) / 13)), out); return { key: 'getup', soft: 9 };
+    case 'surging': return pose(f.t < 8 ? p.crouch : p.surge, 7, f.t < 8 ? 'gather' : 'burst');
+    case 'taunt':
+      if (heavy) { sample('roar', f.t * 1.75, out); out.root.x = 0; out.jaw = -40 * ease(clamp((f.t - 14) / 12)); return { key: 'taunt', soft: 9 }; }
+      return pose(f.t < 12 ? p.crouch : p.surge, 9, f.t < 12 ? 'gather' : 'burst');
+    case 'win':
+      if (heavy) { sample('roar', 40 + 14 * Math.sin(Math.min(f.t, 50) * .03) + 3 * Math.sin(time * 3), out); out.root.x = 0; out.jaw = -30 - 8 * Math.sin(time * 5); return { key: 'win', soft: 16 }; }
+      return pose(p.win, 14, 'win');
+  }
+  stance();
+  return { key: 'stance', soft: 9 };
+}
+
+/** Mirrors a body that faces right into one that faces left; the chest stays turned to the camera. */
+export function mirror(s: Shape) {
+  for (let i = 0; i < N; i++) if (TWIN[i] >= i) {
+    const a = s.q[i], b = s.q[TWIN[i]]; tmp.q[0].copy(a);
+    a.set(-b.x, -b.y, b.z, b.w); if (b !== a) b.set(-tmp.q[0].x, -tmp.q[0].y, tmp.q[0].z, tmp.q[0].w);
+  }
+  s.foot.reverse(); s.plant.reverse(); s.root.z *= -1;
+}
