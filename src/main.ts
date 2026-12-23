@@ -340,5 +340,7 @@ const run = (seq: [number, number, number?][], until?: (w: World) => boolean) =>
 };
 Object.assign(window, { riftfang: { view, run, draw: () => view.frame(world, 0, 0, clock), moves: (i: number) => CHARS[world.f[i].char].moves, auto: () => { manual = false; }, get world() { return world; }, set: (fn: (w: World) => void) => fn(world), get screen() { return screen; } } });
 
-view.ready.then(() => { picture(); return begin(true); }).then(() => { home(); requestAnimationFrame(frame); $('#load').classList.add('off'); })
+view.ready.then(() => { picture(); return begin(true); }).then(() => { home(); return new Promise((r) => requestAnimationFrame(() => setTimeout(r))); })
+  // the first picture compiles every shader, so it is drawn while the loading screen is still up
+  .then(() => { view.frame(world, 0, 0, 0); requestAnimationFrame(frame); $('#load').classList.add('off'); })
   .catch((e) => { console.error(e); $('#load p').textContent = 'Не вдалося запустити 3D-графіку. Відкрий гру в свіжому Chrome, Edge, Firefox або Safari.'; });

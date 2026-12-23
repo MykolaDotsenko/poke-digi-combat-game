@@ -69,14 +69,14 @@ export class View {
   }
   /** 0 = everything, 4 = the plainest picture that still looks right. */
   private level = 0; private auto = true; onslow = (_: number) => {};
-  quality(level: number, auto: boolean) { this.level = level; this.auto = auto; this.slow = 0; this.ratio = [1, .8, .64, .52, .45][level]; this.useBloom = level < 3; this.stage.lush(level < 2 ? 1 : level < 4 ? .55 : .25); this.resize(); }
+  quality(level: number, auto: boolean) { this.level = level; this.auto = auto; this.slow = 0; this.ratio = [1, .8, .64, .52, .45][level]; this.useBloom = level < 3; for (const c of this.cubs) c.fluff(level < 2); this.stage.lush(level < 2 ? 1 : level < 4 ? .55 : .25); this.resize(); }
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.6 : 2) * this.ratio); this.renderer.setSize(w, h, false);
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
   }
   async fighters(a: CharId, b: CharId, alt = a === b, echo = false) {
-    if (!this.cubs.length) { this.cubs = await Promise.all([Cub.create('zivra'), Cub.create('kordrak')]); for (const c of this.cubs) this.scene.add(c.group); }
+    if (!this.cubs.length) { this.cubs = await Promise.all([Cub.create('zivra'), Cub.create('kordrak')]); for (const c of this.cubs) { this.scene.add(c.group); c.fluff(this.level < 2); } }
     for (const r of this.rigs) this.scene.remove(r.group);
     this.rigs = await Promise.all([Rig.create(a, false), Rig.create(b, alt && !echo, echo)]);
     for (const r of this.rigs) this.scene.add(r.group);

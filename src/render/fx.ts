@@ -135,13 +135,14 @@ export class Fx {
     const p = PALETTE[el], z = .75, size = .36 + power * .32; x += dir * .16;   // the flash sits behind the point of contact, so the limb stays in view
     const light = (o: THREE.Object3D, k: number) => { o.scale.setScalar(size * 2.1 * (1 + k * .3)); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = .32 * (1 - k) ** 2; };
     this.temp(this.disc, hot(p.deep, .9), x, y, -.7, .3, light, 'disc');
-    const flare = this.temp(this.disc, hot(p.mid, 1.7), x, y, z + .05, .17, (o, k) => { o.scale.setScalar(size * (1.25 + k * 1.3)); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = (1 - k) ** 1.4; }, 'flare'); flare.rotation.z = (Math.random() - .5) * .5;
+    const flare = this.temp(this.disc, hot(p.mid, 1.7), x, y, z + .05, .17, (o, k) => { o.scale.setScalar(size * (.85 + k * .85)); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = .9 * (1 - k) ** 1.6; }, 'flare'); flare.rotation.z = (Math.random() - .5) * .5;
     for (let i = 0; i < 2 + power * 4; i++) this.puff.add(new THREE.Color('#6a5a64'), { x, y, z: .5, vx: dir * (.6 + Math.random() * 2), vy: .4 + Math.random() * 1.2, drag: .93, life: .5 + Math.random() * .4, size: .16 + power * .16 });
     if (power > .95) this.shock(x, y, p.mid, .3 + power * .7, .2); if (power > .5) this.shock(x, .04, p.mid, 1 + power, .32, true);
     const n = Math.round(16 + power * 34);
     for (let i = 0; i < n; i++) {
       const a = (dir > 0 ? 0 : Math.PI) + (Math.random() - .5) * 2.7, v = 4 + Math.random() * (7 + power * 9);
-      this.streak.add(hot(i % 3 ? p.mid : p.core, 1.35), { x, y, z: z + .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 1.5, g: 9, drag: .93, life: .22 + Math.random() * .3, size: .03 + Math.random() * .05, long: .55 });
+      const r = size * (.25 + Math.random() * .5);   // sparks start on a ring around the contact, not on top of the body
+      this.streak.add(hot(i % 3 ? p.mid : p.core, 1.35), { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, z: z + .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 1.5, g: 9, drag: .93, life: .22 + Math.random() * .3, size: .03 + Math.random() * .05, long: .55 });
     }
     if (el === 'ember') for (let i = 0; i < 5 + power * 9; i++) this.flame.add(hot(i % 2 ? p.deep : p.mid, 1.2), { x: x + (Math.random() - .5) * .5, y: y + (Math.random() - .5) * .5, z: .6, vx: (Math.random() - .3) * dir * 3, vy: 1.5 + Math.random() * 3, drag: .93, life: .3 + Math.random() * .3, size: .13 + Math.random() * .2, rot: (Math.random() - .5) * .6 });
     else for (let i = 0; i < 2 + power * 4; i++) this.bolt(new THREE.Vector3(x, y, .7), new THREE.Vector3(x + (Math.random() - .5) * 2.6, y + (Math.random() - .5) * 2.4, .7), .011, i % 2 ? p.mid : p.core, .16);

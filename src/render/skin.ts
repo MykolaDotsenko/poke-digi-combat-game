@@ -128,3 +128,30 @@ export function contour(base: THREE.Color, pw: Power): THREE.Material {
   m.positionNode = positionLocal.add((normalLocal as N).mul(pw.line)); return m;
 }
 
+/** Coat of the young. For the kitten `k` (0..1) is the height of a fur shell, 0 being the skin; the hatchling wears wet little scales. */
+export function pup(char: CharId, name: string, base: THREE.Color, k: number, face?: THREE.Box3): THREE.Material {
+  const m = new THREE.MeshStandardNodeMaterial(), p: N = positionGeometry, c = col(base), n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1), top: N = smoothstep(-.5, .7, n.y), main = name === 'main';
+  let paint: N = c;
+  if (char === 'zivra') {
+    // Every layer and every part runs the same program and differs only in these numbers: compiling one per layer made the first frame half as slow again.
+    const K: N = uniform(k), len: N = uniform(name === 'light' ? .034 : name === 'accent' ? .02 : .026), cut: N = uniform(k ? .30 + k * .32 : -1), spots: N = uniform(main ? 1 : 0), lamp: N = uniform(name === 'accent' ? 1 : 0);
+    // short velvet around the eyes and muzzle, so the face stays readable
+    const mid = face?.getCenter(new THREE.Vector3()), size = face?.getSize(new THREE.Vector3());
+    const open: N = mid && size ? smoothstep(.55, 1.15, p.sub(vec3(mid.x, mid.y - size.y * .35, mid.z)).div(vec3(size.x + .14, size.y * 1.1, size.z * .62)).length()) : float(1);
+    const tuft: N = mx_noise_float(p.mul(13)).mul(.35).add(.85).mul(open.mul(.88).add(.12));
+    m.positionNode = positionLocal.add((normalLocal as N).mul(tuft.mul(len).mul(K))).add(vec3(0, -.45, 0).mul(len).mul(K).mul(K));
+    const strand: N = mx_noise_float(p.mul(vec3(150, 95, 150))).mul(.5).add(.5);
+    m.maskNode = strand.greaterThan(cut);
+    const spot: N = smoothstep(.34, .27, mx_worley_noise_float(p.mul(vec3(7.2, 6.2, 7.2)))).mul(smoothstep(-.35, .2, n.y.add(p.y.mul(.6))));
+    paint = mix(mix(c, vec3(.36, .20, .78), smoothstep(.62, .15, p.y).mul(.35).mul(spots)), vec3(.075, .03, .22), spot.mul(.85).mul(spots));
+    m.colorNode = paint.mul(K.mul(.55).add(.5)).mul(strand.mul(.35).add(.82)); m.roughness = .82;
+    m.emissiveNode = paint.mul(rim.pow(2.2).mul(top).mul(K.mul(.55).add(.05))).add(mix(paint.mul(.05), c.mul(K.mul(.5).add(.3)), lamp));
+  } else {
+    const w: N = mx_worley_noise_float(p.mul(main ? 15 : 11)), back: N = main ? smoothstep(-.5, .35, n.y) : float(.4), broad: N = mx_noise_float(p.mul(4.5)).mul(.5).add(.5);
+    m.normalNode = bump(w.mul(-1), name === 'claw' ? .004 : .016 * (main ? 1 : .6));
+    if (main) { paint = mix(mix(c, vec3(.02, .16, .17), smoothstep(.45, .7, broad).mul(.75)), c.mul(1.5), smoothstep(.28, .05, w).mul(.5)); const crack: N = smoothstep(.5, .66, w).mul(smoothstep(.58, .74, broad)).mul(back); m.emissiveNode = vec3(1, .25, .02).mul(crack).mul(1.1).add(paint.mul(rim.pow(3).mul(top).mul(.5).add(.05))); }
+    else m.emissiveNode = name === 'accent' ? c.mul(.55) : paint.mul(rim.pow(3).mul(.4).add(.05));
+    m.colorNode = paint.mul(smoothstep(.75, .3, w).mul(.35).add(.72)); m.roughness = name === 'claw' ? .4 : .38;
+  }
+  m.envMapIntensity = .9; return m;
+}

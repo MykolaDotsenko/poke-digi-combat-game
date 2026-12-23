@@ -132,7 +132,12 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1): Cue {
   }
   switch (f.state) {
     case 'crouch': sample('low', 2 + 2 * Math.sin(time * 2.4), out); out.root.x = out.root.z = 0; return { key: 'crouch', soft: 6 };
-    case 'guard': case 'blockstun': return pose(f.crouching ? p.crouchGuard : p.guard, 4, 'guard' + f.crouching);
+    case 'guard': case 'blockstun': {
+      // A blocked blow shoves the body back; otherwise the guard breathes.
+      const held = f.crouching ? p.crouchGuard : p.guard, jolt = f.state === 'blockstun' ? .34 * Math.exp(-f.t / 5) : 0;
+      if (jolt > .02) blend(fromPose(held), fromPose(f.crouching ? p.crouch : p.hurtLow), jolt, out); else blend(fromPose(held), fromPose(f.crouching ? p.crouch : p.idle), .07 + .06 * Math.sin(time * 3.1), out);
+      return { key: 'guard' + f.crouching, soft: 4 };
+    }
     case 'prejump': return pose(p.prejump, 3, 'prejump');
     case 'air': blend(fromPose(p.air), fromPose(p.rise), ease(clamp((f.vy + 70) / 190)), out); return { key: 'air', soft: 6 };
     case 'dash': return pose(p.dash, 5, 'dash');
@@ -157,7 +162,7 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1): Cue {
       return pose(f.t < 12 ? p.crouch : p.surge, 9, f.t < 12 ? 'gather' : 'burst');
     case 'win':
       if (heavy) { sample('roar', 40 + 14 * Math.sin(Math.min(f.t, 50) * .03) + 3 * Math.sin(time * 3), out); out.root.x = 0; out.jaw = -30 - 8 * Math.sin(time * 5); return { key: 'win', soft: 16 }; }
-      return pose(p.win, 14, 'win');
+      blend(fromPose(p.win), fromPose(p.surge), .10 + .10 * Math.sin(time * 2.7), out); return { key: 'win', soft: 14 };
   }
   stance();
   return { key: 'stance', soft: 9 };
