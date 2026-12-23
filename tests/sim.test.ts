@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { Ai } from '../src/sim/ai';
 import { CHARS } from '../src/sim/chars';
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type CharId, type World } from '../src/sim/types';
+import { PIECES, sculpt } from '../src/audio/kit';
+import { TUNES, climb } from '../src/audio/score';
 import { PLACES, ROAD, foeOf, gather, offer, sum, wave } from '../src/journey';
 import { DANGER, GROUNDS, STRIP, isGround, type Ground } from '../src/sim/hazard';
 import { ASCEND, BURST, HUSH, SUPER, GUARD_MAX, METER, STAGE, createWorld, step, rite } from '../src/sim/world';
@@ -259,6 +261,25 @@ describe('whole matches', () => {
     let hard = 0;
     for (let s = 1; s <= 40; s++) { const r = match(s * 31, 'zivra', 'zivra', 2, 0); if (r.w.f[0].rounds > r.w.f[1].rounds) hard++; }
     expect(hard).toBeGreaterThan(28);
+  });
+});
+
+describe('the score', () => {
+  it('every theme is complete, stays in its key and has a groove of its own', () => {
+    const riffs = new Set<string>();
+    for (const [id, u] of Object.entries(TUNES)) {
+      expect(u.root, id).toHaveLength(8); expect(u.chord, id).toHaveLength(8); expect(u.hook, id).toHaveLength(8); expect(u.riff, id).toHaveLength(2); expect(u.scale, id).toHaveLength(7);
+      for (const bar of [...u.hook, ...u.riff]) expect(bar, id).toHaveLength(16);
+      for (const r of u.root) { let last = r - 1; for (let k = 0; k < 9; k++) { const n = climb(r, k, u.scale); expect(n).toBeGreaterThan(last); last = n; } }
+      riffs.add(JSON.stringify(u.riff));
+    }
+    for (const p of PLACES) expect(TUNES[p], p).toBeDefined(); expect(riffs.size).toBe(Object.keys(TUNES).length);
+  });
+  it('every drum and voice is audible, clean and ends in silence', () => {
+    for (const p of PIECES) for (const a of sculpt(p, 16000)) {
+      let top = 0, sum = 0; for (const v of a) { expect(Number.isFinite(v)).toBe(true); top = Math.max(top, Math.abs(v)); sum += v; }
+      expect(top, p).toBeGreaterThan(.6); expect(top, p).toBeLessThanOrEqual(.96); expect(Math.abs(sum / a.length), p).toBeLessThan(.03); expect(Math.abs(a[a.length - 1]), p).toBeLessThan(.01);
+    }
   });
 });
 
