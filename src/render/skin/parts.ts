@@ -12,6 +12,8 @@ import {
   positionView,
   smoothstep,
   uniform,
+  uv,
+  vec2,
   vec3,
 } from 'three/tsl';
 import type { Look, RGB } from '../look';
@@ -19,6 +21,9 @@ import type { Look, RGB } from '../look';
 /* TSL node types are loose, so the shader code below works on `any`. */
 export type N = any;
 export const TWO = Math.PI * 2;
+
+/** Where the sun of every arena stands, as seen from the fighters. */
+export const SUN: N = vec3(-0.313, 0.715, 0.625);
 
 export interface Power {
   flash: N;
@@ -95,3 +100,5 @@ export const painted = (paint: N, spec: N, n: N, rim: N, pw: Power): N =>
         .mul(0.8),
     )
     .add(vec3(1, 0.97, 0.9).mul(pw.flash).mul(rim.mul(0.6).add(0.3)));
+/** Where a point lies on its feather: x across, y from root to tip (the sculpting tool saves y upside down). */
+export const quill = (): N => vec2(uv().x, uv().y.oneMinus());

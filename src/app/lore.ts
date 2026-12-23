@@ -1,9 +1,11 @@
-import { $, menu, opt, sound, go } from './desk';
+import { $, live, menu, opt, sound, go } from './desk';
 import { DEX, TALE } from '../story';
 import { crowd } from './words';
-import { CAST, type CharId } from '../sim/types';
+import { CAST, D, HEAVY, SPECIAL, type CharId } from '../sim/types';
 import { COLOR, KIND, NAME, TITLE } from './words';
+import { BEASTS } from '../cast';
 import { begin } from './match';
+import '../ui/bestiary.css';
 
 /** The story and the bestiary. */
 
@@ -14,25 +16,99 @@ export function tale() {
   $('#back').focus({ preventScroll: true });
   menu.scrollTop = 0;
 }
+
+/** What the visitor asked the beast to do: buttons pressed for it, tick by tick. */
+const script: number[] = [];
+const press = (bits: number) => [bits, bits, ...Array(6).fill(0)];
+const SHOWS: Record<string, number[][]> = {
+  blow: [press(HEAVY), press(D | HEAVY), [...press(HEAVY), ...Array(12).fill(0), ...press(D | HEAVY)]],
+  power: [press(SPECIAL), press(D | SPECIAL)],
+};
+const turns: Record<string, number> = { blow: 0, power: 0 };
+
+/** One page: the beast alone on its home ground, and everything known about it. */
 export function beasts(c: CharId) {
   menu.className = 'panel dex';
   menu.style.setProperty('--c', COLOR[c]);
-  const d = DEX[c];
-  menu.innerHTML = `<div class="row tabs"><div class="names">${CAST.map((k) => `<button class="btn" id="dex-${k}" aria-pressed="${k === c}">${crowd ? NAME[k] : `${NAME[k]}, ${TITLE[k].toLowerCase()}`}</button>`).join('')}</div><button class="btn" id="back">Назад</button></div>
-  <div class="low"><ol class="line">${d.stages.map((s, i) => `<li><button type="button" data-i="${i}" aria-pressed="${i === opt.focus}"><small>${KIND[i]}</small><b>${s.name}</b><span>${s.when}</span></button></li>`).join('')}</ol><dl><div><dt>Де живе</dt><dd>${d.home}</dd></div><div><dt>Характер</dt><dd>${d.mind}</dd></div><div><dt>Звички</dt><dd>${d.habit}</dd></div></dl></div>`;
+  const d = DEX[c],
+    b = BEASTS[c],
+    bare = (s: string) => s.replace(/!$/, '');
+  menu.innerHTML = `<div class="spin" id="spin" role="slider" tabindex="0" aria-label="Повернути звіра" aria-valuemin="0" aria-valuemax="360" aria-valuenow="0"></div>
+  <div class="row tabs"><div class="names">${CAST.map((k) => `<button class="btn" id="dex-${k}" aria-pressed="${k === c}">${NAME[k]}</button>`).join('')}</div><button class="btn" id="back">Назад</button></div>
+  <section class="page" aria-live="polite"><p class="kin">${TITLE[c]}</p><h2 id="who"></h2><p class="when" id="when"></p>
+  <div class="acts"><button class="btn" data-act="voice">Голос</button><button class="btn" data-act="blow">Удар</button><button class="btn" data-act="power">Стихія</button></div>
+  <div class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${b.stats[i] * 10}%"></i></u>`).join('')}</div>
+  <dl><div><dt>Де живе</dt><dd>${d.home}</dd></div><div><dt>Характер</dt><dd>${d.mind}</dd></div><div><dt>Звички</dt><dd>${d.habit}</dd></div><div class="arts"><dt>Супер-удари</dt><dd>${bare(b.great.super)}, ${bare(b.great.comet)}</dd></div><div class="arts"><dt>Фінал</dt><dd>${bare(b.last)}</dd></div></dl></section>
+  <ol class="line">${d.stages.map((s, i) => `<li><button type="button" data-i="${i}"><small>${KIND[i]}</small><b>${s.name}</b></button></li>`).join('')}</ol><p class="hint">Потягни, щоб повернути</p>`;
+  const stages = [...menu.querySelectorAll<HTMLButtonElement>('.line button')],
+    acts = [...menu.querySelectorAll<HTMLButtonElement>('.acts button')];
+  const look = (i: number) => {
+    opt.focus = i;
+    opt.spin = 0;
+    script.length = 0;
+    stages.forEach((o, k) => o.setAttribute('aria-pressed', String(k === i)));
+    $('#who').textContent = d.stages[i].name;
+    $('#when').textContent = d.stages[i].when;
+    menu.dataset.stage = String(i);
+    for (const a of acts) a.hidden = !i && a.dataset.act !== 'voice';
+  };
   for (const k of CAST)
     $(`#dex-${k}`).onclick = () => {
       sound.ui();
       beasts(k);
     };
-  for (const b of menu.querySelectorAll<HTMLElement>('.line button'))
-    b.onclick = () => {
+  for (const o of stages)
+    o.onclick = () => {
       sound.ui();
-      opt.focus = Number(b.dataset.i);
-      for (const o of menu.querySelectorAll('.line button')) o.setAttribute('aria-pressed', String(o === b));
+      if (opt.focus !== Number(o.dataset.i)) look(Number(o.dataset.i));
     };
-  $('#back').onclick = () => void go.menu();
+  for (const a of acts)
+    a.onclick = () => {
+      sound.unlock();
+      const act = a.dataset.act!;
+      if (act === 'voice') return sound.greet(c, opt.focus);
+      if (script.length || !live.awake) return;
+      opt.spin = 0;
+      script.push(...SHOWS[act][turns[act]++ % SHOWS[act].length]);
+    };
+  turning($('#spin'));
+  $('#back').onclick = () => {
+    opt.spin = 0;
+    void go.menu();
+  };
+  look(opt.focus);
   $(`#dex-${c}`).focus();
-  $(`#dex-${c}`).scrollIntoView({ block: 'nearest', inline: 'center' });
-  void begin(true, c);
+  if (crowd) $(`#dex-${c}`).scrollIntoView({ block: 'nearest', inline: 'center' });
+  void begin(true, c).then((mine) => {
+    // Only the beast on show listens; the other fighter stands far out of sight.
+    if (mine && opt.dex === c)
+      live.ai = [0, 1].map((i) => ({ think: () => ((opt.focus > 1 ? 1 : 0) === i ? (script.shift() ?? 0) : 0) })) as typeof live.ai;
+  });
+}
+/** A finger or a mouse turns the beast around; so do the arrow keys. */
+function turning(e: HTMLElement) {
+  let from = 0,
+    held = -1;
+  const by = (k: number) => {
+    opt.spin += k;
+    e.setAttribute('aria-valuenow', String(Math.round((((opt.spin * 180) / Math.PI) % 360) + 360) % 360));
+  };
+  e.onpointerdown = (p) => {
+    held = p.pointerId;
+    from = p.clientX;
+    e.setPointerCapture(held);
+    menu.classList.add('turned');
+  };
+  e.onpointermove = (p) => {
+    if (p.pointerId !== held) return;
+    by((p.clientX - from) * 0.011);
+    from = p.clientX;
+  };
+  e.onpointerup = e.onpointercancel = () => (held = -1);
+  e.onkeydown = (k) => {
+    const s = k.key === 'ArrowRight' ? 1 : k.key === 'ArrowLeft' ? -1 : 0;
+    if (!s) return;
+    k.preventDefault();
+    by(s * 0.2);
+  };
 }

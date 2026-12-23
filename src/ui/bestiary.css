@@ -1,0 +1,290 @@
+/* The bestiary: one beast on its home ground, its page beside it (or below it on a tall screen). */
+.panel.dex {
+  overflow: hidden;
+  touch-action: none;
+  background:
+    linear-gradient(90deg, #0c091200 46%, #0c0912b8 68%, #0c0912e0), linear-gradient(#0c0912a6, #0c091200 20%, #0c091200 74%, #0c0912d9);
+}
+.dex > :not(.spin) {
+  position: relative;
+}
+.dex > :is(.tabs, .line, .hint) {
+  pointer-events: none;
+}
+.dex :is(.btn, .line button) {
+  pointer-events: auto;
+}
+.spin {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.spin:active {
+  cursor: grabbing;
+}
+.spin:focus-visible {
+  outline: 3px solid #ffffff80;
+  outline-offset: -6px;
+}
+.tabs {
+  width: 100%;
+  justify-content: space-between;
+}
+.tabs .names {
+  flex: 0 1 560px;
+}
+#menu.dex .tabs #back {
+  flex: 0 0 120px;
+}
+.tabs [aria-pressed='true'] {
+  background: linear-gradient(#ff9a48, #c8330f);
+  color: #fff;
+}
+.page {
+  position: absolute !important;
+  right: max(16px, 2.4vw, env(safe-area-inset-right));
+  top: 78px;
+  bottom: 78px;
+  width: min(41%, 480px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  padding-bottom: 16px;
+  /* the last lines fade: there is more below */
+  mask-image: linear-gradient(#000 calc(100% - 26px), #0000);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.page > * {
+  flex: none;
+}
+.page::before,
+.page::after {
+  content: '';
+  flex: 1 0 0;
+}
+#menu .page .kin {
+  color: var(--c);
+  font-weight: 700;
+}
+#menu .page h2 {
+  font-size: clamp(34px, 5.2vw, 68px);
+  line-height: 0.95;
+  margin-top: -8px;
+  text-shadow: 0 3px 18px #000a;
+}
+.dex[data-stage='3'] .page h2 {
+  color: #ffd884;
+}
+#menu .page .when {
+  font-size: 17px;
+  line-height: 1.45;
+  min-height: 2.9em;
+}
+.acts {
+  display: flex;
+  gap: 8px;
+}
+.acts .btn {
+  flex: 1 1 0;
+}
+.acts .btn[hidden] {
+  display: none;
+}
+.page .stats {
+  margin: 0;
+}
+.dex[data-stage='0'] .page :is(.stats, .arts) {
+  display: none;
+}
+.page dl {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.page dl > div {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 12px;
+  border-top: 1px solid #ffffff24;
+  padding-top: 8px;
+}
+.page dt {
+  font-weight: 700;
+  color: var(--c);
+}
+.page dd {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.line {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.line li {
+  display: grid;
+}
+.line button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  background: linear-gradient(#4a3f48e6, #2a2329e6);
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%, 12px 50%);
+  padding: 9px 24px;
+  line-height: 1.3;
+}
+.line button[aria-pressed='true'] {
+  background: linear-gradient(#ff9a48, #c8330f);
+}
+.line button:focus-visible {
+  filter: brightness(1.4);
+}
+.line small {
+  display: block;
+  font-size: 13px;
+}
+.line b {
+  display: block;
+  font: 400 22px/1.15 var(--display);
+  color: var(--c);
+}
+.line li:nth-child(4) b {
+  color: #ffd884;
+}
+#menu .line [aria-pressed='true'] b {
+  color: #fff;
+}
+#menu .dex .hint,
+#menu.dex .hint {
+  position: absolute;
+  left: 30%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  font-size: 14px;
+  opacity: 0.85;
+  text-shadow: 0 1px 6px #000;
+  transition: opacity 0.4s;
+  animation: hint 1s 5s forwards;
+}
+@keyframes hint {
+  to {
+    opacity: 0;
+  }
+}
+#menu.turned .hint {
+  opacity: 0;
+}
+@media (max-height: 480px) {
+  .page {
+    top: 60px;
+    bottom: 66px;
+    width: 43%;
+    gap: 9px;
+  }
+  #menu .page h2 {
+    font-size: 32px;
+    margin-top: -4px;
+  }
+  #menu .page .when {
+    font-size: 15px;
+    line-height: 1.35;
+    min-height: 0;
+  }
+  .page::before,
+  .page::after {
+    display: none;
+  }
+  .page dd {
+    font-size: 14px;
+  }
+  .page dl > div {
+    grid-template-columns: 92px 1fr;
+  }
+  .line button {
+    padding: 5px 20px;
+    min-height: 44px;
+  }
+  .line b {
+    font-size: 18px;
+  }
+  .line small {
+    font-size: 12px;
+  }
+  #menu.dex .hint {
+    bottom: auto;
+    top: 58px;
+  }
+  .page {
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .panel.dex {
+    background: linear-gradient(#0c0912a6, #0c091200 16%, #0c091200 44%, #0c0912e6 60%);
+  }
+  #menu.dex .tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .tabs .names {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 4px;
+  }
+  #menu.dex .tabs .btn {
+    padding-inline: 8px;
+    flex-basis: auto;
+    font-size: 15px;
+  }
+  #menu.dex .tabs #back {
+    flex: 0 0 74px;
+  }
+  .page {
+    top: auto;
+    left: max(16px, 2.4vw);
+    width: auto;
+    bottom: 124px;
+    height: calc(41% - 32px);
+    gap: 11px;
+  }
+  .page::before,
+  .page::after {
+    display: none;
+  }
+  #menu .page .when {
+    font-size: 16px;
+    min-height: 0;
+  }
+  .line button {
+    padding: 8px 10px 8px 16px;
+    min-height: 46px;
+    clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%, 8px 50%);
+  }
+  .line {
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .line small {
+    display: none;
+  }
+  .line button {
+    display: grid;
+    align-content: center;
+  }
+  .line b {
+    font-size: clamp(16px, 4.6vw, 24px);
+  }
+  #menu.dex .hint {
+    left: 50%;
+    bottom: auto;
+    top: 70px;
+  }
+}

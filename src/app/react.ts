@@ -14,13 +14,20 @@ import { CHARS } from '../sim/chars';
 
 /** What the page does about the events of a fight. */
 
+/** The bestiary: the beast on show stands in the middle of the ring, the other body waits far off to its right. */
+function page() {
+  const { f } = live.world,
+    on = opt.focus > 1 ? 1 : 0;
+  f[1].surge = 300;
+  f[1].form = 1;
+  if (f[on].state === 'idle') f[on].x = Math.abs(f[on].x) > 900 ? 0 : Math.round(f[on].x * 0.88);
+  f[1 - on].x = f[on].x + 7000;
+  for (const q of f) q.hp = CHARS[q.char].hp;
+  live.world.shots = live.world.shots.filter((s) => Math.abs(s.x) < 5200);
+  sound.events(live.world);
+}
 export function react() {
-  // The bestiary holds the right-hand figures in their evolved stages.
-  if (live.screen === 'menu' && opt.dex) {
-    live.world.f[1].surge = 300;
-    live.world.f[1].form = 1;
-    live.world.f[1].facing = 1;
-  }
+  if (live.screen === 'menu' && opt.dex) page();
   view.events(live.world);
   if (live.screen !== 'play') return;
   if (live.world.phase === 'fight') live.tally.ticks++;

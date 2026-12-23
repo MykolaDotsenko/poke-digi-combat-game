@@ -14,7 +14,8 @@ export interface ViewOptions {
   flash: boolean;
   /** the menu shares the screen with the fighters */ menu: boolean;
   /** which growth line the bestiary shows */ dex: CharId | null;
-  /** stage the bestiary looks at on tall screens */ focus: number;
+  /** stage of growth on show in the bestiary */ focus: number;
+  /** how far the visitor has turned the beast */ spin: number;
 }
 
 /** The set: renderer, lamps, reflections, the arena, and how rich the picture may be on this device. */

@@ -4,6 +4,7 @@ Usage: python tools/build_crane.py -- tykhovii|tykhovii3|viiko
 Faces +X, Z is up, +Y is his left side; units are game metres.
 Every feather is real geometry. Its uv runs across (0..1) and along (0 root .. 1 tip); bare skin has uv.x = 2 and uv.y = kind:
 0 down, 1 horn and scale, 2 nanotech plate, 3 crystal.
+Feathers of the living bird are plain strips whose outline the shader cuts barb by barb: across + 4 on the body, + 8 on wings, tail and crest.
 """
 import gzip, json, math, os, struct, sys
 import bpy
@@ -13,6 +14,7 @@ from mathutils.bvhtree import BVHTree
 
 NAME = sys.argv[sys.argv.index('--') + 1]
 NANO = NAME.endswith('3')
+CHICK = NAME == 'viiko'
 HERE = os.path.dirname(os.path.abspath(__file__))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 rng = np.random.default_rng(7)
@@ -87,6 +89,7 @@ def feather(root, along, up, length, width, colour, tip, w, rows=4, curl=.12, bl
     """One feather. `up` is the side that shows; `blunt` 1 = round tip, 0 = blade."""
     """With `skin` given the quill follows that surface and only its tip stands `lift` away."""
     along = along.normalized(); up = (up - along * up.dot(along)).normalized(); side = up.cross(along); base = len(P)
+    cut = blunt > .15 and not NANO; shift = (8 if rows > 4 else 4) if cut else 0
     for i in range(rows + 1):
         t = i / rows; c = root + along * (length * t) + up * (length * (lie * .06 - curl * t * t)) + side * (sweep * length * t * t)
         if skin:
@@ -94,10 +97,11 @@ def feather(root, along, up, length, width, colour, tip, w, rows=4, curl=.12, bl
             if q is not None and (q - root).length < length * 1.6:
                 h = .004 + lift * t; c = q + m * h if t < .75 else P[-2] + (P[-2] - P[-5]) * .9 + m * .002
         prof = (.42 + .58 * smooth(0, .3, t)) * (1 - smooth(blunt * .75 + .1, 1.02, t) ** (1.2 + blunt)) if blunt > .15 else (.55 + .45 * smooth(0, .25, t)) * (1 - max(0, (t - .35) / .65) ** 1.6)
+        if cut: prof = .46 + .54 * smooth(0, .3, t)
         n = (up + along * (2 * curl * t)).normalized()
         for u in (-1, 0, 1):
             P.append(c + side * (u * width * .5 * max(.02, prof)) - up * (abs(u) * width * camber)); q = (n + side * (u * .45)).normalized(); NR.append((q * (1 - lie * .7) + (soft or up) * lie * .7).normalized())
-            UV.append((u * .5 + .5, t)); C.append(mix(colour, tip, smooth(.45, 1, t))); W.append(w)
+            UV.append((u * .5 + .5 + shift, t)); C.append(mix(colour, tip, smooth(.45, 1, t))); W.append(w)
     for i in range(rows):
         for j in (0, 1): a = base + i * 3 + j; F.extend([(a, a + 4, a + 1), (a, a + 3, a + 4)])
 
@@ -128,7 +132,6 @@ def plant(surf, step, flow, size, colour, bones, keep=lambda p, n: True, power=5
     return len(got)
 
 
-CHICK = NAME == 'viiko'
 if not CHICK:
     # ---- volumes ----
     torso = solid([((0, 0, 1.42), (.19, .185, .16)), ((.03, 0, 1.55), (.19, .165, .21)), ((.085, 0, 1.76), (.235, .21, .235)), ((-.05, 0, 1.86), (.16, .185, .16)), ((-.17, 0, 1.43), (.16, .115, .10)),
@@ -181,11 +184,11 @@ if not CHICK:
     DOWN, BACK = V((0, 0, -1)), V((-1, 0, 0))
     count = 0
     if not NANO:
-        count += plant(st, .05, lambda p: V((-.55 - .9 * smooth(1.6, 1.42, p.z), 0, -1)), lambda p: (.24, .06, .9) if p.z > 1.88 else (.17, .085, 1.0) if p.x > .05 else (.19, .10, 1.05), lambda p, n: (coat(p, n), mix(coat(p, n) * 1.08, SNOW, .4)), TORSO, power=4, lift=.03)
-        count += plant(sn, .034, lambda p: V((-1, 0, -.35)) if p.z > 2.46 else V((-.25, 0, -1)), lambda p: (.045, .03, .62) if p.z > 2.46 else (.085, .046, .95), lambda p, n: (neckcoat(p, n), neckcoat(p, n) * 1.1), NECK, lambda p, n: p.x < .2 and not (p.x > .13 and p.z > 2.5), power=6)
+        count += plant(st, .040, lambda p: V((-.55 - .9 * smooth(1.6, 1.42, p.z), 0, -1)), lambda p: (.20, .05, .9) if p.z > 1.88 else (.135, .068, 1.0) if p.x > .05 else (.15, .08, 1.05), lambda p, n: (coat(p, n), mix(coat(p, n) * 1.08, SNOW, .4)), TORSO, power=4, lift=.03)
+        count += plant(sn, .029, lambda p: V((-1, 0, -.35)) if p.z > 2.46 else V((-.25, 0, -1)), lambda p: (.045, .026, .66) if p.z > 2.46 else (.074, .038, .95), lambda p, n: (neckcoat(p, n), neckcoat(p, n) * 1.1), NECK, lambda p, n: p.x < .2 and not (p.x > .13 and p.z > 2.5), power=6)
         for i, s in enumerate('LR'):
-            count += plant(sl[i], .045, lambda p: V((-.35, 0, -1)), lambda p: (.19 - .09 * smooth(1.15, .88, p.z), .08, 1.0), lambda p, n: (legcoat(p, n), mix(legcoat(p, n), SNOW, .25)), ['hips', 'leg' + s, 'shin' + s], lambda p, n: p.z > .84)
-            count += plant(sa[i], .038, lambda p: V((-.6, 0, -1)), lambda p: (.14, .065, 1.0), lambda p, n: (armcoat(p, n), mix(armcoat(p, n), DUSK, .3)), ['chest', 'arm' + s, 'fore' + s, 'hand' + s], lambda p, n: p.z > 1.03, power=6)
+            count += plant(sl[i], .037, lambda p: V((-.35, 0, -1)), lambda p: (.15 - .07 * smooth(1.15, .88, p.z), .064, 1.0), lambda p, n: (legcoat(p, n), mix(legcoat(p, n), SNOW, .25)), ['hips', 'leg' + s, 'shin' + s], lambda p, n: p.z > .84)
+            count += plant(sa[i], .032, lambda p: V((-.6, 0, -1)), lambda p: (.115, .052, 1.0), lambda p, n: (armcoat(p, n), mix(armcoat(p, n), DUSK, .3)), ['chest', 'arm' + s, 'fore' + s, 'hand' + s], lambda p, n: p.z > 1.03, power=6)
     else:
         # Living ice: long plates run down the body in ordered rows, edges first.
         glow = lambda p, n: (mix(STEEL, NIGHT, .3 + .3 * rng.random()), FROST)

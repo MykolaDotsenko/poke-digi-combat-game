@@ -157,10 +157,12 @@ export class Camera extends Troupe {
       turn = v.facing * 0.4;
     }
     if (this.opt.dex) {
+      // One beast at a time, as large as its stage allows.
       const wide = this.cam.aspect > 1;
-      tz = wide ? Math.max(12.6, 22 / this.cam.aspect) : 17;
-      ty = wide ? 0.62 : 1.6;
-      tx = wide ? 0.35 : [-4.4, -2.1, 0.95, 4.1][this.opt.focus];
+      tx = 0;
+      ty = [0.62, 1.5, 1.55, 1.75][this.opt.focus];
+      tz = [4.4, 7.9, 8.2, 9.6][this.opt.focus] * (wide ? Math.max(1, 1.62 / this.cam.aspect) : Math.max(1.75, 0.95 / this.cam.aspect));
+      rate = 6;
     }
     if (this.opt.menu || this.opt.dex) turn = 0;
     return { x: tx, y: ty, z: tz, turn, up, rate };
@@ -186,7 +188,9 @@ export class Camera extends Troupe {
     // Tall screens: slide the picture up, clear of the menu, without sinking the camera.
     const tall = this.opt.menu && this.cam.aspect <= 1,
       asp = this.cam.aspect;
-    if (tall) this.cam.setViewOffset(asp, 1, 0, 0.27, asp, 1);
+    // The beast of the bestiary stands beside its page, or above it on a tall screen.
+    if (this.opt.dex) this.cam.setViewOffset(asp, 1, asp > 1 ? asp * 0.2 : 0, asp > 1 ? 0.045 : 0.2, asp, 1);
+    else if (tall) this.cam.setViewOffset(asp, 1, 0, 0.27, asp, 1);
     else if (this.cam.view?.enabled) this.cam.clearViewOffset();
   }
 }

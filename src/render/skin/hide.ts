@@ -1,6 +1,6 @@
 import type { CharId } from '../../sim/types';
 import * as THREE from 'three/webgpu';
-import { bump, rgb, scatter, type N, type Power } from './parts';
+import { SUN, bump, rgb, scatter, type N, type Power } from './parts';
 import { lookOf } from '../look';
 import {
   attribute,
@@ -23,9 +23,6 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
-
-/** Where the sun of every arena stands, as seen from the fighters. */
-const SUN: N = vec3(-0.313, 0.715, 0.625);
 
 /** Living hide with physical light: fur, scale or nanotech plate. Mint (storm) or orange (ember) paint is what glows.
  *  `map` holds R = shadow in the folds, G = roughness. */

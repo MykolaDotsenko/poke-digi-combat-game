@@ -1,6 +1,7 @@
 import { Report } from './report';
 import * as THREE from 'three/webgpu';
 import type { World } from '../../sim/types';
+import type { Rig } from '../rig';
 import { BREAK } from '../../sim/constants';
 import { LANDS } from '../lands';
 import type { Instant } from './camera';
@@ -58,6 +59,7 @@ export class View extends Report {
       const f = w.f[i];
       // In the finale freeze only the attacker keeps moving, into its charge pose.
       const own = w.freeze > 0 && w.freezeBy === i;
+      this.rigs[i].group.rotation.y = 0;
       this.rigs[i].update(
         f,
         own || holy ? ticks : run,
@@ -80,7 +82,9 @@ export class View extends Report {
       this.rigs[lost].dissolve(fade);
       if (fade > 0 && fade < 1 && ticks) this.fx.motes(w.f[lost].x * MM, w.f[1 - lost].x * MM, CHARS[w.f[lost].char].element);
     }
-    this.crown?.update({ ...b, x: 4150, form: 2 }, run, time + 1.3, this.col.set('#ffd884'), false);
+    if (this.crown) this.crown.group.rotation.y = 0;
+    this.crown?.update({ ...b, form: 2 }, run, time + 1.3, this.col.set('#ffd884'), false);
+    if (this.opt.dex) this.display();
     this.shake = Math.max(this.shake, this.peril.frame(w.hazard, w.freeze || w.sceneOn ? 0 : ticks, w.freeze ? 0 : dt, time, this.fx));
     this.fx.shots(w.shots);
     this.fx.update(w.hitstop > 0 ? dt * 0.35 : dt, time);
@@ -100,6 +104,23 @@ export class View extends Report {
     this.struck[i] = blow ? at : null;
   }
   private struck: (THREE.Vector2 | null)[] = [null, null];
+  /** The bestiary shows one stage at a time; the new one steps out of light. */
+  private display() {
+    const at = this.opt.focus,
+      all = [this.cubs[0], this.rigs[0], this.rigs[1], this.crown];
+    if (at !== this.shown) {
+      if (this.shown >= 0 && at) (all[at] as Rig).greet();
+      this.shown = at;
+      this.turned = 0;
+    }
+    this.turned += (this.opt.spin - this.turned) * 0.22;
+    all.forEach((r, i) => {
+      if (!r) return;
+      r.group.visible = i === at;
+      if (i) r.group.rotation.y = -0.3 + this.turned;
+    });
+  }
+  private turned = 0;
   /** The young at the edge of the ring. */
   protected watch(dt: number, time: number) {
     this.cubs.forEach((c, i) => {
@@ -107,9 +128,9 @@ export class View extends Report {
       const show = this.opt.dex === c.char,
         side = i === 1 ? 1 : -1,
         x = [-3.05, 3.05, -4.75][i];
-      c.group.position.x = show ? -4.3 : x;
-      c.group.position.z = show ? 0.3 : i === 2 ? -3.5 : -2.9;
-      c.group.rotation.y = show ? -0.5 : i === 1 ? -2.2 : -0.95;
+      c.group.position.x = show ? 0 : x;
+      c.group.position.z = show ? 0 : i === 2 ? -3.5 : -2.9;
+      c.group.rotation.y = show ? -0.6 + this.turned : i === 1 ? -2.2 : -0.95;
       c.update(dt, time, show ? 2 : this.look.x * side * -1);
     });
   }

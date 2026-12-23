@@ -25,6 +25,8 @@ export class Troupe extends Scenery {
     this.resize();
   }
   protected dex = false;
+  /** stage of growth the bestiary shows now */
+  protected shown = -1;
   /** The bestiary shows everything there is; in a fight the young sit far away and need less. */
   protected trim() {
     const weak = this.level > 1;
@@ -74,7 +76,13 @@ export class Troupe extends Scenery {
       this.dex = o.dex;
       this.trim();
       for (const r of [one, two, three]) r?.reset();
-      for (const r of [one, two, three, ...cubs]) if (r) this.scene.add(r.group);
+      for (const r of [one, two, three, ...cubs])
+        if (r) {
+          r.group.visible = true; // the bestiary may have hidden it
+          r.group.rotation.y = 0;
+          this.scene.add(r.group);
+        }
+      this.shown = -1;
       if (o.dex) {
         two.show(1);
         three!.show(2);

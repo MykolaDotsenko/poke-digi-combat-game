@@ -7,6 +7,7 @@ import { CAST, type CharId } from '../sim/types';
 import { load } from './unpack';
 import { features } from './skin/features';
 import { furry, scaly } from './skin/hide';
+import { down } from './skin/pelt';
 import { plume } from './skin/plume';
 
 /** Layers of fur above the skin, the ones a weak device keeps first. */
@@ -79,6 +80,15 @@ export class Cub {
       m.material = plume(pw, false);
       m.receiveShadow = true;
       c.parts.push(new Part(m));
+      // a chick is mostly down: the same skin once more, in layers of fine hair
+      const o = new THREE.SkinnedMesh(m.geometry, down(plume(pw, false), pw, true));
+      o.bind(m.skeleton, m.bindMatrix);
+      o.frustumCulled = false;
+      o.position.copy(m.position);
+      o.quaternion.copy(m.quaternion);
+      o.scale.copy(m.scale);
+      m.parent!.add(o);
+      c.parts.push(new Part(o, true));
     }
     const add = (list: THREE.SkinnedMesh[], g: () => THREE.BufferGeometry, mat: THREE.Material, fur = false) => {
       if (!list.length) return;

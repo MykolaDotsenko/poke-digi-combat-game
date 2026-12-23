@@ -1,3 +1,4 @@
+import type { CharId } from '../sim/types';
 import { Throat } from './throat';
 import type { GameEvent, World } from '../sim/types';
 import { moveOf } from '../sim/fighter';
@@ -22,6 +23,11 @@ export class Sound extends Throat {
       this.tone('square', ok ? 520 : 700, ok ? 1040 : 760, t, ok ? 0.16 : 0.05, 0.16);
       if (ok) this.tone('square', 780, 1560, t + 0.07, 0.2, 0.14);
     }
+  }
+
+  /** A beast says hello in the bestiary: the young one high and thin, the later stages deeper and longer. */
+  greet(c: CharId, stage: number) {
+    if (this.ctx) this.shout(c, [1.9, 1.1, 0.92, 0.8][stage], [0.5, 0.95, 1.1, 1.3][stage]);
   }
 
   protected cue(e: GameEvent, w: World) {

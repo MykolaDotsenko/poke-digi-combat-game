@@ -5,15 +5,17 @@ import {
   mix,
   mx_noise_float,
   normalLocal,
+  normalViewGeometry,
   positionGeometry,
   positionLocal,
   sin,
   smoothstep,
+  step,
   texture,
   uv,
   vec3,
 } from 'three/tsl';
-import type { N, Power } from './parts';
+import { quill, type N, type Power } from './parts';
 
 /**
  * Real hair on a sculpted body: the same skin drawn again a little further out, layer after layer, and in every layer
@@ -60,6 +62,38 @@ export function pelt(m: THREE.MeshStandardNodeMaterial, map: THREE.Texture, pw: 
   (m as any).colorNode = (m as any).colorNode.mul(depth);
   m.emissiveNode = (m.emissiveNode as N).mul(depth);
   m.roughness = 0.8;
+  return m;
+}
+
+/** Down between and over the small feathers: short, fine and soft, none on the great feathers, the horn and the beak. */
+export function down(m: THREE.MeshStandardNodeMaterial, pw: Power, chick = false): THREE.Material {
+  const p: N = positionGeometry,
+    K: N = attribute('layer', 'float'),
+    U: N = quill();
+  const small: N = step(3.5, U.x).mul(step(U.x, 6)),
+    skin: N = step(1.5, U.x).mul(step(U.x, 2.5)).mul(step(U.y, 0.5));
+  const face: N = chick
+      ? smoothstep(0.1, 0.2, p.x)
+          .mul(smoothstep(0.56, 0.62, p.y))
+          .mul(1.5)
+      : smoothstep(2.4, 2.5, p.y),
+    long: N = small
+      .mul(0.013)
+      .add(skin.mul(0.02))
+      .mul(face.mul(-0.6).add(1))
+      .mul(chick ? 2.6 : 1);
+  const out: N = long.mul(K),
+    sway: N = sin(pw.time.mul(1.4).add(p.y.mul(6)).add(p.z.mul(4))).mul(0.18);
+  m.positionNode = positionLocal.add((normalLocal as N).mul(out)).add(vec3(sway, -0.55, 0).mul(out).mul(K));
+  const hair: N = mx_noise_float(p.mul(vec3(230, 120, 230)))
+    .mul(0.5)
+    .add(0.5);
+  const there: N = hair.greaterThan(K.mul(0.3).add(0.4)).and(long.greaterThan(0.002));
+  m.maskNode = m.maskNode ? (m.maskNode as N).and(there) : there;
+  const depth: N = K.mul(0.2).add(0.94);
+  m.normalNode = normalViewGeometry; // hair this fine has no relief of its own
+  (m as any).colorNode = (m as any).colorNode.mul(depth);
+  m.roughness = 0.9;
   return m;
 }
 

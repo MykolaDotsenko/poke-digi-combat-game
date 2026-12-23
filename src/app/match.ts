@@ -69,8 +69,11 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
     live.world.f[1].x = 1550;
   }
   if (dex) {
-    live.world.f[0].x = -2050;
-    live.world.f[1].x = 1000;
+    live.world.f[0].x = opt.focus > 1 ? 7000 : 0;
+    live.world.f[1].x = opt.focus > 1 ? 0 : 7000;
+    // grown from the first picture on, so that the page never opens on a change of form
+    live.world.f[1].form = 1;
+    live.world.f[1].surge = 300;
   }
   live.ai = demo
     ? [idle, idle]

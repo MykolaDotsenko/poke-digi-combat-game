@@ -7,7 +7,7 @@ import { forge } from '../regalia';
 import { contour, gilded, jewel } from '../skin/regalia';
 import { features } from '../skin/features';
 import { hide } from '../skin/hide';
-import { layered, pelt } from '../skin/pelt';
+import { down, layered, pelt } from '../skin/pelt';
 import { plume } from '../skin/plume';
 import { type Power } from '../skin/parts';
 import { bits, joined, lighter, shade, type Detail } from '../light';
@@ -197,10 +197,10 @@ export class Wardrobe extends Skeleton {
     let hair: Body['hair'];
     const [skin] = parts,
       std = skin.m.userData.std as THREE.MeshStandardMaterial | undefined;
-    if (std && map && !form && r.look.coat === 'fur') {
+    if (std && !form && (!map || r.look.coat === 'fur')) {
       const o = new THREE.SkinnedMesh(
         skin.m.geometry,
-        pelt(hide(char, std, map, pw, alt, 0, true) as THREE.MeshStandardNodeMaterial, std.map!, pw),
+        map ? pelt(hide(char, std, map, pw, alt, 0, true) as THREE.MeshStandardNodeMaterial, std.map!, pw) : down(plume(pw, alt), pw),
       );
       o.bind(skin.m.skeleton, skin.m.bindMatrix);
       o.frustumCulled = false;
@@ -208,7 +208,8 @@ export class Wardrobe extends Skeleton {
       o.quaternion.copy(skin.m.quaternion);
       o.scale.copy(skin.m.scale);
       skin.m.parent!.add(o);
-      hair = { m: o, g: [layered(lighter(skin.m.geometry, 1), 7), layered(lighter(skin.m.geometry, 2), 5)] };
+      const [most, few] = map ? [7, 5] : [4, 3]; // down is short and needs fewer layers than fur
+      hair = { m: o, g: [layered(lighter(skin.m.geometry, 1), most), layered(lighter(skin.m.geometry, 2), few)] };
     }
     const at = (n: string) => bones.get(n)!.b.getWorldPosition(new THREE.Vector3()),
       [a, b, c] = [at('legL'), at('shinL'), at('footL')];
@@ -273,6 +274,10 @@ export class Wardrobe extends Skeleton {
     this.morph = -1;
     this.veil.value.set(0, 0);
     this.wear(form);
+  }
+  /** Steps out of light. */
+  greet() {
+    this.flash.value = 1.6;
   }
   /** 0 = whole, 1 = nothing left. */
   dissolve(k: number) {
