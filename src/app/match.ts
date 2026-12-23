@@ -10,6 +10,7 @@ import { Ai, type Level } from '../sim/ai';
 import { COLOR, NAME } from './words';
 import { onload } from '../depot';
 import { gather, sum, wave } from '../journey';
+import { versus } from './versus';
 
 /** How a fight begins: who meets whom, where, and what has to be fetched first. */
 
@@ -38,14 +39,14 @@ async function travel(p: Place) {
 export const wander = (p: Place) => void travel(p).catch(lost);
 /** Every wish to see somebody else gets a number: only the last one may change the picture. */
 let turn = 0;
-export async function begin(demo: boolean, dex: CharId | null = null, meet = false): Promise<boolean> {
+export async function begin(demo: boolean, dex: CharId | null = null, meet = false, at?: Place): Promise<boolean> {
   const mine = ++turn,
     next = (!demo || meet) && live.trip ? plan() : null,
     a = dex ?? cfg.me,
     b = dex ?? next?.foe ?? cfg.foe,
     twins = !dex && a === b,
     echo = twins && (!demo || meet) && cfg.mode !== 'duo';
-  const where = dex ? BEASTS[dex].home : (next?.place ?? scene()),
+  const where = dex ? BEASTS[dex].home : (next?.place ?? at ?? scene()),
     seed = Math.floor(Math.random() * 1e9);
   let enter: () => void;
   await view.ready;
@@ -108,9 +109,28 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
   }
   return true;
 }
-/** Starts the next fight, or stays in the menu if its files did not come. */
-export const fight = async () => {
-  if (await begin(false)) show('play');
+/** Starts the next fight behind the picture of the two (`again`: at once), or stays in the menu if its files did not come. */
+export const fight = async (again = false) => {
+  const next = live.trip ? plan() : null,
+    trial = live.trip?.kind === 'road' ? chapter().trials[live.trip.at].title : live.trip ? `Хвиля ${live.trip.at + 1}` : undefined,
+    b = next?.foe ?? cfg.foe,
+    place = next?.place ?? scene(),
+    go = () => begin(false, null, false, place),
+    ok = again
+      ? await go()
+      : await versus(
+          {
+            a: cfg.me,
+            b,
+            stage: 1 + (next?.setup.mods[1].fixed ?? 0),
+            name: next?.name ?? (b === cfg.me && cfg.mode !== 'duo' ? 'Відлуння' : undefined),
+            place,
+            title: trial,
+            tint: b !== cfg.me ? '' : cfg.mode === 'duo' ? 'twin' : 'echo',
+          },
+          go,
+        );
+  if (ok) show('play');
 };
 /** A slim line at the top while files are on their way; quick loads never show it. */
 const line = $('#wait');

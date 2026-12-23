@@ -1,0 +1,53 @@
+import { $, live, sound } from './desk';
+import { COLOR, EMBLEM, NAME, TITLE } from './words';
+import { ARENAS, type Place } from '../lands';
+import type { CharId } from '../sim/types';
+import { face, sight, type Tint } from './faces';
+
+/** The two who are about to fight, face to face across the rift, while their arena is being made ready. */
+
+export interface Pair {
+  a: CharId;
+  b: CharId;
+  /** stage of growth the foe comes in */ stage?: number;
+  /** when both are the same beast */ tint?: Tint;
+  /** a name of his own */ name?: string;
+  place: Place;
+  /** what this fight is: a trial, a wave */ title?: string;
+}
+const LEAST = 1700;
+export async function versus(p: Pair, work: () => Promise<boolean>): Promise<boolean> {
+  const box = $('#versus'),
+    half = (c: CharId, side: string, stage: number, name: string, tint: Tint) =>
+      `<div class="rival ${side}" style="--c:${COLOR[c]}">${EMBLEM[c]}${face(c, stage, tint)}<div class="tag"><b>${name}</b><span>${TITLE[c]}</span></div></div>`;
+  box.innerHTML = `<div class="land" style="${sight(p.place)}"></div>${half(p.a, 'l', 1, NAME[p.a], '')}${half(p.b, 'r', p.stage ?? 1, p.name ?? NAME[p.b], p.tint ?? '')}
+  <svg class="crack" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M59 0 54 17 57 20 50 39 54 43 46 60 49 64 43 82 45 85 41 100"/></svg>
+  <strong>Проти</strong><p>${p.title ? `<b>${p.title}</b>` : ''}<span>${ARENAS[p.place].name}</span></p>`;
+  box.hidden = false;
+  box.className = 'on';
+  (document.activeElement as HTMLElement | null)?.blur();
+  let open = () => {};
+  const born = performance.now(),
+    seen = new Promise<void>((ok) => (open = ok)),
+    // the very press that began the fight is still on its way up through the page
+    press = (e: Event) => e.timeStamp > born + 120 && open();
+  addEventListener('pointerdown', press);
+  addEventListener('keydown', press);
+  const timer = setTimeout(open, LEAST);
+  try {
+    const ok = await work();
+    if (ok) {
+      live.loading = true; // the world waits behind the curtain
+      await seen;
+      live.loading = false;
+      sound.ui(true);
+    }
+    return ok;
+  } finally {
+    clearTimeout(timer);
+    removeEventListener('pointerdown', press);
+    removeEventListener('keydown', press);
+    box.className = 'gone';
+    setTimeout(() => box.className === 'gone' && (box.hidden = true), 320);
+  }
+}

@@ -15,7 +15,10 @@ export function padMenu() {
     }
   }
   if (live.screen === 'play') return;
-  const all = [...menu.querySelectorAll<HTMLElement>('button,input')],
+  // of the two sides of the roster only the one that is being chosen answers
+  const all = [...menu.querySelectorAll<HTMLElement>('button,input')].filter(
+      (e) => e.checkVisibility() && !(e.matches('[name=me],[name=foe]') && (e as HTMLInputElement).name !== menu.dataset.side),
+    ),
     now = all.includes(document.activeElement as HTMLElement) ? (document.activeElement as HTMLElement) : undefined;
   if (p & HEAVY) return void (menu.querySelector<HTMLElement>('#back') ?? menu.querySelector<HTMLElement>('#on'))?.click();
   if (!now) return void (menu.querySelector<HTMLElement>('.go') ?? all[0])?.focus();

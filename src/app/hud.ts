@@ -9,6 +9,7 @@ import { BURST, GUARD_MAX, METER, SUPER, SURGE_TICKS } from '../sim/constants';
 import { maxHp } from '../sim/fighter';
 import { DEX } from '../story';
 import { again } from './calls';
+import { face } from './faces';
 
 /** Bars, clock, strings of blows and the line of advice, drawn every frame. */
 
@@ -74,6 +75,12 @@ export function drawHud(dt: number) {
     const nm = (i && live.guest) || DEX[f.char].stages[f.form + 1].name,
       ne = $(`.side.${p} .name`);
     if (ne.textContent !== nm) ne.textContent = nm;
+    const mug = $(`.side.${p} .mug`),
+      look = `${f.char} ${f.form}`;
+    if (mug.dataset.look !== look) {
+      mug.dataset.look = look;
+      mug.innerHTML = face(f.char, f.form + 1, !i || f.char !== live.world.f[0].char ? '' : cfg.mode === 'duo' ? 'twin' : 'echo');
+    }
     if (!f.combo) live.lag[i] += (v - live.lag[i]) * Math.min(1, dt * 5);
     live.lag[i] = Math.max(v, live.lag[i]);
     $('.now', box).style.transform = `scaleX(${v})`;

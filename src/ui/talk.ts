@@ -8,7 +8,7 @@ export interface Stagehands {
   /** name of the one across the ring, if it is not simply the beast */ guest?: string;
   name: Record<CharId, string>;
   color: Record<CharId, string>;
-  emblem: Record<CharId, string>;
+  /** the portrait of a beast */ face(c: CharId, stage?: number, tint?: '' | 'echo'): string;
 }
 
 /** Plays a talk line by line inside `box`: a press anywhere goes on, a button skips the rest. Resolves when it is over; `false` = it was interrupted. */
@@ -48,7 +48,7 @@ export function talk(box: HTMLElement, lines: Talk, s: Stagehands, tick: () => v
         right = who === 'foe' || (who !== 'me' && c === s.foe && c !== s.me);
       bubble.className = `say${!c ? ' teller' : right ? ' r' : ''}`;
       bubble.style.setProperty('--c', c ? s.color[c] : 'transparent');
-      bubble.innerHTML = c ? `${s.emblem[c]}<b></b><p></p>` : '<p></p>';
+      bubble.innerHTML = c ? `${s.face(c, 1, right && s.foe === s.me ? 'echo' : '')}<b></b><p></p>` : '<p></p>';
       if (c) bubble.querySelector('b')!.textContent = right && s.guest ? s.guest : s.name[c];
       bubble.querySelector('p')!.textContent = read(text, s.me);
       skip.hidden = i === lines.length - 1;

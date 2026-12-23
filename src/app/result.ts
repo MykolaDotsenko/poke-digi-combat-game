@@ -28,7 +28,7 @@ export function over() {
   menu.innerHTML = `<h1>${cfg.mode === 'cpu' ? (i ? 'Поразка' : 'Перемога!') : `Гравець ${i + 1} переміг`}</h1><p>${cfg.mode === 'cpu' && !i ? `${MARK[g]}. ` : ''}${NAME[f.char]} виграє матч ${live.world.f[0].rounds}:${live.world.f[1].rounds}.</p>${sheet}<button class="btn go" id="re">Реванш</button><button class="btn" id="quit">До меню</button>`;
   $('#re').onclick = async () => {
     sound.ui(true);
-    await fight();
+    await fight(true);
   };
   $('#re').focus();
   $('#quit').onclick = go.menu;

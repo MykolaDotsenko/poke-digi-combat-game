@@ -3,9 +3,11 @@ import { $, live, menu, sound, go } from './desk';
 import { BOONS, offer, wave } from '../journey';
 import { chapterOf, chaptersOf, mark, open, read, type Talk } from '../tale';
 import { begin, chapter, fight, last, plan, show, wander } from './match';
-import { COLOR, EMBLEM, KIND, NAME, WHOM } from './words';
+import { COLOR, KIND, NAME, WHOM } from './words';
 import { talk } from '../ui/talk';
-import { MARK, steps } from './parts';
+import { MARK } from './parts';
+import { climb, tower } from './tower';
+import { face } from './faces';
 import { CAST } from '../sim/types';
 import { BEASTS } from '../cast';
 import { WHOLE } from '../story';
@@ -36,7 +38,7 @@ export async function hear(lines: Talk | undefined, then: () => void) {
     (await talk(
       menu,
       lines,
-      { me: cfg.me, foe, guest: name ?? (foe === cfg.me ? 'Відлуння' : undefined), name: NAME, color: COLOR, emblem: EMBLEM },
+      { me: cfg.me, foe, guest: name ?? (foe === cfg.me ? 'Відлуння' : undefined), name: NAME, color: COLOR, face },
       () => sound.ui(),
     )) &&
     live.trip === mine
@@ -55,16 +57,17 @@ export function onward() {
 function briefing() {
   const t = live.trip!;
   show('over');
-  menu.className = 'panel full trial';
+  menu.className = 'panel trial';
   if (t.kind === 'waves') wander(plan().place);
   if (t.kind === 'waves') {
     const v = wave(t.at, cfg.me, cfg.level);
     menu.innerHTML = `<p class="step">Виживання, рекорд ${cfg.record}</p><h2>Хвиля ${t.at + 1}</h2><p>${NAME[v.foe]}${v.mods.fixed ? `, ${KIND[v.mods.fixed + 1].toLowerCase()} форма` : ''}. Здоров’я переходить у наступну хвилю, перемога повертає третину.</p>${gifts(t.picks)}`;
   } else {
     const r = chapter().trials[t.at];
-    menu.innerHTML = `${steps(t.at)}<h2>${r.title}</h2><p>${read(r.say, cfg.me)}</p>${r.rule ? `<p class="rule">${r.rule}</p>` : ''}${gifts(t.picks)}`;
+    menu.innerHTML = `<h2>${r.title}</h2><p>${read(r.say, cfg.me)}</p>${r.rule ? `<p class="rule">${r.rule}</p>` : ''}${gifts(t.picks)}`;
   }
-  menu.insertAdjacentHTML('beforeend', `<button class="btn go" id="on">До бою!</button><button class="btn" id="quit">До меню</button>`);
+  menu.innerHTML = `<div class="brief">${menu.innerHTML}<button class="btn go" id="on">До бою!</button><button class="btn" id="quit">До меню</button></div>${tower()}`;
+  climb(menu);
   $('#on').onclick = async () => {
     sound.unlock();
     sound.ui(true);
@@ -93,7 +96,7 @@ export function afterTrial(won: boolean, g: string, sheet: string) {
     menu.innerHTML = `<h1>Ще не час</h1><p>${NAME[cfg.me]} підводиться, і Ядро гріє сильніше: тепер у тебе більше здоров’я та сили. Дари лишаються з тобою.</p>${sheet}<button class="btn go" id="re">Спробувати ще</button><button class="btn" id="quit">До меню</button>`;
     $('#re').onclick = async () => {
       sound.ui(true);
-      await fight();
+      await fight(true);
     };
   } else if (end) {
     live.trip = null;

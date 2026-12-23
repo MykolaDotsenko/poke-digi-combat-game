@@ -14,7 +14,7 @@ export function pause() {
   menu.className = 'panel full';
   menu.innerHTML = `<h2>Пауза</h2><button class="btn go" id="on">Продовжити</button><div class="row"><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="shk">${cfg.shake ? 'Тряска: є' : 'Тряска: нема'}</button><button class="btn" id="gfx">${QUALITY[cfg.gfx]}</button>${groundOf(live.place) && cfg.mode !== 'train' ? `<button class="btn" id="haz">${perilLabel()}</button>` : ''}<button class="btn" id="re">Спочатку</button>${cfg.mode === 'train' ? '<button class="btn" id="teach">Уроки</button><button class="btn" id="rows">Серії</button>' : ''}<button class="btn" id="quit">До меню</button></div><p class="speed">${speedLine()}</p>`;
   $('#re').onclick = async () => {
-    await fight();
+    await fight(true);
   };
   if (cfg.mode === 'train')
     $('#rows').onclick = () => {

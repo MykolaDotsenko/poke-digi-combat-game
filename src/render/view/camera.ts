@@ -136,7 +136,7 @@ export class Camera extends Troupe {
     if (this.cam.aspect < 1) up = Math.max(up, w.f[0].y + w.f[1].y > 3000 ? -0.4 : 0.6); // a tall screen sees too much rock from below
     if (this.opt.menu) {
       const wide = this.cam.aspect > 1;
-      tz = wide ? 10.4 : 19;
+      tz = wide ? 10.4 : 21.5;
       ty = wide ? 0.62 : 1;
       tx = 0;
     } else if (w.phase === 'intro' && w.round === 1 && w.phaseT < ENTRANCE) {
@@ -190,7 +190,7 @@ export class Camera extends Troupe {
       asp = this.cam.aspect;
     // The beast of the bestiary stands beside its page, or above it on a tall screen.
     if (this.opt.dex) this.cam.setViewOffset(asp, 1, asp > 1 ? asp * 0.2 : 0, asp > 1 ? 0.045 : 0.2, asp, 1);
-    else if (tall) this.cam.setViewOffset(asp, 1, 0, 0.27, asp, 1);
+    else if (tall) this.cam.setViewOffset(asp, 1, 0, 0.215, asp, 1);
     else if (this.cam.view?.enabled) this.cam.clearViewOffset();
   }
 }

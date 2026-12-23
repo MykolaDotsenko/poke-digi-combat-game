@@ -61,4 +61,11 @@ describe('Shape of the code', () => {
     const long = files.filter((f) => !name(f).endsWith('poses.ts') && text.get(f)!.split('\n').length > 520);
     expect(long.map(name)).toEqual([]);
   });
+  it('has a portrait of every beast and a picture of every arena for the menus', () => {
+    const seen = (dir: string) => readdirSync(resolve(SRC, 'assets', dir)).map((f) => f.replace('.webp', '')),
+      folders = readdirSync(resolve(SRC, 'cast'), { withFileTypes: true }).filter((d) => d.isDirectory());
+    expect(seen('faces').sort()).toEqual(folders.map((d) => d.name).sort()); // tools/faces.mjs
+    const lands = readdirSync(resolve(SRC, 'render/lands')).filter((f) => !/^(index|kit)\.ts$/.test(f));
+    expect(seen('places').sort()).toEqual(lands.map((f) => f.replace('.ts', '')).sort());
+  });
 });

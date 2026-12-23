@@ -1,5 +1,6 @@
 import { cfg, save, type Mode } from './settings';
-import { COLOR, EMBLEM, NAME, TITLE } from './words';
+import { COLOR, NAME, TITLE } from './words';
+import { face, sight } from './faces';
 import { crowd } from './words';
 import { CAST } from '../sim/types';
 import { BEASTS } from '../cast';
@@ -11,45 +12,61 @@ import { ARENAS, PLACES } from '../lands';
 import { onward } from './trip';
 import { help } from './help';
 import { beasts, tale } from './lore';
+import '../ui/arcade.css';
 import { chaptersOf, open } from '../tale';
 
 /** The main menu. */
 
 const radio = (name: keyof typeof cfg, legend: string, o: [string, string][]) =>
   `<fieldset><legend>${legend}</legend>${o.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}" ${String(cfg[name]) === v ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
-const fighterCard = (
-  side: 'me' | 'foe',
-  legend: string,
-) => `<div class="${side === 'me' ? 'a ' : ''}sel" style="--c:${COLOR[cfg[side]]}">${crowd ? `<div class="who"><b>${NAME[cfg[side]]}</b><span>${TITLE[cfg[side]]}</span></div>` : ''}<fieldset class="roster${crowd ? ' crowd' : ''}"><legend>${legend}</legend>${CAST.map(
-  (c) =>
-    `<label class="tile" style="--c:${COLOR[c]}"><input type="radio" name="${side}" id="${side}-${c}" value="${c}" ${cfg[side] === c ? 'checked' : ''}>${EMBLEM[c]}<span>${NAME[c]}</span>${side === 'me' && cfg.done.includes(`${c}/road`) ? '<small>шлях пройдено</small>' : ''}</label>`,
-).join('')}</fieldset>
-  <div class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${BEASTS[cfg[side]].stats[i] * 10}%"></i></u>`).join('')}</div></div>`;
+/** Whose portrait the roster chooses now. */
+let side: 'me' | 'foe' = 'me';
+const both = () => cfg.mode === 'cpu' || cfg.mode === 'duo';
+const plate = (who: 'me' | 'foe') => {
+  const c = cfg[who];
+  return `<button type="button" class="plate ${who}" id="side-${who}" aria-pressed="${side === who}" style="--c:${COLOR[c]}"><small>${who === 'me' ? 'Гравець 1' : cfg.mode === 'duo' ? 'Гравець 2' : 'Суперник'}</small><b>${NAME[c]}</b><span>${TITLE[c]}</span><span class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${BEASTS[c].stats[i] * 10}%"></i></u>`).join('')}</span></button>`;
+};
+/** One roster for both: every portrait can be the first fighter, the second one, or both at once. */
+const roster = () =>
+  `<div class="roster${crowd ? ' crowd' : ''}" role="group" aria-label="Вибір бійця">${CAST.map(
+    (c) =>
+      `<div class="tile" style="--c:${COLOR[c]}">${face(c)}<b>${NAME[c]}</b>${(['me', 'foe'] as const).map((w) => `<label class="${w}"><input type="radio" name="${w}" id="${w}-${c}" value="${c}" ${cfg[w] === c ? 'checked' : ''} aria-label="${w === 'me' ? 'Твій боєць' : 'Суперник'}: ${NAME[c]}"><em aria-hidden="true">${w === 'me' ? 1 : 2}</em></label>`).join('')}${cfg.done.includes(`${c}/road`) ? '<small title="Шлях пройдено">★<span class="sr">шлях пройдено</span></small>' : ''}</div>`,
+  ).join('')}</div>`;
+const places = () =>
+  `<fieldset class="places${PLACES.length > 8 ? ' crowd' : ''}"><legend>Арена</legend>${[...PLACES, 'random' as const].map((p) => `<label${p === 'random' ? ' class="any"' : ` style="${sight(p)}"`}><input type="radio" name="place" id="place-${p}" value="${p}" ${cfg.place === p ? 'checked' : ''}><span>${p === 'random' ? 'Будь-яка' : ARENAS[p].name}</span></label>`).join('')}</fieldset>`;
 /** Keeps the chosen ones in sight when the lists are long. */
 const reveal = () => {
-  for (const e of menu.querySelectorAll<HTMLElement>('.crowd input:checked')) {
-    const t = e.closest('label')!,
+  for (const e of menu.querySelectorAll<HTMLElement>('.places.crowd input:checked,.roster.crowd input:checked')) {
+    const t = e.closest<HTMLElement>('.tile') ?? e.closest('label')!,
       box = t.parentElement!;
     box.scrollTop += t.getBoundingClientRect().top - box.getBoundingClientRect().top - (box.clientHeight - t.offsetHeight) / 2;
   }
 };
+/** Points the roster at one of the two sides. */
+function choose(w: 'me' | 'foe') {
+  side = menu.dataset.side = w;
+  for (const k of ['me', 'foe']) $(`#side-${k}`).setAttribute('aria-pressed', String(k === w));
+}
 export function home() {
   show('menu');
-  menu.className = 'panel';
-  menu.innerHTML = `<h1>Ікла Розлому</h1><div class="deck">${fighterCard('me', 'Твій боєць')}<div class="mid">
-  ${radio('mode', 'Режим', [
+  menu.className = 'panel pick';
+  menu.innerHTML = `<header><h1>Ікла Розлому</h1>${radio('mode', 'Режим', [
     ['road', 'Шлях'],
     ['waves', 'Виживання'],
     ['cpu', 'Бій'],
     ['duo', 'Удвох'],
     ['train', 'Тренування'],
-  ])}${radio('level', 'Складність', [
-    ['0', 'Легка'],
-    ['1', 'Середня'],
-    ['2', 'Важка'],
-  ])}
-  <button class="btn go" id="go">${goLabel()}</button><div class="row"><button class="btn" id="dex">Звірі</button><button class="btn" id="tale">Історія</button><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="haz">${perilLabel()}</button></div></div><div class="b"><div class="versus">${fighterCard('foe', 'Суперник')}</div><div class="about" id="about">${about()}</div>${radio('place', 'Арена', [...PLACES.map((p): [string, string] => [p, ARENAS[p].name]), ['random', 'Будь-яка']])}</div></div>`;
-  if (PLACES.length > 8) $('#place-random').closest('fieldset')!.classList.add('crowd');
+  ])}</header><div class="plates">${plate('me')}${plate('foe')}</div>
+  <div class="base"><div class="wing">${places()}<div class="about" id="about">${about()}</div></div>${roster()}<div class="wing">${radio(
+    'level',
+    'Складність',
+    [
+      ['0', 'Легка'],
+      ['1', 'Середня'],
+      ['2', 'Важка'],
+    ],
+  )}<button class="btn go" id="go">${goLabel()}</button><div class="row"><button class="btn" id="dex">Звірі</button><button class="btn" id="tale">Історія</button><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="haz">${perilLabel()}</button></div></div></div>`;
+  choose(both() ? side : 'me');
   reveal();
   menu.dataset.mode = cfg.mode;
   $('#go').onclick = async () => {
@@ -94,7 +111,21 @@ const about = () =>
 const goLabel = () =>
   saved() ? `Далі: ${cfg.mode === 'road' ? 'випробування' : 'хвиля'} ${saved()!.at + 1}` : cfg.mode === 'road' ? 'У дорогу!' : 'До бою!';
 export function listen() {
+  menu.addEventListener('focusin', (e) => {
+    const t = e.target as HTMLInputElement;
+    if ((t.name === 'me' || t.name === 'foe') && t.name !== side) choose(t.name);
+  });
+  // A finger or a mouse picks the fighter and goes straight on to the foe; the arrow keys stay where they are.
+  let touched = false;
+  menu.addEventListener('pointerdown', (e) => (touched = !!(e.target as HTMLElement).closest('.tile')));
+  menu.addEventListener('keydown', () => (touched = false));
   menu.addEventListener('click', (e) => {
+    const who = (e.target as HTMLElement).closest<HTMLElement>('.plate')?.id.slice(5) as 'me' | 'foe' | undefined;
+    if (who) {
+      sound.ui();
+      if (both()) choose(who);
+      return;
+    }
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-chapter]')?.dataset.chapter;
     if (!id) return;
     cfg.chapter = { ...cfg.chapter, [cfg.me]: id };
@@ -116,11 +147,15 @@ export function listen() {
       $('#about').innerHTML = about();
       $('#go').textContent = goLabel();
       menu.dataset.mode = cfg.mode;
+      $('#side-foe small').textContent = cfg.mode === 'duo' ? 'Гравець 2' : 'Суперник';
+      choose('me');
     }
     if (t.name === 'mode' || t.name === 'place') wander(scene());
     if (t.name === 'me' || t.name === 'foe') {
+      const on = touched && both() && t.name === 'me';
+      if (on) side = 'foe';
       home();
-      $('#' + t.id).focus();
+      $(on ? `#foe-${cfg.foe}` : '#' + t.id).focus({ preventScroll: true });
       void begin(true);
     }
   });
