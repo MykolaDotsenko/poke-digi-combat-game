@@ -136,4 +136,4 @@ npx vite preview # подивитися зібране; просто відкр�
 
 ## Відкрита сторінка
 
-Кожна зміна в `main`, що пройшла перевірки, сама потрапляє на https://mykoladotsenko.github.io/poke-digi-combat-game/. Один раз треба ввімкнути це: Settings → Pages → Source: GitHub Actions. На телефоні гру можна поставити на екран «Додому» через меню браузера.
+https://poke-digi-combat-game.vercel.app. Vercel сам збирає й викладає кожну зміну в `main`. На телефоні гру можна поставити на екран «Додому» через меню браузера.
