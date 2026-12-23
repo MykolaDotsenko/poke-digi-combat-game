@@ -7,6 +7,37 @@ import { MM } from '../units';
 /** All effects of the game. The upper layer looks after fire that travels: breath, the small sun, missiles; and lets time pass for the rest. */
 export class Fx extends Blows {
   protected orbs = new Map<Shot, Orb>();
+  /** The burning wheel: fire leaves the rim along the direction it turns. */
+  wheel(x: number, y: number, dir: number) {
+    const p = PALETTE.ember;
+    for (let i = 0; i < 4; i++) {
+      const a = Math.random() * 6.28,
+        c = Math.cos(a),
+        s = Math.sin(a);
+      this.flame.add(hot(i % 2 ? p.mid : p.deep, 1.25), {
+        x: x + c * 0.72,
+        y: y + s * 0.72,
+        z: i % 2 ? 0.35 : -0.35,
+        vx: s * dir * 3.4,
+        vy: -c * dir * 3.4 + 2.6,
+        drag: 0.93,
+        life: 0.22 + Math.random() * 0.2,
+        size: 0.16 + Math.random() * 0.2,
+        rot: (Math.random() - 0.5) * 0.8,
+      });
+    }
+    this.streak.add(hot(p.core, 1.5), {
+      x,
+      y: y + 0.7,
+      z: 0.5,
+      vx: -dir * (2 + Math.random() * 3),
+      vy: 4 + Math.random() * 3,
+      g: 9,
+      life: 0.35,
+      size: 0.03,
+      long: 0.35,
+    });
+  }
   /** Fire leaves the jaws. */
   muzzle(m: THREE.Vector3, dir: number) {
     const p = PALETTE.ember,
@@ -191,6 +222,7 @@ export class Fx extends Blows {
   }
   protected makeOrb(s: Shot): Orb {
     if (s.element === 'frost') return this.quillShot(s);
+    if (s.element === 'hum') return this.toneShot(s);
     const o = new Orb(),
       p = PALETTE[s.element],
       r = s.r * MM,
@@ -218,6 +250,8 @@ export class Fx extends Blows {
       if (!o) this.orbs.set(s, (o = this.makeOrb(s)));
       o.used = true;
       o.group.position.set(s.x * MM, s.y * MM, 0);
+      o.live?.();
+      if (!s.vx) continue;
       if (s.vy) o.group.rotation.z = Math.atan2(-s.vy, Math.abs(s.vx)) * Math.sign(s.vx);
       if (s.r > 500 && Math.abs(s.x) % 3 < 2) this.sear((s.x - Math.sign(s.vx) * 200) * MM, Math.sign(s.vx), s.r * MM);
       this.trail((s.x - Math.sign(s.vx) * s.r) * MM, s.y * MM, s.element);
@@ -232,6 +266,7 @@ export class Fx extends Blows {
   update(dt: number, time: number) {
     this.growFangs(dt);
     this.growIce(dt);
+    this.ripen(dt);
     this.shard.update(dt);
     this.time.value = time;
     this.streak.update(dt);

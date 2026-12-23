@@ -9,6 +9,7 @@ import { features } from './skin/features';
 import { furry, scaly } from './skin/hide';
 import { down } from './skin/pelt';
 import { plume } from './skin/plume';
+import { nap, velvet } from './skin/velvet';
 import type { Power } from './skin/parts';
 
 /** Layers of fur above the skin, the ones a weak device keeps first. */
@@ -95,11 +96,14 @@ export class Cub {
         (/^(main|light|accent|claw)$/.test(name(m)) ? coat : small).push(m);
         continue;
       }
-      m.material = plume(pw, !!how.alt);
+      const look = lookOf(char),
+        furred = look.coat === 'velvet',
+        bare = () => (furred ? velvet(pw, look, !!how.alt) : plume(pw, !!how.alt));
+      m.material = bare();
       m.receiveShadow = true;
       c.parts.push(new Part(m));
-      // a chick is mostly down: the same skin once more, in layers of fine hair
-      const o = new THREE.SkinnedMesh(m.geometry, down(plume(pw, !!how.alt), pw, true));
+      // a chick is mostly down, a little desman mostly fur: the same skin once more, in layers of fine hair
+      const o = new THREE.SkinnedMesh(m.geometry, furred ? nap(bare(), pw, 0.7) : down(plume(pw, !!how.alt), pw, true));
       o.bind(m.skeleton, m.bindMatrix);
       o.frustumCulled = false;
       o.position.copy(m.position);

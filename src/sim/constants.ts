@@ -17,6 +17,10 @@ export const SUPER = 500,
 /** Hoarfrost lasts this long after the last touch; a bound body stands still for so many ticks. */
 export const RIME = 420,
   BOUND = 46;
+/** Ticks until a blow with an echo comes back, the length of a combo after which none does, and the ticks before a laid knock listens. */
+export const ECHO = 25,
+  ECHOES = 5,
+  LISTEN = 18;
 /** Damage in per cent for each form. */
 export const FORM_POWER = [100, 115, 130] as const;
 /** Fighters stand at arm's length, so a blow has room to straighten. */
@@ -57,3 +61,5 @@ export const PLAIN: Readonly<Mods> = {
   breath: 0,
   fixed: 0,
 };
+/** Feet higher than this do not wake a knock left in the floor. */
+export const TREAD = 220;

@@ -1,5 +1,5 @@
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type Fighter, type Form, type State, type World } from './types';
-import { backOf, def, defends, slick } from './fighter';
+import { backOf, def, defends, slick, waits } from './fighter';
 import { knotsOf } from './strings';
 import { set } from './state';
 import { AIM, ASCEND, BUFFER, BURST, CHAIN, EVOLVE, FREE, FREEZE, HUSH, METER, PARRY, SUPER, SURGE_TICKS } from './constants';
@@ -180,7 +180,7 @@ export function control(w: World, i: 0 | 1, input: number) {
       Math.abs(foe.x - f.x) < d.moves.throw.box[2] + def(foe).width / 2
     )
       id = 'throw';
-    if (id === 'shot' && (f.shotCooldown > 0 || w.shots.some((s) => s.owner === i))) {
+    if (id === 'shot' && (f.shotCooldown > 0 || w.shots.some((s) => s.owner === i && !waits(s)))) {
       /* one shot at a time */
     } else if (id) return start(w, i, id);
     if (tapDash || (f.bufT && f.buf === DASH)) {
@@ -246,6 +246,6 @@ export function control(w: World, i: 0 | 1, input: number) {
     if (knot && !asked) return start(w, i, knot.move, path);
     if (id && f.buf === LIGHT && !m.cancel?.includes(id)) id = CHAIN[f.move] ?? id;
     if (id === 'rush' && f.buf === LIGHT && !foe.combo) id = ''; // tapping stops on a guard
-    if (id && m.cancel?.includes(id) && !(id === 'shot' && w.shots.some((s) => s.owner === i))) start(w, i, id);
+    if (id && m.cancel?.includes(id) && !(id === 'shot' && w.shots.some((s) => s.owner === i && !waits(s)))) start(w, i, id);
   }
 }

@@ -57,6 +57,14 @@ export class Report extends Camera {
       else if (e.type === 'rimed') {
         fx.shock(e.x * MM, e.y * MM, PALETTE.frost.core, 1.5, 0.3);
         fx.splinters(e.x * MM, e.y * MM, 10, 0, 4);
+      } else if (e.type === 'laid') {
+        fx.knock(e.x * MM, 0.7);
+        this.shake = Math.max(this.shake, 0.08);
+      } else if (e.type === 'rung') {
+        fx.splash(e.x * MM, 1.2);
+        fx.bell(e.x * MM, 1, 0.7);
+        this.punch = Math.max(this.punch, 0.5);
+        this.shake = Math.max(this.shake, 0.16);
       } else if (e.type === 'bind') {
         const v = w.f[1 - e.by];
         fx.shackle(v.x * MM, v.y * MM, (BOUND + 8) / 60);
@@ -124,7 +132,7 @@ export class Report extends Camera {
         if (f.state === 'attack' && f.move === 'dive') {
           const el = CHARS[f.char].element;
           fx.crater(x + (el !== 'ember' ? f.facing * 0.4 : 0), el);
-          this.shake = Math.max(this.shake, el === 'ember' ? 0.34 : 0.16);
+          this.shake = Math.max(this.shake, el === 'ember' ? 0.34 : el === 'hum' ? 0.26 : 0.16);
           if (el === 'ember') this.punch = Math.max(this.punch, 0.35);
         } else showFor(f).land(this, x);
       } else if (e.type === 'jump') fx.dust(w.f[e.by].x * MM, showFor(w.f[e.by]).jump, 0.8);

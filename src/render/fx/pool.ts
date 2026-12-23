@@ -69,6 +69,7 @@ export const PALETTE: Record<Element, { core: string; mid: string; deep: string 
   storm: { core: '#f2fffb', mid: '#4dffc3', deep: '#7b5cff' },
   ember: { core: '#fff6cf', mid: '#ffa22e', deep: '#ff4326' },
   frost: { core: '#ffffff', mid: '#8fdcff', deep: '#4a7dff' },
+  hum: { core: '#fff3fa', mid: '#ff9fd2', deep: '#b06bff' },
 };
 
 interface Bit {
@@ -198,6 +199,7 @@ export interface Timed {
 export class Orb {
   group = new THREE.Group();
   used = false;
+  /** moves its parts, once per frame */ live?: () => void;
 }
 
 /** Light a striking limb leaves in the air: a ribbon through the last places of its joint and tip. */

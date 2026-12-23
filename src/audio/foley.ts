@@ -260,6 +260,13 @@ export function impact(
     ring(d, 1410 * v, 0.03, 0.26, 0.1);
     d.air('stone', 'highpass', [2600, 1800], 0.03, e.special ? 0.5 : 0.28, 0.6, 0.8, 0.05);
   }
+  if (e.element === 'hum' && (e.special || e.heavy)) {
+    // The body that was hit goes on sounding.
+    const f = 116 * v;
+    d.tone('sine', f, f * 0.99, 0.004, e.special ? 0.8 : 0.5, 0.34, 0.004);
+    d.tone('sine', f * 2.4, f * 2.38, 0.004, 0.4, 0.17, 0.004);
+    d.tone('sine', f * 4.1, f * 4.06, 0.004, 0.2, 0.08, 0.002);
+  }
   if (e.element === 'ember' && (e.special || e.heavy)) {
     d.air('fire', 'bandpass', [900, 300], 0.01, e.special ? 0.6 : 0.34, e.special ? 1.4 : 0.8, 0.6, 0.06);
   }

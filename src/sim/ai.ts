@@ -3,7 +3,7 @@ import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type Fighter, ty
 import { depth, knotsOf, stringsOf } from './strings';
 import { DANGER, STRIP, inStrip } from './hazard';
 import { BURST, METER, STAGE, SUPER } from './constants';
-import { def, moveOf, stageOf } from './fighter';
+import { def, moveOf, stageOf, waits } from './fighter';
 
 export type Level = 0 | 1 | 2;
 const TUNE = [
@@ -103,6 +103,15 @@ export class Ai {
       this.plan = [];
       this.queue([back | SPECIAL, 2], [0, 6]);
       return this.plan.shift()!;
+    }
+    // A knock left in the floor: step on it and it rings. Whoever has seen it jumps over.
+    const laid = w.shots.find((s) => s.owner !== this.me && s.move === 'trick' && waits(s) && s.wait === 0);
+    if (laid && f.y === 0 && f.state !== 'attack' && !this.plan.length) {
+      const away = (laid.x - f.x) * (fwd === R ? 1 : -1) - laid.r - 40;
+      if (away > 60 && away < 190 && this.chance(t.guard)) {
+        this.queue([U | fwd, 6], [0, 10]);
+        return this.plan.shift()!;
+      }
     }
     const danger = (em && stageOf(em, e.t) < 2 && !em.projectile && dist < em.box[2] + 1000) || shot;
     this.seen = danger ? this.seen + 1 : 0;

@@ -425,20 +425,23 @@ export class Marks extends Paints {
     for (let i = 0; i < 34; i++) {
       const a = Math.random() * 6.28,
         v = 3.5 + Math.random() * 7;
-      this.rock.add(new THREE.Color(i % 3 ? '#2c2f44' : el === 'storm' ? '#59466f' : el === 'frost' ? '#5b7796' : '#6b3a20'), {
-        x: x + Math.cos(a) * 0.35,
-        y: y + Math.sin(a) * 0.7,
-        z: (Math.random() - 0.3) * 0.8,
-        vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v + 2.5,
-        vz: Math.random() * 2,
-        g: 12,
-        drag: 0.985,
-        life: 0.8 + Math.random() * 0.5,
-        size: 0.035 + Math.random() * 0.075,
-        spin: (Math.random() - 0.5) * 18,
-        bounce: true,
-      });
+      this.rock.add(
+        new THREE.Color(i % 3 ? '#2c2f44' : el === 'storm' ? '#59466f' : el === 'frost' ? '#5b7796' : el === 'hum' ? '#7d5468' : '#6b3a20'),
+        {
+          x: x + Math.cos(a) * 0.35,
+          y: y + Math.sin(a) * 0.7,
+          z: (Math.random() - 0.3) * 0.8,
+          vx: Math.cos(a) * v,
+          vy: Math.sin(a) * v + 2.5,
+          vz: Math.random() * 2,
+          g: 12,
+          drag: 0.985,
+          life: 0.8 + Math.random() * 0.5,
+          size: 0.035 + Math.random() * 0.075,
+          spin: (Math.random() - 0.5) * 18,
+          bounce: true,
+        },
+      );
     }
     this.spray(x, y, 44, p.mid, 11, 2, 0.6);
     for (let i = 0; i < 16; i++) this.plume(x, y, el, 2.4);
@@ -453,13 +456,17 @@ export class Marks extends Paints {
           ? Math.random() < 0.55
             ? '#ffd2c4'
             : '#bfe8ff'
-          : storm
+          : el === 'hum'
             ? Math.random() < 0.6
-              ? '#9affe0'
-              : '#c9b8ff'
-            : Math.random() < 0.6
-              ? '#ffb347'
-              : '#ff6a24',
+              ? '#ffc4e2'
+              : '#d3ecff'
+            : storm
+              ? Math.random() < 0.6
+                ? '#9affe0'
+                : '#c9b8ff'
+              : Math.random() < 0.6
+                ? '#ffb347'
+                : '#ff6a24',
         1.1,
       ),
       {

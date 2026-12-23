@@ -1,11 +1,11 @@
-import { Ice } from './ice';
+import { Hum } from './hum';
 import type { Element } from '../../sim/types';
 import { PALETTE, hot, type N } from './pool';
 import * as THREE from 'three/webgpu';
 import { mix, mx_noise_float, positionLocal, smoothstep, vec3 } from 'three/tsl';
 
 /** What a blow looks like where it lands, and what the strongest moves do to the ring. */
-export class Blows extends Ice {
+export class Blows extends Hum {
   impact(x: number, y: number, el: Element, power: number, dir: number) {
     const p = PALETTE[el],
       z = 0.75,
@@ -77,6 +77,9 @@ export class Blows extends Ice {
     else if (el === 'frost') {
       this.splinters(x, y, Math.round(5 + power * 14), dir, 3 + power * 5);
       this.breathe(x, y, 2 + power * 4, dir);
+    } else if (el === 'hum') {
+      if (power > 0.25) this.toll(x, y, 0.5 + power * 1.1, 2 + Math.round(power));
+      this.bubbles(x, y, Math.round(2 + power * 7), 0.35, 1.2);
     } else
       for (let i = 0; i < 2 + power * 4; i++)
         this.bolt(
@@ -117,6 +120,12 @@ export class Blows extends Ice {
           long: 0.12,
         });
       }
+      return;
+    }
+    if (el === 'hum') {
+      // Sound is seen on water: beads rise, and now and then a ring goes out around her feet.
+      this.bubbles(x, y + Math.random() * h * 0.7, strong ? 2 : Math.random() < 0.5 ? 1 : 0, 0.7, 1.1);
+      if (Math.random() < (strong ? 0.12 : 0.03)) this.toll(x, y + 0.05, 1.5, 2, y < 0.1);
       return;
     }
     for (let i = 0; i < (strong ? 4 : 1); i++) {
@@ -319,6 +328,11 @@ export class Blows extends Ice {
         this.scar(x, 0.06, 0.9 + Math.random() * 0.8, 0.05, i % 2 ? p.mid : p.core, 1.3, i * 0.52 + Math.random() * 0.3);
       return;
     }
+    if (el === 'hum') {
+      this.splash(x, 1);
+      this.knock(x, 0.8);
+      return;
+    }
     this.shock(x, 0.05, p.mid, ember ? 3.2 : 2.3, 0.42, true);
     this.shock(x, 0.06, p.core, ember ? 1.7 : 1.2, 0.26, true);
     this.dust(x, ember ? 20 : 10, ember ? 2.1 : 1.4);
@@ -330,37 +344,6 @@ export class Blows extends Ice {
     else
       for (const s of [-1, 1])
         this.bolt(new THREE.Vector3(x, 0.1, 0.5), new THREE.Vector3(x + s * (1 + Math.random()), 0.08, 0.5), 0.03, p.mid, 0.2, 3);
-  }
-  /** The burning wheel: fire leaves the rim along the direction it turns. */
-  wheel(x: number, y: number, dir: number) {
-    const p = PALETTE.ember;
-    for (let i = 0; i < 4; i++) {
-      const a = Math.random() * 6.28,
-        c = Math.cos(a),
-        s = Math.sin(a);
-      this.flame.add(hot(i % 2 ? p.mid : p.deep, 1.25), {
-        x: x + c * 0.72,
-        y: y + s * 0.72,
-        z: i % 2 ? 0.35 : -0.35,
-        vx: s * dir * 3.4,
-        vy: -c * dir * 3.4 + 2.6,
-        drag: 0.93,
-        life: 0.22 + Math.random() * 0.2,
-        size: 0.16 + Math.random() * 0.2,
-        rot: (Math.random() - 0.5) * 0.8,
-      });
-    }
-    this.streak.add(hot(p.core, 1.5), {
-      x,
-      y: y + 0.7,
-      z: 0.5,
-      vx: -dir * (2 + Math.random() * 3),
-      vy: 4 + Math.random() * 3,
-      g: 9,
-      life: 0.35,
-      size: 0.03,
-      long: 0.35,
-    });
   }
   /** Lightning hangs on her heel all the way down. */
   heel(tip: THREE.Vector3, dir: number) {
@@ -487,6 +470,9 @@ export class Blows extends Ice {
       this.bloom(x, 2.1, 16, 0.8);
       this.splinters(x, 1, 60, 0, 11);
       this.breathe(x, 0.6, 22, 0);
+    } else if (el === 'hum') {
+      this.splash(x, 2.4);
+      this.bell(x, 1.2, 1.5);
     } else this.pillar(x, 60, 1);
   }
   /** The fissure runs from his fists to the opponent. */

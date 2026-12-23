@@ -9,6 +9,7 @@ import { features } from '../skin/features';
 import { hide } from '../skin/hide';
 import { down, layered, pelt } from '../skin/pelt';
 import { plume } from '../skin/plume';
+import { nap, velvet } from '../skin/velvet';
 import { type Power } from '../skin/parts';
 import { bits, joined, lighter, shade, type Detail } from '../light';
 import { sculpt, source, surfaceMap } from '../sculpt';
@@ -155,6 +156,9 @@ export class Wardrobe extends Skeleton {
           c = color.clone();
         return (alt && name === 'cloth' ? c.offsetHSL(r.look.twin, 0, 0.01) : c).toArray();
       };
+    // Sculpts without a picture carry their colour in every point: feathers or dense fur.
+    const furred = r.look.coat === 'velvet',
+      bare = (form: number) => (furred ? velvet(pw, r.look, alt, form) : plume(pw, alt, form));
     for (const m of meshes) {
       const std = m.material as THREE.MeshStandardMaterial;
       m.castShadow = std.name !== 'white';
@@ -164,7 +168,7 @@ export class Wardrobe extends Skeleton {
         continue;
       }
       m.userData.std = std;
-      m.material = map ? hide(char, std, map, pw, alt, form) : plume(pw, alt, form);
+      m.material = map ? hide(char, std, map, pw, alt, form) : bare(form);
       if (!map) m.receiveShadow = true;
     }
     shade(meshes, made, pw.gone);
@@ -200,7 +204,11 @@ export class Wardrobe extends Skeleton {
     if (std && !form && (!map || r.look.coat === 'fur')) {
       const o = new THREE.SkinnedMesh(
         skin.m.geometry,
-        map ? pelt(hide(char, std, map, pw, alt, 0, true) as THREE.MeshStandardNodeMaterial, std.map!, pw) : down(plume(pw, alt), pw),
+        map
+          ? pelt(hide(char, std, map, pw, alt, 0, true) as THREE.MeshStandardNodeMaterial, std.map!, pw)
+          : furred
+            ? nap(velvet(pw, r.look, alt), pw, 2)
+            : down(plume(pw, alt), pw),
       );
       o.bind(skin.m.skeleton, skin.m.bindMatrix);
       o.frustumCulled = false;
@@ -208,7 +216,7 @@ export class Wardrobe extends Skeleton {
       o.quaternion.copy(skin.m.quaternion);
       o.scale.copy(skin.m.scale);
       skin.m.parent!.add(o);
-      const [most, few] = map ? [7, 5] : [4, 3]; // down is short and needs fewer layers than fur
+      const [most, few] = map || furred ? [7, 5] : [4, 3]; // down is short and needs fewer layers than fur
       hair = { m: o, g: [layered(lighter(skin.m.geometry, 1), most), layered(lighter(skin.m.geometry, 2), few)] };
     }
     const at = (n: string) => bones.get(n)!.b.getWorldPosition(new THREE.Vector3()),

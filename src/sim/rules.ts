@@ -1,5 +1,6 @@
 import { aspect } from '../cast/aspect';
 import { crane } from '../kin/crane/rules';
+import { desman } from '../kin/desman/rules';
 import { drake } from '../kin/drake/rules';
 import { lynx } from '../kin/lynx/rules';
 import type { Blow } from './finale';
@@ -29,4 +30,7 @@ export interface Rules {
     /** moments the picture and the sound follow */ cues: readonly { id: string; at: readonly number[]; y: 'floor' | 'own' | 'victim' }[];
   };
 }
-export const rulesOf = aspect<Rules>({ lynx, drake, crane }, import.meta.glob('../cast/*/rules.ts', { eager: true, import: 'default' }));
+export const rulesOf = aspect<Rules>(
+  { lynx, drake, crane, desman },
+  import.meta.glob('../cast/*/rules.ts', { eager: true, import: 'default' }),
+);

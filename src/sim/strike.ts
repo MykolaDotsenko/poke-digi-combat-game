@@ -1,6 +1,6 @@
 import type { Fighter, Move, Shot, World } from './types';
-import { BOUND, FORM_POWER, GUARD_MAX, PARRY, RIME, STAGE } from './constants';
-import { charge, def, defends, hurtbox, invulnerable, maxHp, moveOf, overlap, stageOf } from './fighter';
+import { BOUND, ECHO, ECHOES, FORM_POWER, GUARD_MAX, PARRY, RIME, STAGE, TREAD } from './constants';
+import { charge, def, defends, hurtbox, invulnerable, maxHp, moveOf, overlap, stageOf, waits } from './fighter';
 import { set } from './state';
 import { start } from './control';
 import { rulesOf } from './rules';
@@ -15,10 +15,32 @@ function frost(w: World, v: Fighter, by: 0 | 1, x: number, y: number) {
   v.rimeT = RIME;
 }
 
+/** A blow that repeats itself: it hangs on the opponent and lands again, weaker. One at a time, and never late in a combo. */
+function resound(w: World, v: Fighter, by: 0 | 1, m: Move, damage: number, y: number) {
+  if (!m.echo || v.combo > ECHOES || v.hp <= 0 || w.shots.some((s) => s.owner === by && s.move === 'echo')) return;
+  const { element } = def(w.f[by]);
+  w.shots.push({
+    owner: by,
+    x: v.x,
+    y: Math.max(200, y),
+    vx: 0,
+    vy: 0,
+    r: 420,
+    life: ECHO + 3,
+    damage: Math.trunc((damage * m.echo) / 100),
+    element,
+    move: 'echo',
+    hits: 1,
+    wait: ECHO,
+  });
+  w.events.push({ type: 'echo', by, x: v.x, y });
+}
+
 function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: number, dir: number, isShot: boolean) {
   const a = w.f[by],
     v = w.f[1 - by],
-    el = def(a).element;
+    el = def(a).element,
+    solid = !!m.heavy || (isShot && m.id !== 'echo');
   if (!isShot) a.nth++;
   const glass = moveOf(v);
   if (glass?.mirror && stageOf(glass, v.t) === 1 && !m.unblockable && m.id !== 'finale') {
@@ -73,7 +95,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     return;
   }
   if (blocked) {
-    v.guard -= Math.trunc(((m.id === 'finale' ? 200 : (m.heavy || isShot) && !m.multi ? 24 : 10) * 100) / v.mods.guard);
+    v.guard -= Math.trunc(((m.id === 'finale' ? 200 : solid && !m.multi ? 24 : 10) * 100) / v.mods.guard);
     if (v.guard <= 0) {
       v.guard = GUARD_MAX;
       set(v, 'hit');
@@ -84,7 +106,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
       w.events.push({ type: 'break', x, y, by });
       return;
     }
-    v.hp = Math.max(1, v.hp - (m.heavy || isShot ? Math.trunc(baseDamage / 10) : 0));
+    v.hp = Math.max(1, v.hp - (solid ? Math.trunc(baseDamage / 10) : 0));
     set(v, 'blockstun');
     v.stun = m.blockstun;
     v.vx = dir * m.push;
@@ -93,6 +115,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     charge(v, 16);
     w.hitstop = Math.max(w.hitstop, m.hitstop >> 1);
     w.events.push({ type: 'block', x, y, by });
+    resound(w, v, by, m, baseDamage, y - v.y);
     return;
   }
   const scale = Math.max(35, 100 - 9 * v.combo);
@@ -192,13 +215,14 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     x,
     y,
     by,
-    heavy: !!m.heavy || isShot,
+    heavy: solid,
     damage: dmg,
     element: el,
-    special: isShot || !!m.cost || ['rush', 'rise', 'dive', 'finale', 'trick', 'crater', 'reply'].includes(m.id),
+    special: (isShot && solid) || !!m.cost || ['rush', 'rise', 'dive', 'finale', 'trick', 'crater', 'reply'].includes(m.id),
     dir,
     counter,
   });
+  resound(w, v, by, m, baseDamage, y - v.y);
   const knot = isShot ? undefined : knotsOf(a)[a.path],
     long = depth(a.path);
   if (knot && knot.ends >= 0 && knot.move === m.id && v.combo >= long) {
@@ -233,16 +257,29 @@ export function attacks(w: World) {
   for (const p of pending) p();
 }
 
+/** Does it reach the opponent? A knock in the floor rings only under the feet, so a jump carries over it. */
+const meets = (s: Shot, v: Fighter) =>
+  waits(s) && s.move !== 'echo'
+    ? v.y < TREAD && Math.abs(v.x - s.x) < s.r + 40
+    : overlap([s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r], hurtbox(v));
 export function shots(w: World) {
   const keep: Shot[] = [];
   for (const s of w.shots) {
     if (s.wait > 0) s.wait--;
     s.x += s.wait ? s.vx >> 2 : s.vx;
     s.y -= s.vy;
+    if (s.move === 'echo') s.x = w.f[1 - s.owner].x;
     s.life--; // a great fire slows down inside the one it burns
     const v = w.f[1 - s.owner];
     const other = w.shots.find(
-      (o) => o.owner !== s.owner && Math.abs(o.x - s.x) < o.r + s.r && Math.abs(o.y - s.y) < o.r + s.r + 200 && o.life > 0 && s.life > 0,
+      (o) =>
+        o.owner !== s.owner &&
+        !waits(o) &&
+        !waits(s) &&
+        Math.abs(o.x - s.x) < o.r + s.r &&
+        Math.abs(o.y - s.y) < o.r + s.r + 200 &&
+        o.life > 0 &&
+        s.life > 0,
     );
     if (other && other.r !== s.r && (other.hits > 1 || s.hits > 1)) {
       // The small one is swallowed, the great one burns on.
@@ -257,10 +294,10 @@ export function shots(w: World) {
       continue;
     }
     if (s.life <= 0 || Math.abs(s.x) > STAGE + 900 || s.y < 60) {
-      w.events.push({ type: 'shotEnd', by: s.owner, x: s.x, y: s.y });
+      if (!waits(s)) w.events.push({ type: 'shotEnd', by: s.owner, x: s.x, y: s.y });
       continue;
     }
-    if (!s.wait && !invulnerable(v) && overlap([s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r], hurtbox(v))) {
+    if (!s.wait && !invulnerable(v) && meets(s, v)) {
       const n = w.events.length;
       const src = def(w.f[s.owner]).moves[s.move] ?? def(w.f[s.owner]).moves.shot,
         end = s.hits <= 1,
@@ -272,9 +309,13 @@ export function shots(w: World) {
         end && src.last?.damage ? src.last.damage : s.damage,
         Math.trunc((s.x + v.x) / 2),
         Math.min(s.y, v.y + 1500),
-        s.vx > 0 ? 1 : -1,
+        (waits(s) ? v.x >= w.f[s.owner].x : s.vx > 0) ? 1 : -1,
         true,
       );
+      if (waits(s)) {
+        if (s.move !== 'echo') w.events.push({ type: 'rung', by: s.owner, x: s.x, y: s.y });
+        continue;
+      }
       if (w.events[n]?.type === 'parry') {
         s.owner = (1 - s.owner) as 0 | 1;
         s.vx = -Math.trunc((s.vx * 5) / 4);

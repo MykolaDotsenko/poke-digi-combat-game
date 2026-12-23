@@ -1,6 +1,5 @@
 import { $, live, menu, opt, sound, go } from './desk';
 import { DEX, TALE } from '../story';
-import { crowd } from './words';
 import { CAST, D, HEAVY, SPECIAL, type CharId } from '../sim/types';
 import { COLOR, KIND, NAME, TITLE } from './words';
 import { BEASTS } from '../cast';
@@ -78,7 +77,7 @@ export function beasts(c: CharId) {
   };
   look(opt.focus);
   $(`#dex-${c}`).focus();
-  if (crowd) $(`#dex-${c}`).scrollIntoView({ block: 'nearest', inline: 'center' });
+  $(`#dex-${c}`).scrollIntoView({ block: 'nearest', inline: 'center' });
   void begin(true, c).then((mine) => {
     // Only the beast on show listens; the other fighter stands far out of sight.
     if (mine && opt.dex === c)

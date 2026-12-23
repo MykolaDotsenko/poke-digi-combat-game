@@ -333,7 +333,7 @@ describe('combat rules', () => {
         let crash = 0,
           high = 0;
         const hp = w.f[1].hp;
-        for (let i = 0; i < 330; i++) {
+        for (let i = 0; i < 380; i++) {
           step(w, i < 2 ? SURGE : i % 2 ? LIGHT : 0, i % 2 ? SURGE : 0);
           high = Math.max(high, w.f[1].y);
           for (const f of w.f) {
@@ -1072,6 +1072,135 @@ describe('the ice crane', () => {
   });
 });
 
+describe('Vykhluna', () => {
+  it('a heavy blow comes back by itself, weaker, even through a guard', () => {
+    const w = ready('vykhluna', 'zivra', 1100),
+      ev = run(w, [
+        [HEAVY, 2],
+        [0, 70],
+      ]),
+      hits = ev.filter((e) => e.type === 'hit' && e.by === 0) as { damage: number }[];
+    expect(ev.filter((e) => e.type === 'echo')).toHaveLength(1);
+    expect(hits).toHaveLength(2);
+    expect(hits[1].damage).toBeLessThan(hits[0].damage / 2);
+    // guarded: the answer comes all the same, and can be guarded too
+    const g = ready('vykhluna', 'zivra', 1100),
+      eg = run(
+        g,
+        [
+          [0, 10],
+          [HEAVY, 2],
+          [0, 70],
+        ],
+        GUARD,
+      );
+    expect(eg.filter((e) => e.type === 'echo')).toHaveLength(1);
+    expect(eg.filter((e) => e.type === 'block').length).toBe(2);
+    expect(g.f[1].hp).toBeGreaterThan(CHARS.zivra.hp - 60);
+  });
+  it('a light blow and the echo itself make no echo', () => {
+    const w = ready('vykhluna', 'zivra', 900),
+      ev = run(w, [
+        [LIGHT, 2],
+        [0, 60],
+      ]);
+    expect(ev.some((e) => e.type === 'hit')).toBe(true);
+    expect(ev.some((e) => e.type === 'echo')).toBe(false);
+  });
+  it('dives under the floor, cannot be touched there and comes up in front of the foe', () => {
+    for (const gap of [1400, 2600]) {
+      const w = ready('vykhluna', 'kordrak', gap),
+        ev = run(w, [
+          [R | SPECIAL, 2],
+          [0, 40],
+        ]);
+      expect(ev.some((e) => e.type === 'hit' && e.by === 0)).toBe(true);
+      expect(w.f[0].x).toBeLessThan(w.f[1].x);
+    }
+    // a fireball goes over her
+    const w = ready('vykhluna', 'zivra', 2800);
+    run(w, [[0, 4]], SPECIAL);
+    run(w, [[0, 6]]);
+    const ev = run(w, [
+      [R | SPECIAL, 2],
+      [0, 40],
+    ]);
+    expect(ev.some((e) => e.type === 'hit' && e.by === 1)).toBe(false);
+    // from far away she tires before she gets there
+    const far = ready('vykhluna', 'zivra', 7000),
+      miss = run(far, [
+        [R | SPECIAL, 2],
+        [0, 90],
+      ]);
+    expect(miss.some((e) => e.type === 'hit')).toBe(false);
+  });
+  it('leaves a knock in the floor that waits, is alone and can be jumped over', () => {
+    const w = ready('vykhluna', 'zivra', 5000),
+      lay = run(w, [
+        [L | SPECIAL, 2],
+        [0, 60],
+      ]);
+    expect(lay.filter((e) => e.type === 'laid')).toHaveLength(1);
+    expect(w.shots).toHaveLength(1);
+    run(w, [
+      [L | SPECIAL, 2],
+      [0, 60],
+    ]);
+    expect(w.shots).toHaveLength(1);
+    const at = w.shots[0].x;
+    // over it
+    w.f[1].x = at + 760;
+    for (let i = 0; i < 40; i++) step(w, 0, i < 4 ? U | L : 0);
+    expect(w.f[1].hp).toBe(CHARS.zivra.hp);
+    // onto it
+    w.f[1].x = at + 1500;
+    const ev: World['events'] = [];
+    for (let i = 0; i < 60; i++) {
+      step(w, 0, L);
+      ev.push(...w.events);
+    }
+    expect(ev.filter((e) => e.type === 'rung')).toHaveLength(1);
+    expect(w.f[1].hp).toBeLessThan(CHARS.zivra.hp);
+    expect(w.shots).toHaveLength(0);
+  });
+  it('throws harder than anybody', () => {
+    const hurt = CAST.map((c) => {
+      const w = ready(c, c === 'zivra' ? 'kordrak' : 'zivra', 800),
+        hp = w.f[1].hp;
+      run(w, [
+        [GUARD, 2],
+        [GUARD | LIGHT, 2],
+        [0, 90],
+      ]);
+      return hp - w.f[1].hp;
+    });
+    expect(Math.max(...hurt)).toBe(hurt[CAST.indexOf('vykhluna')]);
+    expect(Math.min(...hurt)).toBeGreaterThan(0);
+  });
+  it('is an even match for all the others', () => {
+    const me = 'vykhluna';
+    for (const foe of CAST.filter((c) => c !== me)) {
+      const N = 60;
+      let won = 0,
+        dmg = 0,
+        ticks = 0;
+      for (let s = 1; s <= N; s++) {
+        const side = s % 2 === 0,
+          r = match(s * 13, side ? me : foe, side ? foe : me);
+        expect(r.w.phase).toBe('end');
+        for (const f of r.w.f) expect([f.x, f.y, f.vx, f.vy, f.hp, f.meter].every(Number.isInteger)).toBe(true);
+        if (r.w.f[r.w.f[0].rounds > r.w.f[1].rounds ? 0 : 1].char === me) won++;
+        dmg = Math.max(dmg, r.maxDamage);
+        ticks += r.n;
+      }
+      console.info(`vykhluna against ${foe}: ${won}/${N}, max combo damage ${dmg}, match ${(ticks / N / 60).toFixed(0)} s`);
+      expect(won / N).toBeGreaterThan(0.33);
+      expect(won / N).toBeLessThan(0.67);
+      expect(dmg).toBeLessThan(620);
+    }
+  }, 60000);
+});
+
 describe('dangers of the arenas', () => {
   /** A fight on this ground, both fighters placed, ready for its first outbreak on the right (or both) edges. */
   const on = (ground: Ground, x0: number, x1: number, seed = 1) => {
@@ -1391,7 +1520,7 @@ describe('a beast of its own', () => {
           const q = `${d}/${f.name}`;
           if (f.isDirectory()) {
             if (!/^src\/(kin|cast|assets)$/.test(q)) walk(q);
-          } else if (/\.ts$/.test(q) && /\bkin\(|\bCHARS\[[^\]]+\]\.kin\b|=== '(lynx|drake|crane)'/.test(readFileSync(q, 'utf8')))
+          } else if (/\.ts$/.test(q) && /\bkin\(|\bCHARS\[[^\]]+\]\.kin\b|=== '(lynx|drake|crane|desman)'/.test(readFileSync(q, 'utf8')))
             bad.push(q);
         }
       };

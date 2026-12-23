@@ -1,6 +1,6 @@
 import { U, type World } from './types';
 import { def, drag, moveOf, own, slick, stageOf } from './fighter';
-import { AIM, BUFFER, GUARD_MAX, METER, PRESS, STAGE } from './constants';
+import { AIM, BUFFER, GUARD_MAX, LISTEN, METER, PRESS, SPACE, STAGE } from './constants';
 import { set } from './state';
 import { start } from './control';
 
@@ -88,7 +88,12 @@ export function advance(w: World, i: 0 | 1) {
     case 'attack': {
       const m = d.moves[f.move],
         st = stageOf(m, f.t);
-      if (m.drive && st !== 2) f.vx = f.facing * (m.brace && f.touched ? 0 : m.drive[st]);
+      if (m.under && st === 0) {
+        // Under the floor nobody is in the way; it only has to stop in time to come up in front of the opponent.
+        const foe = w.f[1 - i],
+          room = (foe.x - f.x) * f.facing - ((d.width + def(foe).width) >> 1) - SPACE;
+        f.vx = f.t < m.invuln![0] ? 0 : f.facing * Math.max(0, Math.min(m.drive![0], room));
+      } else if (m.drive && st !== 2) f.vx = f.facing * (m.brace && f.touched ? 0 : m.drive[st]);
       else if (f.y === 0) f.vx = drag(w, f, 7);
       if (m.rise && f.t < m.startup && (f.move === 'dive' || f.move === 'comet')) {
         f.vy = f.move === 'comet' ? 26 : 12;
@@ -130,6 +135,8 @@ export function advance(w: World, i: 0 | 1) {
           if (f.y === 0 && m.rise > 0) f.y = 1;
         }
         if (m.projectile) {
+          // A knock is left in the floor, one at a time.
+          if (!m.projectile.speed) w.shots = w.shots.filter((s) => s.owner !== i || s.move !== f.move);
           const p = m.projectile,
             x = f.x + f.facing * 950;
           w.shots.push({
@@ -144,10 +151,10 @@ export function advance(w: World, i: 0 | 1) {
             element: d.element,
             move: f.move,
             hits: p.hits ?? 1,
-            wait: 0,
+            wait: p.speed ? 0 : LISTEN,
           });
           if (f.move === 'shot') f.shotCooldown = 34;
-          w.events.push({ type: 'shot', by: i, x, y: p.y });
+          w.events.push({ type: p.speed ? 'shot' : 'laid', by: i, x, y: p.y });
         }
       }
       if (f.t >= m.startup + m.active + m.recovery) {

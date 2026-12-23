@@ -10,6 +10,12 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 /** Per stage: where the camera looks (across, up), how far it stands, how far round, how much higher. */
 const CAMERA = {
+  vykhluna: [
+    [0.14, 0.25, 1.85, 0.6, 0.12],
+    [0.18, 1.14, 2.5, 0.5, 0],
+    [0.2, 1.27, 3, 0.5, 0],
+    [0.13, 1.24, 3.3, 0.5, 0],
+  ],
   zivra: [
     [0.05, 0.5, 2.7, 0.6, 0.15],
     [0.05, 1.8, 3.1, 0.5, 0],

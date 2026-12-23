@@ -1,4 +1,4 @@
-import { GUARD, L, R, type CharDef, type CharId, type Fighter, type Mods, type Move, type World } from './types';
+import { GUARD, L, R, type CharDef, type CharId, type Fighter, type Mods, type Move, type Shot, type World } from './types';
 import { CHARS, CUBS } from './chars';
 import { FREE, GUARD_MAX, METER, STAGE, SURGE_TICKS } from './constants';
 import { inStrip } from './hazard';
@@ -64,6 +64,9 @@ export function fighter(char: CharId, side: 0 | 1, mods: Mods, rounds = 0, meter
     bounced: false,
   };
 }
+
+/** Things that wait instead of flying: an echo on its way back, a knock left in the floor. */
+export const waits = (s: Shot) => s.vx === 0;
 
 /** Feet on the clear ice near the edge. */
 export const slick = (w: World, f: Fighter) => w.hazard?.ground === 'mere' && f.y === 0 && inStrip(w.hazard, f.x, STAGE);

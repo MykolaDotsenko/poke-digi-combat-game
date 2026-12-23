@@ -245,6 +245,10 @@ export class Poser extends Wardrobe {
       this.rotate('tail3', w(-1.6, 10) - s * 14 + wrap - u * 0.3, 0, w(-0.6, 14) + bend);
     }
     this.rotate('crest', w(2, 3) + s * 12 - power * 16, 0, w(1.4, 3));
+    // A long nose is never still: it asks the air, in short questions.
+    const ask = Math.max(0, Math.sin(time * 1.3)) * Math.sin(time * 17);
+    this.rotate('nose1', w(0.8, 5) - s * 8 + ask * 3, 0, w(1.9, 6));
+    this.rotate('nose2', w(-0.2, 9) - s * 14 + ask * 7, 0, w(0.7, 10) + ask * 3);
     // Awakening: crystals burst out with a little overshoot, then hum.
     this.wakeV += ((power - this.wake) * 0.16 - this.wakeV * 0.3) * Math.min(2, ticks);
     this.wake = Math.max(0, this.wake + this.wakeV * Math.min(2, ticks));

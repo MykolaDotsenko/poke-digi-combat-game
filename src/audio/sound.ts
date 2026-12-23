@@ -115,6 +115,12 @@ export class Sound extends Throat {
         this.body(whoIs(f), big ? 'sun' : f.move === 'comet' ? 'bolt' : 'shot', f.x);
         break;
       }
+      case 'laid':
+      case 'rung':
+      case 'echo':
+        this.body(whoIs(w.f[e.by]), e.type, e.x);
+        if (e.type === 'rung') this.dip(0.4, 0.16);
+        break;
       case 'shotEnd':
         if (this.body(whoIs(w.f[e.by]), 'shatter', e.x)) break;
         this.hiss('bandpass', 1800, 400, t, 0.2, 0.3);

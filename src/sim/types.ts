@@ -13,13 +13,13 @@ export const L = 1,
 import type { Hazard } from './hazard';
 
 /** Everyone who can be chosen, in the order of the menu. */
-export const CAST = ['zivra', 'kordrak', 'tykhovii'] as const;
+export const CAST = ['zivra', 'kordrak', 'tykhovii', 'vykhluna'] as const;
 export type CharId = (typeof CAST)[number];
 /** What a beast is built like: its kin lends it movements, sounds and armour (see src/cast). */
-export type Kin = 'lynx' | 'drake' | 'crane';
+export type Kin = 'lynx' | 'drake' | 'crane' | 'desman';
 export type Form = -1 | 0 | 1 | 2;
 export type Level = 'mid' | 'low' | 'high';
-export type Element = 'storm' | 'ember' | 'frost';
+export type Element = 'storm' | 'ember' | 'frost' | 'hum';
 
 /** [left, bottom, right, top] in millimetres, relative to the feet, facing right. */
 export type Box = readonly [number, number, number, number];
@@ -72,6 +72,10 @@ export interface Move {
   mirror?: string;
   /** Strikes the spot where the opponent stood this many ticks before the blow, between these two distances. */
   seek?: readonly [number, number, number];
+  /** The blow comes back a moment later by itself, with this share of its damage, per cent. */
+  echo?: number;
+  /** Swims under the floor while winding up: nothing stops it on the way, and it comes up right in front of the opponent. */
+  under?: boolean;
   /** What the landing turns into. */
   then?: string;
   heavy?: boolean;
@@ -206,7 +210,7 @@ export interface Shot {
   life: number;
   damage: number;
   element: Element;
-  /** move it came from, speed downwards, blows left and ticks until the next one */ move: string;
+  /** move it came from ('echo' = a blow that repeats itself), speed downwards, blows left and ticks until the next one */ move: string;
   vy: number;
   hits: number;
   wait: number;
@@ -236,6 +240,8 @@ export type GameEvent =
   | { type: 'swing'; by: 0 | 1; heavy: boolean; move: string }
   /** A whole string has landed without a gap. */
   | { type: 'string'; by: 0 | 1; n: number; x: number; y: number }
+  /** Hum: the floor remembers a knock, somebody has stepped on it, a blow comes back. */
+  | { type: 'laid' | 'rung' | 'echo'; by: 0 | 1; x: number; y: number }
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }
   | { type: 'jump' | 'land' | 'dash' | 'fall' | 'surge' | 'finale' | 'throw' | 'surgeEnd' | 'roar'; by: 0 | 1 }
   /** Cues of a finale or a throw. */

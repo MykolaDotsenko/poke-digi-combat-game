@@ -423,6 +423,9 @@ export class Pup extends Cub {
       this.aim('wing' + s, now.wing * 24, 0, -y * now.wing * 98);
     }
     this.aim('crest', -ear * 0.3, 0, 0);
+    const ask = Math.max(0, Math.sin(time * 1.9)) * Math.sin(time * 21);
+    this.aim('nose1', -fall * 0.5 - whip * 0.2 + ask * 5, Math.sin(time * 1.4) * 8, 0);
+    this.aim('nose2', -fall * 0.8 - whip * 0.3 + ask * 10, Math.sin(time * 1.4 - 0.7) * 12, 0);
     this.aim('tail1', -tail * 0.7, wag * 0.7, 0);
     this.aim('tail2', -tail * 0.5, wag * 0.9, 0);
     this.aim('tail3', -tail * 0.4, wag * 1.1, 0);

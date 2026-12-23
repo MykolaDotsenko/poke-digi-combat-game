@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { abs, atan, float, fract, length, mix, smoothstep, uniform, uv } from 'three/tsl';
+import { abs, atan, float, fract, length, mix, smoothstep, uniform, uv, vec2 } from 'three/tsl';
 import type { CharId } from '../sim/types';
 import { lookOf } from './look';
 
@@ -41,23 +41,30 @@ export class Halo {
       .add(twig(0.76))
       .mul(smoothstep(0.56, 0.6, r));
     const rays: N =
-      look.rays === 'snow'
-        ? flake
-        : look.rays === 'bolts'
-          ? smoothstep(0.04, 0, cell(8, 0.03).sub(float(1).sub(r).mul(0.62)))
-              .mul(smoothstep(0.61, 0.63, r))
-              .add(
-                smoothstep(
-                  0.04,
-                  0,
-                  abs(fract(a.mul(8).add(t.mul(0.03)).add(0.5)).sub(0.5))
-                    .mul(2)
-                    .sub(float(0.8).sub(r).mul(0.8)),
-                ).mul(smoothstep(0.61, 0.63, r)),
-              )
-          : smoothstep(float(0.86).sub(r).mul(2.4).add(0.1), float(0.86).sub(r).mul(2.4), cell(16, 0.05))
-              .mul(smoothstep(0.56, 0.6, r))
-              .mul(smoothstep(0.98, 0.8, r));
+      look.rays === 'pearl'
+        ? // Rings on still water, and pearls strung on the outer ones.
+          ring(0.66, 0.012)
+            .add(ring(0.8, 0.016))
+            .add(ring(0.93, 0.01).mul(0.6))
+            .add(smoothstep(0.034, 0.02, length(vec2(cell(12, 0.02).oneMinus().mul(r).mul(0.262), r.sub(0.8)))).mul(1.5))
+            .add(smoothstep(0.022, 0.012, length(vec2(cell(20, -0.03).oneMinus().mul(r).mul(0.157), r.sub(0.66)))))
+        : look.rays === 'snow'
+          ? flake
+          : look.rays === 'bolts'
+            ? smoothstep(0.04, 0, cell(8, 0.03).sub(float(1).sub(r).mul(0.62)))
+                .mul(smoothstep(0.61, 0.63, r))
+                .add(
+                  smoothstep(
+                    0.04,
+                    0,
+                    abs(fract(a.mul(8).add(t.mul(0.03)).add(0.5)).sub(0.5))
+                      .mul(2)
+                      .sub(float(0.8).sub(r).mul(0.8)),
+                  ).mul(smoothstep(0.61, 0.63, r)),
+                )
+            : smoothstep(float(0.86).sub(r).mul(2.4).add(0.1), float(0.86).sub(r).mul(2.4), cell(16, 0.05))
+                .mul(smoothstep(0.56, 0.6, r))
+                .mul(smoothstep(0.98, 0.8, r));
     const runes: N = smoothstep(0.3, 0.22, cell(28, -0.06)).mul(ring(0.47, 0.035));
     const v: N = ring(0.56, 0.022)
       .add(ring(0.4, 0.012).mul(0.7))

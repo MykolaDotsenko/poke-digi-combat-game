@@ -1,5 +1,6 @@
 import { aspect } from '../cast/aspect';
 import { crane } from '../kin/crane/look';
+import { desman } from '../kin/desman/look';
 import { drake } from '../kin/drake/look';
 import { lynx } from '../kin/lynx/look';
 import type { Loose } from './rig/strand';
@@ -60,16 +61,19 @@ export interface Look {
     /** Which limb holds what during a throw: N/F = nearer/farther side; `hide` adds the thickness of the victim's hide. */
     clasp: readonly { limb: string; to: string; when: readonly [number, number, number, number]; gap?: number }[];
   };
-  /** What grows on the painted sculpt. Feathered bodies are real blades and need no choice. */
-  coat: 'fur' | 'scale';
+  /** What grows on the painted sculpt. Feathered bodies are real blades and need no choice; `velvet` bodies carry their colour in every point. */
+  coat: 'fur' | 'scale' | 'velvet';
   /** Body of an echo from the Rift: its darks, its lights, and the light at its edge. */
   echo: { dark: RGB; pale: RGB; glow: RGB; rim: number };
   gold: { deep: RGB; bright: RGB; engraving: 'wave' | 'net' };
   jewel: { low: RGB; high: RGB };
-  halo: { rays: 'bolts' | 'snow' | 'sun'; heart: RGB; rim: RGB };
+  halo: { rays: 'bolts' | 'snow' | 'sun' | 'pearl'; heart: RGB; rim: RGB };
   /** `sky`: colours of feathers from the root to the tip and their shaft; blades of the forge need none. */
   wings: { kind: 'feather' | 'blade'; rows: readonly Vanes[]; sky?: readonly [RGB, RGB, RGB]; shaft?: RGB; ribbons?: boolean };
   /** Armour of the divine stage, forged to the body: see smith.ts. */
   regalia(s: Smith): void;
 }
-export const lookOf = aspect<Look>({ lynx, drake, crane }, import.meta.glob('../cast/*/look.ts', { eager: true, import: 'default' }));
+export const lookOf = aspect<Look>(
+  { lynx, drake, crane, desman },
+  import.meta.glob('../cast/*/look.ts', { eager: true, import: 'default' }),
+);
