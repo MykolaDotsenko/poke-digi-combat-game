@@ -1,4 +1,4 @@
-import { BEASTS, kin } from '../cast';
+import { BEASTS } from '../cast';
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type Fighter, type World } from './types';
 import { KNOTS, STRINGS, depth } from './strings';
 import { DANGER, STRIP, inStrip } from './hazard';
@@ -23,7 +23,7 @@ export class Ai {
     if (w.phase !== 'fight') { this.plan = []; return 0; }
     if (w.hitstop || w.freeze) return this.plan[0] ?? 0;
     const f = (this.mine = w.f[this.me]), e = w.f[1 - this.me], t = TUNE[this.level];
-    const fwd = e.x > f.x ? R : L, back = fwd === R ? L : R, dist = Math.abs(e.x - f.x);
+    const fwd = e.x > f.x ? R : L, back = fwd === R ? L : R, dist = Math.abs(e.x - f.x), { habits } = BEASTS[f.char];
     const reach = def(f).moves.light.box[2] + def(e).width / 2;
 
     const safe = this.beware(w, fwd, dist, reach); if (safe >= 0) return safe;
@@ -37,8 +37,8 @@ export class Ai {
     // A parry has to be raised at the last moment.
     if (em && !em.projectile && !em.unblockable && em.startup - e.t === 3 && dist < em.box[2] + 700 && !this.guardT && f.state !== 'attack' && this.chance(t.parry)) { this.plan = []; this.queue([GUARD, 7]); return this.plan.shift()!; }
     if (shot && Math.abs(shot.x - f.x) - shot.r - 300 < Math.abs(shot.vx) * 3 && !this.guardT && this.chance(t.parry)) { this.plan = []; this.queue([GUARD, 7]); return this.plan.shift()!; }
-    // Still water: he lets a blow come that a guard would have to swallow.
-    if (kin(f.char) === 'crane' && em && !em.projectile && !em.unblockable && em.startup - e.t === 5 && dist < em.box[2] + 700 && f.y === 0 && f.state !== 'attack' && !this.guardT && this.chance(t.fancy >> 1)) { this.plan = []; this.queue([back | SPECIAL, 2], [0, 6]); return this.plan.shift()!; }
+    // Still water: a beast that can answer lets a blow come that a guard would have to swallow.
+    if (def(f).moves.trick.mirror && em && !em.projectile && !em.unblockable && em.startup - e.t === 5 && dist < em.box[2] + 700 && f.y === 0 && f.state !== 'attack' && !this.guardT && this.chance(t.fancy >> 1)) { this.plan = []; this.queue([back | SPECIAL, 2], [0, 6]); return this.plan.shift()!; }
     const danger = (em && stageOf(em, e.t) < 2 && !em.projectile && dist < em.box[2] + 1000) || shot;
     this.seen = danger ? this.seen + 1 : 0;
     if (danger && this.seen === Math.min(t.react, 7 + this.roll(t.react)) && this.chance(t.guard)) {
@@ -61,15 +61,15 @@ export class Ai {
 
     if (f.meter >= METER && f.form < 2 && dist > (f.form ? 900 : 1700) && this.chance(60)) this.queue([SURGE, 2], [0, 2]);
     else if (f.surge > 0 && (!f.mods.fixed || f.meter >= METER) && dist < 2600 && (f.surge < 140 || e.hp < 200 || f.form === 2) && this.chance(35)) this.queue([SURGE, 2], [0, 2]);
-    else if (f.meter >= SUPER && f.meter < 850 && !f.form && dist < BEASTS[f.char].near && e.y === 0 && this.chance(t.fancy >> 3)) this.queue([D | SURGE, 2], [0, 3]);
+    else if (f.meter >= SUPER && f.meter < 850 && !f.form && dist < habits.super && e.y === 0 && this.chance(t.fancy >> 3)) this.queue([D | SURGE, 2], [0, 3]);
     else if (e.y > 600 && dist < 1900 && this.chance(t.guard)) this.queue([fwd | HEAVY, 2], [0, 2]);
     else if (dist > 3000) { if (this.chance(38)) this.queue([SPECIAL, 2], [0, 6]); else this.queue([fwd, 14 + this.roll(20)]); }
     else if (dist > reach) {
       const r = this.roll(100);
-      if (kin(f.char) === 'crane' && this.chance(34)) {
-        // He likes this distance best: the pillar, the feather, the long leg, and a step back.
+      if (habits.keep && this.chance(habits.keep)) {
+        // This distance is home: the rising strike, the shot, the long blow, and a step back.
         const q = this.roll(100); if (q < 30) this.queue([D | SPECIAL, 2], [0, 4]); else if (q < 48) this.queue([SPECIAL, 2], [0, 4]); else if (q < 80 && dist < 2700) this.queue([HEAVY, 2], [0, 3]); else this.queue([back, 8 + this.roll(10)]);
-      } else if (this.chance(t.fancy)) { if (kin(f.char) !== 'crane' && this.chance(55)) this.queue([back | SPECIAL, 2], [0, 4]); else this.queue([DASH | fwd, 2], [fwd, 7], [fwd | HEAVY, 2], [0, 4]); }
+      } else if (this.chance(t.fancy)) { if (habits.far && this.chance(55)) this.queue([back | SPECIAL, 2], [0, 4]); else this.queue([DASH | fwd, 2], [fwd, 7], [fwd | HEAVY, 2], [0, 4]); }
       else if (r < 46) this.queue([fwd, 6 + this.roll(8)]);
       else if (r < 58) this.queue([U | fwd, 6], [0, 8]);
       else if (r < 70) this.queue([fwd | SPECIAL, 2], [0, 4]);
@@ -79,7 +79,7 @@ export class Ai {
     } else if (this.chance(t.aggr)) {
       const r = this.roll(100);
       if (e.crouching && (e.state === 'guard' || e.state === 'blockstun' || e.state === 'crouch') && this.chance(t.fancy * 2)) this.queue([back | HEAVY, 2], [0, 4]);
-      else if (kin(f.char) === 'drake' && this.chance(t.fancy >> 1)) this.queue([back | SPECIAL, 2], [0, 4]);
+      else if (habits.near && this.chance(t.fancy >> 1)) this.queue([back | SPECIAL, 2], [0, 4]);
       else if ((e.state === 'guard' || e.state === 'blockstun' || e.state === 'back') && this.chance(48)) this.queue([GUARD, 2], [GUARD | LIGHT, 2], [0, 4]);
       else if (r < 44) this.queue([LIGHT, 2], [0, 1]);
       else if (r < 62) this.queue([D | LIGHT, 2], [D, 1]);

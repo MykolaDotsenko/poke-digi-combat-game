@@ -1,0 +1,54 @@
+import { aspect } from '../cast/aspect';
+import { crane } from '../kin/crane/look';
+import { drake } from '../kin/drake/look';
+import { lynx } from '../kin/lynx/look';
+import type { Smith } from './smith';
+
+export type RGB = readonly [number, number, number];
+/** One row of feathers or blades: how many, how long each (0..1 along the arm), how wide, and the gap at the root. */
+export interface Vanes { n: number; len(i: number): number; w: number; gap?: number }
+
+/**
+ * How a beast is built and what it is made of. A kin fills in all of it; a single beast may replace any part
+ * in its own src/cast/<name>/look.ts, so two beasts of one kin need not share a colour, a crown or a way of standing.
+ */
+export interface Look {
+  /** Factors that give the arms and legs of the sculpt a fighter's reach. */
+  limbs: { arm: number; leg: number };
+  /** Contour width in metres, and how far the hue turns for a twin of the same beast. */
+  ink: number; twin: number;
+  body: {
+    /** breaths per second × 2π; metres walked → turns of the stride; half a step in metres; phase of the blinking */
+    breath: number; stride: number; step: number; blink: number;
+    /** a flight longer than this turns the body over once more; how far a landing bends the spine */
+    tumble: number; land: number;
+    /** arms held away from the trunk; how far the elbows open in captured clips */
+    elbows: number; reach: number;
+    /** thickness of the hide a hand meets; how far the light of a blow reaches past the hand; hips above the floor when lying */
+    hide: number; claws: number; lying: number;
+    /** height of the ascension; ember rises less, he is heavy */
+    float: number;
+    /** What a ground sweep is made with: a leg that passes through, the tail, or a leg that stays. */
+    sweep: 'leg' | 'tail' | 'still';
+    /** A long neck that is drawn back and shot out, and feathers that open and trail. Needs the bones neck1, neck2, vane*, fan*. */
+    plumed?: boolean;
+    /** Loose cloth hangs as a cape. */
+    cape?: boolean;
+    /** Between the shoulder blades, and the ears or crest from which ribbons of light trail (metres from chest and head). */
+    wings: readonly [x: number, y: number]; crest: readonly [x: number, y: number, z: number];
+    /** Which limb holds what during a throw: N/F = nearer/farther side; `hide` adds the thickness of the victim's hide. */
+    clasp: readonly { limb: string; to: string; when: readonly [number, number, number, number]; gap?: number }[];
+  };
+  /** What grows on the painted sculpt. Feathered bodies are real blades and need no choice. */
+  coat: 'fur' | 'scale';
+  /** Body of an echo from the Rift: its darks, its lights, and the light at its edge. */
+  echo: { dark: RGB; pale: RGB; glow: RGB; rim: number };
+  gold: { deep: RGB; bright: RGB; engraving: 'wave' | 'net' };
+  jewel: { low: RGB; high: RGB };
+  halo: { rays: 'bolts' | 'snow' | 'sun'; heart: RGB; rim: RGB };
+  /** `sky`: colours of feathers from the root to the tip and their shaft; blades of the forge need none. */
+  wings: { kind: 'feather' | 'blade'; rows: readonly Vanes[]; sky?: readonly [RGB, RGB, RGB]; shaft?: RGB; ribbons?: boolean };
+  /** Armour of the divine stage, forged to the body: see smith.ts. */
+  regalia(s: Smith): void;
+}
+export const lookOf = aspect<Look>({ lynx, drake, crane }, import.meta.glob('../cast/*/look.ts', { eager: true, import: 'default' }));

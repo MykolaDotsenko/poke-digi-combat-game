@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
-import { SWINGS } from '../src/audio/foley';
-import { BEASTS, row } from '../src/cast';
+import { voiceOf } from '../src/audio/voice';
+import { BEASTS } from '../src/cast';
 import { describe, expect, it } from 'vitest';
 import { Ai } from '../src/sim/ai';
 import { CHARS } from '../src/sim/chars';
@@ -86,7 +86,7 @@ describe('combat rules', () => {
     const heard = new Set<string>();
     for (const c of CAST) for (const id of Object.keys(CHARS[c].moves)) if (id !== 'finale') {
       const log: string[] = [], put = (...a: unknown[]) => { log.push(JSON.stringify(a)); for (const v of a.flat()) if (typeof v === 'number') expect(Number.isFinite(v)).toBe(true); };
-      const play = row(SWINGS, c, id)!; expect(play, `${c} ${id}`).toBeTypeOf('function'); play({ tone: put, air: put, cry: put }, CHARS[c].moves[id].startup / 60);
+      const play = voiceOf(c).swings[id]; expect(play, `${c} ${id}`).toBeTypeOf('function'); play({ tone: put, air: put, cry: put, hiss: put, shout: put }, CHARS[c].moves[id].startup / 60);
       expect(log.length).toBeGreaterThan(0); heard.add(log.join());
     }
     expect(heard.size).toBe(CAST.reduce((n, c) => n + Object.keys(CHARS[c].moves).length - 1, 0));

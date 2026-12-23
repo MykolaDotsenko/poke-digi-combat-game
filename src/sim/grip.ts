@@ -1,4 +1,6 @@
-import { each, kin } from '../cast';
+import { each } from '../cast';
+import { cue } from './finale';
+import { rulesOf } from './rules';
 import { HIP, type Key } from '../cast/beast';
 import type { CharId, Fighter, World } from './types';
 
@@ -29,7 +31,5 @@ export function carry(w: World, a: Fighter, v: Fighter, t: number, dir: 1 | -1, 
   a.y = 0; a.facing = dir; v.facing = (-dir) as 1 | -1; v.state = 'thrown'; v.t = t;
   v.x = Math.max(-edge, Math.min(edge, a.x + dir * g.d)); v.y = Math.max(0, g.y - HIP);
   if (t === 1) w.events.push({ type: 'throw', by: w.sceneBy });
-  else if (kin(a.char) === 'lynx' && t === 17) w.events.push({ type: 'beat', by: w.sceneBy, id: 'roll', x: a.x, y: 0 });
-  else if (kin(a.char) === 'crane' && (t === 10 || t === 18 || t === 26)) w.events.push({ type: 'beat', by: w.sceneBy, id: 'lift', x: a.x, y: g.own });
-  else if (kin(a.char) === 'drake' && t === 24) w.events.push({ type: 'beat', by: w.sceneBy, id: 'hoist', x: a.x, y: g.y });
+  for (const c of rulesOf(a.char).grab.cues) if (c.at.includes(t)) cue(w, c.id, a.x, { floor: 0, own: g.own, victim: g.y }[c.y]);
 }

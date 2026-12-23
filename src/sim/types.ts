@@ -161,7 +161,7 @@ export type GameEvent =
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }
   | { type: 'jump' | 'land' | 'dash' | 'fall' | 'surge' | 'finale' | 'throw' | 'surgeEnd' | 'roar'; by: 0 | 1 }
   /** Cues of a finale or a throw. */
-  | { type: 'beat'; by: 0 | 1; id: 'cut' | 'leap' | 'bolt' | 'dive' | 'crash' | 'quake' | 'hush' | 'pass' | 'crack' | 'lift' | 'inhale' | 'breath' | 'roll' | 'hoist' | 'slam'; x: number; y: number }
+  | { type: 'beat'; by: 0 | 1; id: /** 'slam' and 'crash' end a throw and a finale; every kin adds its own */ string; x: number; y: number }
   /** An arena shows its teeth: the warning, the outbreak, and a fighter caught in it. `side` 0 means both edges. */
   | { type: 'omen' | 'erupt'; ground: 'forge' | 'rift'; side: -1 | 0 | 1 }
   | { type: 'scald'; ground: 'forge' | 'rift'; on: 0 | 1; x: number; y: number; damage: number; blocked: boolean }

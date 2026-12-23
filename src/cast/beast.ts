@@ -4,6 +4,12 @@ import type { Str } from '../sim/strings';
 import type { Score } from '../sim/finale';
 import type { CharDef, Move } from '../sim/types';
 
+/** How the computer likes to play this beast. */
+export interface Habits {
+  /** distance from which it tries the super strike */ super: number;
+  /** percent of the time it keeps its distance and pokes */ keep?: number;
+  /** opens with the secret move (back + special) from afar, up close, or neither */ far?: boolean; near?: boolean;
+}
 export interface Stage { name: string; when: string }
 /** One key of a throw, see sim/grip.ts. */
 export interface Key { t: number; d: number; y: number; a: number; own: number }
@@ -20,7 +26,7 @@ export interface Beast {
   stats: [number, number, number]; /** paths inside a 48 × 48 picture */ emblem: string; /** what a player should know first */ hint: string;
   /** Names of the sculpts in assets/models. A beast without a sculpt of its own nanotech stage may name its body twice. */
   sculpt: { body: string; nano: string; cub: string };
-  def: CharDef; strings: readonly Str[]; great: Record<'super' | 'comet', string>; /** name of the finale */ last: string; /** distance from which the computer tries the super strike */ near: number;
+  def: CharDef; strings: readonly Str[]; great: Record<'super' | 'comet', string>; /** name of the finale */ last: string; habits: Habits;
   grab: { path: readonly Key[]; score: Score }; finale: Score;
   dex: { home: string; mind: string; habit: string; stages: [Stage, Stage, Stage, Stage] }; vow: string; road: Trial[]; ending: string;
 }

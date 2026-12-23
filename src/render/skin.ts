@@ -3,8 +3,8 @@ import {
   attribute, cross, dFdx, dFdy, dot, float, mix, hue, mx_noise_float, mx_worley_noise_float, normalLocal, normalMap, normalViewGeometry, texture,
   positionGeometry, positionLocal, step, positionView, sin, smoothstep, uniform, uv, vec3,
 } from 'three/tsl';
-import { kin } from '../cast';
 import type { CharId } from '../sim/types';
+import { lookOf, type Look, type RGB } from './look';
 
 /* TSL node types are loose, so the shader code below works on `any`. */
 type N = any;
@@ -22,11 +22,13 @@ export function bump(h: N, strength: number): N {
   return n.mul(det.abs()).sub(g).normalize();
 }
 const col = (c: THREE.Color): N => uniform(c);
+/** Colours of a beast are numbers handed to the shader, not part of it: beasts of one make share one program. */
+const rgb = (c: RGB): N => uniform(new THREE.Vector3(...c));
 
 /** Living hide with physical light: fur, scale or nanotech plate. Mint (storm) or orange (ember) paint is what glows.
  *  `map` holds R = shadow in the folds, G = roughness. */
 export function hide(char: CharId, src: THREE.MeshStandardMaterial, map: THREE.Texture, pw: Power, alt: boolean, form = 0): THREE.Material {
-  const m = new THREE.MeshStandardNodeMaterial(), storm = kin(char) === 'lynx', p: N = positionGeometry;
+  const m = new THREE.MeshStandardNodeMaterial(), { coat, echo } = lookOf(char), storm = coat === 'fur', p: N = positionGeometry;
   for (const t of [src.map, src.normalMap, map]) if (t) t.anisotropy = 8;
   const raw: N = texture(src.map!).rgb, surf: N = texture(map), fold: N = surf.r, shade: N = smoothstep(.12, .95, fold).mul(.82).add(.18);
   const lit: N = storm
@@ -72,9 +74,9 @@ export function hide(char: CharId, src: THREE.MeshStandardMaterial, map: THREE.T
     .add(pw.tint.mul(pw.glow).mul(smoothstep(.45, .85, rim)).mul(form ? .3 : .6)).add(vec3(1, .97, .9).mul(pw.flash).mul(rim.mul(.6).add(.25)));
   if (pw.ghost) {
     // An echo is a memory of a body: drained of colour, lit from inside, with scan lines running over it.
-    const l: N = paint.dot(vec3(.3, .55, .15)), cold: N = mix(storm ? vec3(.03, .025, .09) : vec3(.022, .016, .02), storm ? vec3(.36, .46, .80) : vec3(.40, .31, .29), smoothstep(.02, .6, l)), glowing: N = storm ? vec3(.35, .55, 1) : vec3(1, .22, .16);
+    const l: N = paint.dot(vec3(.3, .55, .15)), cold: N = mix(rgb(echo.dark), rgb(echo.pale), smoothstep(.02, .6, l)), glowing: N = rgb(echo.glow);
     const scan: N = smoothstep(.82, 1, sin(p.y.mul(70).add(pw.time.mul(9)))).mul(.10).add(smoothstep(.985, 1, sin(p.y.mul(2.2).sub(pw.time.mul(1.7)))).mul(.55));
-    paint = mix(paint, cold.mul(shade), pw.ghost.mul(.86)); m.emissiveNode = mix(m.emissiveNode as N, paint.mul(.10).add(raw.mul(lit).mul(.5)), pw.ghost.mul(.6)).add(glowing.mul(rim.pow(1.8).mul(storm ? .8 : 1.1).add(scan)).mul(pw.ghost)); (m as any).colorNode = paint;
+    paint = mix(paint, cold.mul(shade), pw.ghost.mul(.86)); m.emissiveNode = mix(m.emissiveNode as N, paint.mul(.10).add(raw.mul(lit).mul(.5)), pw.ghost.mul(.6)).add(glowing.mul(rim.pow(1.8).mul(uniform(echo.rim)).add(scan)).mul(pw.ghost)); (m as any).colorNode = paint;
   }
   if (pw.veil) {
     // Evolution: hexagon-sized cells flip to light and back as the front climbs the body.
@@ -129,9 +131,9 @@ export function plume(pw: Power, alt: boolean, form = 0): THREE.Material {
 }
 
 /** The same change of body and the same echo as the hide, for whatever is worn on it. */
-function worn(m: THREE.MeshStandardNodeMaterial, paint: N, emit: N, pw: Power, storm: boolean) {
+function worn(m: THREE.MeshStandardNodeMaterial, paint: N, emit: N, pw: Power, echo: Look['echo']) {
   const p: N = positionGeometry, rim: N = float(1).sub(normalViewGeometry.z.abs()).clamp(0, 1);
-  if (pw.ghost) { const l: N = paint.dot(vec3(.3, .55, .15)); paint = mix(paint, mix(storm ? vec3(.03, .025, .09) : vec3(.022, .016, .02), storm ? vec3(.36, .46, .8) : vec3(.4, .31, .29), smoothstep(.02, .7, l)), pw.ghost.mul(.86)); emit = mix(emit, (storm ? vec3(.35, .55, 1) : vec3(1, .22, .16)).mul(rim.pow(1.8)), pw.ghost.mul(.7)); }
+  if (pw.ghost) { const l: N = paint.dot(vec3(.3, .55, .15)); paint = mix(paint, mix(rgb(echo.dark), rgb(echo.pale), smoothstep(.02, .7, l)), pw.ghost.mul(.86)); emit = mix(emit, rgb(echo.glow).mul(rim.pow(1.8)), pw.ghost.mul(.7)); }
   if (pw.veil) {
     const h: N = p.y.add(mx_worley_noise_float(p.mul(9)).mul(.5)), on: N = smoothstep(0, .02, h.sub(pw.veil.x)).mul(smoothstep(0, .02, pw.veil.y.sub(h)));
     emit = mix(emit, mix(pw.tint, vec3(1, 1, 1), .6).mul(1.25), on); paint = paint.mul(on.oneMinus());
@@ -140,26 +142,26 @@ function worn(m: THREE.MeshStandardNodeMaterial, paint: N, emit: N, pw: Power, s
 }
 /** Hammered gold with an engraved border; `uv` runs around and along each plate. */
 export function gilded(char: CharId, pw: Power): THREE.Material {
-  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), storm = kin(char) !== 'drake', dawn = kin(char) === 'crane', p: N = positionGeometry, u: N = uv(), n: N = normalViewGeometry;
+  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), { gold: look, echo } = lookOf(char), storm = look.engraving === 'wave', p: N = positionGeometry, u: N = uv(), n: N = normalViewGeometry;
   const dent: N = mx_noise_float(p.mul(26)), grain: N = mx_noise_float(p.mul(vec3(90, 160, 90)));
   const wave: N = storm ? sin(u.x.mul(TWO * 9).add(sin(u.y.mul(TWO * 1.5)).mul(2.2))) : sin(u.x.mul(TWO * 8)).mul(.55).add(sin(u.y.mul(TWO * 5)).mul(.55)), cut: N = smoothstep(storm ? .7 : .8, storm ? .95 : 1, wave.abs()).mul(smoothstep(.16, .26, u.y)).mul(smoothstep(.84, .74, u.y));
-  const deep: N = dawn ? vec3(.56, .24, .16) : storm ? vec3(.52, .27, .07) : vec3(.50, .19, .03), gold: N = mix(deep, dawn ? vec3(1, .70, .52) : storm ? vec3(1, .76, .40) : vec3(1, .66, .22), smoothstep(-.7, .5, dent).mul(.35).add(.65).mul(cut.mul(storm ? -.4 : -.34).add(1)));
+  const gold: N = mix(rgb(look.deep), rgb(look.bright), smoothstep(-.7, .5, dent).mul(.35).add(.65).mul(cut.mul(storm ? -.4 : -.34).add(1)));
   m.metalnessNode = float(1); m.roughnessNode = dent.mul(.07).add(grain.mul(.05)).add(cut.mul(.2)).add(.34).clamp(.24, 1); m.envMapIntensity = 1.75;
   m.normalNode = n.add(vec3(dent.mul(.09).add(grain.mul(.04)), dent.mul(.07), 0)).normalize();
   const rim: N = float(1).sub(n.z.abs()).clamp(0, 1), sky: N = smoothstep(-.2, .8, n.y);
-  worn(m, gold, gold.mul(sky.mul(.10).add(.05)).add(gold.mul(rim.pow(3)).mul(sky).mul(.45)).add(pw.tint.mul(cut).mul(pw.glow).mul(.35)), pw, storm); return m;
+  worn(m, gold, gold.mul(sky.mul(.10).add(.05)).add(gold.mul(rim.pow(3)).mul(sky).mul(.45)).add(pw.tint.mul(cut).mul(pw.glow).mul(.35)), pw, echo); return m;
 }
 /** Stones hold a light of their own that beats with the Core. */
 export function jewel(char: CharId, pw: Power): THREE.Material {
-  const m = new THREE.MeshStandardNodeMaterial({ roughness: .1, metalness: .1 }), storm = kin(char) !== 'drake', p: N = positionGeometry, n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1), v: N = uv().y;
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: .1, metalness: .1 }), { jewel: look, echo } = lookOf(char), p: N = positionGeometry, n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1), v: N = uv().y;
   const beat: N = sin(pw.time.mul(3).sub(p.y.mul(3))).mul(.5).add(.5), facet: N = sin(n.x.mul(5).add(n.y.mul(7)).add(p.y.mul(6))).mul(.5).add(.5);
-  const dawn = kin(char) === 'crane', low: N = dawn ? vec3(.04, .34, .72) : storm ? vec3(.02, .42, .34) : vec3(.78, .10, .01), high: N = dawn ? vec3(.72, .94, 1) : storm ? vec3(.55, 1, .82) : vec3(1, .62, .16), c: N = mix(low, high, facet.mul(.55).add(v.mul(.45)));
-  m.envMapIntensity = 1.6; worn(m, c.mul(.55), c.mul(beat.mul(.3).add(.55)).add(high.mul(rim.pow(2.5)).mul(.7)).add(c.mul(pw.glow).mul(.5)), pw, storm); return m;
+  const low = rgb(look.low), high = rgb(look.high), c: N = mix(low, high, facet.mul(.55).add(v.mul(.45)));
+  m.envMapIntensity = 1.6; worn(m, c.mul(.55), c.mul(beat.mul(.3).add(.55)).add(high.mul(rim.pow(2.5)).mul(.7)).add(c.mul(pw.glow).mul(.5)), pw, echo); return m;
 }
 
 /** Hand-painted look: clean colour, drawn markings, crisp highlights and a rim from the sky. */
 export function surface(char: CharId, name: string, base: THREE.Color, pw: Power, box: THREE.Box3): THREE.Material {
-  const m = new THREE.MeshStandardNodeMaterial({ color: base, roughness: /^(iris|gem|nose|teeth|claw|tongue|mouth)$/.test(name) ? .22 : .78 }), p: N = positionGeometry, c = col(base), storm = kin(char) === 'lynx';
+  const m = new THREE.MeshStandardNodeMaterial({ color: base, roughness: /^(iris|gem|nose|teeth|claw|tongue|mouth)$/.test(name) ? .22 : .78 }), p: N = positionGeometry, c = col(base), storm = lookOf(char).coat === 'fur';
   const n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1);
   const shine = (tight: number, k: number): N => smoothstep(tight, tight + .025, dot(n, vec3(-.32, .62, .72).normalize())).mul(k);
   // Lit from above, richer towards the ground.
@@ -212,7 +214,7 @@ export function contour(base: THREE.Color, pw: Power): THREE.Material {
 export function pup(char: CharId, name: string, base: THREE.Color, k: number, face?: THREE.Box3): THREE.Material {
   const m = new THREE.MeshStandardNodeMaterial(), p: N = positionGeometry, c = col(base), n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1), top: N = smoothstep(-.5, .7, n.y), main = name === 'main';
   let paint: N = c;
-  if (kin(char) === 'lynx') {
+  if (lookOf(char).coat === 'fur') {
     // Every layer and every part runs the same program and differs only in these numbers: compiling one per layer made the first frame half as slow again.
     const K: N = uniform(k), len: N = uniform(name === 'light' ? .034 : name === 'accent' ? .02 : .026), cut: N = uniform(k ? .30 + k * .32 : -1), spots: N = uniform(main ? 1 : 0), lamp: N = uniform(name === 'accent' ? 1 : 0);
     // short velvet around the eyes and muzzle, so the face stays readable

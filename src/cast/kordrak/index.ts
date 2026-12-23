@@ -1,4 +1,4 @@
-import { HIP, SPECIALS, m, type Beast } from './beast';
+import { HIP, SPECIALS, m, type Beast } from '../beast';
 
 /** Heavy ember drake: long arms, armour, few but painful hits. */
 export const kordrak: Beast = {
@@ -50,7 +50,7 @@ export const kordrak: Beast = {
     { name: 'Обвал', keys: ['H', 'L', 'H'], moves: ['heavy', 'stamp', 'crown'] },
     { name: 'Корінь гори', keys: ['dL', 'L', 'H'], moves: ['low', 'stamp', 'tail'] },
   ],
-  great: { super: 'Мале сонце!', comet: 'Камінь із неба!' }, last: 'Горно світанку!', near: 3300,
+  great: { super: 'Мале сонце!', comet: 'Камінь із неба!' }, last: 'Горно світанку!', habits: { super: 3300, far: true, near: true },
   /** Scoop, press overhead, hold for a breath, and down. */
   grab: {
     path: [{ t: 0, d: 0, y: HIP, a: 0, own: HIP }, { t: 9, d: 860, y: 1000, a: 14, own: 860 }, { t: 19, d: 420, y: 2050, a: 64, own: 1080 }, { t: 25, d: -200, y: 2600, a: 92, own: 1130 }, { t: 37, d: -240, y: 2680, a: 90, own: 1150 }, { t: 40, d: 300, y: 2560, a: 88, own: 1080 }, { t: 45, d: 1300, y: 330, a: 90, own: 760 }],

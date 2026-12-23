@@ -1,4 +1,4 @@
-import { HIP, SPECIALS, m, type Beast } from './beast';
+import { HIP, SPECIALS, m, type Beast } from '../beast';
 
 /** Fast storm lynx: short reach, long strings, slippery. */
 export const zivra: Beast = {
@@ -49,7 +49,7 @@ export const zivra: Beast = {
     { name: 'Обман', keys: ['H', 'L', 'H'], moves: ['heavy', 'flick', 'crown'] },
     { name: 'Тінь трави', keys: ['dL', 'L', 'H'], moves: ['low', 'flick', 'hook'] },
   ],
-  great: { super: 'Сім іскор!', comet: 'Грозовий град!' }, last: 'Небо в іклах!', near: 2300,
+  great: { super: 'Сім іскор!', comet: 'Грозовий град!' }, last: 'Небо в іклах!', habits: { super: 2300, far: true },
   /** Yank, roll on the back, feet in the belly, and over the head. */
   grab: {
     path: [{ t: 0, d: 0, y: HIP, a: 0, own: HIP }, { t: 9, d: 900, y: 1080, a: -14, own: 980 }, { t: 17, d: 640, y: 1240, a: -56, own: 420 }, { t: 24, d: 40, y: 1760, a: -112, own: 300 }, { t: 32, d: -900, y: 1560, a: -186, own: 330 }, { t: 40, d: -1750, y: 340, a: -270, own: 420 }],

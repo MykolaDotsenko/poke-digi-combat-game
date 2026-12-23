@@ -1,4 +1,4 @@
-import { HIP, SPECIALS, m, type Beast } from './beast';
+import { HIP, SPECIALS, m, type Beast } from '../beast';
 
 /** Ice crane: the longest reach of all and the patience to use it; nothing quick at close quarters. */
 export const tykhovii: Beast = {
@@ -55,7 +55,7 @@ export const tykhovii: Beast = {
     { name: 'Тонка крига', keys: ['H', 'L', 'H'], moves: ['heavy', 'scrape', 'crown'] },
     { name: 'Коло на воді', keys: ['dL', 'L', 'H'], moves: ['low', 'scrape', 'whirl'] },
   ],
-  great: { super: 'Сім подихів!', comet: 'Білий дощ!' }, last: 'Тиша', near: 2700,
+  great: { super: 'Сім подихів!', comet: 'Білий дощ!' }, last: 'Тиша', habits: { super: 2700, keep: 34 },
   /** Claws in the shoulders, three beats of the wings, a turn in the air, and the lake comes up. */
   grab: {
     path: [{ t: 0, d: 0, y: HIP, a: 0, own: HIP + 150 }, { t: 9, d: 800, y: 1120, a: -8, own: 1180 }, { t: 20, d: 560, y: 2100, a: 22, own: 2500 }, { t: 31, d: 420, y: 2900, a: 120, own: 3500 }, { t: 37, d: 520, y: 2300, a: 172, own: 3000 }, { t: 43, d: 700, y: 420, a: 182, own: 1500 }],

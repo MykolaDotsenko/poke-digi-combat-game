@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
-import { BEASTS, kin } from '../cast';
+import { BEASTS } from '../cast';
+import { lookOf } from './look';
 import { CAST, type CharId } from '../sim/types';
 import { load } from './rig';
 import { contour, plume, pup, surface } from './skin';
@@ -25,7 +26,7 @@ export class Cub {
       if (/^(white|iris|mouth|tongue|dark|line|nose)$/.test(name)) continue;
       if (/^(main|light|accent|claw)$/.test(name)) {
         m.material = pup(char, name, color.clone(), 0, face); m.receiveShadow = true;
-        if (kin(char) === 'lynx') for (let i = 1; i <= SHELLS; i++) { const f = new THREE.SkinnedMesh(m.geometry, pup(char, name, color.clone(), i / SHELLS, face)); f.bind(m.skeleton, m.bindMatrix); f.frustumCulled = false; f.position.copy(m.position); f.quaternion.copy(m.quaternion); f.scale.copy(m.scale); m.parent!.add(f); c.fur.push(f); }
+        if (lookOf(char).coat === 'fur') for (let i = 1; i <= SHELLS; i++) { const f = new THREE.SkinnedMesh(m.geometry, pup(char, name, color.clone(), i / SHELLS, face)); f.bind(m.skeleton, m.bindMatrix); f.frustumCulled = false; f.position.copy(m.position); f.quaternion.copy(m.quaternion); f.scale.copy(m.scale); m.parent!.add(f); c.fur.push(f); }
         continue;
       }
       const line = new THREE.SkinnedMesh(m.geometry, contour(color, pw)); line.bind(m.skeleton, m.bindMatrix); line.frustumCulled = false; m.parent!.add(line);
