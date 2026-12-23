@@ -1,5 +1,5 @@
 import { $, live, sound } from './desk';
-import { COLOR, EMBLEM, NAME, TITLE } from './words';
+import { COLOR, EMBLEM, KIND, TITLE, stageName } from './words';
 import { ARENAS, type Place } from '../lands';
 import type { CharId } from '../sim/types';
 import { face, sight, type Tint } from './faces';
@@ -9,6 +9,7 @@ import { face, sight, type Tint } from './faces';
 export interface Pair {
   a: CharId;
   b: CharId;
+  /** stage of growth of the first */ grown?: number;
   /** stage of growth the foe comes in */ stage?: number;
   /** when both are the same beast */ tint?: Tint;
   /** a name of his own */ name?: string;
@@ -19,8 +20,8 @@ const LEAST = 1700;
 export async function versus(p: Pair, work: () => Promise<boolean>): Promise<boolean> {
   const box = $('#versus'),
     half = (c: CharId, side: string, stage: number, name: string, tint: Tint) =>
-      `<div class="rival ${side}" style="--c:${COLOR[c]}">${EMBLEM[c]}${face(c, stage, tint)}<div class="tag"><b>${name}</b><span>${TITLE[c]}</span></div></div>`;
-  box.innerHTML = `<div class="land" style="${sight(p.place)}"></div>${half(p.a, 'l', 1, NAME[p.a], '')}${half(p.b, 'r', p.stage ?? 1, p.name ?? NAME[p.b], p.tint ?? '')}
+      `<div class="rival ${side}" style="--c:${COLOR[c]}">${EMBLEM[c]}${face(c, stage, tint)}<div class="tag"><b>${name}</b><span>${stage > 1 ? `${KIND[stage]} стадія` : TITLE[c]}</span></div></div>`;
+  box.innerHTML = `<div class="land" style="${sight(p.place)}"></div>${half(p.a, 'l', p.grown ?? 1, stageName(p.a, p.grown), '')}${half(p.b, 'r', p.stage ?? 1, p.name ?? stageName(p.b, p.stage), p.tint ?? '')}
   <svg class="crack" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M59 0 54 17 57 20 50 39 54 43 46 60 49 64 43 82 45 85 41 100"/></svg>
   <strong>Проти</strong><p>${p.title ? `<b>${p.title}</b>` : ''}<span>${ARENAS[p.place].name}</span></p>`;
   box.hidden = false;

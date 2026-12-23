@@ -58,7 +58,7 @@ export class Troupe extends Scenery {
     return r;
   }
   /** Fetches everything for a pair of beasts and answers with the act of placing them, so that nothing on screen changes before all of it is here. */
-  async fighters(a: CharId, b: CharId, o: { alt: boolean; echo: boolean; dex: boolean; full: boolean }) {
+  async fighters(a: CharId, b: CharId, o: { alt: boolean; echo: boolean; dex: boolean; full: boolean; forms?: [0 | 1 | 2, 0 | 1 | 2] }) {
     // Three cubs watch: those of both fighters first, then the next ones in line.
     const seats = o.dex ? [a] : [...new Set([a, b, ...CAST])].slice(0, 3).sort((x, y) => CAST.indexOf(x) - CAST.indexOf(y));
     const [cubs, one, two, three] = await Promise.all([
@@ -76,6 +76,13 @@ export class Troupe extends Scenery {
       this.dex = o.dex;
       this.trim();
       for (const r of [one, two, three]) r?.reset();
+      // those who come fully grown step out of light
+      [one, two].forEach((r, i) => {
+        const form = o.forms?.[i];
+        if (!form) return;
+        r.show(form);
+        r.greet();
+      });
       for (const r of [one, two, three, ...cubs])
         if (r) {
           r.group.visible = true; // the bestiary may have hidden it

@@ -1,5 +1,5 @@
 import { $, call, coach, cut, game, hud, idle, input, live, menu, opt, sound, tip, touch, view } from './desk';
-import { cfg, save } from './settings';
+import { cfg, save, type Stage } from './settings';
 import { chapterOf, foeOf, open } from '../tale';
 import { ARENAS, PLACES, type Place } from '../lands';
 import type { CharId, Mods } from '../sim/types';
@@ -17,6 +17,10 @@ import { versus } from './versus';
 /** Automatic quality remembers what this device could manage. */
 export const QUALITY = { auto: 'Графіка: авто', high: 'Графіка: висока', low: 'Графіка: економна' };
 export const picture = () => view.quality(cfg.gfx === 'high' ? 0 : cfg.gfx === 'low' ? 3 : cfg.slow, cfg.gfx === 'auto');
+/** In a free fight each side comes in the stage it has chosen; on a journey everybody has to grow. */
+export const free = () => cfg.mode === 'cpu' || cfg.mode === 'duo';
+export const stages = (): [Stage, Stage] => (free() && !live.trip ? [cfg.stage.me, cfg.stage.foe] : [1, 1]);
+const form = (s: Stage) => (s - 1) as 0 | 1 | 2;
 /** The chapter that is being played or is chosen in the menu. */
 export const chapter = () => {
   const c = chapterOf(cfg.me, live.trip?.chapter ?? cfg.chapter[cfg.me]);
@@ -44,6 +48,7 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
     next = (!demo || meet) && live.trip ? plan() : null,
     a = dex ?? cfg.me,
     b = dex ?? next?.foe ?? cfg.foe,
+    grown = dex ? ([1, 1] as [Stage, Stage]) : stages(),
     twins = !dex && a === b,
     echo = twins && (!demo || meet) && cfg.mode !== 'duo';
   const where = dex ? BEASTS[dex].home : (next?.place ?? at ?? scene()),
@@ -51,7 +56,16 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
   let enter: () => void;
   await view.ready;
   try {
-    [enter] = await Promise.all([view.fighters(a, b, { alt: twins, echo, dex: !!dex, full: !demo || meet }), travel(where)]);
+    [enter] = await Promise.all([
+      view.fighters(a, b, {
+        alt: twins,
+        echo,
+        dex: !!dex,
+        full: !demo || meet || grown.some((s) => s > 1),
+        forms: [form(grown[0]), form(grown[1])],
+      }),
+      travel(where),
+    ]);
   } catch (e) {
     if (mine === turn) lost(e);
     return false;
@@ -62,7 +76,12 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
   enter();
   live.guest = next?.name ?? (echo ? 'Відлуння' : '');
   live.tally = { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 };
-  live.world = createWorld(a, b, { ...next?.setup, ground: demo ? undefined : ground(where), seed });
+  live.world = createWorld(a, b, {
+    mods: [{ fixed: form(grown[0]) }, { fixed: form(grown[1]) }],
+    ...next?.setup,
+    ground: demo ? undefined : ground(where),
+    seed,
+  });
   live.sign = 0;
   if (demo) {
     live.world.phase = 'fight';
@@ -122,7 +141,8 @@ export const fight = async (again = false) => {
           {
             a: cfg.me,
             b,
-            stage: 1 + (next?.setup.mods[1].fixed ?? 0),
+            grown: stages()[0],
+            stage: next ? 1 + (next.setup.mods[1].fixed ?? 0) : stages()[1],
             name: next?.name ?? (b === cfg.me && cfg.mode !== 'duo' ? 'Відлуння' : undefined),
             place,
             title: trial,
@@ -149,7 +169,8 @@ export function watchFiles() {
 }
 /** Nothing to show yet and nothing to show it with: the first screen comes back and says why. */
 export function halt(why: string, retry = false) {
-  menu.hidden = true;
+  menu.hidden = $('#title').hidden = true;
+  menu.inert = false;
   $('#load').className = '';
   $('#load p').textContent = why;
   $('#again').hidden = !retry;

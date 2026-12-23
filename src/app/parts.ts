@@ -1,6 +1,6 @@
 import { chapter } from './match';
 import { cfg, save } from './settings';
-import { sound } from './desk';
+import { $, go, sound } from './desk';
 
 /** Small pieces that several pages share. */
 
@@ -24,3 +24,19 @@ export function toggleSound(e: Event) {
 }
 /** What the mark of a match says. */
 export const MARK = { S: 'Бездоганно', A: 'Блискуче', B: 'Впевнено', C: 'На характері' };
+/** "Once more?": nine seconds to decide, then back to the menu. */
+export const COUNT = '<p class="count" role="timer" aria-label="Секунд на роздуми"><span>Ще бій?</span><b id="count">9</b></p>';
+export function countdown() {
+  const el = $('#count'),
+    timer = setInterval(() => {
+      if (!el.isConnected) return clearInterval(timer);
+      if (document.hidden) return;
+      const n = Number(el.textContent) - 1;
+      if (n < 0) {
+        clearInterval(timer);
+        return void go.menu();
+      }
+      el.textContent = String(n);
+      sound.ui();
+    }, 1100);
+}

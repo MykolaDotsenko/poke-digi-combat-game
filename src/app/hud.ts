@@ -98,6 +98,9 @@ export function drawHud(dt: number) {
     const pips = $(`.side.${p} .pips`),
       html = Array.from({ length: live.world.wins }, (_, k) => `<i class="${k < f.rounds ? 'on' : ''}"></i>`).join('');
     if (pips.innerHTML !== html) pips.innerHTML = html;
+    const row = $(`.side.${p} .row`),
+      won = live.row[i] ? `Перемог: ${live.row[i]}` : '';
+    if (row.textContent !== won) row.textContent = won;
     const m = $(`.meter.${p}`),
       full = (f.form > 0 && !f.mods.fixed) || f.meter >= METER;
     m.classList.toggle('full', full);

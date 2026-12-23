@@ -36,6 +36,8 @@ export const live = {
   /** Ticks for which the advice about a trap stays. */
   sign: 0,
   trip: null as Trip | null,
+  /** Victories in a row, for each side, since the mode was chosen. */
+  row: [0, 0] as number[],
   tally: { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 } as Tally,
 };
 

@@ -1,11 +1,12 @@
-import { cfg, save, type Mode } from './settings';
-import { COLOR, NAME, TITLE } from './words';
+import { cfg, save, type Mode, type Stage } from './settings';
+import { COLOR, KIND, TITLE, stageName } from './words';
+import { FORM_POWER } from '../sim/constants';
 import { face, sight } from './faces';
 import { crowd } from './words';
-import { CAST } from '../sim/types';
+import { CAST, type CharId } from '../sim/types';
 import { BEASTS } from '../cast';
 import { $, live, menu, sound } from './desk';
-import { begin, chapter, fight, saved, scene, show, wander } from './match';
+import { begin, chapter, fight, free, saved, scene, show, wander } from './match';
 import { soundLabel, steps, toggleSound } from './parts';
 import { perilLabel, togglePeril } from './hazards';
 import { ARENAS, PLACES } from '../lands';
@@ -22,16 +23,26 @@ const radio = (name: keyof typeof cfg, legend: string, o: [string, string][]) =>
 /** Whose portrait the roster chooses now. */
 let side: 'me' | 'foe' = 'me';
 const both = () => cfg.mode === 'cpu' || cfg.mode === 'duo';
+/** The stage a side is shown in: only free fights let one choose it. */
+const grown = (w: 'me' | 'foe'): Stage => (free() ? cfg.stage[w] : 1);
 const plate = (who: 'me' | 'foe') => {
-  const c = cfg[who];
-  return `<button type="button" class="plate ${who}" id="side-${who}" aria-pressed="${side === who}" style="--c:${COLOR[c]}"><small>${who === 'me' ? 'Гравець 1' : cfg.mode === 'duo' ? 'Гравець 2' : 'Суперник'}</small><b>${NAME[c]}</b><span>${TITLE[c]}</span><span class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${BEASTS[c].stats[i] * 10}%"></i></u>`).join('')}</span></button>`;
+  const c = cfg[who],
+    s = grown(who),
+    [quick, strong, tough] = BEASTS[c].stats,
+    stats = [quick * 10, Math.min(100, (strong * FORM_POWER[s - 1]) / 10), tough * 10];
+  return `<button type="button" class="plate ${who}" id="side-${who}" aria-pressed="${side === who}" style="--c:${COLOR[c]}"><small>${who === 'me' ? 'Гравець 1' : cfg.mode === 'duo' ? 'Гравець 2' : 'Суперник'}</small><b>${stageName(c, s)}</b><span>${s > 1 ? KIND[s] : TITLE[c]}</span><span class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${stats[i]}%"></i></u>`).join('')}</span></button>`;
 };
-/** One roster for both: every portrait can be the first fighter, the second one, or both at once. */
+const STAGES = [1, 2, 3] as const;
+/** The wall of portraits: a column for every beast, a row for every stage of its growth. Each can be the first fighter, the second one, or both at once. */
 const roster = () =>
-  `<div class="roster${crowd ? ' crowd' : ''}" role="group" aria-label="Вибір бійця">${CAST.map(
+  `<div class="wall"><h2>Обери бійця</h2><div class="roster${crowd ? ' crowd' : ''}" role="group" aria-label="Вибір бійця і стадії">${CAST.flatMap(
     (c) =>
-      `<div class="tile" style="--c:${COLOR[c]}">${face(c)}<b>${NAME[c]}</b>${(['me', 'foe'] as const).map((w) => `<label class="${w}"><input type="radio" name="${w}" id="${w}-${c}" value="${c}" ${cfg[w] === c ? 'checked' : ''} aria-label="${w === 'me' ? 'Твій боєць' : 'Суперник'}: ${NAME[c]}"><em aria-hidden="true">${w === 'me' ? 1 : 2}</em></label>`).join('')}${cfg.done.includes(`${c}/road`) ? '<small title="Шлях пройдено">★<span class="sr">шлях пройдено</span></small>' : ''}</div>`,
-  ).join('')}</div>`;
+      STAGES.map((s) => {
+        const name = stageName(c, s),
+          on = (w: 'me' | 'foe') => cfg[w] === c && grown(w) === s;
+        return `<div class="tile s${s}" style="--c:${COLOR[c]}">${face(c, s)}<b>${name}</b>${(['me', 'foe'] as const).map((w) => `<label class="${w}"><input type="radio" name="${w}" id="${w}-${c}${s > 1 ? `-${s}` : ''}" value="${c}:${s}" ${on(w) ? 'checked' : ''} aria-label="${w === 'me' ? 'Твій боєць' : 'Суперник'}: ${name}, ${KIND[s].toLowerCase()}"><em aria-hidden="true">${w === 'me' ? 1 : 2}</em></label>`).join('')}${s === 1 && cfg.done.includes(`${c}/road`) ? '<small aria-hidden="true">★</small><span class="sr">шлях пройдено</span>' : ''}</div>`;
+      }),
+  ).join('')}</div></div>`;
 const places = () =>
   `<fieldset class="places${PLACES.length > 8 ? ' crowd' : ''}"><legend>Арена</legend>${[...PLACES, 'random' as const].map((p) => `<label${p === 'random' ? ' class="any"' : ` style="${sight(p)}"`}><input type="radio" name="place" id="place-${p}" value="${p}" ${cfg.place === p ? 'checked' : ''}><span>${p === 'random' ? 'Будь-яка' : ARENAS[p].name}</span></label>`).join('')}</fieldset>`;
 /** Keeps the chosen ones in sight when the lists are long. */
@@ -39,6 +50,7 @@ const reveal = () => {
   for (const e of menu.querySelectorAll<HTMLElement>('.places.crowd input:checked,.roster.crowd input:checked')) {
     const t = e.closest<HTMLElement>('.tile') ?? e.closest('label')!,
       box = t.parentElement!;
+    box.scrollLeft += t.getBoundingClientRect().left - box.getBoundingClientRect().left - (box.clientWidth - t.offsetWidth) / 2;
     box.scrollTop += t.getBoundingClientRect().top - box.getBoundingClientRect().top - (box.clientHeight - t.offsetHeight) / 2;
   }
 };
@@ -109,7 +121,7 @@ const pages = () => {
 const about = () =>
   `${cfg.mode === 'road' ? `${pages()}<h3>${chapter().trials[saved()?.at ?? 0].title}</h3>${steps(saved()?.at ?? 0)}` : cfg.mode === 'waves' ? `<h3>Рекорд: ${cfg.record}</h3>` : cfg.mode === 'train' ? '<h3>Уроки</h3>' : ''}<p>${ABOUT[cfg.mode]}</p>`;
 const goLabel = () =>
-  saved() ? `Далі: ${cfg.mode === 'road' ? 'випробування' : 'хвиля'} ${saved()!.at + 1}` : cfg.mode === 'road' ? 'У дорогу!' : 'До бою!';
+  saved() ? `${cfg.mode === 'road' ? 'Випробування' : 'Хвиля'} ${saved()!.at + 1}` : cfg.mode === 'road' ? 'У дорогу!' : 'До бою!';
 export function listen() {
   menu.addEventListener('focusin', (e) => {
     const t = e.target as HTMLInputElement;
@@ -118,7 +130,18 @@ export function listen() {
   // A finger or a mouse picks the fighter and goes straight on to the foe; the arrow keys stay where they are.
   let touched = false;
   menu.addEventListener('pointerdown', (e) => (touched = !!(e.target as HTMLElement).closest('.tile')));
-  menu.addEventListener('keydown', () => (touched = false));
+  menu.addEventListener('keydown', (e) => {
+    touched = false;
+    const t = e.target as HTMLInputElement,
+      way = ({ ArrowLeft: -3, ArrowRight: 3, ArrowUp: -1, ArrowDown: 1 } as Record<string, number>)[e.key];
+    if (!way || (t.name !== 'me' && t.name !== 'foe')) return;
+    e.preventDefault();
+    const all = [...menu.querySelectorAll<HTMLInputElement>(`[name=${t.name}]`)],
+      i = all.indexOf(t),
+      to = all[i + way];
+    if (!to?.checkVisibility() || (Math.abs(way) === 1 && Math.floor(i / 3) !== Math.floor((i + way) / 3))) return;
+    to.click();
+  });
   menu.addEventListener('click', (e) => {
     const who = (e.target as HTMLElement).closest<HTMLElement>('.plate')?.id.slice(5) as 'me' | 'foe' | undefined;
     if (who) {
@@ -141,21 +164,30 @@ export function listen() {
     sound.unlock();
     sound.ui();
     if (!(t.name in cfg)) return;
-    Object.assign(cfg, { [t.name]: t.name === 'level' ? Number(t.value) : t.value });
+    const before = grown('me') + grown('foe');
+    if (t.name === 'me' || t.name === 'foe') {
+      const [c, n] = t.value.split(':');
+      cfg[t.name] = c as CharId;
+      if (free()) cfg.stage[t.name] = Number(n) as Stage;
+    } else Object.assign(cfg, { [t.name]: t.name === 'level' ? Number(t.value) : t.value });
     save();
-    if (t.name === 'mode' || t.name === 'level') {
+    if (t.name === 'mode') {
+      live.row = [0, 0];
+      side = 'me';
+      home();
+      $(`#${t.id}`).focus({ preventScroll: true });
+      if (grown('me') + grown('foe') !== before) return void begin(true);
+    }
+    if (t.name === 'level') {
       $('#about').innerHTML = about();
       $('#go').textContent = goLabel();
-      menu.dataset.mode = cfg.mode;
-      $('#side-foe small').textContent = cfg.mode === 'duo' ? 'Гравець 2' : 'Суперник';
-      choose('me');
     }
     if (t.name === 'mode' || t.name === 'place') wander(scene());
     if (t.name === 'me' || t.name === 'foe') {
       const on = touched && both() && t.name === 'me';
       if (on) side = 'foe';
       home();
-      $(on ? `#foe-${cfg.foe}` : '#' + t.id).focus({ preventScroll: true });
+      $(on ? '#foe-' + cfg.foe + (cfg.stage.foe > 1 ? `-${cfg.stage.foe}` : '') : '#' + t.id).focus({ preventScroll: true });
       void begin(true);
     }
   });

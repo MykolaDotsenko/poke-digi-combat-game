@@ -8,10 +8,13 @@ import { chapterOf } from '../tale';
 /** Settings and progress: what a newcomer gets, what the last visit left, how it is kept. */
 
 export type Mode = 'road' | 'waves' | 'cpu' | 'duo' | 'train';
+export type Stage = 1 | 2 | 3;
 /** Settings and progress, as a newcomer gets them. */
 const FRESH = {
   me: 'zivra' as CharId,
   foe: 'kordrak' as CharId,
+  /** stage of growth each side fights in: 1 = fighter, 2 = nanotech, 3 = divine */
+  stage: { me: 1, foe: 1 } as Record<'me' | 'foe', Stage>,
   mode: 'road' as Mode,
   place: 'temple' as Place | 'random',
   level: 1 as Level,
@@ -52,6 +55,9 @@ function recall(cfg: typeof FRESH) {
   }
   // What was saved may name a beast or an arena that this version does not have.
   for (const k of ['me', 'foe'] as const) if (!CAST.includes(cfg[k])) cfg[k] = CAST[k === 'me' ? 0 : 1];
+  const was = cfg.stage as Partial<typeof cfg.stage> | undefined,
+    grown = (n: unknown): Stage => (n === 2 || n === 3 ? n : 1);
+  cfg.stage = { me: grown(was?.me), foe: grown(was?.foe) };
   if (cfg.place !== 'random' && !PLACES.includes(cfg.place)) cfg.place = PLACES[0];
   if (
     cfg.trip &&

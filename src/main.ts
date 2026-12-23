@@ -5,6 +5,7 @@ import { home, listen, toHome } from './app/home';
 import { finishLessons, react, train } from './app/react';
 import { binding } from './app/help';
 import { pause } from './app/pause';
+import { door, knock, parade, title } from './app/title';
 import { step } from './sim/world';
 import { note } from './app/speed';
 import { padMenu } from './app/pad';
@@ -24,6 +25,7 @@ function wire() {
     save();
   };
   watchFiles();
+  door();
   listen();
   $('#skip').onclick = () => {
     const l = coach.lesson;
@@ -52,6 +54,7 @@ function tick() {
   step(live.world, a, b);
   train();
   if (live.screen === 'menu') live.world.clock = 3600;
+  parade();
   react();
 }
 function frame(now: number) {
@@ -61,7 +64,7 @@ function frame(now: number) {
     begun = performance.now();
   seen = now;
   if (live.loading || manual || !live.awake) return;
-  padMenu();
+  padMenu(knock);
   let n = 0;
   if (live.screen !== 'pause') {
     live.slowmo = Math.max(0, live.slowmo - dt);
@@ -120,6 +123,7 @@ async function start() {
   $('#again').hidden = true;
   $('#load').className = 'behind';
   home();
+  if (!manual) title();
   try {
     await Promise.all([view.ready.then(picture), begin(true)]);
   } catch (e) {

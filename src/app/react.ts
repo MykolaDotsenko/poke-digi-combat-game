@@ -3,7 +3,9 @@ import { rite } from '../sim/scene';
 import { BREAK, METER } from '../sim/constants';
 import { again, banner, note, say } from './calls';
 import { DEX, ECHO, VOW } from '../story';
-import { KIND, NAME } from './words';
+import { KIND, NAME, stageName } from './words';
+import { maxHp } from '../sim/fighter';
+import type { World } from '../sim/types';
 import { cfg, save } from './settings';
 import { warn } from './hazards';
 import { BEASTS } from '../cast';
@@ -25,6 +27,15 @@ function page() {
   for (const q of f) q.hp = CHARS[q.char].hp;
   live.world.shots = live.world.shots.filter((s) => Math.abs(s.x) < 5200);
   sound.events(live.world);
+}
+/** After the fall the winner is named, and one without a scratch gets a word more. */
+function acclaim(w: World) {
+  const f = w.f[w.winner];
+  setTimeout(() => {
+    if (live.screen !== 'play' || live.world !== w || w.phase === 'fight') return;
+    say(`${(w.winner && live.guest) || stageName(f.char, f.form + 1)} перемагає`, true);
+    if (f.hp >= maxHp(f)) note(w.winner, 'Ані подряпини!', true, true);
+  }, 2100);
 }
 export function react() {
   if (live.screen === 'menu' && opt.dex) page();
@@ -68,6 +79,7 @@ export function react() {
       }
     } else if (e.type === 'ko') {
       say(live.world.winner < 0 ? 'Нічия!' : 'Нокаут!', true);
+      if (live.world.winner >= 0) acclaim(live.world);
       live.slowmo = live.world.f.some((f) => f.rounds >= live.world.wins) ? 1.9 : 0.9;
       if (opt.flash) flash.animate([{ opacity: 0.75 }, { opacity: 0 }], 260);
     } else if (e.type === 'timeup') say('Час!', true);
