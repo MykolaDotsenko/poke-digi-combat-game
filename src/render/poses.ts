@@ -49,9 +49,9 @@ function set(heavy: boolean) {
   if (heavy) Object.assign(all, {
     heavyW: mix(windup, { hips: [10, 0, 44], chest: [12, 0, 40], armN: [-84, 40], foreN: [70], jaw: [-10] }),
     heavy: mix(idle, { hips: [-20, 0, -34], spine: [-10], chest: [-14, 0, -52], head: [30, 0, 60], jaw: [-26], armN: [92, -10], foreN: [10], armF: [-20, 40], foreF: [80], legN: [-58, 10], shinN: [-6], legF: [62], shinF: [-62] }),
-    sweepW: mix(crouch, { hips: [-22, 0, 60], chest: [-6, 0, 30], armN: [-60, 40] }),
-    // tail sweep: the whole body spins, the tail does the work
-    sweep: mix(crouch, { hips: [-14, 0, 176], chest: [-18, 0, 20], head: [20, 0, 50], armN: [50, 60], foreN: [20], armF: [50, 60], foreF: [20] }),
+    /** the turn itself comes from motion.ts; these are the coil and the low, open body that carries the tail round */
+    sweepW: mix(crouch, { hips: [-26, 0, 0], spine: [-16], chest: [-12, 0, -24], head: [30, 0, 26], jaw: [-12], armN: [64, -6], foreN: [76], armF: [-30, 44], foreF: [50], legN: [2, 20], shinN: [-92], legF: [92, 16], shinF: [-104] }),
+    sweep: mix(crouch, { hips: [-30, 0, 0], spine: [-8], chest: [-4, 0, 26], head: [30, 0, 34], jaw: [-34], armN: [34, 74], foreN: [18], armF: [30, 74], foreF: [22], legN: [-18, 30], shinN: [-58], legF: [98, 18], shinF: [-98] }),
     liftW: mix(crouch, { hips: [-30, 0, 24], chest: [-14, 0, 30], armN: [-40, 20], foreN: [40] }),
     lift: mix(idle, { hips: [10, 0, -10], spine: [12], chest: [12, 0, -30], head: [30], jaw: [-34], armN: [158, 0], foreN: [16], armF: [-20, 30], foreF: [70], legN: [-22], shinN: [-6], legF: [16], shinF: [-14] }),
     airHeavyW: mix(air, { hips: [16], armN: [172, 14], foreN: [30], armF: [166, 14], foreF: [30] }),
@@ -64,8 +64,10 @@ function set(heavy: boolean) {
     rush: mix(idle, { spine: [-20], chest: [-14], head: [-18], armN: [-34, 32], foreN: [70], armF: [-24, 32], foreF: [78] }),
     toss: mix(idle, { hips: [8, 0, 6], spine: [12], chest: [18], head: [34], jaw: [-42], armN: [-46, 52], foreN: [34], armF: [-20, 52], foreF: [30], legN: [-42, 14], shinN: [-10], legF: [34, 8], shinF: [-58] }),
     skid: mix(idle, { hips: [12, 0, 10], spine: [-12], chest: [-10], head: [10], jaw: [-20], armN: [30, 54], foreN: [36], armF: [64, 40], foreF: [30], legN: [-22, 14], shinN: [-66], legF: [44, 8], shinF: [-26] }),
-    riseW: mix(idle, { hips: [14], spine: [10], chest: [10], head: [10], armN: [170, 10], foreN: [24], armF: [166, 10], foreF: [24], jaw: [-20] }),
-    rise2: mix(crouch, { hips: [-58], spine: [-18], chest: [-10], head: [50], jaw: [-36], armN: [96, 6], foreN: [4], armF: [100, 6], foreF: [4], legN: [10, 24], legF: [70, 20], shinF: [-90] }),
+    /** the stomp: knee to the chest, weight thrown back on one leg */
+    riseW: mix(idle, { hips: [16, 0, -8], spine: [8], chest: [12], head: [2], jaw: [-28], armN: [-18, 64], foreN: [66], armF: [44, 60], foreF: [58], legN: [126, 20], shinN: [-84], footN: [-6], legF: [-14, 8], shinF: [-10] }, { up: 'N' }),
+    /** and down: everything lands on the front foot, fists clenched low */
+    rise2: mix(idle, { hips: [-34, 0, -4], spine: [-16], chest: [-12], head: [46], jaw: [-50], armN: [-6, 46], foreN: [48], armF: [18, 50], foreF: [46], legN: [86, 16], shinN: [-62], legF: [-10, 16], shinF: [-34] }),
     diveW: mix(air, { hips: [20], legN: [80], legF: [90] }),
     dive: mix(air, { hips: [-8], legN: [30, 16], shinN: [-30], legF: [40, 12], shinF: [-34], footN: [0], footF: [0], armN: [120, 50], foreN: [30], armF: [120, 50], foreF: [30], jaw: [-30] }),
     /** both fists high over a braced, arched body */

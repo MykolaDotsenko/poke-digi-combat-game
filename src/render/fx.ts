@@ -73,7 +73,8 @@ class Ribbon {
   constructor() {
     const g = new THREE.BufferGeometry(), idx: number[] = []; g.setAttribute('position', this.pos.setUsage(THREE.DynamicDrawUsage)); g.setAttribute('fade', this.fade.setUsage(THREE.DynamicDrawUsage));
     for (let i = 0; i < Ribbon.N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(idx);
-    const m = glowMat(), f: N = attribute('fade', 'vec2'); m.opacityNode = f.x.pow(2.4).mul(f.y).mul(.7); m.colorNode = mix(materialColor, vec3(1.4, 1.4, 1.4), f.x.pow(9).mul(f.y));
+    // Interpolation can dip below zero, and a power of that is not a number: one such pixel blooms into a blot.
+    const m = glowMat(), f: N = (attribute('fade', 'vec2') as N).clamp(0, 1); m.opacityNode = f.x.pow(2.4).mul(f.y).mul(.7); m.colorNode = mix(materialColor, vec3(1.4, 1.4, 1.4), f.x.pow(9).mul(f.y));
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4;
   }
   update(on: boolean, a: THREE.Vector3, b: THREE.Vector3, c: THREE.Color, ticks: number) {
@@ -102,7 +103,7 @@ export class Fx {
   /** White-hot core, torn rays and a long thin glint: how a camera sees a hard flash. */
   private flareMat() {
     const m = glowMat(), seed: N = uniform(0), p: N = uv().sub(.5).mul(2), d: N = length(p), a: N = atan(p.y, p.x), o: N = uniform(1), fall: N = smoothstep(1, .1, d);
-    const rays: N = mx_noise_float(vec3(cos(a).mul(4.5), sin(a).mul(4.5), seed)).mul(.5).add(.5).pow(3).mul(fall.pow(1.6)).mul(2.4), core: N = exp(d.mul(-9)).mul(5), glint: N = exp(p.y.abs().mul(-70)).mul(smoothstep(1, 0, p.x.abs()).pow(2)).mul(1.1);
+    const rays: N = mx_noise_float(vec3(cos(a).mul(4.5), sin(a).mul(4.5), seed)).mul(.5).add(.5).max(0).pow(3).mul(fall.pow(1.6)).mul(2.4), core: N = exp(d.mul(-9)).mul(5), glint: N = exp(p.y.abs().mul(-70)).mul(smoothstep(1, 0, p.x.abs()).pow(2)).mul(1.1);
     const v: N = rays.add(core).add(glint); m.colorNode = mix(materialColor, vec3(1.6, 1.6, 1.6), smoothstep(.9, 3, v)); m.opacityNode = v.mul(fall).mul(o).clamp(0, 1); m.userData.o = o; m.userData.seed = seed; return m;
   }
   /** A shell of bent air: thin bright front, faint body. */
@@ -219,6 +220,42 @@ export class Fx {
   private spray(x: number, y: number, n: number, c: string, v: number, up: number, life = .5) {
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = v * (.35 + Math.random() * .65); this.streak.add(hot(i % 3 ? c : '#ffffff', 1.5), { x: x + Math.cos(a) * .25, y: y + Math.abs(Math.sin(a)) * .2, z: .4 + Math.random() * .5, vx: Math.cos(a) * s, vy: Math.abs(Math.sin(a)) * s + up, g: 12, drag: .95, life: life * (.6 + Math.random() * .7), size: .03 + Math.random() * .05, long: .45 }); }
   }
+  // ---- stone fangs that burst from the floor ----
+  private fangs: { x: number; z: number; tall: number; lean: number; turn: number; t: number; hold: number }[] = []; private fang = this.stone(); private fo = new THREE.Object3D(); private nextFang = 0;
+  private stone() {
+    // A crooked, faceted tooth, still glowing where it left the ground.
+    const g = new THREE.ConeGeometry(.21, 1, 6, 5), p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i) + .5, a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + .22 * Math.sin(a * 3 + y * 7) + .12 * Math.sin(a * 5 - y * 11); p.setXYZ(i, p.getX(i) * k + y * y * .16, y, p.getZ(i) * k); }
+    const flat = g.toNonIndexed(); flat.computeVertexNormals();
+    const m = new THREE.MeshStandardNodeMaterial({ color: '#4a3c46', roughness: .82 }), q: N = positionLocal, crack: N = smoothstep(.1, .0, mx_noise_float(q.mul(vec3(9, 5, 9))).abs());
+    m.emissiveNode = mix(vec3(2.6, .5, .06), vec3(1.2, .12, .01), smoothstep(0, .5, q.y)).mul(smoothstep(.55, 0, q.y).mul(.6).add(crack.mul(smoothstep(1, .1, q.y))));
+    const mesh = new THREE.InstancedMesh(flat, m, 16); mesh.frustumCulled = false; mesh.castShadow = true; this.group.add(mesh);
+    const o = new THREE.Object3D(); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < 16; i++) mesh.setMatrixAt(i, o.matrix); return mesh;
+  }
+  spike(x: number, dir: number, tall: number, wait: number, hold = .55) { this.fangs[this.nextFang] = { x, z: (Math.random() - .5) * .3, tall: tall * (.9 + Math.random() * .2), lean: -dir * (.2 + Math.random() * .16), turn: dir > 0 ? Math.random() * .5 : Math.PI + Math.random() * .5, t: -wait, hold }; this.nextFang = (this.nextFang + 1) % 16; }
+  private growFangs(dt: number) {
+    if (!this.fangs.some(Boolean)) return;
+    this.fangs.forEach((f, i) => {
+      if (!f) return; const was = f.t; f.t += dt;
+      if (was <= 0 && f.t > 0) { this.pillar(f.x, 3, .42); this.debris(f.x, 5); this.scar(f.x, .1, .6, .3, '#ff8a2a', .8); this.dust(f.x, 4, .8); }
+      const up = Math.max(0, Math.min(1, f.t / .07)), gone = Math.max(0, (f.t - f.hold) / .22), h = f.tall * (up * (1 + .16 * Math.sin(Math.min(1, f.t / .16) * Math.PI))) * Math.max(0, 1 - gone);
+      if (gone > 0 && f.t - dt <= f.hold) this.debris(f.x, 5);
+      this.fo.position.set(f.x, -.04, f.z); this.fo.rotation.set(0, f.turn, f.lean, 'ZYX'); this.fo.scale.set(h > 0 ? f.tall : 0, h, h > 0 ? f.tall : 0); this.fo.updateMatrix(); this.fang.setMatrixAt(i, this.fo.matrix);
+      if (gone >= 1) delete this.fangs[i];
+    });
+    this.fang.instanceMatrix.needsUpdate = true;
+  }
+  /** Kordrak's foot comes down: the floor sinks under it and a row of fangs runs at the opponent. */
+  stomp(x: number, dir: number) {
+    const p = PALETTE.ember; this.shock(x, .05, p.mid, 2.6, .4, true); this.shock(x, .06, p.core, 1.3, .25, true); this.dust(x, 18, 1.9); this.debris(x, 10); this.spray(x, .1, 16, p.mid, 7, 3, .45);
+    for (let i = 0; i < 5; i++) this.scar(x, .1, .8 + Math.random() * .5, .06, i % 2 ? p.mid : p.deep, .9, i * .63 + Math.random() * .3);
+    [.5, .95, 1.42, 1.9].forEach((d, i) => this.spike(x + dir * d, dir, .8 + i * .2, i * .024));
+  }
+  /** Stone dust and sparks under a tail that rakes the floor. */
+  scrape(tip: THREE.Vector3, dir: number) {
+    const p = PALETTE.ember; this.puff.add(new THREE.Color('#8d7a80'), { x: tip.x, y: .12, z: tip.z + .1, vx: dir * (Math.random() - .3) * 3, vy: .5 + Math.random(), drag: .9, life: .35 + Math.random() * .25, size: .16 + Math.random() * .16 });
+    for (let i = 0; i < 4; i++) this.streak.add(hot(i % 2 ? p.mid : p.core, 1.5), { x: tip.x, y: .06, z: tip.z, vx: (Math.random() - .3) * dir * 8, vy: 1 + Math.random() * 3.5, g: 10, life: .25 + Math.random() * .25, size: .025 + Math.random() * .03, long: .4 });
+  }
   /** Storm finale: one cut. Lightning marks the whole way she went, and the air stays split for a moment. */
   cut(x: number, dir: number, n: number, y: number) {
     const p = PALETTE.storm, v = (dx: number, dy: number) => new THREE.Vector3(x + dx * dir, y + dy, .55), slope = n % 2 ? .5 : -.45;
@@ -303,6 +340,7 @@ export class Fx {
     o.traverse((m) => { const q = m as THREE.Mesh; if (q.isMesh) { const mat = q.material as THREE.MeshBasicNodeMaterial; this.spare[mat.userData.kind as Kind].push(mat); if (q.userData.own) q.geometry.dispose(); } });
   }
   update(dt: number, time: number) {
+    this.growFangs(dt);
     this.time.value = time;
     this.streak.update(dt); this.puff.update(dt); this.flame.update(dt); this.rock.update(dt);
     this.timed = this.timed.filter((e) => { e.t += dt; if (e.t >= e.life) { this.dispose(e.o); return false; } e.tick(e.o, e.t / e.life); return true; });

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import raw from '../assets/moves.json';
 import type { CharId, Fighter, Move } from '../sim/types';
+import { D } from '../sim/types';
 import { moveOf, stageOf } from '../sim/world';
 import { POSES, type Joint, type Pose } from './poses';
 
@@ -30,7 +31,9 @@ export class Shape {
   captured = false; push = 0; lift = 0; free = false;
   /** How firmly the eyes hold the opponent; 0 lets the head go where the pose puts it. */
   look = 1;
-  copy(o: Shape) { o.q.forEach((q, i) => this.q[i].copy(q)); this.root.copy(o.root); for (const i of [0, 1]) { this.foot[i] = o.foot[i]; this.plant[i] = o.plant[i]; } Object.assign(this, { jaw: o.jaw, squint: o.squint, captured: o.captured, push: o.push, lift: o.lift, free: o.free, look: o.look }); return this; }
+  /** Sideways bend of each tail joint, degrees. */
+  tail = 0;
+  copy(o: Shape) { o.q.forEach((q, i) => this.q[i].copy(q)); this.root.copy(o.root); for (const i of [0, 1]) { this.foot[i] = o.foot[i]; this.plant[i] = o.plant[i]; } Object.assign(this, { jaw: o.jaw, squint: o.squint, captured: o.captured, push: o.push, lift: o.lift, free: o.free, look: o.look, tail: o.tail }); return this; }
 }
 
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler();
@@ -81,7 +84,7 @@ function blend(a: Shape, b: Shape, t: number, out: Shape) {
 /** The limb that lands each blow, on a body facing right. Moves that hit upwards or with the whole body only lunge. */
 export const LIMB: Record<CharId, Record<string, 'armL' | 'armR' | 'legL' | 'legR' | 'body'>> = {
   zivra: { light: 'armL', light2: 'armR', heavy: 'legR', low: 'armR', sweep: 'legR', lift: 'body', shot: 'armR', rush: 'legR', airLight: 'armR', airHeavy: 'legL' },
-  kordrak: { light: 'armL', light2: 'armR', heavy: 'armR', low: 'armR', lift: 'body', rush: 'body', rise: 'body', airLight: 'armR' },
+  kordrak: { light: 'armL', light2: 'armR', heavy: 'armR', low: 'armR', lift: 'body', rush: 'body', rise: 'body', sweep: 'body', airLight: 'armR' },
 };
 interface Strike { clip: ClipName; from: number; to: number; rate?: number; jaw?: number; travel?: number }
 const STRIKES: Record<CharId, Record<string, Strike>> = {
@@ -120,6 +123,26 @@ function charge(f: Fighter, m: { startup: number; active: number; recovery: numb
   else if (late > -2 && !f.touched) blend(out, grounded(p.skid), ease(clamp((late + 2) / 6)), out);
   const home = clamp((late / m.recovery - .42) / .58);
   if (home > 0) { under.copy(out); stance(); layer.copy(out); blend(under, layer, ease(home), out); }
+  out.captured = true; out.free = false; out.look = home;
+}
+
+/** Kordrak's tail sweep: one whole turn on the spot. The tail comes last and hardest, like the end of a whip. */
+function whirl(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, out: Shape) {
+  const coil = m.startup * .5, hit = m.startup + 1, turn = (t: number) => t < coil ? -42 * ease(clamp(t / coil)) : t < hit ? -42 + 262 * clamp((t - coil) / (hit - coil)) ** 1.6 : 220 + 140 * (1 - (1 - clamp((t - hit) / 12)) ** 2);
+  const yaw = turn(f.t), speed = yaw - turn(f.t - 1), open = clamp((f.t - coil) / 4), home = ease(clamp((f.t - hit - 9) / (m.active + m.recovery - 10)));
+  under.copy(grounded(p.sweepW)); blend(under, grounded(p.sweep), open, out);
+  if (home > 0) { under.copy(out); if (f.prev & D) out.copy(grounded(p.crouch)); else stance(); layer.copy(out); blend(under, layer, home, out); }
+  spun.setFromAxisAngle(ax.set(0, 1, 0), yaw * RAD); out.q[0].premultiply(spun);
+  out.root.x = out.root.z = 0; out.plant[0] = out.plant[1] = yaw > 300 || yaw < 20 ? 1 : 0;   // the feet let go of the floor while they pivot
+  out.captured = true; out.free = false; out.look = home; out.tail = -Math.min(34, speed) * .62; out.jaw = -34 * (1 - home);
+}
+const spun = new THREE.Quaternion();
+/** Kordrak's stomp: the knee comes up slowly, the foot comes down at once. */
+function stomp(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, out: Shape) {
+  const down = clamp((f.t - m.startup + 4) / 4) ** 2, after = f.t - m.startup, home = ease(clamp((after / (m.active + m.recovery) - .45) / .55));
+  under.copy(grounded(p.riseW)); blend(under, grounded(p.rise2), down, out);
+  if (after >= 0) out.root.y -= .09 * Math.exp(-after / 5) * Math.cos(after * .6);   // the legs take the shock
+  if (home > 0) { under.copy(out); stance(); layer.copy(out); blend(under, layer, home, out); }
   out.captured = true; out.free = false; out.look = home;
 }
 
@@ -172,7 +195,7 @@ const tmp = new Shape();
 /** What the body should do right now. `key` changes when a new movement begins; `soft` = ticks the change takes to settle. */
 export interface Cue { key: string; soft: number }
 export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene = 0): Cue {
-  out.look = 1;
+  out.look = 1; out.tail = 0;
   if (scene) return act(f.char, scene, POSES[f.char], time, out);
   const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => {
     sample(heavy ? 'stanceK' : 'stanceZ', (time * (heavy ? 34 : 60)) % ((heavy ? 49 : 57) - 1), out);
@@ -183,6 +206,8 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene =
   if (m) {
     const st = stageOf(m, f.t), key = `${f.move}:${f.touched && f.move === 'throw' ? 1 : 0}`, back = clamp((f.t - m.startup - m.active) / m.recovery), s = STRIKES[f.char][f.move];
     if (f.move === 'finale') return opening(f, m, p, stance, time, out);
+    if (heavy && f.move === 'sweep') { whirl(f, m, p, stance, out); return { key, soft: 4 }; }
+    if (heavy && f.move === 'rise') { stomp(f, m, p, stance, out); return { key, soft: 6 }; }
     if (heavy && f.move === 'rush') { charge(f, m, p, stance, out); return { key, soft: 5 }; }
     if (s) {
       const c = CLIPS[s.clip], hit = c.key, rate = Math.max(1, Math.min(2.6, (hit - s.from) / m.startup)) * (s.rate ?? 1), hold = Math.min(m.active, 3) * .5;

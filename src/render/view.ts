@@ -130,9 +130,9 @@ export class View {
         else if (st === 2 && !f.touched && f.t === m.startup + m.active) { fx.dust(x + f.facing * .5, 14, 1.4); fx.debris(x + f.facing * .5, 8); }
       }
       if (m.id === 'rise' && f.char === 'kordrak' && f.t === m.startup) {
-        for (let k = 0; k < 4; k++) { const gx = x + f.facing * (.8 + k * .6); fx.impact(gx, .3, el, .35, f.facing); fx.debris(gx, 6); }
-        this.shake = .22;
+        fx.stomp(x + f.facing * .75, f.facing); this.shake = .34; this.punch = Math.max(this.punch, .35);
       }
+      if (m.id === 'sweep' && f.char === 'kordrak' && f.t >= m.startup - 4 && f.t < m.startup + 9) { fx.scrape(this.tip, f.facing); if (f.t === m.startup) this.shake = Math.max(this.shake, .1); }
       if (m.id === 'finale' && !w.sceneOn) {
         const n = f.t - m.startup;
         if (st === 1 && f.char === 'zivra' && !f.touched) { if (n % 3 === 0) fx.cut(x, f.facing, n / 3, 1.1); fx.trail(x, y + 1.1, el); }
@@ -148,7 +148,7 @@ export class View {
     if (e.id === 'leap') { fx.dust(x, 16, 1.7); fx.debris(x, 8); this.shake = Math.max(this.shake, .12); }
     else if (e.id === 'bolt') { fx.charge(x, y + 1.2, true); this.bolt = 1; this.shake = .2; }
     else if (e.id === 'dive') { this.punch = .5; this.bolt = 1; }
-    else if (e.id === 'quake') { fx.pillar(x, 34, .8); fx.debris(x, 16); fx.shock(x, .05, PALETTE.ember.mid, 3, .45, true); this.shake = .24; }
+    else if (e.id === 'quake') { fx.pillar(x, 34, .8); for (const s of [-.75, -.4, .4, .8]) fx.spike(x + s, s < 0 ? -1 : 1, .75, 0, .5); fx.debris(x, 16); fx.shock(x, .05, PALETTE.ember.mid, 3, .45, true); this.shake = .24; }
     else if (e.id === 'crash') { fx.crash(x, el); this.shake = .62; this.punch = 1.2; this.bolt = 1; for (const c of this.cubs) c.hop(3.4); }
   }
   /** Steady effects of a finale, once per tick of its score. */

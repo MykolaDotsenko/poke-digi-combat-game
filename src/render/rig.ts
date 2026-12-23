@@ -219,8 +219,9 @@ export class Rig {
     // A heavy tail slides over the floor, never through it.
     const tip = this.bones.get('tail3')!.b.getWorldPosition(this.tmp).y;
     if (ticks) this.tailUp = Math.max(0, Math.min(40, this.tailUp + Math.max(-1.2, (.3 - tip) * 26) * (c > .2 ? -1 : 1)));
-    const u = this.tailUp;
-    this.rotate('tail1', w(0, 6) - s * 10 + c * 62 - u, 0, w(1, 12)); this.rotate('tail2', w(-.8, 8) - s * 12 + c * 24 - u * .5, 0, w(.2, 14)); this.rotate('tail3', w(-1.6, 10) - s * 14 - u * .3, 0, w(-.6, 14));
+    const u = this.tailUp, bend = this.whip += (aim.tail * f.facing - this.whip) * Math.min(1, ticks * .55), whirl = moveOf(f)?.id === 'sweep' && !cat ? Math.min(1, Math.abs(bend) / 14) : 0;
+    for (const n of ['tail2', 'tail3']) { const b = this.bones.get(n)!; b.b.position.copy(b.pos).multiplyScalar(1 + .3 * whirl); }   // at full speed the tail draws out
+    this.rotate('tail1', w(0, 6) - s * 10 + c * 62 - u, 0, w(1, 12) + bend * .7); this.rotate('tail2', w(-.8, 8) - s * 12 + c * 24 - u * .5, 0, w(.2, 14) + bend); this.rotate('tail3', w(-1.6, 10) - s * 14 - u * .3, 0, w(-.6, 14) + bend);
     this.rotate('crest', w(2, 3) + s * 12 - power * 16, 0, w(1.4, 3));
     // Awakening: crystals burst out with a little overshoot, then hum.
     this.wakeV += ((power - this.wake) * .16 - this.wakeV * .3) * Math.min(2, ticks); this.wake = Math.max(0, this.wake + this.wakeV * Math.min(2, ticks));
@@ -261,6 +262,8 @@ export class Rig {
         // The horns, not the hips, arrive at the opponent; after the hit the body stays where it struck.
         if (!f.touched || f.t <= f.lastHit) this.ram = Math.max(-1.1, Math.min(.45, end - (this.bones.get('head')!.b.getWorldPosition(this.tmp).x - f.x * MM) * dir - .3));
         lunge = this.ram;
+      } else if (mv.id === 'sweep') {
+        const at = (n: string) => this.bones.get(n)!.pos.length(); lunge = Math.max(-.5, Math.min(.75, end + .1 - (at('tail2') + at('tail3') * 2) * 1.3 - .2));
       } else if (which === 'body') lunge = mv.id === 'lift' ? Math.max(0, Math.min(.35, end - .75)) : Math.max(-.85, Math.min(.3, end - (mv.id === 'rise' ? 1.35 : 1.3)));
       else {
         const S = this.bones.get(this.limb)!.b.getWorldPosition(this.target), tip = this.bones.get((leg ? 'foot' : 'hand') + this.limb.slice(3))!.b.getWorldPosition(this.tmp), L = this.span(this.limb) * 1.0, y = tip.y - this.off * (f.y > 0 ? 0 : 1) + f.y * MM, dy = Math.min(L * .8, Math.abs(tip.y - S.y));
@@ -291,7 +294,7 @@ export class Rig {
     this.back = this.body.worldToLocal(this.bones.get('footL')!.b.getWorldPosition(this.h)).x < this.body.worldToLocal(this.bones.get('footR')!.b.getWorldPosition(this.k)).x ? 'L' : 'R';
     for (const s of ['L', 'R'] as const) if (this.plant[s] > .02) this.stepOn(s, this.plant[s], s === near ? 0 : Math.PI);
     this.group.updateMatrixWorld(true);
-    this.live = !!which && which !== 'body' && force > .25;
+    this.live = !!which && which !== 'body' && force > .25; this.lashing = mv?.id === 'sweep' && !cat && Math.abs(this.whip) > 9;
     if (force > 0 && which && which !== 'body') this.reachFor(this.limb, this.target, force);
 
     this.flash.value *= .72 ** Math.max(1, ticks);
@@ -359,10 +362,11 @@ export class Rig {
   }
   /** Path of the striking limb for the light it leaves in the air: joint and tip. */
   blade(root: THREE.Vector3, tip: THREE.Vector3) {
+    if (this.lashing) { this.at('tail2', root); this.at('tail3', tip); this.p0.copy(tip).sub(root); tip.addScaledVector(this.p0, .9); root.copy(tip).addScaledVector(this.p0.normalize(), -.2); return true; }
     if (!this.live) return false;
     const s = this.limb.slice(3), arm = this.limb.startsWith('arm'); this.at((arm ? 'fore' : 'shin') + s, root); this.at((arm ? 'hand' : 'foot') + s, tip); this.p0.copy(tip).sub(root).normalize(); tip.addScaledVector(this.p0, arm ? .2 : .16); return true;
   }
-  private tailUp = 0; private off = 0; private curl = 0; private wake = 0; private wakeV = 0;
+  private whip = 0; private lashing = false; private tailUp = 0; private off = 0; private curl = 0; private wake = 0; private wakeV = 0;
   /** 0 = whole, 1 = nothing left. */
   dissolve(k: number) { this.gone.value = k > 0 ? k * 3.9 : -1; this.halo.group.visible = k < .1; }
   /** Where the last blow landed: 0 head, 1 body, 2 legs. */
