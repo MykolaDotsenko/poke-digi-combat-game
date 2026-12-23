@@ -39,11 +39,23 @@ export interface Move {
   invuln?: readonly [number, number];
   /** Absorbs one hit during startup and active ticks. */
   armor?: boolean;
-  projectile?: { speed: number; y: number; r: number; life: number };
+  projectile?: { speed: number; y: number; r: number; life: number; hits?: number };
   /** The reach grows by this much every active tick: a wave that runs along the ground. */
   wave?: number;
   unblockable?: boolean;
-  meterCost?: number;
+  /** Part of the meter a super strike burns. */
+  cost?: number;
+  /** Strikes again and again: how many times and how many ticks apart. `last` = what the final one adds. */
+  multi?: readonly [number, number];
+  last?: Partial<Pick<Move, 'damage' | 'launch' | 'knockdown' | 'push' | 'hitstop' | 'heavy' | 'hitstun'>>;
+  /** Runs through the opponent instead of stopping in front. */
+  pass?: boolean;
+  /** Slips under anything that flies at chest height. */
+  flat?: boolean;
+  /** Bolts thrown while the body hangs in the air: tick, speed along, speed down. */
+  volley?: readonly (readonly [number, number, number])[];
+  /** What the landing turns into. */
+  then?: string;
   heavy?: boolean;
 }
 
@@ -91,6 +103,8 @@ export interface Fighter {
   form: 0 | 1 | 2;
   state: State; t: number;
   move: string; touched: boolean; lastHit: number; armor: number;
+  /** Blows of the current move that have already landed. */
+  nth: number;
   stun: number; crouching: boolean;
   airActions: number;
   /** Combo suffered by this fighter. */
@@ -113,7 +127,7 @@ export interface Fighter {
   bounced: boolean;
 }
 
-export interface Shot { owner: 0 | 1; x: number; y: number; vx: number; r: number; life: number; damage: number; element: Element }
+export interface Shot { owner: 0 | 1; x: number; y: number; vx: number; r: number; life: number; damage: number; element: Element; /** move it came from, speed downwards, blows left and ticks until the next one */ move: string; vy: number; hits: number; wait: number }
 
 export type Phase = 'intro' | 'fight' | 'ko' | 'end';
 
@@ -131,6 +145,7 @@ export type GameEvent =
   /** An arena shows its teeth: the warning, the outbreak, and a fighter caught in it. `side` 0 means both edges. */
   | { type: 'omen' | 'erupt'; ground: 'forge' | 'rift'; side: -1 | 0 | 1 }
   | { type: 'scald'; ground: 'forge' | 'rift'; on: 0 | 1; x: number; y: number; damage: number; blocked: boolean }
+  | { type: 'super'; by: 0 | 1; move: string }
   | { type: 'ko' | 'round' | 'fight' | 'timeup' | 'matchEnd' };
 
 export interface World {

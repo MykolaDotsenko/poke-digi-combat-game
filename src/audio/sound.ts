@@ -1,7 +1,7 @@
 import type { Place } from '../journey';
 import type { GameEvent, World } from '../sim/types';
 import { CHARS } from '../sim/chars';
-import { moveOf } from '../sim/world';
+import { HUSH, moveOf } from '../sim/world';
 import { BOOMS, SWINGS, guarded, impact, pain, room, textures, type Desk, type Grain } from './foley';
 
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
@@ -137,7 +137,7 @@ export class Sound {
   private quiet(i: number, soft = .018) { const g = this.lines[i]; if (g) { const t = this.ctx!.currentTime; g.gain.setTargetAtTime(0, t, soft); this.lines[i] = undefined; } }
   private swing(i: 0 | 1, w: World, move: string) {
     const f = w.f[i], m = moveOf(f), play = SWINGS[f.char][move]; if (!m || !play) return;
-    this.quiet(i); const g = this.ctx!.createGain(); g.gain.value = f.char === 'zivra' ? 1.5 : 1.15; g.connect(this.seat(f.x)); this.lines[i] = g; play(this.desk(g), m.startup / 60);
+    this.quiet(i); const g = this.ctx!.createGain(); g.gain.value = f.char === 'zivra' ? 1.5 : 1.15; g.connect(this.seat(f.x)); this.lines[i] = g; play(this.desk(g), (m.startup + (m.cost ? HUSH : 0)) / 60);   // a super strike sounds through the pause before it
   }
   private boom(key: string, x: number) { BOOMS[key]?.(this.desk(this.seat(x))); }
   /** The stomp lands at a known tick, without an event of its own. */
@@ -189,7 +189,7 @@ export class Sound {
     switch (e.type) {
       case 'swing': this.swing(e.by, w, e.move); break;
       case 'hit': {
-        const a = w.f[e.by], v = w.f[1 - e.by], bolt = a.state !== 'attack' || a.move === 'shot', d = this.desk(this.out);
+        const a = w.f[e.by], v = w.f[1 - e.by], bolt = a.state !== 'attack' || a.move === 'shot' || !!moveOf(a)?.volley || !!moveOf(a)?.projectile, d = this.desk(this.out);
         this.quiet(1 - e.by, .012); impact(d, e, a.char, a.move, bolt); if (e.heavy || e.damage > 60) pain(d, v.char, e.damage); this.dip(e.heavy ? .45 : .2, e.heavy ? .12 : .05);
         break;
       }
@@ -200,10 +200,11 @@ export class Sound {
       case 'wall': this.tone('sine', 110, 28, t, .5, 1); this.hiss('lowpass', 2400, 120, t, .4, .9); this.hiss('bandpass', 3000, 900, t + .03, .2, .4, 3); break;
       case 'breath': [62, 69, 74, 81].forEach((n, k) => this.tone('triangle', hz(n), hz(n), t + k * .06, .7, .3)); this.hiss('bandpass', 500, 3800, t, .5, .4, 2); break;
       case 'armor': this.tone('square', 240, 150, t, .16, .3); this.tone('triangle', 1300, 900, t, .22, .3); break;
-      case 'shot': this.boom(`${w.f[e.by].char}:shot`, w.f[e.by].x); break;
+      case 'super': this.dip(.6, .5); break;
+      case 'shot': { const f = w.f[e.by], big = f.move === 'super'; if (big) this.dip(.45, .3); this.boom(`${f.char}:${big ? 'sun' : f.move === 'comet' ? 'bolt' : 'shot'}`, f.x); break; }
       case 'shotEnd': this.hiss('bandpass', 1800, 400, t, .2, .3); break;
       case 'jump': this.tone('sine', 210, 520, t, .12, .22); break;
-      case 'land': { const f = w.f[e.by], dive = f.state === 'attack' && f.move === 'dive'; if (dive) { this.quiet(e.by, .03); this.dip(.35, .1); } this.boom(`${f.char}:${dive ? 'dive' : 'land'}`, f.x); break; }
+      case 'land': { const f = w.f[e.by], dive = f.state === 'attack' && (f.move === 'dive' || f.move === 'crater'); if (dive) { this.quiet(e.by, .03); this.dip(.35, .1); } this.boom(`${f.char}:${dive ? f.move : 'land'}`, f.x); break; }
       case 'dash': this.hiss('bandpass', 700, 2300, t, .16, .32, 1.2); break;
       case 'fall': this.tone('sine', 120, 36, t, .26, .8); this.hiss('lowpass', 900, 100, t, .22, .6); break;
       case 'throw': this.boom(`${w.f[e.by].char}:throw`, w.f[e.by].x); break;

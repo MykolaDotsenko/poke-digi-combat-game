@@ -1,10 +1,11 @@
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type GameEvent, type World } from '../sim/types';
-import { METER } from '../sim/world';
+import { METER, SUPER } from '../sim/world';
 
 type Name = (bit: number) => string;
 type Dummy = 'still' | 'hits' | 'guards';
-interface Lesson { task: string; how: (n: Name) => string; dummy?: Dummy; meter?: 'full' | 'once'; times?: number; done: (w: World, e: GameEvent[]) => boolean }
+interface Lesson { task: string; how: (n: Name) => string; dummy?: Dummy; meter?: 'full' | 'once' | 'half'; times?: number; done: (w: World, e: GameEvent[]) => boolean }
 const by0 = (e: GameEvent[], type: GameEvent['type']) => e.some((x) => x.type === type && 'by' in x && x.by === 0);
+const used = (e: GameEvent[], move: string) => e.some((x) => x.type === 'swing' && x.by === 0 && x.move === move);
 
 export const LESSONS: Lesson[] = [
   { task: 'Підійди до суперника', how: (n) => `${n(L)} ${n(R)}`, done: (w) => Math.abs(w.f[0].x - w.f[1].x) < 1700 },
@@ -18,6 +19,10 @@ export const LESSONS: Lesson[] = [
   { task: 'Кинь того, хто в блоці', how: (n) => `зблизька вперед + ${n(LIGHT)}`, dummy: 'guards', done: (_, e) => by0(e, 'throw') },
   { task: 'Випусти снаряд', how: (n) => n(SPECIAL), done: (_, e) => by0(e, 'shot') },
   { task: 'Піди на таран', how: (n) => `вперед + ${n(SPECIAL)}`, done: (w, e) => e.some((x) => x.type === 'swing' && x.by === 0 && x.move === 'rush') && !!w },
+  { task: 'Удар згори', how: (n) => `назад + ${n(HEAVY)}: пробиває блок у присіді`, done: (_, e) => used(e, 'crown') },
+  { task: 'Удар із розгону', how: (n) => `${n(DASH)}, а тоді ${n(HEAVY)}`, done: (_, e) => used(e, 'lunge') },
+  { task: 'Таємний прийом', how: (n) => `назад + ${n(SPECIAL)}`, done: (_, e) => used(e, 'trick') },
+  { task: 'Супер-удар', how: (n) => `пів шкали: ${n(D)} + ${n(SURGE)}`, meter: 'half', done: (_, e) => by0(e, 'super') },
   { task: 'Еволюціонуй', how: (n) => `шкала повна: ${n(SURGE)}`, meter: 'full', done: (_, e) => by0(e, 'surge') },
   { task: 'Заверши фіналом', how: (n) => `${n(SURGE)}, поки триває форма`, meter: 'once', done: (_, e) => by0(e, 'finale') },
 ];
@@ -33,7 +38,7 @@ export class Coach {
   /** Returns true on the tick a task is finished. */
   tick(w: World): boolean {
     const l = this.lesson; if (!l || w.phase !== 'fight') return false;
-    const f = w.f[0]; f.meter = l.meter === 'full' || (l.meter === 'once' && !f.surge && f.state !== 'surging') ? METER : 0;
+    const f = w.f[0]; f.meter = l.meter === 'full' || (l.meter === 'once' && !f.surge && f.state !== 'surging') ? METER : l.meter === 'half' ? SUPER : 0;
     if (this.rest) { if (--this.rest === 0) { this.n = 0; this.i++; } return false; }
     if (l.done(w, w.events) && ++this.n >= (l.times ?? 1)) { this.rest = 60; return true; }
     return false;

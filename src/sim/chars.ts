@@ -1,7 +1,7 @@
 import type { CharDef, Move } from './types';
 
 const m = (id: string, o: Omit<Move, 'id'>): [string, Move] => [id, { id, ...o }];
-const SPECIALS = ['shot', 'rush', 'rise', 'finale'] as const;
+const SPECIALS = ['shot', 'rush', 'rise', 'trick', 'finale', 'super'] as const;
 
 export const CHARS: Record<string, CharDef> = {
   /** Fast storm lynx: short reach, long strings, slippery. */
@@ -13,14 +13,22 @@ export const CHARS: Record<string, CharDef> = {
       m('heavy', { startup: 9, active: 4, recovery: 16, damage: 88, hitstun: 21, blockstun: 14, push: 62, level: 'mid', box: [200, 1000, 1800, 1950], hitstop: 10, drive: [34, 0], heavy: true, cancel: SPECIALS }),
       m('low', { startup: 5, active: 3, recovery: 9, damage: 29, hitstun: 14, blockstun: 10, push: 30, level: 'low', box: [200, 0, 1480, 480], hitstop: 5, cancel: ['sweep', 'lift', ...SPECIALS] }),
       m('sweep', { startup: 9, active: 4, recovery: 18, damage: 68, hitstun: 20, blockstun: 13, push: 40, level: 'low', box: [200, 0, 1840, 420], hitstop: 8, knockdown: true, heavy: true, cancel: ['shot'] }),
-      m('lift', { startup: 8, active: 4, recovery: 21, damage: 73, hitstun: 30, blockstun: 14, push: 20, level: 'mid', box: [100, 1000, 1350, 2600], hitstop: 11, launch: [34, 196], heavy: true, jumpCancel: true, cancel: ['finale'] }),
-      m('airLight', { startup: 4, active: 5, recovery: 9, damage: 37, hitstun: 18, blockstun: 10, push: 30, level: 'high', box: [100, 500, 1380, 1500], hitstop: 6, cancel: ['airHeavy', 'dive'] }),
-      m('airHeavy', { startup: 7, active: 5, recovery: 14, damage: 68, hitstun: 22, blockstun: 13, push: 60, level: 'high', box: [100, 300, 1580, 1600], hitstop: 9, heavy: true, cancel: ['dive'] }),
+      m('lift', { startup: 8, active: 4, recovery: 21, damage: 73, hitstun: 30, blockstun: 14, push: 20, level: 'mid', box: [100, 1000, 1350, 2600], hitstop: 11, launch: [34, 196], heavy: true, jumpCancel: true, cancel: ['finale', 'super'] }),
+      m('airLight', { startup: 4, active: 5, recovery: 9, damage: 37, hitstun: 18, blockstun: 10, push: 30, level: 'high', box: [100, 500, 1380, 1500], hitstop: 6, cancel: ['airHeavy', 'dive', 'comet'] }),
+      m('airHeavy', { startup: 7, active: 5, recovery: 14, damage: 68, hitstun: 22, blockstun: 13, push: 60, level: 'high', box: [100, 300, 1580, 1600], hitstop: 9, heavy: true, cancel: ['dive', 'comet'] }),
       m('shot', { startup: 12, active: 2, recovery: 20, damage: 64, hitstun: 20, blockstun: 14, push: 46, level: 'mid', box: [0, 0, 0, 0], hitstop: 7, projectile: { speed: 150, y: 1350, r: 260, life: 90 } }),
-      m('rush', { startup: 10, active: 10, recovery: 17, damage: 90, hitstun: 24, blockstun: 15, push: 90, level: 'mid', box: [0, 500, 1400, 1800], hitstop: 10, drive: [60, 215], knockdown: true, heavy: true, cancel: ['finale'] }),
-      m('rise', { startup: 5, active: 12, recovery: 26, damage: 101, hitstun: 30, blockstun: 16, push: 30, level: 'mid', box: [-200, 600, 1300, 2700], hitstop: 11, launch: [50, 150], rise: 165, drive: [14, 34], invuln: [0, 8], heavy: true, cancel: ['finale'] }),
+      m('rush', { startup: 10, active: 10, recovery: 17, damage: 90, hitstun: 24, blockstun: 15, push: 90, level: 'mid', box: [0, 500, 1400, 1800], hitstop: 10, drive: [60, 215], knockdown: true, heavy: true, cancel: ['finale', 'super'] }),
+      m('rise', { startup: 5, active: 12, recovery: 26, damage: 101, hitstun: 30, blockstun: 16, push: 30, level: 'mid', box: [-200, 600, 1300, 2700], hitstop: 11, launch: [50, 150], rise: 165, drive: [14, 34], invuln: [0, 8], heavy: true, cancel: ['finale', 'super'] }),
       m('dive', { startup: 8, active: 40, recovery: 12, damage: 77, hitstun: 24, blockstun: 14, push: 50, level: 'high', box: [-100, -100, 1150, 900], hitstop: 9, drive: [0, 140], rise: -150, heavy: true }),
       m('throw', { startup: 5, active: 2, recovery: 24, damage: 116, hitstun: 30, blockstun: 0, push: 95, level: 'mid', box: [0, 600, 1150, 1700], hitstop: 12, unblockable: true, launch: [95, 105] }),
+      // Moon heel: the only standing blow that a crouching guard does not stop.
+      m('crown', { startup: 17, active: 4, recovery: 15, damage: 66, hitstun: 24, blockstun: 12, push: 26, level: 'high', box: [200, 300, 1560, 2300], hitstop: 10, drive: [22, 0], heavy: true, cancel: ['super'] }),
+      // Lightning step: she is gone, and then she is behind.
+      m('trick', { startup: 11, active: 9, recovery: 19, damage: 54, hitstun: 26, blockstun: 15, push: 12, level: 'mid', box: [-200, 200, 900, 1700], hitstop: 8, drive: [0, 330], pass: true, invuln: [5, 20], heavy: true }),
+      // Lynx slide: out of a run, under everything that flies.
+      m('lunge', { startup: 7, active: 12, recovery: 15, damage: 62, hitstun: 20, blockstun: 13, push: 46, level: 'low', box: [100, 0, 1350, 480], hitstop: 8, drive: [120, 130], brace: true, flat: true, knockdown: true, heavy: true, cancel: ['super'] }),
+      m('super', { startup: 7, active: 56, recovery: 24, damage: 22, hitstun: 26, blockstun: 13, push: 24, level: 'mid', box: [0, 300, 1750, 2100], hitstop: 3, cost: 500, multi: [7, 7], last: { damage: 104, launch: [64, 172], hitstop: 15, heavy: true }, drive: [190, 24], invuln: [0, 10] }),
+      m('comet', { startup: 9, active: 30, recovery: 12, damage: 46, hitstun: 20, blockstun: 12, push: 30, level: 'mid', box: [0, 0, 0, 0], hitstop: 5, cost: 500, volley: [[10, 128, 96], [16, 96, 112], [22, 66, 124], [28, 112, 104], [34, 80, 118]], heavy: true }),
       m('finale', { startup: 6, active: 16, recovery: 38, damage: 14, hitstun: 40, blockstun: 22, push: 60, level: 'mid', box: [0, 200, 1150, 2000], hitstop: 9, drive: [0, 235], brace: true, invuln: [0, 22], heavy: true }),
     ]),
   },
@@ -33,14 +41,22 @@ export const CHARS: Record<string, CharDef> = {
       m('heavy', { startup: 13, active: 4, recovery: 20, damage: 104, hitstun: 24, blockstun: 16, push: 84, level: 'mid', box: [200, 800, 2140, 2200], hitstop: 13, drive: [28, 0], heavy: true, cancel: SPECIALS }),
       m('low', { startup: 7, active: 3, recovery: 11, damage: 36, hitstun: 16, blockstun: 11, push: 34, level: 'low', box: [200, 0, 1690, 600], hitstop: 6, cancel: ['sweep', 'lift', ...SPECIALS] }),
       m('sweep', { startup: 13, active: 5, recovery: 21, damage: 84, hitstun: 22, blockstun: 15, push: 50, level: 'low', box: [200, 0, 2280, 520], hitstop: 10, knockdown: true, heavy: true, cancel: ['shot'] }),
-      m('lift', { startup: 11, active: 5, recovery: 23, damage: 88, hitstun: 30, blockstun: 15, push: 20, level: 'mid', box: [100, 1000, 1650, 2900], hitstop: 13, launch: [32, 184], heavy: true, jumpCancel: true, cancel: ['finale'] }),
-      m('airLight', { startup: 6, active: 5, recovery: 10, damage: 44, hitstun: 19, blockstun: 11, push: 34, level: 'high', box: [100, 500, 1580, 1600], hitstop: 7, cancel: ['airHeavy', 'dive'] }),
-      m('airHeavy', { startup: 9, active: 6, recovery: 15, damage: 80, hitstun: 24, blockstun: 14, push: 66, level: 'high', box: [0, 200, 1780, 1700], hitstop: 11, heavy: true, cancel: ['dive'] }),
+      m('lift', { startup: 11, active: 5, recovery: 23, damage: 88, hitstun: 30, blockstun: 15, push: 20, level: 'mid', box: [100, 1000, 1650, 2900], hitstop: 13, launch: [32, 184], heavy: true, jumpCancel: true, cancel: ['finale', 'super'] }),
+      m('airLight', { startup: 6, active: 5, recovery: 10, damage: 44, hitstun: 19, blockstun: 11, push: 34, level: 'high', box: [100, 500, 1580, 1600], hitstop: 7, cancel: ['airHeavy', 'dive', 'comet'] }),
+      m('airHeavy', { startup: 9, active: 6, recovery: 15, damage: 80, hitstun: 24, blockstun: 14, push: 66, level: 'high', box: [0, 200, 1780, 1700], hitstop: 11, heavy: true, cancel: ['dive', 'comet'] }),
       m('shot', { startup: 17, active: 2, recovery: 23, damage: 82, hitstun: 24, blockstun: 17, push: 64, level: 'mid', box: [0, 0, 0, 0], hitstop: 9, projectile: { speed: 96, y: 1450, r: 380, life: 120 } }),
-      m('rush', { startup: 15, active: 14, recovery: 20, damage: 112, hitstun: 26, blockstun: 17, push: 110, level: 'mid', box: [0, 500, 1550, 2200], hitstop: 13, drive: [10, 176], brace: true, launch: [112, 148], heavy: true, armor: true, cancel: ['finale'] }),
-      m('rise', { startup: 14, active: 6, recovery: 27, damage: 108, hitstun: 30, blockstun: 16, push: 30, level: 'low', box: [0, 0, 2900, 1100], hitstop: 13, launch: [34, 158], heavy: true, cancel: ['finale'] }),
+      m('rush', { startup: 15, active: 14, recovery: 20, damage: 112, hitstun: 26, blockstun: 17, push: 110, level: 'mid', box: [0, 500, 1550, 2200], hitstop: 13, drive: [10, 176], brace: true, launch: [112, 148], heavy: true, armor: true, cancel: ['finale', 'super'] }),
+      m('rise', { startup: 14, active: 6, recovery: 27, damage: 108, hitstun: 30, blockstun: 16, push: 30, level: 'low', box: [0, 0, 2900, 1100], hitstop: 13, launch: [34, 158], heavy: true, cancel: ['finale', 'super'] }),
       m('dive', { startup: 12, active: 50, recovery: 18, damage: 98, hitstun: 26, blockstun: 16, push: 60, level: 'high', box: [-500, -100, 1400, 1100], hitstop: 12, drive: [0, 40], rise: -190, heavy: true }),
       m('throw', { startup: 6, active: 2, recovery: 26, damage: 125, hitstun: 30, blockstun: 0, push: 100, level: 'mid', box: [0, 600, 1330, 1900], hitstop: 14, unblockable: true, launch: [100, 110] }),
+      m('crown', { startup: 20, active: 4, recovery: 18, damage: 92, hitstun: 26, blockstun: 14, push: 30, level: 'high', box: [200, 200, 1900, 2700], hitstop: 14, drive: [20, 0], heavy: true, cancel: ['super'] }),
+      // Breath of the furnace: a wall of fire at arm's length.
+      m('trick', { startup: 12, active: 22, recovery: 18, damage: 31, hitstun: 24, blockstun: 12, push: 22, level: 'mid', box: [500, 500, 2500, 1900], hitstop: 3, multi: [4, 6], last: { damage: 48, knockdown: true, push: 90, hitstop: 9 }, cancel: ['super'] }),
+      // Rockfall: the run ends in a shoulder, and the shoulder ends at the wall.
+      m('lunge', { startup: 9, active: 9, recovery: 18, damage: 96, hitstun: 26, blockstun: 16, push: 100, level: 'mid', box: [0, 400, 1450, 2100], hitstop: 13, drive: [90, 170], brace: true, launch: [128, 104], heavy: true, cancel: ['super'] }),
+      m('super', { startup: 18, active: 4, recovery: 22, damage: 30, hitstun: 28, blockstun: 14, push: 16, level: 'mid', box: [0, 0, 0, 0], hitstop: 3, cost: 500, projectile: { speed: 104, y: 1350, r: 640, life: 130, hits: 6 }, multi: [6, 7], last: { damage: 118, launch: [74, 160], hitstop: 15 }, invuln: [0, 12], heavy: true }),
+      m('comet', { startup: 14, active: 60, recovery: 10, damage: 84, hitstun: 26, blockstun: 16, push: 40, level: 'high', box: [-300, -200, 1300, 1700], hitstop: 10, cost: 500, drive: [0, 62], rise: -250, then: 'crater', invuln: [0, 16], knockdown: true, heavy: true }),
+      m('crater', { startup: 1, active: 6, recovery: 30, damage: 92, hitstun: 30, blockstun: 18, push: 60, level: 'low', box: [-2700, 0, 2700, 850], hitstop: 14, launch: [60, 168], heavy: true }),
       m('finale', { startup: 10, active: 20, recovery: 42, damage: 16, hitstun: 40, blockstun: 24, push: 60, level: 'mid', box: [200, 0, 1500, 1500], wave: 190, hitstop: 9, invuln: [0, 30], heavy: true }),
     ]),
   },

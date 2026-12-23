@@ -5,7 +5,7 @@ import { BOONS, PLACES, ROAD, foeOf, gather, grade, offer, sum, wave, type Place
 import { CHARS } from './sim/chars';
 import { hazard, isGround, type Ground } from './sim/hazard';
 import type { CharId, Mods, World } from './sim/types';
-import { BREAK, BURST, METER, SURGE_TICKS, createWorld, maxHp, rite, step, GUARD_MAX } from './sim/world';
+import { SUPER, BREAK, BURST, METER, SURGE_TICKS, createWorld, maxHp, rite, step, GUARD_MAX } from './sim/world';
 import { DASH, D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U } from './sim/types';
 import { Coach, LESSONS } from './ui/coach';
 import { DEX, ECHO, ENDING, TALE, VOW } from './story';
@@ -22,6 +22,8 @@ const EMBLEM: Record<CharId, string> = {
   kordrak: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M3 8c1 9 6 12 12 12l4-12 5 7 5-7 4 12c6 0 11-3 12-12 2 12-2 18-9 20l-4 12-8 6-8-6-4-12C5 26 1 20 3 8zM15 25l3 5 5 0zM33 25l-3 5-5 0z" fill-rule="evenodd"/></svg>',
 };
 const KIND = ['Дитинча', 'Боєць', 'Нанотехнологічна', 'Божественна'];
+/** Super strikes: on the ground and in the air. */
+const GREAT: Record<CharId, Record<string, string>> = { zivra: { super: 'Сім іскор!', comet: 'Грозовий град!' }, kordrak: { super: 'Мале сонце!', comet: 'Камінь із неба!' } };
 const FINALE: Record<CharId, string> = { zivra: 'Небо в іклах!', kordrak: 'Горно світанку!' };
 type Mode = 'road' | 'waves' | 'cpu' | 'duo' | 'train';
 const cfg = { me: 'zivra' as CharId, foe: 'kordrak' as CharId, mode: 'road' as Mode, place: 'temple' as Place | 'random', level: 1 as Level, music: true, sfx: true, shake: !matchMedia('(prefers-reduced-motion:reduce)').matches, keys: null as Keys | null, hazards: true, met: {} as Partial<Record<Ground, number>>, taught: false, fights: 0, record: 0, gfx: 'auto' as 'auto' | 'high' | 'low', slow: 0, crowned: [] as CharId[], trip: null as null | { kind: 'road' | 'waves'; at: number; picks: string[]; hp?: number; falls?: number; me: CharId; level: Level } };
@@ -118,7 +120,7 @@ function home() {
   $('#how').onclick = () => help(home); $('#tale').onclick = tale; $('#dex').onclick = () => { sound.ui(); beasts(cfg.me); };
   $('#snd').onclick = toggleSound; $('#haz').onclick = togglePeril; if (matchMedia('(pointer:fine)').matches) $('#go').focus({ preventScroll: true });
 }
-const ABOUT: Record<Mode, string> = { road: 'Шість випробувань і бос. Після кожної перемоги Ядро дає дар.', waves: 'Хвилі без кінця, одне здоров’я на всіх. Скільки витримаєш?', cpu: 'Один матч проти комп’ютера.', duo: 'Двоє гравців за однією клавіатурою або з геймпадами.', train: 'Тринадцять коротких уроків, далі вільне тренування.' };
+const ABOUT: Record<Mode, string> = { road: 'Шість випробувань і бос. Після кожної перемоги Ядро дає дар.', waves: 'Хвилі без кінця, одне здоров’я на всіх. Скільки витримаєш?', cpu: 'Один матч проти комп’ютера.', duo: 'Двоє гравців за однією клавіатурою або з геймпадами.', train: 'Сімнадцять коротких уроків, далі вільне тренування.' };
 /** A random arena, never the one just seen. */
 const elsewhere = () => { const o = PLACES.filter((p) => p !== place); return o[Math.floor(Math.random() * o.length)]; };
 /** Where the menu and free fights take place: the road shows its next stop. */
@@ -142,7 +144,7 @@ function help(back: () => void) {
   <p>${touchOnly ? 'Стик з’являється під лівим пальцем, де б він не торкнувся. Правим можна ковзати з кнопки на кнопку.' : 'Проти комп’ютера працюють обидві половини клавіатури одразу: наприклад, рух на WASD, удари на J K L. Стрибок ще й на пробілі. Геймпад теж працює, і в меню також.'}</p>
   <div class="keys"><h3>Найпростіше</h3>${r('Серія', 'Удар кілька разів')}${r('Блок', 'назад або Блок')}${r('Кидок того, хто в блоці', 'вперед + Удар')}${r('Встати швидше', 'будь-яка кнопка')}</div>
   ${touchOnly ? '' : `<div class="binds"><h3></h3><h3>Гравець 1</h3><h3>Гравець 2</h3>${ACTIONS.map(([b, t]) => `<span>${t}</span>${[0, 1].map((p) => `<button class="btn" data-p="${p}" data-k="${b}" aria-label="${t}, гравець ${p + 1}"></button>`).join('')}`).join('')}</div><button class="btn" id="reset">Повернути звичні клавіші</button>`}
-  <div class="keys"><h3>Прийоми</h3>${r('Підкид, далі бий у повітрі', 'вперед + Сильний')}${r('Підсічка', 'вниз + Сильний')}${r('Снаряд', 'Стихія')}${r('Таран', 'вперед + Стихія')}${r('Удар угору / розлом', 'вниз + Стихія')}${r('Піке', 'Стихія в повітрі')}${r('Ривок', 'двічі вбік або Ривок')}${r('Кидок будь-коли', 'Блок + Удар')}${r('Відбиття, повертає снаряд', 'Блок у мить удару')}${r('Зрив чужого комбо, 60% шкали', 'Сплеск, поки б’ють')}${r('Еволюція', 'Сплеск із повною шкалою')}${r('Фінал', 'Сплеск під час еволюції')}</div>
+  <div class="keys"><h3>Прийоми</h3>${r('Підкид, далі бий у повітрі', 'вперед + Сильний')}${r('Підсічка', 'вниз + Сильний')}${r('Снаряд', 'Стихія')}${r('Таран', 'вперед + Стихія')}${r('Удар угору / розлом', 'вниз + Стихія')}${r('Піке', 'Стихія в повітрі')}${r('Удар згори, пробиває присід', 'назад + Сильний')}${r('Крок крізь суперника / подих', 'назад + Стихія')}${r('Ковзання / удар плечем', 'Ривок, тоді Сильний')}${r('Ривок', 'двічі вбік або Ривок')}${r('Кидок будь-коли', 'Блок + Удар')}${r('Відбиття, повертає снаряд', 'Блок у мить удару')}${r('Зрив чужого комбо, 60% шкали', 'Сплеск, поки б’ють')}${r('Супер-удар, 50% шкали', 'вниз + Сплеск')}${r('Супер-удар із неба, 50% шкали', 'Сплеск у повітрі')}${r('Еволюція', 'Сплеск із повною шкалою')}${r('Фінал', 'Сплеск під час еволюції')}</div>
   <p>Низькі удари блокуй у присіді, стрибкові стоячи. Блок не вічний: смужка під здоров’ям тане, і порожній блок пробивають. Повна шкала внизу піднімає звіра до нанотехнологічної стадії на десять секунд. Набереш шкалу ще раз, поки вона триває, і Сплеск відкриє божественну.</p>
   <p>Три арени мають пастки біля країв. На Терасах край тріщить і вивергається: відійди або тримай блок. У Розломі краями біжить розряд: підстрибни або відійди. На Плесі біля країв слизько. Пастки однакові для обох, не добивають і вимикаються в меню.</p>
   <button class="btn go" id="back">Зрозуміло</button>`;
@@ -276,6 +278,7 @@ function react() {
     else if (e.type === 'scald') { if (e.on) { /* the foe's trouble */ } else { tally.taken += e.damage; if (cfg.mode !== 'duo') input.buzz(e.blocked ? 25 : 60, e.blocked ? .4 : .9); } if (!e.blocked) { comboT[e.on] = 55; note(1 - e.on, e.ground === 'forge' ? 'У лаву' : 'Під розряд', true); } }
     else if (e.type === 'ko') { say(world.winner < 0 ? 'Нічия!' : 'Нокаут!', true); slowmo = world.f.some((f) => f.rounds >= world.wins) ? 1.9 : .9; if (opt.flash) flash.animate([{ opacity: .75 }, { opacity: 0 }], 260); }
     else if (e.type === 'timeup') say('Час!', true);
+    else if (e.type === 'super') { banner(e.by, GREAT[world.f[e.by].char][e.move]); if (cfg.mode !== 'duo' && !e.by) input.buzz(70, .8); }
     else if (e.type === 'finale') { const c = world.f[e.by].char; banner(e.by, FINALE[c]); }
     else if (e.type === 'beat') { if (e.id === 'crash') { if (opt.flash) flash.animate([{ opacity: .5 }, { opacity: 0 }], 300); if (cfg.mode !== 'duo') input.buzz(130, 1); } }
     else if (e.type === 'surge' && world.f[e.by].form === 2) { /* named when the new body breaks out, see below */ }
@@ -323,7 +326,7 @@ function drawTip() {
 }
 function drawHud(dt: number) {
   if (screen === 'play') drawTip();
-  $('#pad [data-b=surge]').classList.toggle('ready', world.f[0].meter >= METER || world.f[0].surge > 0 || (world.f[0].combo > 1 && world.f[0].meter >= BURST));
+  $('#pad [data-b=surge]').classList.toggle('ready', world.f[0].meter >= SUPER || world.f[0].surge > 0 || (world.f[0].combo > 1 && world.f[0].meter >= BURST));
   world.f.forEach((f, i) => {
     const p = `p${i + 1}`, v = f.hp / maxHp(f), box = $(`.side.${p} .hp`);
     const nm = (i && guest) || DEX[f.char].stages[f.form + 1].name, ne = $(`.side.${p} .name`); if (ne.textContent !== nm) ne.textContent = nm;
@@ -331,8 +334,8 @@ function drawHud(dt: number) {
     $('.now', box).style.transform = `scaleX(${v})`; $('.lag', box).style.transform = `scaleX(${lag[i]})`; box.classList.toggle('low', v < .28);
     const g = $(`.side.${p} .grd`); g.classList.toggle('on', f.guard < GUARD_MAX); g.classList.toggle('weak', f.guard < 40); $('i', g).style.transform = `scaleX(${f.guard / GUARD_MAX})`;
     const pips = $(`.side.${p} .pips`), html = Array.from({ length: world.wins }, (_, k) => `<i class="${k < f.rounds ? 'on' : ''}"></i>`).join(''); if (pips.innerHTML !== html) pips.innerHTML = html;
-    const m = $(`.meter.${p}`), full = (f.form > 0 && !f.mods.fixed) || f.meter >= METER; m.classList.toggle('full', full); m.classList.toggle('divine', f.form === 2);
-    $('i', m).style.transform = `scaleX(${f.form === 2 && !f.mods.fixed ? 1 : f.meter / METER})`; $('u', m).style.transform = `scaleX(${f.mods.fixed ? 0 : Math.min(1, f.surge / (SURGE_TICKS * f.mods.form / 100))})`; const lbl = f.mods.fixed ? (f.meter >= METER ? 'Фінал готовий' : '') : f.state === 'attack' && f.move === 'finale' ? '' : f.form === 2 ? (innerWidth < 620 ? 'Фінал готовий' : 'Божественний фінал готовий') : f.meter >= METER ? (f.form && innerWidth >= 620 ? 'Божественна форма готова' : 'Еволюція готова') : f.form ? 'Фінал готовий' : ''; const who = !lbl || (i && cfg.mode !== 'duo') ? lbl : `${lbl}: ${input.name(SURGE, i)}`; if ($('b', m).textContent !== who) $('b', m).textContent = who;
+    const m = $(`.meter.${p}`), full = (f.form > 0 && !f.mods.fixed) || f.meter >= METER; m.classList.toggle('full', full); m.classList.toggle('divine', f.form === 2); m.classList.toggle('half', !full && f.meter >= SUPER);
+    $('i', m).style.transform = `scaleX(${f.form === 2 && !f.mods.fixed ? 1 : f.meter / METER})`; $('u', m).style.transform = `scaleX(${f.mods.fixed ? 0 : Math.min(1, f.surge / (SURGE_TICKS * f.mods.form / 100))})`; const lbl = f.mods.fixed ? (f.meter >= METER ? 'Фінал готовий' : f.meter >= SUPER ? 'Супер-удар' : '') : f.state === 'attack' && f.move === 'finale' ? '' : f.form === 2 ? (innerWidth < 620 ? 'Фінал готовий' : 'Божественний фінал готовий') : f.meter >= METER ? (f.form && innerWidth >= 620 ? 'Божественна форма готова' : 'Еволюція готова') : f.form ? 'Фінал готовий' : f.meter >= SUPER ? 'Супер-удар' : ''; const who = !lbl || (i && cfg.mode !== 'duo') ? lbl : `${lbl}: ${input.name(SURGE, i)}`; if ($('b', m).textContent !== who) $('b', m).textContent = who;
     const c = $(`.combo.p${2 - i}`); comboT[i] -= dt * 60;
     if (f.combo > 1) { const t = `${f.combo} ${hits(f.combo)}<small>${f.comboDamage} шкоди</small>`; if (c.dataset.n !== t) { c.dataset.n = t; c.innerHTML = t; again(c, 'on'); } } else if (comboT[i] < 0) { c.classList.remove('on'); }
     if (!f.combo) c.dataset.n = '';

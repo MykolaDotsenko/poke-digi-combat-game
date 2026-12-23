@@ -83,8 +83,8 @@ function blend(a: Shape, b: Shape, t: number, out: Shape) {
 /** Captured strikes. `rate` speeds a clip up for quick animals; `sink` bends the knees. */
 /** The limb that lands each blow, on a body facing right. Moves that hit upwards or with the whole body only lunge. */
 export const LIMB: Record<CharId, Record<string, 'armL' | 'armR' | 'legL' | 'legR' | 'body'>> = {
-  zivra: { light: 'armL', light2: 'armR', heavy: 'legR', low: 'armR', sweep: 'legR', lift: 'body', shot: 'armR', rush: 'legR', airLight: 'armR', airHeavy: 'legL', dive: 'legR' },
-  kordrak: { light: 'armL', light2: 'armR', heavy: 'armR', low: 'armR', lift: 'body', rush: 'body', rise: 'body', sweep: 'body', airLight: 'armR' },
+  zivra: { light: 'armL', light2: 'armR', heavy: 'legR', low: 'armR', sweep: 'legR', lift: 'body', shot: 'armR', rush: 'legR', airLight: 'armR', airHeavy: 'legL', dive: 'legR', crown: 'legR', lunge: 'legR' },
+  kordrak: { light: 'armL', light2: 'armR', heavy: 'armR', low: 'armR', lift: 'body', rush: 'body', rise: 'body', sweep: 'body', airLight: 'armR', crown: 'body', lunge: 'body' },
 };
 interface Strike { clip: ClipName; from: number; to: number; rate?: number; jaw?: number; travel?: number }
 const STRIKES: Record<CharId, Record<string, Strike>> = {
@@ -185,6 +185,91 @@ function spit(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, 
   out.captured = true; out.free = false; out.look = home;
 }
 
+/** The way home shared by the moves below: settles into the stance, or into a crouch while down is held. */
+function rest(f: Fighter, p: Record<string, Pose>, stance: () => void, home: number, out: Shape) {
+  if (home > 0) { under.copy(out); if (f.prev & D) out.copy(grounded(p.crouch)); else stance(); layer.copy(out); blend(under, layer, home, out); }
+  out.captured = true; out.free = false; out.look = home;
+}
+/** The axe heel and the two-fisted hammer: slow up, a breath at the top, down at once. */
+function crown(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, time: number, out: Shape): Cue {
+  const top = m.startup * .62, after = f.t - m.startup, down = clamp((f.t - m.startup + 4) / 4.5) ** 2;
+  if (f.t < top) { stance(); under.copy(out); tmp.copy(grounded(p.crownW)); blend(under, tmp, ease(clamp(f.t / top)), out); }
+  else { under.copy(grounded(p.crownW)); blend(under, grounded(p.crown), down + (after > 0 ? .1 * Math.sin(clamp(after / 8) * Math.PI) : 0), out); }
+  if (after >= 0) out.root.y -= .07 * Math.exp(-after / 4);
+  else if (f.t > top) { tilt.setFromAxisAngle(Z, .02 * Math.sin(time * 60)); out.q[1].premultiply(tilt); }
+  rest(f, p, stance, ease(clamp((after / (m.active + m.recovery) - .42) / .58)), out);
+  if (f.char === 'zivra') out.plant[1] = after < 5 ? 0 : 1;
+  return { key: 'crown', soft: 5 };
+}
+/** The lightning step: coil, one flat streak through the opponent, a low stop with her back to them. */
+function flit(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, time: number, out: Shape): Cue {
+  const st = stageOf(m, f.t), late = f.t - m.startup - m.active;
+  if (st === 0) { out.copy(grounded(p.finaleW)); tilt.setFromAxisAngle(Z, .03 * Math.sin(time * 74)); out.q[1].premultiply(tilt); out.captured = true; out.look = 0; return { key: 'trick:0', soft: 4 }; }
+  if (st === 1) { out.copy(fromPose(p.cut)); out.look = 0; return { key: 'trick:1', soft: 1.4 }; }
+  out.copy(grounded(p.stop)); rest(f, p, stance, ease(clamp((late / m.recovery - .45) / .55)), out); return { key: 'trick:2', soft: 2.6 };
+}
+/** The breath of the furnace: ribs open, then the whole trunk leans into the stream and is rocked by it. */
+function bellows(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, out: Shape): Cue {
+  const n = f.t - m.startup, go = clamp((n + 3) / 3);
+  if (n < -3) { stance(); under.copy(out); blend(under, grounded(p.inhale), ease(clamp(f.t / (m.startup - 4))) * 1.06, out); }
+  else {
+    under.copy(grounded(p.inhale)); blend(under, grounded(p.finale), go ** 2 * (1 + .05 * Math.sin(f.t * 1.9)), out);
+    if (n > 0 && n < m.active) { tilt.setFromAxisAngle(Z, .07 * Math.sin(n * .5)); out.q[3].multiply(tilt); }
+  }
+  rest(f, p, stance, ease(clamp((n - m.active - 4) / (m.recovery - 4))), out); return { key: 'trick', soft: 5 };
+}
+/** Out of the run: her long slide on one hip, his shoulder with the whole mountain behind it. */
+function lunge(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, out: Shape): Cue {
+  const late = f.t - m.startup - m.active;
+  if (f.char === 'zivra') {
+    if (late < 2) { out.copy(fromPose(p.lunge)); out.look = 0; return { key: 'lunge:0', soft: m.startup * .55 }; }
+    out.copy(grounded(p.land)); rest(f, p, stance, ease(clamp((late / m.recovery - .4) / .6)), out); return { key: 'lunge:1', soft: 3.5 };
+  }
+  const c = CLIPS.run, go = clamp((f.t - m.startup + 5) / 5) ** 2;
+  sample('run', (f.t * 2.1 + 10) % (c.n - 1), out); out.root.x = out.root.z = 0; under.copy(out);
+  tmp.copy(grounded(p.lunge)); blend(under, tmp, go, out);
+  if (f.t < m.startup + m.active && !f.touched) for (const i of [10, 11, 12, 13, 14, 15]) out.q[i].slerp(under.q[i], .55);   // the legs keep running under the shoulder
+  if (!f.touched && late > 0) { under.copy(out); blend(under, grounded(p.skid), ease(clamp(late / 6)), out); }
+  rest(f, p, stance, ease(clamp((late / m.recovery - .45) / .55)), out); return { key: 'lunge', soft: 4 };
+}
+/** Zivra's storm of claws. Every blow that lands starts the next one; the last goes up with the whole body. */
+function storm(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, time: number, out: Shape): Cue {
+  const n = f.t - m.startup, all = m.multi![0], gap = m.multi![1], late = n - m.active;
+  if (n < 0) { out.copy(grounded(p.finaleW)); tilt.setFromAxisAngle(Z, .03 * Math.sin(time * 74)); out.q[1].premultiply(tilt); out.captured = true; out.look = 0; return { key: 'super:0', soft: 6 }; }
+  const k = f.nth ? f.nth - 1 : Math.floor(n / gap), done = f.nth >= all;
+  if (done || late > 0) {
+    out.copy(grounded(done ? p.superE : p.stop)); if (done) out.root.y += .05 * Math.sin(clamp((f.t - f.lastHit) / 10) * Math.PI);
+    rest(f, p, stance, ease(clamp((late / m.recovery - .4) / .6)), out); if (done) out.look = 0; return { key: 'super:end', soft: 2 };
+  }
+  // Half a beat after a hit she is already winding into the next.
+  const since = f.nth ? f.t - f.lastHit : n % gap, next = k + (since > gap * .45 ? 1 : 0), seq = [p.clawA, p.clawB, p.clawC], q = f.nth === all - 1 && since > gap * .45 ? p.riseW : seq[next % 3];
+  out.copy(grounded(q)); out.captured = true; out.look = .3; return { key: `super:${next}`, soft: 2 };
+}
+/** Kordrak lifts a sun out of his own furnace and pushes it away with both hands. */
+function dawn(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, time: number, out: Shape): Cue {
+  const after = f.t - m.startup, go = clamp((after + 4) / 5) ** 2;
+  under.copy(grounded(p.superW)); blend(under, grounded(p.super), go + (after > 0 ? -.12 * Math.sin(clamp(after / 12) * Math.PI) : 0), out);
+  if (after < 0) { tilt.setFromAxisAngle(Z, .025 * Math.sin(time * 48)); out.q[1].premultiply(tilt); }   // it is heavy
+  rest(f, p, stance, ease(clamp((after / (m.active + m.recovery) - .5) / .5)), out); return { key: 'super', soft: 8 };
+}
+/** From the sky: her lightning thrown claw after claw, his whole body as a meteor. */
+function sky(f: Fighter, m: Move, p: Record<string, Pose>, time: number, out: Shape): Cue {
+  if (m.volley) {
+    const i = m.volley.findIndex(([t]) => f.t < t + 2), last = m.volley[m.volley.length - 1][0];
+    if (f.t > last + 4) { out.copy(fromPose(p.air)); return { key: 'comet:end', soft: 7 }; }
+    if (f.t < m.volley[0][0] - 4) { blend(fromPose(p.air), fromPose(p.sky), 1 + .05 * Math.sin(time * 60), out); out.look = 0; return { key: 'comet:0', soft: 5 }; }
+    const k = i < 0 ? m.volley.length - 1 : i; out.copy(fromPose(k % 2 ? p.cometB : p.cometA)); out.look = .3; return { key: `comet:${k + 1}`, soft: 2 };
+  }
+  const go = clamp((f.t - m.startup + 3) / 5);
+  blend(fromPose(p.cometW), fromPose(p.comet), go ** 2 * (1 + .02 * Math.sin(time * 70)), out); out.free = true; out.captured = false; out.look = 0; out.plant[0] = out.plant[1] = 0;
+  return { key: 'comet', soft: 5 };
+}
+/** Both fists in the crater; he straightens up slowly out of the smoke. */
+function crater(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, out: Shape): Cue {
+  out.copy(grounded(p.pound)); out.root.y -= .1 * Math.exp(-f.t / 4) * Math.cos(f.t * .6);
+  rest(f, p, stance, ease(clamp((f.t / (m.startup + m.active + m.recovery) - .5) / .5)), out); return { key: 'crater', soft: 1.6 };
+}
+
 /** The finale outside its scene: the freeze, the opening attack, and what is left once the last blow has fallen. */
 function opening(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, time: number, out: Shape): Cue {
   const heavy = f.char === 'kordrak', st = stageOf(m, f.t), late = f.t - m.startup - m.active, home = ease(clamp((late / m.recovery - .5) / .5));
@@ -267,6 +352,14 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene =
   if (m) {
     const st = stageOf(m, f.t), key = `${f.move}:${f.touched && f.move === 'throw' ? 1 : 0}`, back = clamp((f.t - m.startup - m.active) / m.recovery), s = STRIKES[f.char][f.move];
     if (f.move === 'finale') return opening(f, m, p, stance, time, out);
+    switch (f.move) {
+      case 'crown': return crown(f, m, p, stance, time, out);
+      case 'trick': return heavy ? bellows(f, m, p, stance, out) : flit(f, m, p, stance, time, out);
+      case 'lunge': return lunge(f, m, p, stance, out);
+      case 'super': return heavy ? dawn(f, m, p, stance, time, out) : storm(f, m, p, stance, time, out);
+      case 'comet': return sky(f, m, p, time, out);
+      case 'crater': return crater(f, m, p, stance, out);
+    }
     if (heavy && f.move === 'sweep') { whirl(f, m, p, stance, out); return { key, soft: 4 }; }
     if (!heavy && f.move === 'sweep') { scythe(f, m, p, stance, out); return { key, soft: 3 }; }
     if (f.move === 'dive') return plunge(f, m, p, stance, time, out);

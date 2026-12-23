@@ -4,7 +4,7 @@ import { float, fract, length, mix, pass, sin, smoothstep, texture, uniform, uv,
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { CHARS } from '../sim/chars';
 import type { CharId, World, GameEvent } from '../sim/types';
-import { ENTRANCE, STAGE, moveOf, stageOf } from '../sim/world';
+import { HUSH, ENTRANCE, STAGE, moveOf, stageOf } from '../sim/world';
 import { Cub } from './cub';
 import { Fx, PALETTE } from './fx';
 import { MM, Rig, statue } from './rig';
@@ -114,6 +114,9 @@ export class View {
     const { fx } = this; this.peril.show(w.hazard?.ground);
     if (w.hazard?.ground === 'mere' && w.tick % 3 === 0) for (const f of w.f) if (f.y === 0 && Math.abs(f.vx) > 9 && ['idle', 'crouch', 'guard', 'hit', 'blockstun', 'down', 'attack', 'back'].includes(f.state) && inStrip(w.hazard, f.x, STAGE)) fx.skid(f.x * MM, f.vx);
     for (const e of w.events) {
+      if (e.type === 'hit' && w.f[e.by].move === 'super' && w.f[e.by].char === 'zivra' && w.f[e.by].state === 'attack') {
+        const f = w.f[e.by]; if (e.heavy) { fx.charge(e.x * MM, e.y * MM, true); fx.debris(e.x * MM, 10); this.bolt = 1; } else fx.cut(e.x * MM, f.facing, f.nth, e.y * MM);
+      }
       if (e.type === 'hit') {
         const pw = e.heavy ? Math.min(1.25, .55 + e.damage / 160) : .22;
         const v = w.f[1 - e.by], up = (e.y - v.y) / CHARS[v.char].height; this.rigs[1 - e.by].struck = w.f[e.by].move === 'throw' ? 3 : up > .54 ? 0 : up > .34 ? 1 : 2;
@@ -129,23 +132,29 @@ export class View {
       else if (e.type === 'jump') fx.dust(w.f[e.by].x * MM, 5, .7);
       else if (e.type === 'dash') fx.dust(w.f[e.by].x * MM, 7, 1.3);
       else if (e.type === 'fall') { fx.dust(w.f[e.by].x * MM, 14, 1.6); fx.debris(w.f[e.by].x * MM, 6); this.shake = Math.max(this.shake, .16); }
-      else if (e.type === 'shotEnd') fx.impact(e.x * MM, e.y * MM, CHARS[w.f[e.by].char].element, .3, 1);
+      else if (e.type === 'shotEnd') { fx.impact(e.x * MM, e.y * MM, CHARS[w.f[e.by].char].element, .3, 1); if (e.y < 120) { const c = PALETTE[CHARS[w.f[e.by].char].element].mid; fx.shock(e.x * MM, .05, c, 1.5, .3, true); fx.scar(e.x * MM, .1, .9, .2, c, .8); fx.debris(e.x * MM, 4); } }
       else if (e.type === 'surge' && w.f[e.by].form === 2) { this.stage.dramaColor.value.set('#ffd98a'); this.shake = .12; this.told = 0; fx.dust(w.f[e.by].x * MM, 10, 1.4); }
       else if (e.type === 'surge') { this.stage.dramaColor.value.set(w.f[e.by].form === 2 ? '#ffd98a' : PALETTE[CHARS[w.f[e.by].char].element].deep); const f = w.f[e.by], p = PALETTE[CHARS[f.char].element]; this.shake = .2; fx.shock(f.x * MM, .05, p.mid, 4.5, .6, true); fx.shock(f.x * MM, 1.4, p.core, 3, .4); fx.debris(f.x * MM, 16); fx.dust(f.x * MM, 16, 2); }
       else if (e.type === 'roar') { const f = w.f[e.by], p = PALETTE[CHARS[f.char].element]; this.shake = .1; fx.shock(f.x * MM, .06, p.mid, 3.2, .7, true); fx.dust(f.x * MM, 12, 1.6); }
       else if (e.type === 'beat') this.beat(w, e);
       else if (e.type === 'omen' || e.type === 'erupt' || e.type === 'scald') { const q = this.peril.event(e, fx); this.shake = Math.max(this.shake, q.shake); this.punch = Math.max(this.punch, q.punch); this.bolt = Math.max(this.bolt, q.bolt); if (e.type === 'scald' && !e.blocked) this.rigs[e.on].hitFlash(this.opt.flash ? .5 : .2, .12); if (e.type === 'erupt') for (const c of this.cubs) c.hop(2.6); }
+      else if (e.type === 'super') { const f = w.f[e.by], q = PALETTE[CHARS[f.char].element]; this.stage.dramaColor.value.set(q.deep); this.shake = Math.max(this.shake, .12); this.punch = Math.max(this.punch, .4); fx.shock(f.x * MM, f.y * MM + 1.2, q.mid, 2.6, .45); if (!f.y) { fx.shock(f.x * MM, .05, q.mid, 3.6, .5, true); fx.dust(f.x * MM, 10, 1.4); } }
       else if (e.type === 'finale') this.stage.dramaColor.value.set(PALETTE[CHARS[w.f[e.by].char].element].deep);
       else if (e.type === 'ko') { for (const c of this.cubs) c.hop(3.6); this.punch = 1; this.shake = .4; }
     }
     for (const i of [0, 1] as const) {
-      const f = w.f[i], m = moveOf(f), el = CHARS[f.char].element, x = f.x * MM, y = f.y * MM, big = f.char === 'kordrak' ? 1.3 : 1;
+      const f = w.f[i], m = moveOf(f), el = CHARS[f.char].element, x = f.x * MM, y = f.y * MM, heavy = f.char === 'kordrak', big = heavy ? 1.3 : 1;
       if (f.state === 'taunt' && f.t > 12 && w.tick % 2 === 0) fx.aura(x, y, 2 * big, el, false);
       if (f.surge > 0 && w.tick % 2 === 0) fx.aura(x, y, 2.2 * big, el, f.state === 'surging');
+      if (m?.cost && w.freeze && w.freezeBy === i) {
+        // The world is still; only the element moves.
+        const r = this.rigs[i]; if (el === 'storm') { if (w.freeze % 5 === 0) fx.charge(x, y + 1.1); if (w.freeze % 2) fx.aura(x, y, 2, el, true); }
+        else { fx.inhale(r.mouth, r.core, f.facing, .3 + (HUSH - w.freeze) / HUSH * .6); if (w.freeze % 2) fx.aura(x, y, 2.6, el, true); if (m.id === 'super') fx.sun(x + f.facing * .1, 3.3, (HUSH - w.freeze) / HUSH * .5); }
+      }
       if (!m || w.hitstop || w.freeze) continue;
       const st = stageOf(m, f.t);
-      if (f.t === m.startup && m.heavy && ['heavy', 'lift', 'sweep', 'airHeavy'].includes(m.id)) {
-        const [dy, tilt] = m.id === 'sweep' ? [.3, -.3] : m.id === 'lift' ? [1.7, 1] : [1.4, 0];
+      if (f.t === m.startup && m.heavy && ['heavy', 'lift', 'sweep', 'airHeavy', 'crown'].includes(m.id)) {
+        const [dy, tilt] = m.id === 'sweep' ? [.3, -.3] : m.id === 'lift' ? [1.7, 1] : m.id === 'crown' ? [1.6, -1.1] : [1.4, 0];
         fx.arc(x + f.facing * .35 * big, y + dy * big, f.facing, 1.3 * big, tilt, el);
       }
       if (st === 1 && ['rush', 'rise'].includes(m.id)) { fx.trail(x, y + 1.2, el); fx.trail(x, y + .8, el); }
@@ -169,6 +178,31 @@ export class View {
       }
       if (m.id === 'sweep' && f.char === 'zivra' && f.t >= m.startup - 2 && f.t < m.startup + 7) fx.scrape(this.rigs[i].foot, f.facing, 'storm');
       if (m.id === 'sweep' && f.char === 'kordrak' && f.t >= m.startup - 4 && f.t < m.startup + 9) { fx.scrape(this.tip, f.facing); if (f.t === m.startup) this.shake = Math.max(this.shake, .1); }
+      if (m.id === 'crown' && f.t === m.startup + 1) {
+        const at = x + f.facing * 1.2; fx.dust(at, heavy ? 12 : 5, heavy ? 1.4 : .8); if (heavy) { fx.debris(at, 8); fx.shock(at, .05, PALETTE.ember.mid, 2.2, .35, true); this.shake = Math.max(this.shake, .2); }
+      }
+      if (m.id === 'trick' && !heavy) {
+        if (f.t < m.startup) { if (f.t % 3 === 0) fx.charge(x, y + .9); this.stepped = x; }
+        else if (f.t === m.startup + m.active) { fx.step(this.stepped, x, 1.1); this.shake = Math.max(this.shake, .1); } else if (st === 1) fx.trail(x, y + 1.1, el);
+      }
+      if (m.id === 'trick' && heavy) {
+        const r = this.rigs[i]; if (f.t < m.startup - 1) fx.inhale(r.mouth, r.core, f.facing, (f.t / m.startup) * .7);
+        else if (st === 1) { fx.breath(r.mouth, f.facing, x + f.facing * 2.4, .9); this.shake = Math.max(this.shake, .07); }
+      }
+      if (m.id === 'lunge') {
+        if (!heavy) { if (f.t > 4 && f.t < m.startup + m.active) fx.scrape(this.rigs[i].foot, f.facing, 'storm'); }
+        else if (f.t === 2 || f.t === 6) { fx.debris(x - f.facing * .6, 4); fx.dust(x - f.facing * .6, 6, .9); } else if (st === 1 && !f.touched) { fx.trail(x + f.facing * .5, 1.5, el); fx.dust(x - f.facing * .5, 2, 1); }
+      }
+      if (m.id === 'super' && heavy) {
+        const k = f.t / m.startup; if (st === 0) { fx.sun(x + f.facing * (.1 + Math.max(0, k - .8) * 4), 3.3 - Math.max(0, k - .8) * 8, .5 + k * .5); this.shake = Math.max(this.shake, .04 + k * .06); }
+        else if (f.t === m.startup) { fx.shock(x + f.facing, 1.4, PALETTE.ember.core, 3, .4); fx.dust(x - f.facing * .5, 16, 2); this.shake = Math.max(this.shake, .3); this.punch = Math.max(this.punch, .5); }
+      }
+      if (m.id === 'super' && !heavy && st === 1) fx.trail(x, y + 1.1, el);
+      if (m.volley && m.volley.some(([t]) => t === f.t)) { fx.shock(x + f.facing * .5, y + 1, PALETTE.storm.mid, 1.4, .22); this.shake = Math.max(this.shake, .06); }
+      if (m.id === 'comet' && heavy) {
+        if (st === 0) { const r = this.rigs[i]; fx.inhale(r.mouth, r.core, f.facing, f.t / m.startup * .8); } else { fx.wheel(x + f.facing * .4, y + .9, f.facing); fx.trail(x, y + 1.3, el); fx.trail(x - f.facing * .3, y + 1.7, el); }
+      }
+      if (m.id === 'crater' && f.t === 1) { const at = x + f.facing * .5; fx.crater(at, el); fx.crash(at, el); for (const d of [-1, 1]) fx.stomp(at + d * .6, d); this.shake = .5; this.punch = 1; for (const c of this.cubs) c.hop(3); }
       if (m.id === 'finale' && !w.sceneOn) {
         const n = f.t - m.startup;
         if (st === 1 && f.char === 'zivra' && !f.touched) { if (n % 3 === 0) fx.cut(x, f.facing, n / 3, 1.1); fx.trail(x, y + 1.1, el); }
@@ -177,7 +211,7 @@ export class View {
       }
     }
   }
-  private acted = 0; private bolt = 0; private low = 0; private rise = .42;
+  private stepped = 0; private acted = 0; private bolt = 0; private low = 0; private rise = .42;
   /** Pictures for the cues of a finale. */
   private beat(w: World, e: Extract<GameEvent, { type: 'beat' }>) {
     const { fx } = this, x = e.x * MM, y = e.y * MM, a = w.f[e.by], el = CHARS[a.char].element;
@@ -261,7 +295,7 @@ export class View {
       else if (holy < BREAK) { ty = 2.0; tz = 7 * far; turn = d * -.2; up = -1.3; }
       else if (holy < 98) { ty = 2.45; tz = 7.6 * far; turn = d * (.1 + (holy - BREAK) * .009); up = -1.2; rate = 10; }
       else { ty = 1.7; tz = 8.8 * far; turn = d * .2; up = 0; rate = 9; }
-    } else if (w.freeze > 0) { const f = w.f[w.freezeBy]; const cat = f.char === 'zivra' && f.state === 'attack'; tx = f.x * MM + f.facing * (cat ? .7 : .35); ty = cat ? 1.05 : 1.6; tz = (cat ? 5.6 : 6.4) * (this.cam.aspect < 1 && f.state === 'attack' ? 1.75 : 1); rate = 13; turn = f.facing * -.34; }
+    } else if (w.freeze > 0) { const f = w.f[w.freezeBy]; const cat = f.char === 'zivra' && f.state === 'attack'; tx = f.x * MM + f.facing * (cat ? .7 : .35); ty = (cat ? 1.05 : 1.6) + f.y * MM; tz = (cat ? 5.6 : 6.4) * (this.cam.aspect < 1 && f.state === 'attack' ? 1.75 : 1); rate = 13; turn = f.facing * -.34; if (f.y > 0) { ty += cat ? .75 : .25; tz *= 1.3; } if (!cat && f.move === 'super') { ty = 2.15; tz *= 1.28; } }
     else if (w.phase === 'ko' && w.winner >= 0 && w.phaseT > 80) { tx = w.f[w.winner].x * MM; ty = 1.5; tz = 7; rate = 3; turn = Math.sin((w.phaseT - 80) * .012) * .3; }
     if (hold) { tx = (a.x + b.x) / 2 * MM; ty = 1.6 + Math.max(0, hold.y - 1400) * MM * .22; tz = 8.4 * Math.max(1, 1.35 / this.cam.aspect); turn = w.sceneDir * -.16; rate = 7; }
     else if (cinema && w.freeze === 0) {

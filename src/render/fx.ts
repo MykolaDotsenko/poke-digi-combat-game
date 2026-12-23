@@ -219,7 +219,7 @@ export class Fx {
   /** Ice dust that catches the light, or sparks sinking upwards into the Core. */
   mote(x: number, rift: boolean) { if (Math.random() < .5) this.streak.add(hot(rift ? (Math.random() < .6 ? '#4dffe0' : '#b890ff') : Math.random() < .6 ? '#dff6ff' : '#ffd9c0', rift ? 1.6 : 1.3), { x: x + (Math.random() - .5) * 15, y: Math.random() * (rift ? 1.2 : 3), z: -5 + Math.random() * 6, vx: (Math.random() - .3) * .6, vy: rift ? .4 + Math.random() * 1.1 : (Math.random() - .6) * .3, drag: .999, life: 1.6 + Math.random() * 2, size: .011 + Math.random() * .014 }); }
   /** A flat streak of light burnt into the floor, fading slowly. */
-  private scar(x: number, z: number, long: number, wide: number, c: string, life: number, turn = 0) {
+  scar(x: number, z: number, long: number, wide: number, c: string, life: number, turn = 0) {
     const m = this.temp(this.disc, hot(c, 1.5), x, .035, z, life, (o, k) => { o.scale.set(long * Math.min(1, .3 + k * 9), wide, 1); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = (1 - k) ** 1.4; }, 'disc');
     m.rotation.set(-Math.PI / 2, 0, turn);
   }
@@ -391,6 +391,25 @@ export class Fx {
     this.scar(to - dir * Math.random() * 1.4, .1, .5, .16, p.deep, .9, Math.random()); this.streak.add(hot(p.mid, 1.6), { x: to, y: floor, z: .6, vx: dir * (2 + Math.random() * 6), vy: 2 + Math.random() * 5, g: 9, life: .5, size: .04, long: .4 });
   }
 
+  /** The sun before it leaves his hands: `k` runs from 0 to 1. */
+  sun(x: number, y: number, k: number) {
+    const p = PALETTE.ember, r = .25 + k * 1.05, glow = (c: string, b: number, size: number, z: number, o: number, kind: Kind) => this.temp(this.disc, hot(c, b), x, y, z, .06, (m) => { m.scale.setScalar(size * (.95 + Math.random() * .1)); ((m as THREE.Mesh).material as THREE.Material).userData.o.value = o; }, kind);
+    glow('#ff6a14', 1.3, r * 1.7, .1, .7, 'disc'); glow(p.mid, 1.7, r, .2, .95, 'flare');
+    for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28, d = r * (1.5 + Math.random()), t = .24; this.flame.add(hot(i % 2 ? p.mid : p.deep, 1.2), { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, z: .3, vx: -Math.cos(a) * d / t * .8, vy: -Math.sin(a) * d / t * .8, life: t, size: .1 + Math.random() * .16, rot: a + 1.57 }); }
+  }
+  /** What a great fire does to the floor it passes over. */
+  sear(x: number, dir: number, r: number) {
+    const p = PALETTE.ember; this.scar(x, .1, r * 1.5, .22, p.deep, 1.1, Math.random());
+    for (let i = 0; i < 3; i++) this.flame.add(hot(i % 2 ? p.mid : p.deep, 1.1), { x: x + (Math.random() - .5) * r * 2, y: .1, z: .4 - i * .4, vx: dir * (1 + Math.random() * 2), vy: 1.6 + Math.random() * 2.4, drag: .95, life: .3 + Math.random() * .3, size: .14 + Math.random() * .22 });
+    if (Math.random() < .5) this.debris(x, 2);
+  }
+  /** She leaves a line of lightning where she was. */
+  step(from: number, to: number, y: number) {
+    const p = PALETTE.storm, v = (x: number, h: number) => new THREE.Vector3(x, y + h, .4);
+    this.bolt(v(from, -.3), v(to, .15), .07, p.deep, .3, 3); this.bolt(v(from, .1), v(to, -.1), .045, p.mid, .26, 3); this.bolt(v(from, 0), v(to, 0), .024, '#ffffff', .2, 2);
+    this.scar((from + to) / 2, .1, Math.abs(to - from) * .8, .1, p.mid, .8); this.spray(from, y, 14, p.mid, 6, 0, .35); this.dust(from, 8, 1.1);
+  }
+
   /** A ball of living energy: turbulence streams back over a white-hot heart. */
   private orbMat() {
     const m = glowMat(), p: N = uv().sub(.5).mul(2), q: N = vec2(p.x.mul(p.x.lessThan(0).select(float(.62), float(1.25))), p.y.mul(1.2)), d: N = length(q), o: N = uniform(1);
@@ -407,7 +426,8 @@ export class Fx {
     for (const o of this.orbs.values()) o.used = false;
     for (const s of list) {
       let o = this.orbs.get(s); if (!o) this.orbs.set(s, (o = this.makeOrb(s)));
-      o.used = true; o.group.position.set(s.x * MM, s.y * MM, 0);
+      o.used = true; o.group.position.set(s.x * MM, s.y * MM, 0); if (s.vy) o.group.rotation.z = Math.atan2(-s.vy, Math.abs(s.vx)) * Math.sign(s.vx);
+      if (s.r > 500 && Math.abs(s.x) % 3 < 2) this.sear((s.x - Math.sign(s.vx) * 200) * MM, Math.sign(s.vx), s.r * MM);
       this.trail((s.x - Math.sign(s.vx) * s.r) * MM, s.y * MM, s.element); this.trail((s.x - Math.sign(s.vx) * s.r) * MM, s.y * MM, s.element);
     }
     for (const [s, o] of this.orbs) if (!o.used) { this.dispose(o.group); this.orbs.delete(s); }

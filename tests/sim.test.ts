@@ -2,10 +2,10 @@ import { SWINGS } from '../src/audio/foley';
 import { describe, expect, it } from 'vitest';
 import { Ai } from '../src/sim/ai';
 import { CHARS } from '../src/sim/chars';
-import { D, GUARD, HEAVY, LIGHT, R, SPECIAL, SURGE, U, type CharId, type World } from '../src/sim/types';
+import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type CharId, type World } from '../src/sim/types';
 import { PLACES, ROAD, foeOf, gather, offer, sum, wave } from '../src/journey';
 import { DANGER, GROUNDS, STRIP, isGround, type Ground } from '../src/sim/hazard';
-import { ASCEND, BURST, GUARD_MAX, METER, STAGE, createWorld, step, rite } from '../src/sim/world';
+import { ASCEND, BURST, HUSH, SUPER, GUARD_MAX, METER, STAGE, createWorld, step, rite } from '../src/sim/world';
 
 function ready(a: CharId = 'zivra', b: CharId = 'kordrak', gap = 1000): World {
   const w = createWorld(a, b);
@@ -83,7 +83,7 @@ describe('combat rules', () => {
       expect(SWINGS[c][id], `${c} ${id}`).toBeTypeOf('function'); SWINGS[c][id]({ tone: put, air: put, cry: put }, CHARS[c].moves[id].startup / 60);
       expect(log.length).toBeGreaterThan(0); heard.add(log.join());
     }
-    expect(heard.size).toBe(Object.keys(CHARS.zivra.moves).length * 2 - 2);
+    expect(heard.size).toBe(Object.keys(CHARS.zivra.moves).length + Object.keys(CHARS.kordrak.moves).length - 2);
   });
   it('a throw can finish the round', () => {
     const w = ready('kordrak', 'zivra', 900); w.f[1].hp = 20;
@@ -250,7 +250,7 @@ describe('whole matches', () => {
       maxDmg = Math.max(maxDmg, r.maxDamage); ticks += r.n; nano += r.nano; divine += r.divine; for (const k in r.seen) all[k] = (all[k] ?? 0) + r.seen[k];
     }
     console.info(`zivra ${z}/${N}, max combo damage ${maxDmg}, average match ${(ticks / N / 60).toFixed(0)} s, per match: nano ${(nano / N).toFixed(2)}, divine ${(divine / N).toFixed(2)}`);
-    console.info(['parry', 'break', 'wall', 'burst', 'block', 'hit'].map((k) => `${k} ${((all[k] ?? 0) / N).toFixed(2)}`).join(', '));
+    console.info(['parry', 'break', 'wall', 'burst', 'super', 'block', 'hit'].map((k) => `${k} ${((all[k] ?? 0) / N).toFixed(2)}`).join(', '));
     for (const k of ['parry', 'break', 'wall', 'burst']) expect(all[k] ?? 0).toBeGreaterThan(0);
     expect(z / N).toBeGreaterThan(0.35); expect(z / N).toBeLessThan(0.65);
     expect(maxDmg).toBeLessThan(620);
@@ -259,6 +259,44 @@ describe('whole matches', () => {
     let hard = 0;
     for (let s = 1; s <= 40; s++) { const r = match(s * 31, 'zivra', 'zivra', 2, 0); if (r.w.f[0].rounds > r.w.f[1].rounds) hard++; }
     expect(hard).toBeGreaterThan(28);
+  });
+});
+
+describe('new moves and super strikes', () => {
+  const both = ['zivra', 'kordrak'] as const, foe = (c: CharId): CharId => (c === 'zivra' ? 'kordrak' : 'zivra');
+  const hits = (ev: World['events']) => ev.filter((e) => e.type === 'hit' && e.by === 0);
+  const moves = (ev: World['events']) => ev.flatMap((e) => (e.type === 'swing' && e.by === 0 ? [e.move] : []));
+  it('back, run and air inputs lead to the new moves', () => {
+    for (const c of both) {
+      expect(moves(run(ready(c, foe(c), 3000), [[L | HEAVY, 2], [0, 5]]))).toEqual(['crown']); expect(moves(run(ready(c, foe(c), 3000), [[L | SPECIAL, 2], [0, 5]]))).toEqual(['trick']);
+      expect(moves(run(ready(c, foe(c), 6000), [[DASH, 1], [0, 6], [HEAVY, 2], [0, 5]]))).toEqual(['lunge']); expect(moves(run(ready(c, foe(c), 6000), [[DASH, 1], [R, 6], [R | HEAVY, 2], [0, 5]]))).toEqual(['lunge']);
+    }
+  });
+  it('the overhead breaks a crouching guard and is stopped by a standing one', () => {
+    for (const c of both) { const a = ready(c, foe(c), 1500); expect(hits(run(a, [[L | HEAVY, 2], [0, 40]], GUARD | D)).length).toBe(1); const b = ready(c, foe(c), 1500); expect(hits(run(b, [[L | HEAVY, 2], [0, 40]], GUARD)).length).toBe(0); }
+  });
+  it('the lightning step ends behind the opponent', () => {
+    const w = ready('zivra', 'kordrak', 1800), ev = run(w, [[L | SPECIAL, 2], [0, 50]]); expect(hits(ev)).toHaveLength(1); expect(w.f[0].x).toBeGreaterThan(w.f[1].x); expect(w.f[0].facing).toBe(-1);
+  });
+  it('the slide passes under a fireball', () => {
+    const w = ready('zivra', 'kordrak', 4200); run(w, [[0, 1]], SPECIAL); run(w, [[0, 19]]); const ev = run(w, [[DASH, 1], [0, 6], [HEAVY, 2], [0, 40]]); expect(ev.some((e) => e.type === 'hit' && e.by === 1)).toBe(false); expect(hits(ev)).toHaveLength(1);
+  });
+  it('the breath of the furnace burns several times', () => { expect(hits(run(ready('kordrak', 'zivra', 1900), [[L | SPECIAL, 2], [0, 60]])).length).toBe(4); });
+  it('a super strike costs half the meter, holds the world still and pays off', () => {
+    for (const c of both) for (const [seq, name] of [[[[SURGE, 2], [0, 190]], 'super'], [[[U, 4], [0, 10], [SURGE, 2], [0, 190]], 'comet']] as const) {
+      const w = ready(c, foe(c), 1500); w.f[0].meter = SUPER + 20; const hp = w.f[1].hp, ev = run(w, seq.map(([b, n]) => [b, n] as [number, number]));
+      expect(ev.filter((e) => e.type === 'super')).toHaveLength(1); expect(moves(ev)).toContain(name); const lost = hp - w.f[1].hp;
+      console.info(`${c} ${name}: ${hits(ev).length} hits, ${lost} damage`); expect(lost).toBeGreaterThan(c === 'kordrak' && name === 'comet' ? 80 : 90); expect(lost).toBeLessThan(330);
+      const poor = ready(c, foe(c), 1500); poor.f[0].meter = SUPER - 1; expect(run(poor, seq.map(([b, n]) => [b, n] as [number, number])).some((e) => e.type === 'super')).toBe(false);
+    }
+    const w = ready(); w.f[0].meter = SUPER; step(w, SURGE, 0); expect(w.f[0].meter).toBe(0); expect(w.freeze).toBe(HUSH);
+  });
+  it('the button still evolves at a full meter, crouching keeps the super strike', () => {
+    const a = ready(); a.f[0].meter = METER; expect(run(a, [[SURGE, 2]]).some((e) => e.type === 'surge')).toBe(true);
+    const b = ready(); b.f[0].meter = METER; const ev = run(b, [[D, 4], [D | SURGE, 2]]); expect(ev.some((e) => e.type === 'super')).toBe(true); expect(b.f[0].form).toBe(0);
+  });
+  it('a super strike can be guarded without the guard breaking at once', () => {
+    for (const c of both) { const w = ready(c, foe(c), 1500); w.f[0].meter = SUPER; const ev = run(w, [[SURGE, 2], [0, 170]], GUARD); expect(hits(ev)).toHaveLength(0); expect(ev.some((e) => e.type === 'break')).toBe(false); expect(w.f[1].hp).toBeGreaterThan(CHARS[foe(c)].hp - 90); }
   });
 });
 

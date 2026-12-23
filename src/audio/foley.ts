@@ -65,6 +65,12 @@ export const SWINGS: Record<CharId, Record<string, Swing>> = {
     airHeavy: (d, h) => { d.air('hiss', 'bandpass', [500, 2600, 900], 0, h + .12, .95, 1.5, h / (h + .12)); d.cry('zivra', [1.3, 1.8, 1.4], h * .4, .18, .36); },
     // Over once, then straight down: the pitch falls with her.
     dive: (d, h) => { d.air('hiss', 'bandpass', [900, 2500, 900], 0, .075, .6, 2, .5); d.air('hiss', 'bandpass', [1000, 3000, 1200], .07, .08, .7, 2, .5); d.tone('sawtooth', 2900, 420, h, .5, .1, .01); d.air('spark', 'highpass', [5200, 1600], h, .55, .75, .7, .05); d.air('hiss', 'bandpass', [3600, 700], h, .5, .6, 1.4, .1); d.cry('zivra', [2.2, 1.9, 1.4], h, .34, .45); },
+    // The heel climbs in silence and falls like an axe.
+    crown: (d, h) => { d.air('hiss', 'bandpass', [420, 900], 0, h * .7, .35, 2, .8); d.air('hiss', 'bandpass', [3400, 620], h * .72, h * .28 + .1, 1.05, 1.6, .5); d.cry('zivra', [1.2, 1.9, 1.3], h * .55, .24, .42); },
+    trick: (d, h) => { d.air('spark', 'highpass', [3200, 6200], 0, h, .5, .8, .95); d.tone('sawtooth', 90, 1300, 0, h, .06, h * .95); d.air('hiss', 'bandpass', [700, 6200, 1800], h - .01, .17, 1, 1.6, .5); d.tone('sawtooth', 2600, 260, h, .16, .12); d.cry('zivra', [1.7, 2.2, 1.5], h * .8, .18, .36); },
+    lunge: (d, h) => { d.air('hiss', 'bandpass', [900, 2100, 700], 0, h + .2, .8, 1.4, h / (h + .2)); d.air('stone', 'highpass', [1300, 2600], h * .6, .32, .4, .7, .2); d.air('spark', 'highpass', [2800, 4400], h, .24, .35, .7, .1); },
+    super: (d, h) => { d.tone('sawtooth', 80, 960, 0, h, .12, h * .95); d.air('spark', 'highpass', [1600, 6400], 0, h, .8, .7, .95); d.tone('sine', 60, 130, 0, h, .4, h * .9); d.cry('zivra', [.8, 1.4, 2.2], h * .15, h * .85, .5); d.air('hiss', 'bandpass', [900, 5200, 1800], h - .02, .2, 1, 1.4, .4); d.cry('zivra', [1.8, 2.4, 1.6], h, .3, .5); },
+    comet: (d, h) => { d.air('spark', 'highpass', [2000, 6000], 0, h, .7, .7, .95); [440, 659, 988].forEach((f, i) => d.tone('triangle', f * .5, f, i * h * .12, h * .8, .1, h * .6)); d.cry('zivra', [1.1, 1.8, 2.1], h * .2, h * .75, .48); },
     throw: (d, h) => { d.air('hiss', 'bandpass', [900, 2200, 1400], 0, h + .06, .4, 2, .7); },
   },
   kordrak: {
@@ -85,6 +91,13 @@ export const SWINGS: Record<CharId, Record<string, Swing>> = {
     airHeavy: (d, h) => { d.air('hiss', 'bandpass', [220, 1200, 400], 0, h + .15, 1.15, 1.2, h / (h + .15)); d.cry('kordrak', [1.1, 1.6, 1.2], h * .3, .3, .5); },
     // One roar of flame for every turn of the wheel: 360 degrees at 31 a tick.
     dive: (d, h) => { d.air('hiss', 'bandpass', [260, 800, 400], 0, h, .6, 1.4, .7); const turn = (360 / 31) * TICK; for (let i = 0; i < 4; i++) { d.air('fire', 'bandpass', [300, 1500, 420], h - .08 + i * turn, turn * 1.15, 1.5, .7, .45); d.air('hiss', 'bandpass', [260, 900, 300], h - .08 + i * turn, turn, .55, 1.2, .45); } d.cry('kordrak', [1.4, 1.2, .8], h - .05, .5, .45); },
+    // Two fists: a creak of plates on the way up, the whole weight on the way down.
+    crown: (d, h) => { d.air('stone', 'bandpass', [900, 1500], 0, h * .6, .4, .8, .5); d.tone('sine', 52, 88, 0, h * .8, .3, h * .6); d.air('hiss', 'bandpass', [1500, 220], h * .72, h * .28 + .14, 1.35, 1, .5); d.cry('kordrak', [.9, 1.7, 1], h * .55, .36, .6); },
+    trick: (d, h) => { d.air('hiss', 'bandpass', [260, 2100], 0, h, .7, 2.2, .92); d.air('fire', 'lowpass', [700, 2600, 500], h - .02, .46, 1.7, .7, .12); d.air('hiss', 'bandpass', [1200, 420], h, .4, .6, .8, .1); d.tone('sawtooth', 78, 56, h, .4, .14, .02); d.cry('kordrak', [1.1, 1.4, .9], h, .42, .5); },
+    lunge: (d, h) => { for (let i = 0; i < 2; i++) { d.tone('sine', 130 + i * 10, 44, i * h * .45, .12, .5 + i * .2); d.air('stone', 'bandpass', [1200, 600], i * h * .45, .1, .5, .8, .05); } d.air('hiss', 'bandpass', [200, 1100, 320], h * .4, h * .6 + .16, 1.2, 1.1, .6); d.cry('kordrak', [1, 1.5, 1.1], h * .4, .32, .55); },
+    super: (d, h) => { d.air('fire', 'lowpass', [180, 2400], 0, h, 1.5, .8, .95); d.tone('sine', 36, 104, 0, h, .7, h * .9); [110, 164.8, 220].forEach((f, i) => d.tone('triangle', f, f * 1.5, i * h * .1, h * .85, .12, h * .6)); d.cry('kordrak', [.7, 1, 1.5], h * .1, h * .85, .5); },
+    comet: (d, h) => { d.air('hiss', 'bandpass', [240, 1600], 0, h, .7, 1.8, .9); d.cry('kordrak', [.8, 1.3, 1.7], h * .1, h * .8, .6); d.tone('sine', 900, 90, h, .42, .22, .02); d.air('fire', 'bandpass', [1700, 420], h, .5, 1.6, .6, .3); },
+    crater: (d) => { d.cry('kordrak', [1.2, 1, .7], .05, .5, .6); },
     throw: (d, h) => { d.air('hiss', 'bandpass', [400, 1100, 700], 0, h + .07, .55, 1.7, .7); },
   },
 };
@@ -138,6 +151,11 @@ export const BOOMS: Record<string, (d: Desk) => void> = {
     d.tone('sawtooth', 1700, 58, 0, .32, .15); d.tone('sine', 128, 36, 0, .4, .85); d.air('spark', 'highpass', [1700, 5400], 0, .5, 1.05, .7, .02); d.air('hiss', 'bandpass', [5200, 900], 0, .16, .7, 1, .01); d.tone('square', 116, 110, .01, .3, .08);
   },
   'rift:scald': (d) => { d.air('spark', 'highpass', [2000, 4800], 0, .34, .95, .8, .02); d.tone('square', 220, 98, 0, .2, .12); d.tone('sine', 170, 50, 0, .18, .6); },
+  /** the small sun leaves his hands and rolls away over the stone */
+  'kordrak:sun': (d) => { d.tone('sine', 130, 24, 0, 1, 1.2); d.tone('triangle', 72, 32, .005, .5, .6); d.air('hiss', 'lowpass', [4600, 200], 0, .45, .9, .9, .01); d.air('fire', 'bandpass', [420, 1300, 300], 0, 1.7, 1.25, .6, .12); d.air('stone', 'bandpass', [900, 500], .05, 1.3, .7, .7, .2); d.cry('kordrak', [1.3, 1.8, .7], 0, .8, .8); },
+  'kordrak:crater': (d) => { d.tone('sine', 112, 20, 0, 1.3, 1.35); d.tone('triangle', 66, 24, .005, .7, .8); d.air('hiss', 'lowpass', [6200, 90], 0, .8, 1, .9, .01); d.air('stone', 'bandpass', [1600, 500], .02, 1.4, 1.5, .6, .04); d.air('fire', 'bandpass', [700, 1500, 280], .02, 1.2, 1.7, .6, .08); for (let i = 0; i < 4; i++) d.tone('triangle', 190 - i * 22, 66, .06 + i * .05, .1, .36); },
+  /** one bolt of the hail */
+  'zivra:bolt': (d) => { d.tone('sawtooth', 2700, 300, 0, .13, .15); d.air('spark', 'highpass', [2600, 5600], 0, .24, .85, .7, .03); d.air('hiss', 'bandpass', [4200, 1100], 0, .1, .5, 1.3, .1); },
   /** she lands on all fours */
   'zivra:land': (d) => { d.tone('sine', 130, 62, 0, .06, .22); d.air('hiss', 'bandpass', [1300, 500], 0, .06, .24, 1, .05); },
   'kordrak:land': (d) => { d.tone('sine', 96, 36, 0, .16, .55); d.air('hiss', 'lowpass', [900, 160], 0, .12, .45, .9, .03); d.air('stone', 'bandpass', [1400, 900], .01, .18, .22, .8, .05); },
@@ -150,8 +168,8 @@ export const BOOMS: Record<string, (d: Desk) => void> = {
 
 type Blow = 'claw' | 'kick' | 'fist' | 'horn' | 'tail' | 'body';
 const BLOW: Record<CharId, Record<string, Blow>> = {
-  zivra: { light: 'claw', light2: 'claw', low: 'claw', airLight: 'claw', throw: 'body', finale: 'claw' },
-  kordrak: { sweep: 'tail', rush: 'horn', lift: 'horn', rise: 'body', dive: 'body', throw: 'body', finale: 'body' },
+  zivra: { light: 'claw', light2: 'claw', low: 'claw', airLight: 'claw', throw: 'body', finale: 'claw', trick: 'claw', super: 'claw' },
+  kordrak: { sweep: 'tail', rush: 'horn', lift: 'horn', rise: 'body', dive: 'body', throw: 'body', finale: 'body', trick: 'body', lunge: 'horn', comet: 'body', crater: 'body' },
 };
 /** Contact. Three layers: the snap of the surface, the weight behind it, and the element that burns or stings after. */
 export function impact(desk: Desk, e: Extract<GameEvent, { type: 'hit' }>, by: CharId, move: string, bolt: boolean) {

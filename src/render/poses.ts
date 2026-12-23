@@ -78,6 +78,17 @@ function set(heavy: boolean) {
     /** drawing breath: the ribs open and the Core shows */
     inhale: mix(idle, { hips: [6], spine: [9], chest: [14], head: [10], jaw: [-20], armN: [-58, 34], foreN: [58], armF: [-40, 40], foreF: [64], legN: [-30, 20], shinN: [-34], legF: [46, 14], shinF: [-58] }),
     finale: mix(idle, { hips: [-28], spine: [-14], chest: [-10], head: [14], jaw: [-58], armN: [-58, 48], foreN: [36], armF: [-42, 48], foreF: [36], legN: [-58, 16], shinN: [-8], legF: [70, 12], shinF: [-72] }),
+    /** two fists behind the head, the belly stretched like a bow */
+    crownW: mix(idle, { hips: [16], spine: [14], chest: [16], head: [10], jaw: [-18], armN: [186, 10], foreN: [62], armF: [182, 10], foreF: [64], legN: [-28, 18], shinN: [-34], legF: [40, 12], shinF: [-44] }),
+    crown: mix(idle, { hips: [-34], spine: [-20], chest: [-14], head: [42], jaw: [-46], armN: [82, 4], foreN: [6], armF: [84, 4], foreF: [6], legN: [-34, 18], shinN: [-32], legF: [78, 14], shinF: [-76] }),
+    /** the shoulder goes in first, the head is tucked behind it */
+    lunge: mix(idle, { hips: [-30, 0, 34], spine: [-12], chest: [-10, 0, 44], head: [30, 0, -46], jaw: [-24], armN: [-34, 26], foreN: [86], armF: [66, -26], foreF: [118], legN: [-56, 8], shinN: [-12], legF: [82, 8], shinF: [-74] }),
+    /** a small sun held over the head */
+    superW: mix(idle, { hips: [12], spine: [10], chest: [14], head: [34], jaw: [-34], armN: [164, 34], foreN: [22], armF: [158, 34], foreF: [24], legN: [-30, 24], shinN: [-32], legF: [42, 18], shinF: [-54] }),
+    super: mix(idle, { hips: [-26], spine: [-12], chest: [-8], head: [38], jaw: [-52], armN: [96, 14], foreN: [6], handN: [40], armF: [98, 14], foreF: [6], handF: [40], legN: [-56, 14], shinN: [-6], legF: [76, 12], shinF: [-70] }),
+    /** a falling mountain: both fists in front, the tail straight behind */
+    cometW: mix(air, { hips: [12], spine: [12], chest: [16], head: [22], jaw: [-34], armN: [176, 24], foreN: [40], armF: [172, 24], foreF: [44], legN: [40, 14], shinN: [-104], legF: [62, 12], shinF: [-116] }, { free: true }),
+    comet: mix(air, { hips: [-104], spine: [-8], chest: [-4], head: [48], jaw: [-52], armN: [152, 8], foreN: [6], armF: [156, 8], foreF: [6], legN: [-16, 12], shinN: [-34], footN: [-50], legF: [10, 10], shinF: [-60], footF: [-50] }, { free: true }),
     /** after the eruption: tall, arms wide, roaring */
     roar: mix(idle, { hips: [8], spine: [12], chest: [16], head: [30], jaw: [-50], armN: [-30, 66], foreN: [54], armF: [22, 66], foreF: [50], legN: [-30, 22], shinN: [-20], legF: [36, 18], shinF: [-34] }),
   }); else Object.assign(all, {
@@ -103,6 +114,20 @@ function set(heavy: boolean) {
     dive: mix(air, { hips: [40, 0, -14], spine: [4], chest: [2], head: [-30], jaw: [-34], armN: [-52, 34], foreN: [8], armF: [-74, 20], foreF: [12], legN: [10, 0], shinN: [-2], footN: [-46], legF: [78, 4], shinF: [-134] }, { free: true }),
     /** all fours, haunches up, claws in the stone: a cat about to become lightning */
     finaleW: mix(crouch, { hips: [-52, 0, 14], spine: [-16], chest: [-8, 0, 8], head: [58, 0, -10], jaw: [-22], armN: [62, 26], foreN: [22], armF: [84, 20], foreF: [16], legN: [44, 18], shinN: [-108], legF: [96, 10], shinF: [-116] }, { squint: .3 }),
+    /** the heel goes up past her ear, then comes down like an axe */
+    crownW: mix(idle, { hips: [24, 0, -10], spine: [6], chest: [2], head: [-12], jaw: [-14], armN: [-30, 46], foreN: [40], armF: [36, 50], foreF: [40], legN: [146, 4], shinN: [-10], footN: [-10], legF: [-26, 6], shinF: [-6] }, { up: 'N' }),
+    crown: mix(idle, { hips: [-10, 0, -22], spine: [-8], chest: [-6, 0, -10], head: [26, 0, 16], jaw: [-28], armN: [-52, 40], foreN: [30], armF: [24, 46], foreF: [50], legN: [74, 2], shinN: [-2], footN: [-30], legF: [-14, 6], shinF: [-34] }, { up: 'N' }),
+    /** on one hip along the floor, the long leg first */
+    lunge: mix(crouch, { hips: [52, 0, -8], spine: [-14], chest: [-16], head: [-22], jaw: [-20], armN: [-66, 24], foreN: [10], armF: [54, 40], foreF: [40], legN: [44, 4], shinN: [-2], footN: [-14], legF: [92, 14], shinF: [-128] }, { free: true }),
+    /** three ways a claw can come: down across, back across, and straight from the hip */
+    clawA: mix(idle, { hips: [-22, 0, -34], spine: [-10], chest: [-12, 0, -52], head: [34, 0, 62], jaw: [-24], armN: [92, -18], foreN: [4], armF: [-46, 34], foreF: [40], legN: [-52, 8], shinN: [-12], legF: [72, 8], shinF: [-66] }),
+    clawB: mix(idle, { hips: [-18, 0, 40], spine: [-8], chest: [-10, 0, 52], head: [30, 0, -66], jaw: [-24], armN: [-54, 34], foreN: [36], armF: [96, -14], foreF: [4], legN: [-46, 10], shinN: [-18], legF: [70, 8], shinF: [-62] }),
+    clawC: mix(crouch, { hips: [-38, 0, -30], spine: [-12], chest: [-8, 0, -46], head: [52, 0, 54], jaw: [-20], armN: [84, -10], foreN: [4], armF: [-60, 30], foreF: [30], legN: [-22, 14], shinN: [-52], legF: [100, 12], shinF: [-100] }),
+    /** after the eruption of claws: up on the toes, everything thrown to the sky */
+    superE: mix(idle, { hips: [12, 0, -34], spine: [12], chest: [14, 0, -44], head: [26, 0, 40], jaw: [-46], armN: [172, 4], foreN: [4], armF: [-40, 40], foreF: [30], legN: [-26, 8], shinN: [-6], legF: [24, 8], shinF: [-28] }),
+    /** hanging in the air, one claw flung down at the ground */
+    cometA: mix(air, { hips: [-22, 0, -22], spine: [-12], chest: [-12, 0, -40], head: [8, 0, 34], jaw: [-44], armN: [66, -6], foreN: [2], armF: [-70, 44], foreF: [20], legN: [-24, 12], shinN: [-60], footN: [-40], legF: [62, 10], shinF: [-104], footF: [-30] }),
+    cometB: mix(air, { hips: [-18, 0, 30], spine: [-12], chest: [-12, 0, 42], head: [10, 0, -40], jaw: [-44], armN: [-74, 44], foreN: [20], armF: [70, -6], foreF: [2], legN: [56, 12], shinN: [-100], footN: [-30], legF: [-18, 10], shinF: [-64], footF: [-40] }),
     /** stretched flat behind one claw */
     cut: mix(air, { hips: [-74, 0, -12], spine: [-6], chest: [-4, 0, -26], head: [70, 0, 22], jaw: [-30], armN: [158, -4], foreN: [4], armF: [-46, 26], foreF: [16], legN: [-22, 6], shinN: [-10], footN: [-50], legF: [18], shinF: [-46], footF: [-50] }, { lift: .28 }),
     /** low stop after a cut, one arm still out */

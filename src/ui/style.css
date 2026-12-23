@@ -34,6 +34,7 @@ h1,h2,#call,.name,#clock,.combo,#cut,.go{font-family:var(--display);font-weight:
 .meter b{white-space:nowrap}@media(max-width:620px){.meter b{font-size:10px}}
 .meter.divine b{color:#2a1400;text-shadow:none}
 .meter.divine i{background:linear-gradient(#fff9,#0000 45%),#ffc94a}
+.meter.half::after{content:"";position:absolute;left:4px;right:4px;top:4px;height:2px;background:#fff;opacity:.85}
 .meter.full{animation:beat .45s infinite alternate}
 #call{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:clamp(44px,12.5vw,168px);background:linear-gradient(#fff6e2 34%,#ffb056 50%,#d8330f 62%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 .03em 0 #3a0c06) drop-shadow(0 .06em .12em #000);pointer-events:none;opacity:0;padding-bottom:10vh}
 #call.on{animation:slam .95s cubic-bezier(.1,.9,.2,1) both}#call.long{animation-duration:2s;inset:16% 0 auto;font-size:clamp(38px,8vw,116px);padding-bottom:0}

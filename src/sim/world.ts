@@ -10,6 +10,8 @@ import {
 export const STAGE = 5600, METER = 1000, SURGE_TICKS = 600, ROUND_TICKS = 60 * 60, WINS = 2;
 /** A guard raised this many ticks before contact turns the blow back. */
 export const PARRY = 8, GUARD_MAX = 100, BURST = 600;
+/** A super strike costs half the meter, and the world holds its breath for this long. */
+export const SUPER = 500, HUSH = 30;
 /** Damage in per cent for each form. */
 export const FORM_POWER = [100, 115, 130] as const;
 /** Fighters stand at arm's length, so a blow has room to straighten. */
@@ -37,7 +39,7 @@ const charge = (f: Fighter, n: number) => { f.meter = Math.min(METER, f.meter + 
 function fighter(char: CharId, side: 0 | 1, mods: Mods, rounds = 0, meter = 0): Fighter {
   return {
     char, mods, x: side ? 1700 : -1700, y: 0, vx: 0, vy: 0, facing: side ? -1 : 1, hp: maxHp({ char, mods }), meter, surge: mods.fixed ? SURGE_TICKS : 0, form: mods.fixed,
-    state: 'idle', t: 0, move: '', touched: false, lastHit: 0, armor: 0, stun: 0, crouching: false, airActions: 1,
+    state: 'idle', t: 0, move: '', touched: false, lastHit: 0, armor: 0, nth: 0, stun: 0, crouching: false, airActions: 1,
     combo: 0, comboDamage: 0, prev: 0, buf: 0, bufT: 0, bufDir: 0, dir: 0, dirT: 0, btn: 0, tapDir: 0, tapT: 0, rounds, shotCooldown: 0, guard: GUARD_MAX, raised: 0, parryWait: 0, bounced: false,
   };
 }
@@ -62,13 +64,16 @@ const drag = (w: World, f: Fighter, tenths: number) => Math.trunc((f.vx * (slick
 function start(w: World, i: 0 | 1, id: string) {
   const f = w.f[i], m = def(f).moves[id];
   set(f, 'attack');
-  f.move = id; f.touched = false; f.lastHit = -99; f.armor = m.armor ? 1 : 0; f.bufT = 0; f.btn = f.buf;
+  f.move = id; f.touched = false; f.nth = 0; f.lastHit = -99; f.armor = m.armor ? 1 : 0; f.bufT = 0; f.btn = f.buf;
   if (f.y === 0 && !slick(w, f)) f.vx = 0;
   if (id === 'finale') {
     if (f.mods.fixed) f.meter = 0;
     else f.surge = m.startup + m.active + m.recovery;   // the form burns out together with the finale
     w.freeze = FREEZE; w.freezeBy = i;
     w.events.push({ type: 'finale', by: i });
+  } else if (m.cost) {
+    f.meter -= m.cost; w.freeze = HUSH; w.freezeBy = i; if (f.y > 0) f.vx = 0;
+    w.events.push({ type: 'super', by: i, move: id }, { type: 'swing', by: i, heavy: true, move: id });
   } else w.events.push({ type: 'swing', by: i, heavy: !!m.heavy, move: id });
 }
 
@@ -87,12 +92,18 @@ function remember(f: Fighter, input: number, buttons: number[]) {
 function wanted(f: Fighter, input: number): string {
   if (!f.bufT) return '';
   // A direction that lands just after the button still counts.
-  const aim = f.bufDir | (f.bufT > BUFFER - 4 ? input : 0), air = f.y > 0, down = !!(aim & D), fwd = !!(aim & (f.facing > 0 ? R : L));
+  const aim = f.bufDir | (f.bufT > BUFFER - 4 ? input : 0), air = f.y > 0, down = !!(aim & D), fwd = !!(aim & (f.facing > 0 ? R : L)), away = !!(aim & backOf(f));
   switch (f.buf) {
     case LIGHT: return air ? 'airLight' : aim & GUARD ? 'throw' : down ? 'low' : 'light';
-    case HEAVY: return air ? 'airHeavy' : down ? 'sweep' : fwd ? 'lift' : 'heavy';
-    case SPECIAL: return air ? 'dive' : down ? 'rise' : fwd ? 'rush' : 'shot';
-    case SURGE: return !air && f.surge > 0 && (!f.mods.fixed || f.meter >= METER) ? 'finale' : '';
+    case HEAVY: return air ? 'airHeavy' : down ? 'sweep' : fwd ? 'lift' : away ? 'crown' : 'heavy';
+    case SPECIAL: return air ? 'dive' : down ? 'rise' : fwd ? 'rush' : away ? 'trick' : 'shot';
+    case SURGE: {
+      // In the air or crouching the button always means the super strike; standing it does only while nothing greater is ready.
+      const able = f.meter >= SUPER; if (air) return able ? 'comet' : '';
+      if (down && able) return 'super';
+      if (f.surge > 0 && (!f.mods.fixed || f.meter >= METER)) return 'finale';
+      return able && (f.meter < METER || f.form === 2) ? 'super' : '';
+    }
   }
   return '';
 }
@@ -132,7 +143,7 @@ function control(w: World, i: 0 | 1, input: number) {
   if (FREE.has(f.state)) {
     f.facing = foe.x >= f.x ? 1 : -1;
     const dir = input & R ? 1 : input & L ? -1 : 0;
-    if (f.bufT && f.buf === SURGE && f.form < 2 && !f.mods.fixed && f.meter >= METER) {
+    if (f.bufT && f.buf === SURGE && f.form < 2 && !f.mods.fixed && f.meter >= METER && !((f.bufDir | input) & D)) {
       // A second full meter while evolved climbs one stage higher.
       f.meter = 0; f.form = (f.form + 1) as 1 | 2; f.surge = Math.trunc((SURGE_TICKS * f.mods.form) / 100); f.bufT = 0; f.vx = 0; set(f, 'surging'); w.freeze = f.form === 2 ? ASCEND : EVOLVE; w.freezeBy = i;
       w.events.push({ type: 'surge', by: i });
@@ -163,9 +174,9 @@ function control(w: World, i: 0 | 1, input: number) {
     if (f.state !== s) set(f, s);
   } else if (f.state === 'air' && f.airActions > 0) {
     const id = wanted(f, input);
-    if (id) { if (id === 'dive') f.airActions = 0; start(w, i, id); }
+    if (id) { if (id === 'dive' || id === 'comet') f.airActions = 0; start(w, i, id); }
   } else if (f.state === 'dash' && f.t > 5) {
-    const id = wanted(f, input);
+    let id = wanted(f, input); if (id === 'heavy' || id === 'lift') id = 'lunge';   // a run turns the heavy blow into something else
     if (id && id !== 'shot') start(w, i, id);
     else if (input & U) jump(w, i, input);
     else if (input & GUARD) { f.vx = 0; set(f, 'guard'); }
@@ -212,13 +223,18 @@ function advance(w: World, i: 0 | 1) {
       const m = d.moves[f.move], st = stageOf(m, f.t);
       if (m.drive && st !== 2) f.vx = f.facing * (m.brace && f.touched ? 0 : m.drive[st]);
       else if (f.y === 0) f.vx = drag(w, f, 7);
-      if (m.rise && f.t < m.startup && f.move === 'dive') { f.vy = 12; f.vx = 0; }
+      if (m.rise && f.t < m.startup && (f.move === 'dive' || f.move === 'comet')) { f.vy = f.move === 'comet' ? 26 : 12; f.vx = 0; }
+      if (m.volley) {
+        // Hanging among her own lightning.
+        f.vx = 0; f.vy = st === 2 ? f.vy : 9;
+        for (const [t, vx, vy] of m.volley) if (f.t === t) { const x = f.x + f.facing * 420, y = f.y + 900; w.shots.push({ owner: i, x, y, vx: f.facing * vx, vy, r: 230, life: 90, damage: m.damage, element: d.element, move: f.move, hits: 1, wait: 0 }); w.events.push({ type: 'shot', by: i, x, y }); }
+      }
       if (f.t === m.startup) {
         if (m.rise) { f.vy = m.rise; if (f.y === 0 && m.rise > 0) f.y = 1; }
         if (m.projectile) {
           const p = m.projectile, x = f.x + f.facing * 950;
-          w.shots.push({ owner: i, x, y: p.y, vx: f.facing * p.speed, r: p.r, life: p.life, damage: m.damage, element: d.element });
-          f.shotCooldown = 34;
+          w.shots.push({ owner: i, x, y: p.y, vx: f.facing * p.speed, vy: 0, r: p.r, life: p.life, damage: m.damage, element: d.element, move: f.move, hits: p.hits ?? 1, wait: 0 });
+          if (f.move === 'shot') f.shotCooldown = 34;
           w.events.push({ type: 'shot', by: i, x, y: p.y });
         }
       }
@@ -245,7 +261,9 @@ function advance(w: World, i: 0 | 1) {
       else if (f.state === 'ko') w.events.push({ type: 'fall', by: i });
       else {
         w.events.push({ type: 'land', by: i });
-        if (f.state === 'attack' && f.move === 'dive') { f.t = def(f).moves.dive.startup + def(f).moves.dive.active; f.vx = 0; }
+        const then = moveOf(f)?.then;
+        if (then) { f.vx = 0; start(w, i, then); }
+        else if (f.state === 'attack' && f.move === 'dive') { f.t = def(f).moves.dive.startup + def(f).moves.dive.active; f.vx = 0; }
         else if (f.state === 'attack' && f.move === 'rise') { f.t = Math.max(f.t, def(f).moves.rise.startup + def(f).moves.rise.active + 8); f.vx = 0; }
         else { if (!slick(w, f)) f.vx = 0; set(f, 'idle'); }
       }
@@ -263,7 +281,7 @@ function invulnerable(f: Fighter) {
 function hurtbox(f: Fighter): [number, number, number, number] {
   const d = def(f), w = d.width / 2;
   const low = f.state === 'crouch' || (f.crouching && (f.state === 'guard' || f.state === 'blockstun')) || (f.state === 'attack' && (f.move === 'low' || f.move === 'sweep'));
-  const h = f.state === 'launched' ? 1300 : low ? Math.trunc((d.height * 62) / 100) : d.height;
+  const h = f.state === 'launched' ? 1300 : moveOf(f)?.flat ? 900 : low ? Math.trunc((d.height * 62) / 100) : d.height;
   return [f.x - w, f.y, f.x + w, f.y + h];
 }
 
@@ -271,6 +289,7 @@ const overlap = (a: readonly number[], b: readonly number[]) => a[0] < b[2] && b
 
 function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: number, dir: number, isShot: boolean) {
   const a = w.f[by], v = w.f[1 - by], el = def(a).element;
+  if (!isShot) a.nth++;
   const guarding = defends(v);
   const blocked = guarding && !m.unblockable && !(m.level === 'low' && !v.crouching) && !(m.level === 'high' && v.crouching);
   if (!isShot) a.touched = true;
@@ -283,7 +302,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     return;
   }
   if (blocked) {
-    v.guard -= Math.trunc(((m.id === 'finale' ? 200 : m.heavy || isShot ? 24 : 10) * 100) / v.mods.guard);
+    v.guard -= Math.trunc(((m.id === 'finale' ? 200 : (m.heavy || isShot) && !m.multi ? 24 : 10) * 100) / v.mods.guard);
     if (v.guard <= 0) {
       v.guard = GUARD_MAX; set(v, 'hit'); v.stun = 52; v.vx = dir * 60; v.combo = 0; w.hitstop = Math.max(w.hitstop, 16);
       w.events.push({ type: 'break', x, y, by });
@@ -334,7 +353,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   } else if (m.launch) {
     set(v, 'launched'); v.vx = dir * m.launch[0]; v.vy = m.launch[1]; v.y = Math.max(1, v.y);
   } else if (airborne || m.knockdown) {
-    set(v, 'launched'); v.vx = dir * Math.max(26, m.push >> 1); v.vy = airborne ? 92 : 74; v.y = Math.max(1, v.y);
+    set(v, 'launched'); v.vx = dir * (m.multi ? Math.min(26, m.push) : Math.max(26, m.push >> 1)); v.vy = m.multi ? 52 : airborne ? 92 : 74; v.y = Math.max(1, v.y);
   } else {
     set(v, 'hit'); v.vx = dir * m.push;
     // Stun decays through a string so that nothing loops on the ground.
@@ -342,7 +361,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     if (!isShot && Math.abs(v.x) > STAGE - 400) a.vx = -dir * m.push;
   }
   w.hitstop = Math.max(w.hitstop, m.hitstop + (counter ? 3 : 0));
-  w.events.push({ type: 'hit', x, y, by, heavy: !!m.heavy || isShot, damage: dmg, element: el, special: isShot || ['rush', 'rise', 'dive', 'finale'].includes(m.id), dir, counter });
+  w.events.push({ type: 'hit', x, y, by, heavy: !!m.heavy || isShot, damage: dmg, element: el, special: isShot || !!m.cost || ['rush', 'rise', 'dive', 'finale', 'trick', 'crater'].includes(m.id), dir, counter });
 }
 
 /** One tick of a finale that has landed. The last blow hands both fighters back to the ordinary rules. */
@@ -385,7 +404,7 @@ function attacks(w: World) {
   for (const i of [0, 1] as const) {
     const a = w.f[i], v = w.f[1 - i], m = moveOf(a);
     if (!m || m.projectile || stageOf(m, a.t) !== 1) continue;
-    if (a.touched) continue;
+    if (a.touched && !(m.multi && a.nth < m.multi[0] && a.t - a.lastHit >= m.multi[1])) continue;
     if (invulnerable(v)) continue;
     if (m.id === 'throw' && (v.y > 0 || v.state === 'hit' || v.state === 'blockstun')) continue;
     const b = m.wave ? [m.box[0], m.box[1], m.box[2] + m.wave * (a.t - m.startup), m.box[3]] : m.box, box = a.facing > 0
@@ -397,7 +416,8 @@ function attacks(w: World) {
     const y = Math.trunc((Math.max(box[1], h[1]) + Math.min(box[3], h[3])) / 2);
     a.lastHit = a.t;
     const dir = a.facing;
-    pending.push(() => strike(w, i, m, m.damage, x, y, dir, false));
+    const blow = m.multi && m.last && a.nth === m.multi[0] - 1 ? { ...m, ...m.last, multi: undefined } : m;
+    pending.push(() => strike(w, i, blow, blow.damage, x, y, dir, false));
   }
   for (const p of pending) p();
 }
@@ -405,19 +425,25 @@ function attacks(w: World) {
 function shots(w: World) {
   const keep: Shot[] = [];
   for (const s of w.shots) {
-    s.x += s.vx; s.life--;
+    if (s.wait > 0) s.wait--;
+    s.x += s.wait ? s.vx >> 2 : s.vx; s.y -= s.vy; s.life--;   // a great fire slows down inside the one it burns
     const v = w.f[1 - s.owner];
-    const other = w.shots.find((o) => o.owner !== s.owner && Math.abs(o.x - s.x) < o.r + s.r && o.life > 0);
-    if (other) {
+    const other = w.shots.find((o) => o.owner !== s.owner && Math.abs(o.x - s.x) < o.r + s.r && Math.abs(o.y - s.y) < o.r + s.r + 200 && o.life > 0 && s.life > 0);
+    if (other && other.r !== s.r && (other.hits > 1 || s.hits > 1)) {
+      // The small one is swallowed, the great one burns on.
+      const small = other.hits > s.hits ? s : other; small.life = 0; w.events.push({ type: 'shotEnd', by: small.owner, x: small.x, y: small.y }); if (small === s) continue;
+    } else if (other) {
       s.life = 0; other.life = 0;
       w.events.push({ type: 'shotEnd', by: s.owner, x: s.x, y: s.y }, { type: 'shotEnd', by: other.owner, x: other.x, y: other.y });
       continue;
     }
-    if (s.life <= 0 || Math.abs(s.x) > STAGE + 900) { w.events.push({ type: 'shotEnd', by: s.owner, x: s.x, y: s.y }); continue; }
-    if (!invulnerable(v) && overlap([s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r], hurtbox(v))) {
+    if (s.life <= 0 || Math.abs(s.x) > STAGE + 900 || s.y < 60) { w.events.push({ type: 'shotEnd', by: s.owner, x: s.x, y: s.y }); continue; }
+    if (!s.wait && !invulnerable(v) && overlap([s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r], hurtbox(v))) {
       const n = w.events.length;
-      strike(w, s.owner, def(w.f[s.owner]).moves.shot, s.damage, s.x, s.y, s.vx > 0 ? 1 : -1, true);
-      if (w.events[n]?.type === 'parry') { s.owner = (1 - s.owner) as 0 | 1; s.vx = -Math.trunc((s.vx * 5) / 4); s.life = 90; keep.push(s); continue; }   // sent back to its maker
+      const src = def(w.f[s.owner]).moves[s.move] ?? def(w.f[s.owner]).moves.shot, end = s.hits <= 1, m = end && src.last ? { ...src, ...src.last, multi: undefined } : src;
+      strike(w, s.owner, m, end && src.last?.damage ? src.last.damage : s.damage, Math.trunc((s.x + v.x) / 2), Math.min(s.y, v.y + 1500), s.vx > 0 ? 1 : -1, true);
+      if (w.events[n]?.type === 'parry') { s.owner = (1 - s.owner) as 0 | 1; s.vx = -Math.trunc((s.vx * 5) / 4); s.vy = -s.vy; s.life = 90; s.move = 'shot'; keep.push(s); continue; }   // sent back to its maker
+      if (--s.hits > 0) { s.wait = src.multi?.[1] ?? 6; keep.push(s); continue; }
       s.life = 0;
       w.events.push({ type: 'shotEnd', by: s.owner, x: s.x, y: s.y });
       continue;
@@ -428,9 +454,9 @@ function shots(w: World) {
 }
 
 function separate(w: World) {
-  const [a, b] = w.f;
+  const [a, b] = w.f, through = (f: Fighter) => { const m = moveOf(f); return !!m?.pass && stageOf(m, f.t) === 1; };
   const solid = (f: Fighter) => f.state !== 'down' && f.state !== 'ko' && f.state !== 'launched';
-  if (solid(a) && solid(b) && Math.abs(a.y - b.y) < 1500) {
+  if (solid(a) && solid(b) && !through(a) && !through(b) && Math.abs(a.y - b.y) < 1500) {
     const need = ((def(a).width + def(b).width) >> 1) + SPACE, gap = b.x - a.x, dist = Math.abs(gap);
     if (dist < need) {
       const push = (need - dist + 1) >> 1, dir = gap > 0 || (gap === 0 && a.facing > 0) ? 1 : -1;
