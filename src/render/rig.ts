@@ -135,7 +135,7 @@ export class Rig {
     });
     const meshes: THREE.SkinnedMesh[] = [];
     model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
-    const pw = { flash: r.flash, tint: r.tint, glow: r.glow, time: r.clock, line: r.line, veil: r.veil, divine: r.divine, ghost: r.ghost, gone: r.gone };
+    const pw = { flash: r.flash, tint: r.tint, glow: r.glow, time: r.clock, line: r.line, veil: r.veil, divine: r.divine, ...(r.echo ? { ghost: r.ghost, gone: r.gone } : {}) };   // only echoes pay for these effects
     for (const m of meshes) {
       const std = m.material as THREE.MeshStandardMaterial, n = std.name, c = std.color.clone();
       if (alt && /^(main|cloth|trim|accent)$/.test(n)) c.offsetHSL(char === 'zivra' ? .42 : .5, 0, .01);
