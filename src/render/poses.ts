@@ -21,11 +21,22 @@ function set(heavy: boolean) {
   const hurt = mix(idle, { hips: [10], spine: [16], chest: [18, 0, -14], head: [30, 0, 10], jaw: [-26], armN: [-14, 36], foreN: [42], armF: [30, 34], foreF: [30], legN: [-34, 10], shinN: [-16], legF: [26], shinF: [-14] }, { squint: 1 });
   const all: Record<string, Pose> = {
     idle, crouch, air, windup, hurt,
-    /** only the arms are used, over the captured stance */
-    ready: heavy ? P({ armF: [74, 14], foreF: [40], armN: [40, 24], foreN: [118], handF: [-14] }) : P({ armF: [80, 10], foreF: [36], armN: [46, 16], foreN: [128], handF: [-10] }),
+    /** The two ends of the living stance; motion.ts moves between them. A: weight on the back leg. B: weight on the front one. */
+    ...(heavy ? {
+      // Loose and low: open palms, one high and one by the belly, trading places like water.
+      standA: P({ hips: [4, 4, 22], spine: [-4, -3], chest: [-2, 4, 26], head: [4, -4, -20], armF: [78, 20], foreF: [62], handF: [26], armN: [22, 34], foreN: [84], handN: [18], legN: [14, 24], shinN: [-74], legF: [46, 16], shinF: [-50] }),
+      standB: P({ hips: [-8, -4, 8], spine: [-6, 3], chest: [-6, -4, 2], head: [22, 4, -4], armF: [44, 30], foreF: [74], handF: [30], armN: [60, 26], foreN: [104], handN: [24], legN: [-22, 24], shinN: [-48], legF: [64, 16], shinF: [-78] }),
+    } : {
+      // Bladed: the lead claw low and alive, the rear one by the chin, back heel off the ground.
+      standA: P({ hips: [4, 0, 34], spine: [-4], chest: [-6, 0, 24], head: [6, 0, -38], armF: [66, 10], foreF: [82], handF: [-12], armN: [40, 6], foreN: [168], handN: [-16], legN: [-10, 14], shinN: [-56], legF: [46, 8], shinF: [-40] }),
+      standB: P({ hips: [-7, 0, 28], spine: [-7], chest: [-8, 0, 16], head: [20, 0, -30], armF: [76, 6], foreF: [66], handF: [-6], armN: [46, 4], foreN: [164], handN: [-16], legN: [-32, 12], shinN: [-40], legF: [54, 8], shinF: [-60] }),
+    }),
     walkA: mix(idle, { legN: [30, 8], shinN: [-34], legF: [-22, 6], shinF: [-30], hips: [-12, 0, 14] }),
     walkB: mix(idle, { legN: [-26, 8], shinN: [-34], legF: [36, 6], shinF: [-34], hips: [-12, 0, 14] }),
-    guard: mix(idle, { hips: [4], spine: [4], chest: [-6, 0, 10], head: [-6, 0, -6], armN: [70, -14], foreN: [78], armF: [84, -12], foreF: [72], legN: [-34, 14], shinN: [-18] }, { squint: .5 }),
+    guard: heavy
+      // forearms crossed in front of the chin, plates outwards
+      ? mix(idle, { hips: [-2, 0, 14], spine: [-6], chest: [-10, 0, 12], head: [2, 0, -10], armN: [58, -26], foreN: [96, 0, 0], armF: [72, -20], foreF: [84], legN: [-22, 20], shinN: [-46], legF: [50, 14], shinF: [-56] }, { squint: .5 })
+      : mix(idle, { hips: [0, 0, 26], spine: [-8], chest: [-12, 0, 16], head: [4, 0, -24], armN: [56, -16], foreN: [118], armF: [70, -10], foreF: [98], legN: [-24, 12], shinN: [-46], legF: [48, 8], shinF: [-50] }, { squint: .5 }),
     crouchGuard: mix(crouch, { armN: [66, -14], foreN: [88], armF: [80, -12], foreF: [80], head: [14] }, { squint: .5 }),
     prejump: mix(crouch, { armN: [-50, 20], foreN: [30], armF: [-40, 20], foreF: [30] }),
     rise: mix(air, { legN: [-20, 8], shinN: [-40], legF: [40], shinF: [-80], armN: [120, 24], foreN: [30], armF: [140, 24], foreF: [20], head: [22] }),

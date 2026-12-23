@@ -104,7 +104,7 @@ export class Rig {
   /** What is left of the previous movement: it melts away while the new one already plays. */
   private rest = JOINTS.map(() => new THREE.Quaternion()); private carry = { push: 0, lift: 0, jaw: 0, squint: 0 };
   private jerk = 0; private jerkV = 0; private bend = 0; private bendV = 0; private air = false; private leg = 1; private hip = 1;
-  private plant = { L: 1, R: 1 }; private gait = 0; private stride = 0;
+  private plant = { L: 1, R: 1 }; private gait = 0; private based = 0; private base = [0, 0]; private heel = [0, 0]; private stride = 0;
   private flash = uniform(0);
   private tint = uniform(new THREE.Color('#ffffff'));
   private glow = uniform(0);
@@ -300,13 +300,15 @@ export class Rig {
     const lying = f.state === 'down' || f.state === 'ko' || f.state === 'launched';
     const walking = f.state === 'walk' || f.state === 'back';
     this.stride += ((walking ? 1 : 0) - this.stride) * (1 - .8 ** ticks);
-    this.gait += dx * 2.9;
+    // Short sliding steps: the feet never cross, the lead foot goes first.
+    this.gait += dx * (cat ? 5 : 4);
+    this.based += (aim.based - this.based) * (1 - .76 ** ticks); if (aim.based) for (const i of [0, 1]) this.base[i] = aim.base[i]; for (const i of [0, 1]) this.heel[i] += (aim.heel[i] - this.heel[i]) * (1 - .55 ** ticks);
     for (const s of ['L', 'R'] as const) {
       const w = f.y > 0 || lying || aim.free ? 0 : walking ? 1 : aim.plant[s === 'L' ? 0 : 1];
       this.plant[s] += (w - this.plant[s]) * (1 - .5 ** ticks);
     }
     const both = Math.min(aim.plant[0], aim.plant[1]), bob = calm && !aim.captured ? Math.sin(time * (cat ? 5.4 : 3.2) + .6) * .014 : 0;
-    const dip = this.stride * (.04 + .025 * Math.cos(this.gait * 2)) + this.bend + Math.max(0, lunge) * .3;
+    const dip = this.stride * (.02 + .018 * Math.cos(this.gait * 2)) + this.bend + Math.max(0, lunge) * .3;
     const stand = both < .5 ? (aim.plant[0] > aim.plant[1] ? yL : yR) : low + (high - low) * .42;
     const drop = hold ? (hold.by ? this.y('hips') - hold.own * MM : Math.min(this.y('hips') - hold.y * MM, low - this.restFoot)) + f.y * MM : aim.captured ? this.hip - (this.restFoot + this.leg * (.86 + aim.root.y)) + dip
       : aim.free ? (lying ? this.y('hips') - (cat ? .3 : .42) - (f.y > 0 ? .5 : 0) : f.y > 0 ? 0 : low - this.restFoot) : stand - this.restFoot + dip + bob;
@@ -314,7 +316,7 @@ export class Rig {
     this.body.position.y = f.y * MM - this.off + shown.lift + this.hover(f, scene, time);
     this.group.updateMatrixWorld(true);
     this.back = this.body.worldToLocal(this.bones.get('footL')!.b.getWorldPosition(this.h)).x < this.body.worldToLocal(this.bones.get('footR')!.b.getWorldPosition(this.k)).x ? 'L' : 'R';
-    for (const s of ['L', 'R'] as const) if (this.plant[s] > .02) this.stepOn(s, this.plant[s], s === near ? 0 : Math.PI);
+    for (const s of ['L', 'R'] as const) if (this.plant[s] > .02) this.stepOn(s, this.plant[s], s === near ? 0 : Math.PI * .84);
     this.group.updateMatrixWorld(true);
     this.live = !!which && which !== 'body' && force > .25; this.lashing = mv?.id === 'sweep' && !cat && Math.abs(this.whip) > 9;
     if (force > 0 && which && which !== 'body') this.reachFor(this.limb, this.target, force);
@@ -370,9 +372,9 @@ export class Rig {
     const local = (n: string, o: THREE.Vector3) => this.body.worldToLocal(this.bones.get(n + s)!.b.getWorldPosition(o));
     const H = local('leg', this.h), K = local('shin', this.k), A = local('foot', this.a);
     const l1 = Math.hypot(K.x - H.x, K.y - H.y), l2 = Math.hypot(A.x - K.x, A.y - K.y), w = this.stride, g = this.gait + phase;
-    const span = this.char === 'zivra' ? .34 : .3;
-    let tx = A.x + (H.x + .02 + Math.cos(g) * span - A.x) * w;
-    const step = this.aim.captured ? Math.max(0, this.aim.foot[s === 'L' ? 0 : 1] - .03) * this.leg * (1 - w) : 0, ty = (this.restFoot + step + Math.max(0, -Math.sin(g)) * .2 * w - this.body.position.y) / this.body.scale.y;
+    const span = this.char === 'zivra' ? .19 : .24, side = s === 'L' ? 0 : 1, stood = (this.base[side] * this.leg - this.shown.push) / .92, heel = this.heel[side] * (1 - w * .5) * Math.PI / 180;
+    let tx = A.x + (stood - A.x) * this.based + Math.cos(g) * span * w;
+    const step = this.aim.captured ? Math.max(0, this.aim.foot[s === 'L' ? 0 : 1] - .03) * this.leg * (1 - w) : 0, ty = (this.restFoot + step + Math.max(0, -Math.sin(g)) * .13 * w + Math.sin(heel) * this.leg * .2 - this.body.position.y) / this.body.scale.y;
     const max = (l1 + l2) * .995, dy = ty - H.y, reach = Math.sqrt(Math.max(.01, max * max - dy * dy));
     if (this.lunge && this.aim.plant[s === 'L' ? 0 : 1] > .5) tx += s === this.back ? -this.lunge : this.lunge * .25;   // the back foot holds the floor
     tx = Math.max(H.x - reach, Math.min(H.x + reach, tx));
@@ -382,7 +384,7 @@ export class Rig {
     const a = turn(thigh - Math.atan2(K.y - H.y, K.x - H.x)), b = turn(Math.atan2(ty - ky, tx - kx) - Math.atan2(A.y - K.y, A.x - K.x));
     this.spin('leg' + s, a); this.spin('shin' + s, b - a);
     // The heel lifts as the leg swings through.
-    this.spin('foot' + s, -b - Math.max(0, -Math.sin(g + .5)) * .5 * w);
+    this.spin('foot' + s, -b - Math.max(0, -Math.sin(g + .5)) * .4 * w - heel * weight);
   }
   private h = new THREE.Vector3(); private k = new THREE.Vector3(); private a = new THREE.Vector3(); private side = new THREE.Vector3(); private pq = new THREE.Quaternion(); private sq = new THREE.Quaternion();
   /** Turn a bone about the axis that points at the camera side of the body. */

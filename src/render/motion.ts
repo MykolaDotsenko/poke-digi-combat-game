@@ -33,7 +33,11 @@ export class Shape {
   look = 1;
   /** Sideways bend of each tail joint, degrees. */
   tail = 0;
-  copy(o: Shape) { o.q.forEach((q, i) => this.q[i].copy(q)); this.root.copy(o.root); for (const i of [0, 1]) { this.foot[i] = o.foot[i]; this.plant[i] = o.plant[i]; } Object.assign(this, { jaw: o.jaw, squint: o.squint, captured: o.captured, push: o.push, lift: o.lift, free: o.free, look: o.look, tail: o.tail }); return this; }
+  /** Where the feet stand while the body moves over them: forward of the fighter, in leg lengths, and how firmly (0..1). */
+  readonly base = [0, 0]; based = 0;
+  /** Lifted heels, degrees; the toes stay down. */
+  readonly heel = [0, 0];
+  copy(o: Shape) { o.q.forEach((q, i) => this.q[i].copy(q)); this.root.copy(o.root); for (const i of [0, 1]) { this.foot[i] = o.foot[i]; this.plant[i] = o.plant[i]; this.base[i] = o.base[i]; this.heel[i] = o.heel[i]; } this.based = o.based; Object.assign(this, { jaw: o.jaw, squint: o.squint, captured: o.captured, push: o.push, lift: o.lift, free: o.free, look: o.look, tail: o.tail }); return this; }
 }
 
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler();
@@ -76,7 +80,7 @@ function fromPose(p: Pose): Shape {
 function blend(a: Shape, b: Shape, t: number, out: Shape) {
   for (let i = 0; i < N; i++) toward(a.q[i], b.q[i], t, out.q[i]);
   const u = Math.max(0, Math.min(1, t)), m = (x: number, y: number) => x + (y - x) * u;
-  out.root.copy(a.root).lerp(b.root, u); for (const i of [0, 1]) { out.foot[i] = m(a.foot[i], b.foot[i]); out.plant[i] = m(a.plant[i], b.plant[i]); }
+  out.root.copy(a.root).lerp(b.root, u); for (const i of [0, 1]) { out.foot[i] = m(a.foot[i], b.foot[i]); out.plant[i] = m(a.plant[i], b.plant[i]); out.base[i] = m(a.base[i], b.base[i]); out.heel[i] = m(a.heel[i], b.heel[i]); } out.based = m(a.based, b.based);
   Object.assign(out, { jaw: m(a.jaw, b.jaw), squint: m(a.squint, b.squint), captured: false, push: m(a.push, b.push), lift: m(a.lift, b.lift), free: u > .5 ? b.free : a.free });
 }
 
@@ -337,17 +341,40 @@ function act(char: CharId, t: number, p: Record<string, Pose>, time: number, out
 const ease = (t: number) => t * t * (3 - 2 * t), clamp = (t: number) => Math.max(0, Math.min(1, t));
 const tmp = new Shape();
 
+const bend = (s: Shape, joint: number, z: number, x = 0) => s.q[joint].multiply(qa.setFromEuler(eu.set(x * RAD, 0, z * RAD, 'ZXY')));
+/**
+ * How each beast waits for its moment. Zivra stands side-on and springs on her toes, the lead claw drawing small circles
+ * and now and then testing the distance. Kordrak sinks low, pours his weight from leg to leg and lets his open palms follow.
+ */
+function stand(heavy: boolean, p: Record<string, Pose>, time: number, out: Shape) {
+  const T = time;
+  if (!heavy) {
+    const hop = Math.abs(Math.sin((T * Math.PI) / .44)) ** .8, w = .5 + .34 * Math.sin(T * 1.9) + .16 * Math.sin(T * 3.3 + 1), c = T % 5.3, jab = c < .3 ? Math.sin((c / .3) * Math.PI) ** 2 : 0;
+    tmp.copy(fromPose(p.standA)); blend(tmp, fromPose(p.standB), w, out);
+    const a = T * 4.1; bend(out, 4, 6 * Math.sin(a), 5 * Math.cos(a)); bend(out, 5, 9 * Math.sin(a + 1)); bend(out, 6, 8 * Math.sin(a + 2)); bend(out, 7, 3 * Math.sin(a + 2.4)); bend(out, 8, 4 * Math.sin(a + 3));
+    if (jab) { const l = fromPose(p.light); for (const i of [2, 4, 5]) out.q[i].slerp(l.q[i], jab * .72); }
+    out.root.set(-.06 + .12 * w + .06 * jab, -.15 + .05 * hop, 0);
+    out.base[0] = .5; out.base[1] = -.48; out.heel[0] = 3 + 9 * hop; out.heel[1] = 22 + 12 * hop + 6 * w;
+  } else {
+    const a = T * 2.05, s = Math.sin(a), w = .5 + .5 * s, late = .5 + .5 * Math.sin(a - .9), c = T % 7.6, call = c < .95 ? Math.sin((c / .95) * Math.PI) ** .6 : 0;
+    tmp.copy(fromPose(p.standA)); blend(tmp, fromPose(p.standB), w, out);
+    // The arms come after the body: the wave starts in the feet.
+    const A = fromPose(p.standA), B = fromPose(p.standB); for (let i = 4; i < 10; i++) out.q[i].copy(A.q[i]).slerp(B.q[i], late);
+    bend(out, 4, 0, 11 * Math.cos(a - .9)); bend(out, 7, 0, -11 * Math.cos(a - .9)); bend(out, 6, 14 * Math.sin(a - 1.7)); bend(out, 9, -14 * Math.sin(a - 1.7)); bend(out, 3, 0, 4 * Math.cos(a));
+    if (call) { const l = fromPose(p.standA); out.q[4].slerp(l.q[4], call); out.q[5].slerp(l.q[5], call); bend(out, 6, 34 * call * Math.sin(((c - .2) / .3) * Math.PI * 2)); }   // come closer
+    out.root.set(-.06 + .11 * s, -.25 - .035 * Math.abs(s) ** 1.5, 0);
+    out.base[0] = .5; out.base[1] = -.46; out.heel[0] = 26 * Math.max(0, -s - .15); out.heel[1] = 12 * Math.max(0, s - .4); out.tail = -9 * Math.sin(a - 1.3);
+  }
+  out.captured = true; out.free = false; out.based = 1; out.look = 1; out.jaw = 0; out.squint = 0; out.push = out.lift = 0; out.foot[0] = out.foot[1] = 0; out.plant[0] = out.plant[1] = 1;
+}
+
 /** What the body should do right now. `key` changes when a new movement begins; `soft` = ticks the change takes to settle. */
 export interface Cue { key: string; soft: number }
 export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene = 0, hold?: Hold): Cue {
-  out.look = 1; out.tail = 0;
+  out.look = 1; out.tail = 0; out.based = 0; out.heel[0] = out.heel[1] = 0;
   if (hold) return grapple(hold, POSES[f.char], time, out);
   if (scene && f.state !== 'surging') return act(f.char, scene, POSES[f.char], time, out);
-  const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => {
-    sample(heavy ? 'stanceK' : 'stanceZ', (time * (heavy ? 34 : 60)) % ((heavy ? 49 : 57) - 1), out);
-    // The captured boxer tucks both arms in; a beast shows its reach: lead arm out towards the opponent, rear claw by the chin.
-    const open = fromPose(p.ready); for (let i = 4; i < 10; i++) out.q[i].slerp(open.q[i], .82);
-  };
+  const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => stand(heavy, p, time, out);
   const pose = (q: Pose, soft: number, key: string): Cue => { out.copy(fromPose(q)); return { key, soft }; };
   if (m) {
     const st = stageOf(m, f.t), key = `${f.move}:${f.touched && f.move === 'throw' ? 1 : 0}`, back = clamp((f.t - m.startup - m.active) / m.recovery), s = STRIKES[f.char][f.move];
@@ -390,7 +417,7 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene =
       out.captured = true; out.free = false; out.look = home; return { key, soft: 5 };
     }
     const id = f.move === 'rise' ? 'rise2' : f.move, hit = f.move === 'throw' ? p.grab : p[id], wind = p[f.move + 'W'] ?? p.windup;
-    const rest = f.y > 0 ? p.air : f.move === 'sweep' ? p.crouch : p.idle;
+    const rest = f.y > 0 ? p.air : f.move === 'sweep' ? p.crouch : p.standA;
     if (st === 0) blend(fromPose(wind), fromPose(hit), clamp((f.t - m.startup * .5) / (m.startup * .5)) ** 2.4 * .92, out);
     else if (st === 1) { const u = f.t - m.startup; blend(fromPose(wind), fromPose(hit), .92 + .16 * Math.sin(clamp((u + 1) / 6) * Math.PI) + .08 * clamp(u / 4), out); }
     else blend(fromPose(hit), fromPose(rest), ease(clamp((back - .12) / .88)), out);
@@ -401,7 +428,9 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene =
     case 'guard': case 'blockstun': {
       // A blocked blow shoves the body back; otherwise the guard breathes.
       const held = f.crouching ? p.crouchGuard : p.guard, jolt = f.state === 'blockstun' ? .34 * Math.exp(-f.t / 5) : 0;
-      if (jolt > .02) blend(fromPose(held), fromPose(f.crouching ? p.crouch : p.hurtLow), jolt, out); else blend(fromPose(held), fromPose(f.crouching ? p.crouch : p.idle), .07 + .06 * Math.sin(time * 3.1), out);
+      if (jolt > .02) blend(fromPose(held), fromPose(f.crouching ? p.crouch : p.hurtLow), jolt, out); else blend(fromPose(held), fromPose(f.crouching ? p.crouch : p.standA), .07 + .06 * Math.sin(time * 3.1), out);
+      // The feet stay where the stance left them.
+      if (!f.crouching) { out.based = 1; out.base[0] = .5; out.base[1] = heavy ? -.46 : -.48; out.heel[1] = heavy ? 0 : 18; }
       return { key: 'guard' + f.crouching, soft: 4 };
     }
     case 'prejump': return pose(p.prejump, 3, 'prejump');
@@ -411,7 +440,7 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene =
     case 'hit': {
       // Snap into the blow, reel a little further, then gather.
       const u = clamp(f.t / Math.max(8, f.stun)), hurt = struck === 2 ? p.hurtLeg : struck === 0 ? p.hurt : p.hurtLow;
-      blend(fromPose(p.idle), fromPose(hurt), u < .3 ? 1 + .22 * Math.sin((u / .3) * Math.PI) : 1 - ease((u - .3) / .7) * .85, out);
+      blend(fromPose(p.standA), fromPose(hurt), u < .3 ? 1 + .22 * Math.sin((u / .3) * Math.PI) : 1 - ease((u - .3) / .7) * .85, out);
       return { key: `hit${f.combo}`, soft: 1.6 };
     }
     case 'launched': case 'ko': {
@@ -451,5 +480,5 @@ export function mirror(s: Shape) {
     const a = s.q[i], b = s.q[TWIN[i]]; tmp.q[0].copy(a);
     a.set(-b.x, -b.y, b.z, b.w); if (b !== a) b.set(-tmp.q[0].x, -tmp.q[0].y, tmp.q[0].z, tmp.q[0].w);
   }
-  s.foot.reverse(); s.plant.reverse(); s.root.z *= -1;
+  s.foot.reverse(); s.plant.reverse(); s.base.reverse(); s.heel.reverse(); s.root.z *= -1;
 }
