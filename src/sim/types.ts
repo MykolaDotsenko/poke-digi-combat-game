@@ -1,5 +1,14 @@
 /** Button bits. One number per player per tick is the whole input of the simulation. */
-export const L = 1, R = 2, U = 4, D = 8, LIGHT = 16, HEAVY = 32, SPECIAL = 64, GUARD = 128, SURGE = 256, DASH = 512;
+export const L = 1,
+  R = 2,
+  U = 4,
+  D = 8,
+  LIGHT = 16,
+  HEAVY = 32,
+  SPECIAL = 64,
+  GUARD = 128,
+  SURGE = 256,
+  DASH = 512;
 
 import type { Hazard } from './hazard';
 
@@ -68,7 +77,9 @@ export interface Move {
 }
 
 export interface CharDef {
-  id: CharId; kin: Kin; /** pitch of the throat against the usual one of its kin */ throat?: number;
+  id: CharId;
+  kin: Kin;
+  /** pitch of the throat against the usual one of its kin */ throat?: number;
   element: Element;
   hp: number;
   walk: number;
@@ -85,17 +96,39 @@ export interface CharDef {
 }
 
 export type State =
-  | 'idle' | 'walk' | 'back' | 'crouch' | 'prejump' | 'air' | 'dash' | 'backdash'
-  | 'attack' | 'guard' | 'blockstun' | 'hit' | 'launched' | 'down' | 'getup'
-  | 'thrown' | 'surging' | 'ko' | 'win' | 'taunt';
+  | 'idle'
+  | 'walk'
+  | 'back'
+  | 'crouch'
+  | 'prejump'
+  | 'air'
+  | 'dash'
+  | 'backdash'
+  | 'attack'
+  | 'guard'
+  | 'blockstun'
+  | 'hit'
+  | 'launched'
+  | 'down'
+  | 'getup'
+  | 'thrown'
+  | 'surging'
+  | 'ko'
+  | 'win'
+  | 'taunt';
 
 /** What a fighter carries into a match besides its nature. Percentages unless said otherwise. */
 export interface Mods {
-  hp: number; power: number; speed: number;
+  hp: number;
+  power: number;
+  speed: number;
   /** How fast the meter fills and how long a form lasts. */
-  charge: number; form: number;
+  charge: number;
+  form: number;
   /** Share of dealt damage that heals; damage of a parry; strength of the guard. */
-  leech: number; riposte: number; guard: number;
+  leech: number;
+  riposte: number;
+  guard: number;
   /** Times a deadly blow is survived. */
   breath: number;
   /** A form that never fades: 0 none, 1 nanotech, 2 divine. Its finale costs a full meter. */
@@ -103,52 +136,94 @@ export interface Mods {
 }
 
 export interface Fighter {
-  char: CharId; mods: Mods;
-  x: number; y: number; vx: number; vy: number;
+  char: CharId;
+  mods: Mods;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
   facing: 1 | -1;
-  hp: number; meter: number;
+  hp: number;
+  meter: number;
   /** Remaining ticks of the powered-up form. */
   surge: number;
   /** Evolution above the fighter's own stage: 0 none, 1 nanotech, 2 divine. */
   form: 0 | 1 | 2;
-  state: State; t: number;
-  move: string; touched: boolean; lastHit: number; armor: number;
+  state: State;
+  t: number;
+  move: string;
+  touched: boolean;
+  lastHit: number;
+  armor: number;
   /** Blows of the current move that have already landed. */
   nth: number;
-  stun: number; crouching: boolean;
+  stun: number;
+  crouching: boolean;
   airActions: number;
   /** Combo suffered by this fighter. */
-  combo: number; comboDamage: number;
+  combo: number;
+  comboDamage: number;
   prev: number;
   /** Buffered button and the ticks it stays valid. */
-  buf: number; bufT: number;
+  buf: number;
+  bufT: number;
   /** Directions that belong to the buffered button, the last direction held and how long it still counts. */
-  bufDir: number; dir: number; dirT: number;
+  bufDir: number;
+  dir: number;
+  dirT: number;
   /** Button that began the current move. */
   btn: number;
   /** Keys of the string under way (see strings.ts) and presses dialled ahead of the blows, button and directions packed together. */
-  path: string; queue: number[];
-  tapDir: number; tapT: number;
+  path: string;
+  queue: number[];
+  tapDir: number;
+  tapT: number;
   rounds: number;
   shotCooldown: number;
   /** Strength left in the guard, 0..GUARD_MAX; an empty one breaks. */
   guard: number;
   /** Ticks since the guard went up, and ticks until a raised guard can parry again. */
-  raised: number; parryWait: number;
+  raised: number;
+  parryWait: number;
   /** Layers of hoarfrost on the body, and the ticks until they melt; below zero no new frost holds. */
-  rime: number; rimeT: number;
+  rime: number;
+  rimeT: number;
   /** Place marked by a move that seeks its target. */
   mark: number;
   /** One bounce off the edge of the ring per combo. */
   bounced: boolean;
 }
 
-export interface Shot { owner: 0 | 1; x: number; y: number; vx: number; r: number; life: number; damage: number; element: Element; /** move it came from, speed downwards, blows left and ticks until the next one */ move: string; vy: number; hits: number; wait: number }
+export interface Shot {
+  owner: 0 | 1;
+  x: number;
+  y: number;
+  vx: number;
+  r: number;
+  life: number;
+  damage: number;
+  element: Element;
+  /** move it came from, speed downwards, blows left and ticks until the next one */ move: string;
+  vy: number;
+  hits: number;
+  wait: number;
+}
 
 export type Phase = 'intro' | 'fight' | 'ko' | 'end';
 
 export type GameEvent =
-  | { type: 'hit'; x: number; y: number; by: 0 | 1; heavy: boolean; damage: number; element: Element; special: boolean; dir: number; counter: boolean }
+  | {
+      type: 'hit';
+      x: number;
+      y: number;
+      by: 0 | 1;
+      heavy: boolean;
+      damage: number;
+      element: Element;
+      special: boolean;
+      dir: number;
+      counter: boolean;
+    }
   | { type: 'block'; x: number; y: number; by: 0 | 1 }
   | { type: 'parry' | 'break' | 'wall' | 'burst'; x: number; y: number; by: 0 | 1 }
   | { type: 'breath'; by: 0 | 1 }
@@ -170,13 +245,21 @@ export type GameEvent =
 
 export interface World {
   tick: number;
-  phase: Phase; phaseT: number;
-  round: number; clock: number;
+  phase: Phase;
+  phaseT: number;
+  round: number;
+  clock: number;
   hitstop: number;
   /** Ticks left of the cinematic freeze; `freezeBy` is the attacker. */
-  freeze: number; freezeBy: number;
+  freeze: number;
+  freezeBy: number;
   /** A finale or a throw that landed: whether its scene plays, which of the two, ticks since the touch, who plays it, which way and from how far. */
-  sceneOn: boolean; sceneMove: 'finale' | 'throw'; scene: number; sceneBy: 0 | 1; sceneDir: 1 | -1; sceneFrom: number;
+  sceneOn: boolean;
+  sceneMove: 'finale' | 'throw';
+  scene: number;
+  sceneBy: 0 | 1;
+  sceneDir: 1 | -1;
+  sceneFrom: number;
   /** Damage of the scene in per cent: a finale at the end of a long string hurts less. */
   scenePower: number;
   winner: number;

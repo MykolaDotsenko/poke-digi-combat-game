@@ -6,4 +6,5 @@ const files = import.meta.glob('./*/index.ts', { eager: true }) as Record<string
 export const BEASTS = Object.fromEntries(CAST.map((c) => [c, files[`./${c}/index.ts`]?.[c]])) as Readonly<Record<CharId, Beast>>;
 export const kin = (c: CharId): Kin => BEASTS[c].def.kin;
 /** One column of the big table: the same fact about every beast. */
-export const each = <T>(of: (b: Beast) => T) => Object.fromEntries(Object.entries(BEASTS).map(([id, b]) => [id, of(b)])) as Record<CharId, T>;
+export const each = <T>(of: (b: Beast) => T) =>
+  Object.fromEntries(Object.entries(BEASTS).map(([id, b]) => [id, of(b)])) as Record<CharId, T>;

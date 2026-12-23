@@ -14,11 +14,19 @@ const PATH = each((b) => b.grab.path);
 export const GRAB = each((b) => b.grab.score);
 /** Where both bodies are at tick `t`; `from` is the distance at which the claws closed. Smooth through every key. */
 export function grip(char: CharId, t: number, from: number): { d: number; y: number; a: number; own: number } {
-  const p = PATH[char]; let i = 0; while (i < p.length - 2 && t > p[i + 1].t) i++;
-  const k = [p[Math.max(0, i - 1)], p[i], p[i + 1], p[Math.min(p.length - 1, i + 2)]], h = k[2].t - k[1].t, u = Math.max(0, Math.min(1, (t - k[1].t) / h));
+  const p = PATH[char];
+  let i = 0;
+  while (i < p.length - 2 && t > p[i + 1].t) i++;
+  const k = [p[Math.max(0, i - 1)], p[i], p[i + 1], p[Math.min(p.length - 1, i + 2)]],
+    h = k[2].t - k[1].t,
+    u = Math.max(0, Math.min(1, (t - k[1].t) / h));
   const of = (n: 'd' | 'y' | 'a' | 'own') => {
-    const v = (o: Key) => (n === 'd' && o.t === 0 ? from : o[n]), m = (a: Key, b: Key) => (b.t === a.t ? 0 : ((v(b) - v(a)) / (b.t - a.t)) * h);
-    const m0 = i === 0 ? 0 : m(k[0], k[2]), m1 = i === p.length - 2 ? m(k[1], k[2]) * 1.4 : m(k[1], k[3]), uu = u * u, u3 = uu * u;
+    const v = (o: Key) => (n === 'd' && o.t === 0 ? from : o[n]),
+      m = (a: Key, b: Key) => (b.t === a.t ? 0 : ((v(b) - v(a)) / (b.t - a.t)) * h);
+    const m0 = i === 0 ? 0 : m(k[0], k[2]),
+      m1 = i === p.length - 2 ? m(k[1], k[2]) * 1.4 : m(k[1], k[3]),
+      uu = u * u,
+      u3 = uu * u;
     return Math.round(v(k[1]) * (2 * u3 - 3 * uu + 1) + m0 * (u3 - 2 * uu + u) + v(k[2]) * (3 * uu - 2 * u3) + m1 * (u3 - uu));
   };
   return { d: of('d'), y: of('y'), a: of('a'), own: of('own') };
@@ -26,10 +34,17 @@ export function grip(char: CharId, t: number, from: number): { d: number; y: num
 
 /** Moves the pair along its path. The thrower gives way when the edge of the ring is too near. */
 export function carry(w: World, a: Fighter, v: Fighter, t: number, dir: 1 | -1, from: number, edge: number) {
-  const g = grip(a.char, t, from), last = PATH[a.char][PATH[a.char].length - 1].d * dir, out = Math.abs(a.x + last) - (edge - 200);
+  const g = grip(a.char, t, from),
+    last = PATH[a.char][PATH[a.char].length - 1].d * dir,
+    out = Math.abs(a.x + last) - (edge - 200);
   if (out > 0) a.x -= Math.sign(a.x + last) * Math.min(90, out);
-  a.y = 0; a.facing = dir; v.facing = (-dir) as 1 | -1; v.state = 'thrown'; v.t = t;
-  v.x = Math.max(-edge, Math.min(edge, a.x + dir * g.d)); v.y = Math.max(0, g.y - HIP);
+  a.y = 0;
+  a.facing = dir;
+  v.facing = -dir as 1 | -1;
+  v.state = 'thrown';
+  v.t = t;
+  v.x = Math.max(-edge, Math.min(edge, a.x + dir * g.d));
+  v.y = Math.max(0, g.y - HIP);
   if (t === 1) w.events.push({ type: 'throw', by: w.sceneBy });
   for (const c of rulesOf(a.char).grab.cues) if (c.at.includes(t)) cue(w, c.id, a.x, { floor: 0, own: g.own, victim: g.y }[c.y]);
 }

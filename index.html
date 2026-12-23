@@ -1,38 +1,78 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="uk">
-<head>
-<meta charset="utf-8">
-<title>Ікла Розлому</title>
-<meta name="claude:search" content="Ікла Розлому (Riftfang) is an original 3D monster fighting game for the browser, in Ukrainian. Pick the furred storm lynx Zivra, the scaled ember drake Kordrak or the feathered ice crane Tykhovii and fight the computer or a friend on one keyboard, with combos, guard, throws, elemental specials, a powered-up form and a finale. Dark stormy arena, arcade one-on-one brawler with touch controls.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap">
-<link rel="stylesheet" href="/src/ui/style.css">
-</head>
-<body>
-<main id="game">
-  <canvas id="view" aria-label="Арена бою"></canvas>
-  <div id="flash"></div>
-  <section id="hud" hidden>
-    <div class="side p1"><div class="hp"><span><i class="lag"></i><i class="now"></i></span></div><div class="grd"><i></i></div><div class="rime" aria-hidden="true"><i></i><i></i><i></i></div><div class="under"><div class="name"></div><div class="pips"></div></div></div>
-    <div id="clock">60</div>
-    <div class="side p2"><div class="hp"><span><i class="lag"></i><i class="now"></i></span></div><div class="grd"><i></i></div><div class="rime" aria-hidden="true"><i></i><i></i><i></i></div><div class="under"><div class="name"></div><div class="pips"></div></div></div>
-    <div class="note p1" aria-live="polite"></div><div class="note p2" aria-live="polite"></div>
-    <div class="combo p1"></div><div class="combo p2"></div>
-    <div class="meter p1"><i></i><u></u><b></b></div><div class="meter p2"><i></i><u></u><b></b></div>
-    <button id="pause" aria-label="Пауза"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 4h4v16H7zM14 4h4v16h-4z" fill="currentColor"/></svg></button>
-  </section>
-  <div id="coach" hidden aria-live="polite"><p><b></b><span></span></p><button class="btn" id="skip">Далі</button></div>
-  <div id="call" aria-live="polite"></div>
-  <div id="cut"><span></span></div>
-  <section id="touch" hidden>
-    <div id="zone"><div id="stick"><i></i></div></div>
-    <div id="pad"><b data-b="light">Удар</b><b data-b="heavy">Сила</b><b data-b="special">Стихія</b><b data-b="guard">Блок</b><b data-b="dash">Ривок</b><b data-b="surge">Сплеск</b></div>
-  </section>
-  <section id="menu" class="panel" hidden></section>
-  <div id="wait" role="status" aria-label="Завантаження"></div>
-  <div id="lost" role="alert">Не вдалося завантажити. Перевір з’єднання і спробуй ще раз.</div>
-  <div id="load"><h1>Ікла Розлому</h1><p>Готую арену…</p><u><i></i></u><button class="btn" id="again" hidden>Спробувати ще</button></div>
-</main>
-<script type="module" src="/src/main.ts"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <title>Ікла Розлому</title>
+    <meta
+      name="claude:search"
+      content="Ікла Розлому (Riftfang) is an original 3D monster fighting game for the browser, in Ukrainian. Pick the furred storm lynx Zivra, the scaled ember drake Kordrak or the feathered ice crane Tykhovii and fight the computer or a friend on one keyboard, with combos, guard, throws, elemental specials, a powered-up form and a finale. Dark stormy arena, arcade one-on-one brawler with touch controls."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap" />
+    <link rel="stylesheet" href="/src/ui/style.css" />
+  </head>
+  <body>
+    <main id="game">
+      <canvas id="view" aria-label="Арена бою"></canvas>
+      <div id="flash"></div>
+      <section id="hud" hidden>
+        <div class="side p1">
+          <div class="hp">
+            <span><i class="lag"></i><i class="now"></i></span>
+          </div>
+          <div class="grd"><i></i></div>
+          <div class="rime" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="under">
+            <div class="name"></div>
+            <div class="pips"></div>
+          </div>
+        </div>
+        <div id="clock">60</div>
+        <div class="side p2">
+          <div class="hp">
+            <span><i class="lag"></i><i class="now"></i></span>
+          </div>
+          <div class="grd"><i></i></div>
+          <div class="rime" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="under">
+            <div class="name"></div>
+            <div class="pips"></div>
+          </div>
+        </div>
+        <div class="note p1" aria-live="polite"></div>
+        <div class="note p2" aria-live="polite"></div>
+        <div class="combo p1"></div>
+        <div class="combo p2"></div>
+        <div class="meter p1"><i></i><u></u><b></b></div>
+        <div class="meter p2"><i></i><u></u><b></b></div>
+        <button id="pause" aria-label="Пауза">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 4h4v16H7zM14 4h4v16h-4z" fill="currentColor" /></svg>
+        </button>
+      </section>
+      <div id="coach" hidden aria-live="polite">
+        <p><b></b><span></span></p>
+        <button class="btn" id="skip">Далі</button>
+      </div>
+      <div id="call" aria-live="polite"></div>
+      <div id="cut"><span></span></div>
+      <section id="touch" hidden>
+        <div id="zone">
+          <div id="stick"><i></i></div>
+        </div>
+        <div id="pad">
+          <b data-b="light">Удар</b><b data-b="heavy">Сила</b><b data-b="special">Стихія</b><b data-b="guard">Блок</b
+          ><b data-b="dash">Ривок</b><b data-b="surge">Сплеск</b>
+        </div>
+      </section>
+      <section id="menu" class="panel" hidden></section>
+      <div id="wait" role="status" aria-label="Завантаження"></div>
+      <div id="lost" role="alert">Не вдалося завантажити. Перевір з’єднання і спробуй ще раз.</div>
+      <div id="load">
+        <h1>Ікла Розлому</h1>
+        <p>Готую арену…</p>
+        <u><i></i></u><button class="btn" id="again" hidden>Спробувати ще</button>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>

@@ -15,29 +15,47 @@ export type Talk = readonly Line[];
 /** Whom the trial is against: a shadow of yourself, the first or the second of the others in line, or somebody by name. */
 export type Foe = 'echo' | 'friend' | 'rival' | CharId;
 export interface Trial {
-  title: string; say: Text; foe: Foe; level: Level; place: Place;
+  title: string;
+  say: Text;
+  foe: Foe;
+  level: Level;
+  place: Place;
   /** a name of its own for the health bar */ name?: string;
-  /** one line about what is unusual, and what it does to the foe or to both */ rule?: string; mods?: Partial<Mods>; both?: Partial<Mods>; wins?: number;
-  before?: Talk; after?: Talk;
+  /** one line about what is unusual, and what it does to the foe or to both */ rule?: string;
+  mods?: Partial<Mods>;
+  both?: Partial<Mods>;
+  wins?: number;
+  before?: Talk;
+  after?: Talk;
 }
 export interface Chapter {
-  /** unique among the chapters a beast can play; kept in saved games, so never rename it */ id: string; name: string; trials: readonly Trial[];
-  /** the last talk, and the words on the last page */ farewell?: Talk; ending: Text;
-  /** Opens when these are done: 'zivra/road' for a chapter of one beast, 'road' for that chapter of the beast who plays. */ needs?: readonly string[]; /** what the player reads until then */ hint?: string;
+  /** unique among the chapters a beast can play; kept in saved games, so never rename it */ id: string;
+  name: string;
+  trials: readonly Trial[];
+  /** the last talk, and the words on the last page */ farewell?: Talk;
+  ending: Text;
+  /** Opens when these are done: 'zivra/road' for a chapter of one beast, 'road' for that chapter of the beast who plays. */ needs?: readonly string[];
+  /** what the player reads until then */ hint?: string;
   /** only for these beasts; nobody named = for all */ only?: readonly CharId[];
 }
 
 /** Chapters for everybody, in the order of their file names. */
-const SHARED = Object.entries(import.meta.glob('./[0-9]*.ts', { eager: true, import: 'default' }) as Record<string, Chapter>).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, c]) => c);
-export const chaptersOf = (me: CharId): readonly Chapter[] => [...BEASTS[me].chapters, ...SHARED.filter((c) => !c.only || c.only.includes(me))];
+const SHARED = Object.entries(import.meta.glob('./[0-9]*.ts', { eager: true, import: 'default' }) as Record<string, Chapter>)
+  .sort(([a], [b]) => (a < b ? -1 : 1))
+  .map(([, c]) => c);
+export const chaptersOf = (me: CharId): readonly Chapter[] => [
+  ...BEASTS[me].chapters,
+  ...SHARED.filter((c) => !c.only || c.only.includes(me)),
+];
 export const chapterOf = (me: CharId, id?: string): Chapter => chaptersOf(me).find((c) => c.id === id) ?? chaptersOf(me)[0];
 export const mark = (me: CharId, c: Chapter) => `${me}/${c.id}`;
-export const open = (me: CharId, c: Chapter, done: readonly string[]) => (c.needs ?? []).every((n) => done.includes(n.includes('/') ? n : `${me}/${n}`));
+export const open = (me: CharId, c: Chapter, done: readonly string[]) =>
+  (c.needs ?? []).every((n) => done.includes(n.includes('/') ? n : `${me}/${n}`));
 
 export const foeOf = (me: CharId, t: Trial): CharId => {
   const others = CAST.filter((c) => c !== me);
   return t.foe === 'echo' ? me : t.foe === 'friend' ? others[0] : t.foe === 'rival' ? others[1 % others.length] : t.foe;
 };
-export const read = (t: Text, me: CharId) => (typeof t === 'string' ? t : t[me] ?? t.any);
+export const read = (t: Text, me: CharId) => (typeof t === 'string' ? t : (t[me] ?? t.any));
 /** The first road of a beast: the one every newcomer walks. */
 export const roadOf = (c: CharId) => BEASTS[c].chapters[0].trials;

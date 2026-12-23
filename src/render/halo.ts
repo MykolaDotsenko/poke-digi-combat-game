@@ -9,33 +9,86 @@ type N = any;
 /** Divine stage: a wheel of light behind the head. Storm wears a ring of bolts, ember a sun. */
 export class Halo {
   readonly group = new THREE.Group();
-  private on = uniform(0); private clock = uniform(0); private size = 0; private p = new THREE.Vector3();
+  private on = uniform(0);
+  private clock = uniform(0);
+  private size = 0;
+  private p = new THREE.Vector3();
   constructor(char: CharId) {
-    const look = lookOf(char).halo, heart: N = uniform(new THREE.Vector3(...look.heart)), rim: N = uniform(new THREE.Vector3(...look.rim)), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
-    const q: N = (uv() as N).sub(.5).mul(2), r: N = length(q), a: N = (atan(q.y, q.x) as N).div(Math.PI * 2), t: N = this.clock;
-    const ring = (at: number, w: number): N => smoothstep(w, w * .35, abs(r.sub(at)));
-    const cell = (k: number, spin: number): N => abs(fract(a.mul(k).add(t.mul(spin))).sub(.5)).mul(2);
+    const look = lookOf(char).halo,
+      heart: N = uniform(new THREE.Vector3(...look.heart)),
+      rim: N = uniform(new THREE.Vector3(...look.rim)),
+      m = new THREE.MeshBasicNodeMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+      });
+    const q: N = (uv() as N).sub(0.5).mul(2),
+      r: N = length(q),
+      a: N = (atan(q.y, q.x) as N).div(Math.PI * 2),
+      t: N = this.clock;
+    const ring = (at: number, w: number): N => smoothstep(w, w * 0.35, abs(r.sub(at)));
+    const cell = (k: number, spin: number): N => abs(fract(a.mul(k).add(t.mul(spin))).sub(0.5)).mul(2);
     // Six branches of a snow crystal, each with two pairs of twigs.
-    const arm: N = abs(fract(a.mul(6).add(t.mul(.02))).sub(.5)).mul(2).mul(r).mul(.52), twig = (at: number): N => smoothstep(.022, .008, abs(r.sub(at).sub(arm.mul(.9)))).mul(smoothstep(.15, .13, arm));
-    const flake: N = smoothstep(.02, .006, arm).mul(smoothstep(.98, .9, r)).add(twig(.62)).add(twig(.76)).mul(smoothstep(.56, .6, r));
-    const rays: N = look.rays === 'snow' ? flake : look.rays === 'bolts'
-      ? smoothstep(.04, 0, cell(8, .03).sub(float(1).sub(r).mul(.62))).mul(smoothstep(.61, .63, r))
-        .add(smoothstep(.04, 0, abs(fract(a.mul(8).add(t.mul(.03)).add(.5)).sub(.5)).mul(2).sub(float(.8).sub(r).mul(.8))).mul(smoothstep(.61, .63, r)))
-      : smoothstep(float(.86).sub(r).mul(2.4).add(.1), float(.86).sub(r).mul(2.4), cell(16, .05)).mul(smoothstep(.56, .6, r)).mul(smoothstep(.98, .8, r));
-    const runes: N = smoothstep(.3, .22, cell(28, -.06)).mul(ring(.47, .035));
-    const v: N = ring(.56, .022).add(ring(.4, .012).mul(.7)).add(rays.mul(.85)).add(runes.mul(.8)).add(smoothstep(.7, 0, r).mul(.09));
-    const c: N = mix(heart, rim, smoothstep(.5, .72, r));
-    m.colorNode = c.mul(v).mul(this.on).mul(1.15); m.opacityNode = v.clamp(0, 1).mul(this.on);
-    const wheel = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75), m); wheel.renderOrder = -1; this.group.add(wheel); this.group.visible = false;
+    const arm: N = abs(fract(a.mul(6).add(t.mul(0.02))).sub(0.5))
+        .mul(2)
+        .mul(r)
+        .mul(0.52),
+      twig = (at: number): N => smoothstep(0.022, 0.008, abs(r.sub(at).sub(arm.mul(0.9)))).mul(smoothstep(0.15, 0.13, arm));
+    const flake: N = smoothstep(0.02, 0.006, arm)
+      .mul(smoothstep(0.98, 0.9, r))
+      .add(twig(0.62))
+      .add(twig(0.76))
+      .mul(smoothstep(0.56, 0.6, r));
+    const rays: N =
+      look.rays === 'snow'
+        ? flake
+        : look.rays === 'bolts'
+          ? smoothstep(0.04, 0, cell(8, 0.03).sub(float(1).sub(r).mul(0.62)))
+              .mul(smoothstep(0.61, 0.63, r))
+              .add(
+                smoothstep(
+                  0.04,
+                  0,
+                  abs(fract(a.mul(8).add(t.mul(0.03)).add(0.5)).sub(0.5))
+                    .mul(2)
+                    .sub(float(0.8).sub(r).mul(0.8)),
+                ).mul(smoothstep(0.61, 0.63, r)),
+              )
+          : smoothstep(float(0.86).sub(r).mul(2.4).add(0.1), float(0.86).sub(r).mul(2.4), cell(16, 0.05))
+              .mul(smoothstep(0.56, 0.6, r))
+              .mul(smoothstep(0.98, 0.8, r));
+    const runes: N = smoothstep(0.3, 0.22, cell(28, -0.06)).mul(ring(0.47, 0.035));
+    const v: N = ring(0.56, 0.022)
+      .add(ring(0.4, 0.012).mul(0.7))
+      .add(rays.mul(0.85))
+      .add(runes.mul(0.8))
+      .add(smoothstep(0.7, 0, r).mul(0.09));
+    const c: N = mix(heart, rim, smoothstep(0.5, 0.72, r));
+    m.colorNode = c.mul(v).mul(this.on).mul(1.15);
+    m.opacityNode = v.clamp(0, 1).mul(this.on);
+    const wheel = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75), m);
+    wheel.renderOrder = -1;
+    this.group.add(wheel);
+    this.group.visible = false;
   }
-  rest() { this.size = 0; this.group.visible = false; }
-  free() { for (const o of this.group.children) (o as THREE.Mesh).geometry.dispose(); }
+  rest() {
+    this.size = 0;
+    this.group.visible = false;
+  }
+  free() {
+    for (const o of this.group.children) (o as THREE.Mesh).geometry.dispose();
+  }
   /** `head` leads the wheel, `root` is the group both live in. */
   update(show: number, head: THREE.Object3D, root: THREE.Object3D, facing: number, time: number, lying: boolean) {
-    this.size += ((lying ? show * .55 : show) - this.size) * .2; this.on.value = this.size; this.clock.value = time;
-    this.group.visible = this.size > .01; if (!this.group.visible) return;
+    this.size += ((lying ? show * 0.55 : show) - this.size) * 0.2;
+    this.on.value = this.size;
+    this.clock.value = time;
+    this.group.visible = this.size > 0.01;
+    if (!this.group.visible) return;
     root.worldToLocal(head.getWorldPosition(this.p));
-    this.group.position.set(this.p.x - facing * .06, this.p.y + .2, -.42); this.group.scale.setScalar(.55 + this.size * .45);
-    this.group.rotation.y = facing * .28;
+    this.group.position.set(this.p.x - facing * 0.06, this.p.y + 0.2, -0.42);
+    this.group.scale.setScalar(0.55 + this.size * 0.45);
+    this.group.rotation.y = facing * 0.28;
   }
 }

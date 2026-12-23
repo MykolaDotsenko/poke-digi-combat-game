@@ -7,6 +7,16 @@ export default defineConfig({
   base: './',
   assetsInclude: ['**/*.gz'],
   plugins: [viteSingleFile({ useRecommendedBuildConfig: false })],
-  experimental: { renderBuiltUrl: (name, { hostType }) => (hostType === 'js' ? { runtime: `new URL(${JSON.stringify(name)}, document.baseURI).href` } : { relative: true }) },
-  build: { target: 'es2022', chunkSizeWarningLimit: 6000, assetsInlineLimit: 0, cssCodeSplit: false, modulePreload: false, rollupOptions: { output: { inlineDynamicImports: true } } },
+  experimental: {
+    renderBuiltUrl: (name, { hostType }) =>
+      hostType === 'js' ? { runtime: `new URL(${JSON.stringify(name)}, document.baseURI).href` } : { relative: true },
+  },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 6000,
+    assetsInlineLimit: 0,
+    cssCodeSplit: false,
+    modulePreload: false,
+    rollupOptions: { output: { inlineDynamicImports: true } },
+  },
 });

@@ -24,6 +24,9 @@ export interface Rules {
     /** The last blow: to which side of the attacker, how far and how high. */
     away: readonly [side: 1 | -1, vx: number, vy: number];
   };
-  grab: { /** lets go ahead (1) or behind (-1) */ side: 1 | -1; /** moments the picture and the sound follow */ cues: readonly { id: string; at: readonly number[]; y: 'floor' | 'own' | 'victim' }[] };
+  grab: {
+    /** lets go ahead (1) or behind (-1) */ side: 1 | -1;
+    /** moments the picture and the sound follow */ cues: readonly { id: string; at: readonly number[]; y: 'floor' | 'own' | 'victim' }[];
+  };
 }
 export const rulesOf = aspect<Rules>({ lynx, drake, crane }, import.meta.glob('../cast/*/rules.ts', { eager: true, import: 'default' }));

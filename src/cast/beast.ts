@@ -8,11 +8,21 @@ import type { CharDef, Move } from '../sim/types';
 export interface Habits {
   /** distance from which it tries the super strike */ super: number;
   /** percent of the time it keeps its distance and pokes */ keep?: number;
-  /** opens with the secret move (back + special) from afar, up close, or neither */ far?: boolean; near?: boolean;
+  /** opens with the secret move (back + special) from afar, up close, or neither */ far?: boolean;
+  near?: boolean;
 }
-export interface Stage { name: string; when: string }
+export interface Stage {
+  name: string;
+  when: string;
+}
 /** One key of a throw, see sim/grip.ts. */
-export interface Key { t: number; d: number; y: number; a: number; own: number }
+export interface Key {
+  t: number;
+  d: number;
+  y: number;
+  a: number;
+  own: number;
+}
 
 /**
  * Everything the game knows about one fighter. A new beast is one such file in this folder, one name in CAST (sim/types.ts),
@@ -20,15 +30,28 @@ export interface Key { t: number; d: number; y: number; a: number; own: number }
  * whatever should differ is added to the tables of the renderer and the mixer under the beast's own name.
  */
 export interface Beast {
-  name: string; /** accusative, for “play as …” */ whom: string; title: string; color: string; home: Place;
+  name: string;
+  /** accusative, for “play as …” */ whom: string;
+  title: string;
+  color: string;
+  home: Place;
   /** One of the three who hold a piece of the Core: the true ending waits for all of them. */
   splinter?: boolean;
-  stats: [number, number, number]; /** paths inside a 48 × 48 picture */ emblem: string; /** what a player should know first */ hint: string;
+  stats: [number, number, number];
+  /** paths inside a 48 × 48 picture */ emblem: string;
+  /** what a player should know first */ hint: string;
   /** Names of the sculpts in assets/models. A beast without a sculpt of its own nanotech stage may name its body twice. */
   sculpt: { body: string; nano: string; cub: string };
-  def: CharDef; strings: readonly Str[]; great: Record<'super' | 'comet', string>; /** name of the finale */ last: string; habits: Habits;
-  grab: { path: readonly Key[]; score: Score }; finale: Score;
-  dex: { home: string; mind: string; habit: string; stages: [Stage, Stage, Stage, Stage] }; vow: string; /** the first one is the road every newcomer walks */ chapters: readonly Chapter[];
+  def: CharDef;
+  strings: readonly Str[];
+  great: Record<'super' | 'comet', string>;
+  /** name of the finale */ last: string;
+  habits: Habits;
+  grab: { path: readonly Key[]; score: Score };
+  finale: Score;
+  dex: { home: string; mind: string; habit: string; stages: [Stage, Stage, Stage, Stage] };
+  vow: string;
+  /** the first one is the road every newcomer walks */ chapters: readonly Chapter[];
 }
 
 /** Height of the hips of a standing beast, in thousandths of a metre. */

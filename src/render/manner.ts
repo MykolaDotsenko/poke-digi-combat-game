@@ -6,14 +6,42 @@ import type { Fighter, Move } from '../sim/types';
 import type { ClipName, Shape } from './body';
 import type { Poses } from './poses';
 
-export interface Cue { key: string; soft: number }
+export interface Cue {
+  key: string;
+  soft: number;
+}
 /** Everything a movement needs to know. It fills `out`; `stance` fills it with the living stance instead. */
-export interface Play { f: Fighter; m: Move; p: Poses; stance: () => void; time: number; out: Shape }
+export interface Play {
+  f: Fighter;
+  m: Move;
+  p: Poses;
+  stance: () => void;
+  time: number;
+  out: Shape;
+}
 /** A tick of a finale or a throw. */
-export interface Scene { t: number; p: Poses; time: number; out: Shape }
-export interface Walk { f: Fighter; p: Poses; stance: () => void; out: Shape; feet: Manner['feet'] }
+export interface Scene {
+  t: number;
+  p: Poses;
+  time: number;
+  out: Shape;
+}
+export interface Walk {
+  f: Fighter;
+  p: Poses;
+  stance: () => void;
+  out: Shape;
+  feet: Manner['feet'];
+}
 /** A captured clip used as a strike. `rate` speeds it up for quick animals, `travel` scales its steps. */
-export interface Strike { clip: ClipName; from: number; to: number; rate?: number; jaw?: number; travel?: number }
+export interface Strike {
+  clip: ClipName;
+  from: number;
+  to: number;
+  rate?: number;
+  jaw?: number;
+  travel?: number;
+}
 export type Limb = 'armL' | 'armR' | 'legL' | 'legR' | 'body';
 
 /**
@@ -25,9 +53,11 @@ export interface Manner {
   stance(f: Fighter, p: Poses, time: number, out: Shape): void;
   /** Where the feet stand in the stance, in leg lengths (front, back), and how far the back heel is lifted, degrees. */
   feet: readonly [front: number, back: number, heel: number];
-  dash(x: Walk): Cue; retreat(x: Walk): Cue;
+  dash(x: Walk): Cue;
+  retreat(x: Walk): Cue;
   /** The attacker's part in the finale scene, in the holds of a throw. */
-  act(x: Scene): Cue; grapple(x: Scene): void;
+  act(x: Scene): Cue;
+  grapple(x: Scene): void;
   /** Movements by the name of the move. What is not here plays its clip from `strikes`, or its two poses. */
   moves: Record<string, (x: Play) => Cue>;
   /** Asked for every move without an entry of its own. */
@@ -50,7 +80,13 @@ export interface Manner {
   guard: readonly [front: number, back: number, heel: number];
   /** Meeting the floor: length of the bounce, a second one, how limp the limbs are, breath, rocking (degrees), height. */
   fall: { time: number; again?: boolean; limp: number; breath: number; rock: number; hop: number };
-  rise: { keys: readonly (readonly [tick: number, pose: string])[]; feet: number; turn(t: number): number; flat: readonly [from: number, over: number] };
-  taunt(x: Omit<Play, 'm'>): Cue; win(x: Omit<Play, 'm'>): Cue;
+  rise: {
+    keys: readonly (readonly [tick: number, pose: string])[];
+    feet: number;
+    turn(t: number): number;
+    flat: readonly [from: number, over: number];
+  };
+  taunt(x: Omit<Play, 'm'>): Cue;
+  win(x: Omit<Play, 'm'>): Cue;
 }
 export const mannerOf = aspect<Manner>({ lynx, drake, crane }, import.meta.glob('../cast/*/motion.ts', { eager: true, import: 'default' }));

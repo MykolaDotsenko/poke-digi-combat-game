@@ -6,7 +6,12 @@ import type { Smith } from './smith';
 
 export type RGB = readonly [number, number, number];
 /** One row of feathers or blades: how many, how long each (0..1 along the arm), how wide, and the gap at the root. */
-export interface Vanes { n: number; len(i: number): number; w: number; gap?: number }
+export interface Vanes {
+  n: number;
+  len(i: number): number;
+  w: number;
+  gap?: number;
+}
 
 /**
  * How a beast is built and what it is made of. A kin fills in all of it; a single beast may replace any part
@@ -16,16 +21,24 @@ export interface Look {
   /** Factors that give the arms and legs of the sculpt a fighter's reach. */
   limbs: { arm: number; leg: number };
   /** Contour width in metres, and how far the hue turns for a twin of the same beast. */
-  ink: number; twin: number;
+  ink: number;
+  twin: number;
   body: {
     /** breaths per second × 2π; metres walked → turns of the stride; half a step in metres; phase of the blinking */
-    breath: number; stride: number; step: number; blink: number;
+    breath: number;
+    stride: number;
+    step: number;
+    blink: number;
     /** a flight longer than this turns the body over once more; how far a landing bends the spine */
-    tumble: number; land: number;
+    tumble: number;
+    land: number;
     /** arms held away from the trunk; how far the elbows open in captured clips */
-    elbows: number; reach: number;
+    elbows: number;
+    reach: number;
     /** thickness of the hide a hand meets; how far the light of a blow reaches past the hand; hips above the floor when lying */
-    hide: number; claws: number; lying: number;
+    hide: number;
+    claws: number;
+    lying: number;
     /** height of the ascension; ember rises less, he is heavy */
     float: number;
     /** What a ground sweep is made with: a leg that passes through, the tail, or a leg that stays. */
@@ -35,7 +48,8 @@ export interface Look {
     /** Loose cloth hangs as a cape. */
     cape?: boolean;
     /** Between the shoulder blades, and the ears or crest from which ribbons of light trail (metres from chest and head). */
-    wings: readonly [x: number, y: number]; crest: readonly [x: number, y: number, z: number];
+    wings: readonly [x: number, y: number];
+    crest: readonly [x: number, y: number, z: number];
     /** Which limb holds what during a throw: N/F = nearer/farther side; `hide` adds the thickness of the victim's hide. */
     clasp: readonly { limb: string; to: string; when: readonly [number, number, number, number]; gap?: number }[];
   };

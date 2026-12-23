@@ -14,6 +14,11 @@ export function layer<T extends object>(base: T, own?: object): T {
  * `files` are the modules found in src/cast/<name>/, so a new file is picked up by itself.
  */
 export function aspect<T extends object>(kins: Record<Kin, T>, files: Record<string, unknown>): (c: CharId) => T {
-  const own = new Map(Object.entries(files).map(([path, v]) => [path.split('/').at(-2)!, v as object])), made = new Map<CharId, T>();
-  return (c) => { let t = made.get(c); if (!t) made.set(c, (t = layer(kins[kin(c)], own.get(c)))); return t; };
+  const own = new Map(Object.entries(files).map(([path, v]) => [path.split('/').at(-2)!, v as object])),
+    made = new Map<CharId, T>();
+  return (c) => {
+    let t = made.get(c);
+    if (!t) made.set(c, (t = layer(kins[kin(c)], own.get(c))));
+    return t;
+  };
 }
