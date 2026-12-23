@@ -34,7 +34,7 @@ const SCULPT: Record<CharId, string[]> = { zivra: [zivraUrl, zivra3Url, zivra3Ur
 const SURFACE = new Map([[zivraUrl, zivraMap], [zivra3Url, zivra3Map], [kordrakUrl, kordrakMap], [kordrak3Url, kordrak3Map]]), maps = new Map<string, Promise<THREE.Texture>>();
 const surfaceMap = (url: string) => { if (!maps.has(url)) maps.set(url, new THREE.TextureLoader().loadAsync(SURFACE.get(url)!).then((t) => { t.flipY = false; return t; })); return maps.get(url)!; };
 /** The sculpts came out short-limbed. These factors give arms and legs a fighter's reach. */
-const LENGTH: Record<CharId, { arm: number; leg: number }> = { zivra: { arm: 1.26, leg: 1.14 }, kordrak: { arm: 1.22, leg: 1.1 } };
+const LENGTH: Record<CharId, { arm: number; leg: number }> = { zivra: { arm: 1.46, leg: 1.2 }, kordrak: { arm: 1.42, leg: 1.16 } };
 /** Stretches limbs along their bones in the resting pose, skin and skeleton together, and lifts the body so the soles stay on the ground. */
 function lengthen(scene: THREE.Group, by: { arm: number; leg: number }) {
   scene.updateMatrixWorld(true);
@@ -239,7 +239,7 @@ export class Rig {
     // ---- the blow: how far along it is, which limb carries it and where it should land ----
     const mv = moveOf(f), which = mv && LIMB[this.char][mv.id], hitT = mv ? mv.startup : 0;
     let force = 0;
-    if (mv && which) force = f.t < hitT ? Math.max(0, (f.t - hitT * .35) / (hitT * .65)) ** 1.7 : 1 - Math.max(0, Math.min(1, (f.t - hitT - mv.active - mv.recovery * .12) / (mv.recovery * .5)));
+    if (mv && which) force = f.t < hitT ? Math.max(0, (f.t - hitT * .35) / (hitT * .65)) ** 1.7 : 1 - Math.max(0, Math.min(1, (f.t - hitT - mv.active - mv.recovery * .3) / (mv.recovery * .5)));
     force = force * force * (3 - 2 * force);
     if (which && which !== 'body') this.limb = f.facing > 0 ? which : (which.slice(0, 3) + (which.endsWith('L') ? 'R' : 'L')) as 'armL';
     const open = .42 - .3 * force;   // shoulders swing into line with the blow
@@ -260,7 +260,7 @@ export class Rig {
       if (which === 'body') lunge = mv.id === 'lift' ? Math.max(0, Math.min(.35, end - .75)) : Math.max(-.85, Math.min(.3, end - (mv.id === 'rise' ? 1.35 : 1.3)));
       else {
         const S = this.bones.get(this.limb)!.b.getWorldPosition(this.target), tip = this.bones.get((leg ? 'foot' : 'hand') + this.limb.slice(3))!.b.getWorldPosition(this.tmp), L = this.span(this.limb) * 1.0, y = tip.y - this.off * (f.y > 0 ? 0 : 1) + f.y * MM, dy = Math.min(L * .8, Math.abs(tip.y - S.y));
-        const tail = leg ? .1 : .15; lunge = end - tail - (S.x - f.x * MM) * dir - Math.sqrt(L * L - dy * dy); lunge = Math.max(-.32, Math.min(leg ? .42 : .55, lunge));
+        const tail = leg ? .1 : .15; lunge = end - tail - (S.x - f.x * MM) * dir - Math.sqrt(L * L - dy * dy); lunge = Math.max(leg ? -.32 : -.6, Math.min(leg ? .42 : .6, lunge));
         this.target.set(f.x * MM + (end - tail) * dir, Math.max(mv.box[1] * MM + f.y * MM + .12, Math.min(mv.box[3] * MM + f.y * MM - .1, y)), tip.z * .4 + .14);
       }
       lunge *= force; if (f.y > 0) lunge *= .4;

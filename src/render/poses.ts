@@ -21,6 +21,8 @@ function set(heavy: boolean) {
   const hurt = mix(idle, { hips: [10], spine: [16], chest: [18, 0, -14], head: [30, 0, 10], jaw: [-26], armN: [-14, 36], foreN: [42], armF: [30, 34], foreF: [30], legN: [-34, 10], shinN: [-16], legF: [26], shinF: [-14] }, { squint: 1 });
   const all: Record<string, Pose> = {
     idle, crouch, air, windup, hurt,
+    /** only the arms are used, over the captured stance */
+    ready: heavy ? P({ armF: [74, 14], foreF: [40], armN: [40, 24], foreN: [118], handF: [-14] }) : P({ armF: [80, 10], foreF: [36], armN: [46, 16], foreN: [128], handF: [-10] }),
     walkA: mix(idle, { legN: [30, 8], shinN: [-34], legF: [-22, 6], shinF: [-30], hips: [-12, 0, 14] }),
     walkB: mix(idle, { legN: [-26, 8], shinN: [-34], legF: [36, 6], shinF: [-34], hips: [-12, 0, 14] }),
     guard: mix(idle, { hips: [4], spine: [4], chest: [-6, 0, 10], head: [-6, 0, -6], armN: [70, -14], foreN: [78], armF: [84, -12], foreF: [72], legN: [-34, 14], shinN: [-18] }, { squint: .5 }),
@@ -87,7 +89,7 @@ function set(heavy: boolean) {
     finale: mix(idle, { hips: [4], spine: [8], chest: [10], head: [22], jaw: [-34], armN: [140, 34], foreN: [10], armF: [150, 34], foreF: [10], legN: [-30, 20], shinN: [-12], legF: [40, 14], shinF: [-34] }),
   });
   for (const [n, p] of Object.entries(all)) if (n.endsWith('W') && p.push === undefined) p.push = -.09;
-  for (const [n, v] of [['light', .06], ['light2', .12], ['heavy', .16], ['lift', .1], ['low', .06], ['shot', -.06], ['finale', -.1], ['throw', .08], ['hurt', -.1], ['hurtLow', -.06], ['guard', -.05]] as const) all[n].push ??= v;
+  for (const [n, v] of [['light', .06], ['light2', .12], ['heavy', .16], ['lift', .1], ['low', .06], ['shot', -.06], ['finale', -.1], ['throw', .08], ['hurt', -.14], ['hurtLow', -.3], ['guard', -.05]] as const) all[n].push ??= v;
   return all;
 }
 export const POSES: Record<CharId, Record<string, Pose>> = { zivra: set(false), kordrak: set(true) };

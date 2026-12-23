@@ -91,7 +91,7 @@ export class View {
     for (const e of w.events) {
       if (e.type === 'hit') {
         const pw = e.heavy ? Math.min(1.25, .55 + e.damage / 160) : .22;
-        const v = w.f[1 - e.by], up = (e.y - v.y) / CHARS[v.char].height; this.rigs[1 - e.by].struck = up > .68 ? 0 : up > .36 ? 1 : 2;
+        const v = w.f[1 - e.by], up = (e.y - v.y) / CHARS[v.char].height; this.rigs[1 - e.by].struck = up > .54 ? 0 : up > .34 ? 1 : 2;
         fx.impact(e.x * MM, e.y * MM, e.element, pw, e.dir); this.rigs[1 - e.by].hitFlash(this.opt.flash ? .5 : .2, e.heavy ? .14 : .07);
         if (e.heavy) for (const c of this.cubs) c.hop();
         this.shake = Math.max(this.shake, pw * .24); if (e.heavy) { this.punch = Math.max(this.punch, pw * .5); if (e.damage > 90) fx.debris(e.x * MM, 9); }

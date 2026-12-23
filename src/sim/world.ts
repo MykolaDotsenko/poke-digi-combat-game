@@ -10,7 +10,7 @@ export const PARRY = 8, GUARD_MAX = 100, BURST = 600;
 /** Damage in per cent for each form. */
 export const FORM_POWER = [100, 115, 130] as const;
 /** Fighters stand at arm's length, so a blow has room to straighten. */
-const SPACE = 450;
+const SPACE = 700;
 const MAX_GAP = 7600, BUFFER = 12, AIM = L | R | D | GUARD, FREEZE = 46, EVOLVE = 48;
 export const ENTRANCE = 146;
 const PRESS = LIGHT | HEAVY | SPECIAL | SURGE | DASH;

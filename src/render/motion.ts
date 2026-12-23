@@ -103,7 +103,11 @@ const tmp = new Shape();
 /** What the body should do right now. `key` changes when a new movement begins; `soft` = ticks the change takes to settle. */
 export interface Cue { key: string; soft: number }
 export function direct(f: Fighter, time: number, out: Shape, struck = 1): Cue {
-  const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => sample(heavy ? 'stanceK' : 'stanceZ', (time * (heavy ? 34 : 60)) % ((heavy ? 49 : 57) - 1), out);
+  const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => {
+    sample(heavy ? 'stanceK' : 'stanceZ', (time * (heavy ? 34 : 60)) % ((heavy ? 49 : 57) - 1), out);
+    // The captured boxer tucks both arms in; a beast shows its reach: lead arm out towards the opponent, rear claw by the chin.
+    const open = fromPose(p.ready); for (let i = 4; i < 10; i++) out.q[i].slerp(open.q[i], .82);
+  };
   const pose = (q: Pose, soft: number, key: string): Cue => { out.copy(fromPose(q)); return { key, soft }; };
   if (m) {
     const st = stageOf(m, f.t), key = `${f.move}:${f.touched && f.move === 'throw' ? 1 : 0}`, back = clamp((f.t - m.startup - m.active) / m.recovery), s = STRIKES[f.char][f.move];
