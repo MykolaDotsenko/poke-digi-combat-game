@@ -38,8 +38,8 @@ export interface Move {
   /** Absorbs one hit during startup and active ticks. */
   armor?: boolean;
   projectile?: { speed: number; y: number; r: number; life: number };
-  /** Hits again every n ticks while active. */
-  rehit?: number;
+  /** The reach grows by this much every active tick: a wave that runs along the ground. */
+  wave?: number;
   unblockable?: boolean;
   meterCost?: number;
   heavy?: boolean;
@@ -124,6 +124,8 @@ export type GameEvent =
   | { type: 'swing'; by: 0 | 1; heavy: boolean; move: string }
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }
   | { type: 'jump' | 'land' | 'dash' | 'fall' | 'surge' | 'finale' | 'throw' | 'surgeEnd' | 'roar'; by: 0 | 1 }
+  /** Cues of a finale scene. */
+  | { type: 'beat'; by: 0 | 1; id: 'cut' | 'leap' | 'bolt' | 'dive' | 'crash' | 'quake' | 'inhale' | 'breath'; x: number; y: number }
   | { type: 'ko' | 'round' | 'fight' | 'timeup' | 'matchEnd' };
 
 export interface World {
@@ -133,6 +135,10 @@ export interface World {
   hitstop: number;
   /** Ticks left of the cinematic freeze; `freezeBy` is the attacker. */
   freeze: number; freezeBy: number;
+  /** A finale that landed: whether its scene plays, ticks since the touch, who plays it, which way and from how far. */
+  sceneOn: boolean; scene: number; sceneBy: 0 | 1; sceneDir: 1 | -1; sceneFrom: number;
+  /** Damage of the scene in per cent: a finale at the end of a long string hurts less. */
+  scenePower: number;
   winner: number;
   /** Rounds needed to take the match. */
   wins: number;

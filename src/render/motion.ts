@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import raw from '../assets/moves.json';
-import type { CharId, Fighter } from '../sim/types';
+import type { CharId, Fighter, Move } from '../sim/types';
 import { moveOf, stageOf } from '../sim/world';
 import { POSES, type Joint, type Pose } from './poses';
 
@@ -123,13 +123,57 @@ function charge(f: Fighter, m: { startup: number; active: number; recovery: numb
   out.captured = true; out.free = false; out.look = home;
 }
 
+/** The finale outside its scene: the freeze, the opening attack, and what is left once the last blow has fallen. */
+function opening(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, time: number, out: Shape): Cue {
+  const heavy = f.char === 'kordrak', st = stageOf(m, f.t), late = f.t - m.startup - m.active, home = ease(clamp((late / m.recovery - .5) / .5));
+  if (st === 0) {
+    // Gathering: the whole body trembles with it.
+    const shake = f.t ? 0 : .035 * Math.sin(time * 74), go = clamp((f.t - m.startup * .4) / (m.startup * .6));
+    if (heavy) { under.copy(grounded(p.finaleW)); tmp.copy(grounded(p.pound)); blend(under, tmp, go ** 2, out); out.captured = true; out.jaw = -30; }
+    else blend(fromPose(p.finaleW), fromPose(p.cut), go ** 2, out);
+    tilt.setFromAxisAngle(Z, shake); out.q[1].premultiply(tilt); out.look = 0; return { key: 'finale:0', soft: 7 };
+  }
+  if (st === 1 && !f.touched) {
+    if (heavy) { out.copy(grounded(p.pound)); out.captured = true; out.look = 0; return { key: 'finale:1', soft: 2 }; }
+    out.copy(fromPose(p.cut)); return { key: 'finale:1', soft: 2 };
+  }
+  under.copy(grounded(f.touched && f.lastHit < f.t ? (heavy ? p.roar : p.land) : heavy ? p.skid : p.stop));
+  if (heavy && f.touched) { tilt.setFromAxisAngle(Z, .03 * Math.sin(time * 40)); under.q[3].multiply(tilt); }
+  if (home > 0) { stance(); layer.copy(out); blend(under, layer, home, out); } else out.copy(under);
+  out.captured = true; out.free = false; out.look = home; return { key: 'finale:2', soft: 4 };
+}
+/** The attacker's part in a finale scene, tick by tick with src/sim/finale.ts. */
+function act(char: CharId, t: number, p: Record<string, Pose>, time: number, out: Shape): Cue {
+  const pose = (q: Pose, key: string, soft: number): Cue => { out.copy(fromPose(q)); out.look = 0; return { key: `act:${key}`, soft }; };
+  const clip = (name: ClipName, frame: number, key: string, soft: number, jaw: number): Cue => { sample(name, frame, out); out.root.x = out.root.z = 0; out.jaw = jaw; return { key: `act:${key}`, soft }; };
+  if (char === 'zivra') {
+    if (t <= 45) {
+      const c = [7, 18, 27, 35, 42], i = c.findIndex((h) => t <= h + 3), k = i < 0 ? 4 : i;
+      return t >= c[k] - 4 ? pose(p.cut, `cut${k}`, 1.6) : pose(p.stop, `stop${k}`, 2.2);
+    }
+    if (t <= 66) { const c = clip('backflip', Math.max(0, 18 - (58 - t) * 1.3) + Math.max(0, t - 58) * 1.2, 'kick', 4, -26); if (t > 60) { out.plant[0] = out.plant[1] = 0; } return c; }
+    if (t < 72) return pose(p.finaleW, 'coil', 3);
+    if (t < 86) return pose(p.rise, 'up', 4);
+    if (t < 103) { blend(fromPose(p.air), fromPose(p.sky), 1 + .05 * Math.sin(time * 60), out); out.look = 0; return { key: 'act:sky', soft: 5 }; }
+    return pose(p.fall, 'fall', 3);
+  }
+  if (t <= 25) { const n = CLIPS.run.n - 1; return { ...clip('run', (t * 1.9) % n, 'run', 4, -20) }; }
+  if (t <= 46) { const c = clip('slam', 80 - Math.max(0, 40 - t) * 2.4, 'hammer', 4, -36); out.look = 0; if (t > 38) { under.copy(out); blend(under, grounded(p.pound), clamp((t - 38) / 5), out); out.captured = true; } return c; }
+  if (t <= 69) { under.copy(grounded(p.finaleW)); blend(under, grounded(p.pound), t < 48 ? 1 : t < 54 ? 1 - ease((t - 48) / 6) : clamp((t - 54) / 4) ** 2, out); out.captured = true; out.look = 0; return { key: 'act:pound', soft: 3 }; }
+  if (t <= 84) return pose(p.backdash, 'hop', 4);
+  if (t < 100) { blend(fromPose(p.idle), fromPose(p.inhale), 1 + .16 * clamp((t - 90) / 9), out); out.look = 0; return { key: 'act:inhale', soft: 6 }; }
+  // The recoil of the furnace rocks the whole body.
+  blend(fromPose(p.idle), fromPose(p.finale), 1 + .06 * Math.sin(t * 1.9), out); tilt.setFromAxisAngle(Z, .05 * Math.sin(t * .42)); out.q[3].multiply(tilt); out.look = 0; return { key: 'act:breath', soft: 3 };
+}
+
 const ease = (t: number) => t * t * (3 - 2 * t), clamp = (t: number) => Math.max(0, Math.min(1, t));
 const tmp = new Shape();
 
 /** What the body should do right now. `key` changes when a new movement begins; `soft` = ticks the change takes to settle. */
 export interface Cue { key: string; soft: number }
-export function direct(f: Fighter, time: number, out: Shape, struck = 1): Cue {
+export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene = 0): Cue {
   out.look = 1;
+  if (scene) return act(f.char, scene, POSES[f.char], time, out);
   const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => {
     sample(heavy ? 'stanceK' : 'stanceZ', (time * (heavy ? 34 : 60)) % ((heavy ? 49 : 57) - 1), out);
     // The captured boxer tucks both arms in; a beast shows its reach: lead arm out towards the opponent, rear claw by the chin.
@@ -138,6 +182,7 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1): Cue {
   const pose = (q: Pose, soft: number, key: string): Cue => { out.copy(fromPose(q)); return { key, soft }; };
   if (m) {
     const st = stageOf(m, f.t), key = `${f.move}:${f.touched && f.move === 'throw' ? 1 : 0}`, back = clamp((f.t - m.startup - m.active) / m.recovery), s = STRIKES[f.char][f.move];
+    if (f.move === 'finale') return opening(f, m, p, stance, time, out);
     if (heavy && f.move === 'rush') { charge(f, m, p, stance, out); return { key, soft: 5 }; }
     if (s) {
       const c = CLIPS[s.clip], hit = c.key, rate = Math.max(1, Math.min(2.6, (hit - s.from) / m.startup)) * (s.rate ?? 1), hold = Math.min(m.active, 3) * .5;

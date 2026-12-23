@@ -68,8 +68,15 @@ function set(heavy: boolean) {
     rise2: mix(crouch, { hips: [-58], spine: [-18], chest: [-10], head: [50], jaw: [-36], armN: [96, 6], foreN: [4], armF: [100, 6], foreF: [4], legN: [10, 24], legF: [70, 20], shinF: [-90] }),
     diveW: mix(air, { hips: [20], legN: [80], legF: [90] }),
     dive: mix(air, { hips: [-8], legN: [30, 16], shinN: [-30], legF: [40, 12], shinF: [-34], footN: [0], footF: [0], armN: [120, 50], foreN: [30], armF: [120, 50], foreF: [30], jaw: [-30] }),
-    finaleW: mix(idle, { hips: [18], spine: [16], chest: [14], head: [30], jaw: [-6], armN: [-40, 60], armF: [-30, 60] }),
-    finale: mix(idle, { hips: [-22], spine: [-14], chest: [-8], head: [26], jaw: [-52], armN: [-52, 50], foreN: [40], armF: [-44, 50], foreF: [40], legN: [-52, 14], shinN: [-6], legF: [56, 10], shinF: [-56] }),
+    /** both fists high over a braced, arched body */
+    finaleW: mix(idle, { hips: [10], spine: [14], chest: [16], head: [18], jaw: [-34], armN: [166, 22], foreN: [44], armF: [160, 22], foreF: [48], legN: [-34, 22], shinN: [-30], legF: [44, 16], shinF: [-52] }),
+    /** both fists driven into the floor */
+    pound: mix(crouch, { hips: [-50, 0, 6], spine: [-24], chest: [-16], head: [50], jaw: [-44], armN: [74, 10], foreN: [8], armF: [82, 10], foreF: [8], legN: [4, 24], shinN: [-74], legF: [106, 18], shinF: [-96] }),
+    /** drawing breath: the ribs open and the Core shows */
+    inhale: mix(idle, { hips: [6], spine: [9], chest: [14], head: [10], jaw: [-20], armN: [-58, 34], foreN: [58], armF: [-40, 40], foreF: [64], legN: [-30, 20], shinN: [-34], legF: [46, 14], shinF: [-58] }),
+    finale: mix(idle, { hips: [-28], spine: [-14], chest: [-10], head: [14], jaw: [-58], armN: [-58, 48], foreN: [36], armF: [-42, 48], foreF: [36], legN: [-58, 16], shinN: [-8], legF: [70, 12], shinF: [-72] }),
+    /** after the eruption: tall, arms wide, roaring */
+    roar: mix(idle, { hips: [8], spine: [12], chest: [16], head: [30], jaw: [-50], armN: [-30, 66], foreN: [54], armF: [22, 66], foreF: [50], legN: [-30, 22], shinN: [-20], legF: [36, 18], shinF: [-34] }),
   }); else Object.assign(all, {
     heavyW: mix(windup, { hips: [6, 0, 20], legN: [48], shinN: [-116], armN: [10, 30] }, { up: 'N', push: -.1 }),
     // side kick
@@ -89,11 +96,22 @@ function set(heavy: boolean) {
     rise2: mix(air, { hips: [6, 0, -30], spine: [8], chest: [8, 0, -40], head: [26, 0, 40], jaw: [-30], armN: [176, 0], foreN: [2], armF: [-20, 30], foreF: [60], legN: [-16], shinN: [-20], legF: [70], shinF: [-110] }),
     diveW: mix(air, { hips: [20], legN: [80], shinN: [-130], legF: [80], shinF: [-130] }),
     dive: mix(air, { hips: [34, 0, -10], head: [-24], legN: [20, 0], shinN: [-2], footN: [-36], legF: [60], shinF: [-120], armN: [-60, 30], foreN: [10], armF: [-40, 30], foreF: [10] }),
-    finaleW: mix(crouch, { hips: [-30, 0, 30], armN: [-70, 30], foreN: [30], armF: [-60, 30], foreF: [30] }),
+    /** all fours, haunches up, claws in the stone: a cat about to become lightning */
+    finaleW: mix(crouch, { hips: [-52, 0, 14], spine: [-16], chest: [-8, 0, 8], head: [58, 0, -10], jaw: [-22], armN: [62, 26], foreN: [22], armF: [84, 20], foreF: [16], legN: [44, 18], shinN: [-108], legF: [96, 10], shinF: [-116] }, { squint: .3 }),
+    /** stretched flat behind one claw */
+    cut: mix(air, { hips: [-74, 0, -12], spine: [-6], chest: [-4, 0, -26], head: [70, 0, 22], jaw: [-30], armN: [158, -4], foreN: [4], armF: [-46, 26], foreF: [16], legN: [-22, 6], shinN: [-10], footN: [-50], legF: [18], shinF: [-46], footF: [-50] }, { lift: .28 }),
+    /** low stop after a cut, one arm still out */
+    stop: mix(crouch, { hips: [-26, 0, 30], spine: [-10], chest: [-6, 0, 30], head: [36, 0, -20], jaw: [-14], armN: [-58, 40], foreN: [14], armF: [70, 34], foreF: [30], legN: [-34, 20], shinN: [-46], legF: [100, 12], shinF: [-104] }),
+    /** hanging in the clouds, chest open to the bolt */
+    sky: mix(air, { hips: [16, 0, 8], spine: [14], chest: [18], head: [34], jaw: [-44], armN: [138, 46], foreN: [22], armF: [128, 46], foreF: [26], legN: [-30, 14], shinN: [-52], footN: [-40], legF: [34, 10], shinF: [-84], footF: [-40] }),
+    /** straight down, fangs and both claws first */
+    fall: mix(air, { hips: [-142, 0, 0], spine: [-4], chest: [6], head: [40], jaw: [-46], armN: [160, 12], foreN: [12], armF: [150, 12], foreF: [18], legN: [-14, 8], shinN: [-14], footN: [-60], legF: [16, 6], shinF: [-52], footF: [-60] }, { lift: 1.15 }),
+    /** one knee, one fist in the crater */
+    land: mix(crouch, { hips: [-40, 0, 26], spine: [-20], chest: [-10, 0, 16], head: [22, 0, -14], jaw: [-10], armN: [58, 8], foreN: [6], armF: [-64, 40], foreF: [12], legN: [-6, 20], shinN: [-108], legF: [104, 12], shinF: [-104] }),
     finale: mix(idle, { hips: [4], spine: [8], chest: [10], head: [22], jaw: [-34], armN: [140, 34], foreN: [10], armF: [150, 34], foreF: [10], legN: [-30, 20], shinN: [-12], legF: [40, 14], shinF: [-34] }),
   });
   for (const [n, p] of Object.entries(all)) if (n.endsWith('W') && p.push === undefined) p.push = -.09;
-  for (const [n, v] of [['light', .06], ['light2', .12], ['heavy', .16], ['lift', .1], ['low', .06], ['shot', -.06], ['finale', -.1], ['throw', .08], ['hurt', -.14], ['hurtLow', -.3], ['hurtLeg', -.28], ['guard', -.05]] as const) all[n].push ??= v;
+  for (const [n, v] of [['light', .06], ['light2', .12], ['heavy', .16], ['lift', .1], ['low', .06], ['shot', -.06], ['throw', .08], ['hurt', -.14], ['hurtLow', -.3], ['hurtLeg', -.28], ['guard', -.05]] as const) all[n].push ??= v;
   return all;
 }
 export const POSES: Record<CharId, Record<string, Pose>> = { zivra: set(false), kordrak: set(true) };

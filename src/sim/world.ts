@@ -1,4 +1,5 @@
 import { CHARS } from './chars';
+import { SCORE, place } from './finale';
 import {
   DASH, D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U,
   type CharDef, type CharId, type Fighter, type Mods, type Move, type Shot, type State, type World,
@@ -40,7 +41,7 @@ export function createWorld(a: CharId, b: CharId, o: Setup = {}): World {
   const m = (i: 0 | 1): Mods => ({ ...PLAIN, ...o.mods?.[i] }), p = fighter(a, 0, m(0)), q = fighter(b, 1, m(1));
   if (o.hp) p.hp = Math.min(p.hp, o.hp);
   return {
-    tick: 0, phase: 'intro', phaseT: 0, round: 1, clock: ROUND_TICKS, hitstop: 0, freeze: 0, freezeBy: 0, winner: -1, wins: o.wins ?? WINS,
+    tick: 0, phase: 'intro', phaseT: 0, round: 1, clock: ROUND_TICKS, hitstop: 0, freeze: 0, freezeBy: 0, sceneOn: false, scene: 0, sceneBy: 0, sceneDir: 1, sceneFrom: 0, scenePower: 100, winner: -1, wins: o.wins ?? WINS,
     f: [p, q], shots: [], events: [],
   };
 }
@@ -262,7 +263,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   const guarding = defends(v);
   const blocked = guarding && !m.unblockable && !(m.level === 'low' && !v.crouching) && !(m.level === 'high' && v.crouching);
   if (!isShot) a.touched = true;
-  if (guarding && v.state === 'guard' && v.raised <= PARRY && blocked) {
+  if (guarding && v.state === 'guard' && v.raised <= PARRY && blocked && m.id !== 'finale') {
     // Parry: no damage, the attacker reels, the defender may answer at once.
     set(v, 'idle'); v.raised = 99; v.parryWait = 0; charge(v, 90); a.hp = Math.max(1, a.hp - (isShot ? 0 : v.mods.riposte)); v.guard = Math.min(GUARD_MAX, v.guard + 25);
     if (!isShot) { if (a.y > 0) { set(a, 'launched'); a.vx = -dir * 40; a.vy = 60; } else { set(a, 'hit'); a.stun = 26; a.vx = -dir * 70; } a.armor = 0; a.combo = 0; }
@@ -271,7 +272,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     return;
   }
   if (blocked) {
-    v.guard -= Math.trunc(((m.heavy || isShot ? 24 : 10) * 100) / v.mods.guard);
+    v.guard -= Math.trunc(((m.id === 'finale' ? 200 : m.heavy || isShot ? 24 : 10) * 100) / v.mods.guard);
     if (v.guard <= 0) {
       v.guard = GUARD_MAX; set(v, 'hit'); v.stun = 52; v.vx = dir * 60; v.combo = 0; w.hitstop = Math.max(w.hitstop, 16);
       w.events.push({ type: 'break', x, y, by });
@@ -296,6 +297,8 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     w.events.push({ type: 'armor', x, y, by });
     return;
   }
+  // The first touch of a finale only opens the scene; it never ends the round by itself.
+  const opens = m.id === 'finale'; if (opens) dmg = Math.min(dmg, v.hp - 1);
   v.hp = Math.max(0, v.hp - dmg);
   if (a.mods.leech) a.hp = Math.min(maxHp(a), a.hp + Math.trunc((dmg * a.mods.leech) / 100));
   if (v.hp === 0 && v.mods.breath > 0) { v.mods.breath--; v.hp = Math.trunc(maxHp(v) / 4); w.events.push({ type: 'breath', by: (1 - by) as 0 | 1 }); }
@@ -305,6 +308,14 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   v.facing = dir > 0 ? -1 : 1;
   v.armor = 0;
   const airborne = v.y > 0 || v.state === 'launched';
+  if (opens) {
+    w.scene = 0; w.sceneOn = true; w.sceneBy = by; w.sceneDir = dir as 1 | -1; w.sceneFrom = Math.abs(v.x - a.x); w.scenePower = Math.max(60, 100 - 5 * (v.combo - 1));
+    a.facing = w.sceneDir; a.vx = 0; w.shots = []; v.vx = 0; v.vy = 0; set(v, 'hit'); v.stun = 99;
+    if (a.char === 'kordrak') { set(v, 'launched'); v.vy = 165; v.y = Math.max(1, v.y); } else if (v.y > 0) set(v, 'launched');
+    w.hitstop = Math.max(w.hitstop, m.hitstop);
+    w.events.push({ type: 'hit', x, y, by, heavy: true, damage: dmg, element: el, special: true, dir, counter: false });
+    return;
+  }
   if (v.hp === 0) {
     set(v, 'ko'); v.vx = dir * 70; v.vy = 120; v.y = Math.max(1, v.y);
   } else if (m.launch) {
@@ -322,27 +333,57 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   w.events.push({ type: 'hit', x, y, by, heavy: !!m.heavy || isShot, damage: dmg, element: el, special: isShot || ['rush', 'rise', 'dive', 'finale'].includes(m.id), dir, counter });
 }
 
+/** One tick of a finale that has landed. The last blow hands both fighters back to the ordinary rules. */
+function scene(w: World) {
+  const by = w.sceneBy, a = w.f[by], v = w.f[1 - by], dir = w.sceneDir, s = SCORE[a.char];
+  // Nothing may happen beyond the edge: the victim is eased far enough inside for both.
+  const room = STAGE - 1500; if (Math.abs(v.x) > room) v.x -= Math.sign(v.x) * Math.min(90, Math.abs(v.x) - room);
+  w.scene++; v.t++;
+  place(w, a, v, w.scene, dir, w.sceneFrom, (f) => { set(f, 'down'); w.events.push({ type: 'fall', by: (1 - by) as 0 | 1 }); });
+  a.x = Math.max(-STAGE, Math.min(STAGE, a.x));
+  const b = s.blows.find((o) => o.t === w.scene); if (!b) return;
+  const last = w.scene === s.end;
+  let dmg = Math.trunc((b.damage * w.scenePower * a.mods.power) / 10000); if (a.form === 2) dmg = Math.trunc((dmg * FORM_POWER[2]) / 100);
+  v.hp = Math.max(last ? 0 : 1, v.hp - dmg); v.combo++; v.comboDamage += dmg; charge(v, Math.trunc((dmg * 2) / 3));
+  if (a.mods.leech) a.hp = Math.min(maxHp(a), a.hp + Math.trunc((dmg * a.mods.leech) / 100));
+  w.events.push({ type: 'hit', x: v.x, y: v.y + b.at, by, heavy: !!b.heavy, damage: dmg, element: def(a).element, special: true, dir: a.facing, counter: false });
+  w.hitstop = last ? 20 : b.heavy ? 9 : a.char === 'zivra' ? 3 : 1;
+  if (last) {
+    if (v.hp === 0 && v.mods.breath > 0) { v.mods.breath--; v.hp = Math.trunc(maxHp(v) / 4); w.events.push({ type: 'breath', by: (1 - by) as 0 | 1 }); }
+    w.events.push({ type: 'beat', by, id: 'crash', x: v.x, y: 0 });
+    const m = def(a).moves.finale, out = a.char === 'zivra' ? -dir : dir;
+    set(v, v.hp ? 'launched' : 'ko'); v.vx = out * (a.char === 'zivra' ? 96 : 62); v.vy = a.char === 'zivra' ? 120 : 185; v.y = Math.max(1, v.y);
+    a.y = 0; a.vx = 0; a.t = m.startup + m.active; a.touched = true; w.scene = 0; w.sceneOn = false;
+    return;
+  }
+  if (a.char === 'zivra') {
+    if (b.t < 58) { set(v, v.y > 0 ? 'launched' : 'hit'); v.stun = 99; if (v.y > 0) v.vy = 30; }
+    else if (b.t === 58) { set(v, 'launched'); v.y = Math.max(1, v.y); v.vy = 180; v.vx = 0; }
+    else set(v, 'launched');
+  } else if (b.t === 40) { set(v, 'launched'); v.vy = -330; }
+  else if (b.t === 58) { set(v, 'launched'); v.y = 1; v.vy = 34; }
+  else { set(v, 'hit'); v.stun = 99; v.vx = dir * 34; }
+}
+
 function attacks(w: World) {
   // Decide first, apply after: simultaneous hits trade instead of favouring player one.
   const pending: (() => void)[] = [];
   for (const i of [0, 1] as const) {
     const a = w.f[i], v = w.f[1 - i], m = moveOf(a);
     if (!m || m.projectile || stageOf(m, a.t) !== 1) continue;
-    if (m.rehit ? a.t - a.lastHit < m.rehit : a.touched) continue;
+    if (a.touched) continue;
     if (invulnerable(v)) continue;
     if (m.id === 'throw' && (v.y > 0 || v.state === 'hit' || v.state === 'blockstun')) continue;
-    const b = m.box, box = a.facing > 0
+    const b = m.wave ? [m.box[0], m.box[1], m.box[2] + m.wave * (a.t - m.startup), m.box[3]] : m.box, box = a.facing > 0
       ? [a.x + b[0], a.y + b[1], a.x + b[2], a.y + b[3]]
       : [a.x - b[2], a.y + b[1], a.x - b[0], a.y + b[3]];
     const h = hurtbox(v);
     if (!overlap(box, h)) continue;
     const x = Math.trunc((Math.max(box[0], h[0]) + Math.min(box[2], h[2])) / 2);
     const y = Math.trunc((Math.max(box[1], h[1]) + Math.min(box[3], h[3])) / 2);
-    let mv = m;
-    if (m.rehit && a.t + m.rehit >= m.startup + m.active) mv = { ...m, damage: m.damage * 5, launch: [90, 150], hitstop: 16 };
     a.lastHit = a.t;
     const dir = a.facing;
-    pending.push(() => strike(w, i, mv, mv.damage, x, y, dir, false));
+    pending.push(() => strike(w, i, m, m.damage, x, y, dir, false));
   }
   for (const p of pending) p();
 }
@@ -434,6 +475,12 @@ export function step(w: World, a: number, b: number): World {
     return w;
   }
 
+  if (w.sceneOn) {
+    for (const i of [0, 1] as const) w.f[i].prev = input[i];
+    scene(w);
+    if (!w.sceneOn && w.f[1 - w.sceneBy].hp <= 0) { w.events.push({ type: 'ko' }); w.hitstop = 26; endRound(w, w.sceneBy); }
+    return w;
+  }
   const live = w.phase === 'fight';
   for (const i of [0, 1] as const) control(w, i, live ? input[i] : 0);
   for (const i of [0, 1] as const) advance(w, i);

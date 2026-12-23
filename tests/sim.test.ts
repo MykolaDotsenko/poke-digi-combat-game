@@ -75,6 +75,25 @@ describe('combat rules', () => {
     expect(dealt).toBeGreaterThan(130);
     expect(dealt).toBeLessThan(420);
   });
+  it('a finale that lands plays its scene to the last blow, wherever it starts', () => {
+    for (const me of ['zivra', 'kordrak'] as const) for (const at of [-5200, 0, 3600]) {
+      const foe = me === 'zivra' ? 'kordrak' : 'zivra', w = ready(me, foe, 1600); w.f[0].x = at; w.f[1].x = at + 1600; w.f[0].form = 1; w.f[0].surge = 600;
+      let crash = 0, high = 0; const hp = w.f[1].hp;
+      for (let i = 0; i < 330; i++) {
+        step(w, i < 2 ? SURGE : i % 2 ? LIGHT : 0, i % 2 ? SURGE : 0); high = Math.max(high, w.f[1].y);
+        for (const f of w.f) { expect(Math.abs(f.x)).toBeLessThanOrEqual(STAGE); expect([f.x, f.y, f.vx, f.vy].every(Number.isInteger)).toBe(true); }
+        if (w.events.some((e) => e.type === 'beat' && e.id === 'crash')) { crash++; expect(w.f[0].y).toBe(0); expect(hp - w.f[1].hp).toBeGreaterThan(170); expect(hp - w.f[1].hp).toBeLessThan(230); }
+      }
+      expect(crash).toBe(1); expect(high).toBeGreaterThan(1800); expect(w.sceneOn).toBe(false); expect(w.f[0].form).toBe(0);
+    }
+  });
+  it('a finale kills only with its last blow, and a guard stops it at the door', () => {
+    const w = ready('kordrak', 'zivra', 1600); w.f[0].form = 1; w.f[0].surge = 600; w.f[1].hp = 5;
+    let ko = -1, crash = -2; for (let i = 0; i < 330 && ko < 0; i++) { step(w, i < 2 ? SURGE : 0, 0); if (w.events.some((e) => e.type === 'beat' && e.id === 'crash')) crash = i; if (w.events.some((e) => e.type === 'ko')) ko = i; }
+    expect(ko).toBe(crash); expect(w.f[1].state).toBe('ko');
+    const g = ready('zivra', 'kordrak', 1600), hp = g.f[1].hp; g.f[0].form = 1; g.f[0].surge = 600; run(g, [[SURGE, 2]]); let broke = 0; for (let i = 0; i < 200; i++) { step(g, 0, GUARD); if (w.scene || g.events.some((e) => e.type === 'break')) broke++; }
+    expect(g.sceneOn).toBe(false); expect(hp - g.f[1].hp).toBeLessThan(20); expect(broke).toBe(1);
+  });
   it('a second full meter while evolved reaches the divine stage, then everything fades', () => {
     const w = ready('zivra', 'kordrak', 5000);
     w.f[0].meter = METER; run(w, [[SURGE, 2], [0, 95]]);

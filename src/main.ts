@@ -253,6 +253,7 @@ function react() {
     else if (e.type === 'ko') { say(world.winner < 0 ? 'Нічия!' : 'Нокаут!', true); slowmo = world.f.some((f) => f.rounds >= world.wins) ? 1.9 : .9; if (opt.flash) flash.animate([{ opacity: .75 }, { opacity: 0 }], 260); }
     else if (e.type === 'timeup') say('Час!', true);
     else if (e.type === 'finale') { const c = world.f[e.by].char; banner(e.by, FINALE[c]); }
+    else if (e.type === 'beat') { if (e.id === 'crash') { if (opt.flash) flash.animate([{ opacity: .5 }, { opacity: 0 }], 300); if (cfg.mode !== 'duo') input.buzz(130, 1); } }
     else if (e.type === 'surge') { const f = world.f[e.by], n = f.form + 1; banner(e.by, DEX[f.char].stages[n].name, `${KIND[n]} стадія`); }
     else if (e.type === 'roar') { const c = world.f[e.by].char; banner(e.by, (e.by && guest) || NAME[c], world.f[0].char === world.f[1].char && e.by ? ECHO : VOW[c]); }
     else if (e.type === 'matchEnd') over();

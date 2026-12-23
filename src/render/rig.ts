@@ -163,10 +163,10 @@ export class Rig {
   }
 
   /** `ticks` = simulation steps since the last call; poses move only when the fight does. */
-  update(f: Fighter, ticks: number, time: number, element: THREE.Color, stopped: boolean, foe?: Fighter) {
+  update(f: Fighter, ticks: number, time: number, element: THREE.Color, stopped: boolean, foe?: Fighter, scene = 0) {
     this.evolve(f.form, ticks);
     const near = f.facing > 0 ? 'R' : 'L', cat = this.char === 'zivra', { aim, shown } = this;
-    const cue = direct(f, time, aim, this.struck), key = cue.key + f.facing;
+    const cue = direct(f, time, aim, this.struck, scene), key = cue.key + f.facing;
     if (f.facing < 0) mirror(aim);
     if (aim.captured) { const { fit } = this.bodies[this.worn]; for (let i = 0; i < JOINTS.length; i++) { const p = PARENT[i]; aim.q[i].multiply(fit[i]); if (p >= 0) aim.q[i].premultiply(this.sq.copy(fit[p]).invert()); } }
     const calm = f.state === 'idle' || f.state === 'crouch' || f.state === 'guard' || f.state === 'win';
@@ -237,13 +237,13 @@ export class Rig {
     if (eyes) { const v = 1 - .84 * this.squint; eyes.b.scale.set(1, v, 1); if (eyes.b.name && Math.abs(eyes.rest.x) > .5) eyes.b.scale.set(1, 1, v); }
 
     // ---- the blow: how far along it is, which limb carries it and where it should land ----
-    const mv = moveOf(f), which = mv && LIMB[this.char][mv.id], hitT = mv ? mv.startup : 0;
+    const mv = scene ? undefined : moveOf(f), which = mv && LIMB[this.char][mv.id], hitT = mv ? mv.startup : 0;
     let force = 0;
     if (mv && which) force = f.t < hitT ? Math.max(0, (f.t - hitT * .35) / (hitT * .65)) ** 1.7 : 1 - Math.max(0, Math.min(1, (f.t - hitT - mv.active - mv.recovery * .3) / (mv.recovery * .5)));
     force = force * force * (3 - 2 * force);
     if (which && which !== 'body') this.limb = f.facing > 0 ? which : (which.slice(0, 3) + (which.endsWith('L') ? 'R' : 'L')) as 'armL';
     const open = .42 - .3 * force;   // shoulders swing into line with the blow
-    this.yaw += ((f.facing > 0 ? -open : Math.PI + open) - this.yaw) * (ticks > 0 ? Math.min(1, (force ? .5 : .3) * ticks) : 0);
+    this.yaw += ((f.facing > 0 ? -open : Math.PI + open) - this.yaw) * (ticks > 0 ? Math.min(1, (scene ? .62 : force ? .5 : .3) * ticks) : 0);
     this.group.position.set(f.x * MM, 0, 0);
     this.body.rotation.y = this.yaw;
     this.body.position.set(0, 0, 0); this.body.scale.setScalar(1 + Math.min(1.1, this.wake) * .08);

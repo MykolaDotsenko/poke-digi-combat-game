@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { float, fract, length, mix, pass, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { CHARS } from '../sim/chars';
-import type { CharId, World } from '../sim/types';
+import type { CharId, World, GameEvent } from '../sim/types';
 import { ENTRANCE, moveOf, stageOf } from '../sim/world';
 import { Cub } from './cub';
 import { Fx, PALETTE } from './fx';
@@ -107,6 +107,7 @@ export class View {
       else if (e.type === 'shotEnd') fx.impact(e.x * MM, e.y * MM, CHARS[w.f[e.by].char].element, .3, 1);
       else if (e.type === 'surge') { this.stage.dramaColor.value.set(w.f[e.by].form === 2 ? '#ffd98a' : PALETTE[CHARS[w.f[e.by].char].element].deep); const f = w.f[e.by], p = PALETTE[CHARS[f.char].element]; this.shake = .2; fx.shock(f.x * MM, .05, p.mid, 4.5, .6, true); fx.shock(f.x * MM, 1.4, p.core, 3, .4); fx.debris(f.x * MM, 16); fx.dust(f.x * MM, 16, 2); }
       else if (e.type === 'roar') { const f = w.f[e.by], p = PALETTE[CHARS[f.char].element]; this.shake = .1; fx.shock(f.x * MM, .06, p.mid, 3.2, .7, true); fx.dust(f.x * MM, 12, 1.6); }
+      else if (e.type === 'beat') this.beat(w, e);
       else if (e.type === 'finale') this.stage.dramaColor.value.set(PALETTE[CHARS[w.f[e.by].char].element].deep);
       else if (e.type === 'ko') { for (const c of this.cubs) c.hop(3.6); this.punch = 1; this.shake = .4; }
     }
@@ -132,29 +133,60 @@ export class View {
         for (let k = 0; k < 4; k++) { const gx = x + f.facing * (.8 + k * .6); fx.impact(gx, .3, el, .35, f.facing); fx.debris(gx, 6); }
         this.shake = .22;
       }
-      if (m.id === 'finale' && st === 1) {
-        if (f.char === 'zivra') { if (f.t % 3 === 0) fx.storm(x + f.facing * (.8 + ((f.t * 7) % 24) / 10), 1); }
-        else fx.breath(this.rigs[i].mouth, f.facing);
-        this.shake = Math.max(this.shake, .07);
+      if (m.id === 'finale' && !w.sceneOn) {
+        const n = f.t - m.startup;
+        if (st === 1 && f.char === 'zivra' && !f.touched) { if (n % 3 === 0) fx.cut(x, f.facing, n / 3, 1.1); fx.trail(x, y + 1.1, el); }
+        if (st === 1 && f.char === 'kordrak' && !f.touched) { fx.fissure(x + f.facing * (1 + n * m.wave! * MM), f.facing, n === 0); this.shake = Math.max(this.shake, n ? .09 : .3); }
+        if (st === 2 && f.touched && f.lastHit < f.t && n < 34 && f.t % 3 === 0) fx.aura(x, y, 2.2 * big, el, true);
       }
     }
+  }
+  private acted = 0; private bolt = 0; private low = 0; private rise = .42;
+  /** Pictures for the cues of a finale. */
+  private beat(w: World, e: Extract<GameEvent, { type: 'beat' }>) {
+    const { fx } = this, x = e.x * MM, y = e.y * MM, a = w.f[e.by], el = CHARS[a.char].element;
+    if (e.id === 'leap') { fx.dust(x, 16, 1.7); fx.debris(x, 8); this.shake = Math.max(this.shake, .12); }
+    else if (e.id === 'bolt') { fx.charge(x, y + 1.2, true); this.bolt = 1; this.shake = .2; }
+    else if (e.id === 'dive') { this.punch = .5; this.bolt = 1; }
+    else if (e.id === 'quake') { fx.pillar(x, 34, .8); fx.debris(x, 16); fx.shock(x, .05, PALETTE.ember.mid, 3, .45, true); this.shake = .24; }
+    else if (e.id === 'crash') { fx.crash(x, el); this.shake = .62; this.punch = 1.2; this.bolt = 1; for (const c of this.cubs) c.hop(3.4); }
+  }
+  /** Steady effects of a finale, once per tick of its score. */
+  private play(w: World) {
+    const t = w.sceneOn ? w.scene : 0; if (!t || t === this.acted) { if (!t) this.acted = 0; return; }
+    this.acted = t; const { fx } = this, a = w.f[w.sceneBy], v = w.f[1 - w.sceneBy], ax = a.x * MM, ay = a.y * MM, vx = v.x * MM, rig = this.rigs[w.sceneBy];
+    if (a.char === 'zivra') {
+      const k = [7, 18, 27, 35, 42].indexOf(t); if (k >= 0) { fx.cut(vx, a.facing, k, 1 + (k % 2) * .25); this.bolt = .7; this.punch = Math.max(this.punch, .25); }
+      if (t < 46) fx.trail(ax, 1, 'storm');
+      if (t > 70 && t < 88 && t % 2) fx.trail(ax, ay + .8, 'storm');
+      if (t > 88 && t < 104 && t % 4 === 0) { fx.charge(ax, ay + 1.2); this.bolt = .6; }
+      if (t > 104) fx.fall(ax, ay + .4);
+      return;
+    }
+    if (t < 26 && t % 7 === 0) { fx.dust(ax, 7, 1.1); this.shake = Math.max(this.shake, .06); }
+    if (t === 40 || t === 58) { fx.arc(ax + a.facing * .9, ay + 1.2, a.facing, 1.9, -.5, 'ember'); fx.debris(vx, 14); fx.shock(vx, .05, PALETTE.ember.mid, 3, .4, true); if (t === 58) fx.pillar(vx, 16, .6); this.shake = Math.max(this.shake, .3); }
+    if (t > 84 && t < 100) fx.inhale(rig.mouth, rig.core, a.facing, (t - 84) / 16);
+    if (t >= 100 && t < 128) { fx.breath(rig.mouth, a.facing, vx, .9); this.shake = Math.max(this.shake, .08); this.bolt = Math.max(this.bolt, .55); }
+    if (t >= 126) { fx.pillar(vx, 5, .3 + (t - 126) * .04); fx.debris(vx, 2); }
   }
   private col = new THREE.Color();
   frame(w: World, ticks: number, dt: number, time: number, draw = true) {
     const [a, b] = w.f, // Poses keep snapping to the contact frame during hitstop; that is what sells the blow.
       run = w.freeze > 0 ? 0 : ticks;
-    const cine = w.freeze > 0 || (w.f.some((f) => f.state === 'attack' && f.move === 'finale' && f.t < 60));
-    this.drama += ((cine ? 1 : 0) - this.drama) * Math.min(1, dt * 14); this.stage.drama.value = this.drama;
+    const after = w.f.some((f) => f.state === 'attack' && f.move === 'finale' && (!f.touched || f.t < 56)), cine = w.freeze > 0 ? 1 : w.sceneOn ? .86 : after ? .7 : 0;
+    this.stage.rays.value += ((w.freeze > 0 ? 1 : w.sceneOn || after ? 0 : this.stage.rays.value) - this.stage.rays.value) * Math.min(1, dt * 12);
+    this.drama += (cine - this.drama) * Math.min(1, dt * 14); this.stage.drama.value = this.drama;
     [a, b].forEach((f, i) => {
       // In the finale freeze only the attacker keeps moving, into its charge pose.
       const own = w.freeze > 0 && w.freezeBy === i;
-      this.rigs[i].update(f, own ? ticks : run, time, this.col.set(f.form === 2 ? '#ffd884' : PALETTE[CHARS[f.char].element].mid), w.hitstop > 0, w.f[1 - i]);
+      this.rigs[i].update(f, own ? ticks : run, time, this.col.set(f.form === 2 ? '#ffd884' : PALETTE[CHARS[f.char].element].mid), w.hitstop > 0, w.f[1 - i], w.sceneOn && w.sceneBy === i ? w.scene : 0);
       if (i < 2) this.fx.swipe(i, this.rigs[i].blade(this.root, this.tip), this.root, this.tip, CHARS[f.char].element, ticks);
     });
     // A beaten echo goes back to sparks, and the sparks go to the winner.
     const lost = w.winner >= 0 && this.rigs[1 - w.winner].echo && w.f[w.winner].rounds >= w.wins ? 1 - w.winner : -1, fade = lost < 0 ? 0 : w.phase === 'end' ? 1 : w.phase === 'ko' ? Math.max(0, Math.min(1, (w.phaseT - 74) / 70)) : 0;
     if (lost >= 0) { this.rigs[lost].dissolve(fade); if (fade > 0 && fade < 1 && ticks) this.fx.motes(w.f[lost].x * MM, w.f[1 - lost].x * MM, CHARS[w.f[lost].char].element); }
     this.crown?.update({ ...b, x: 4150, form: 2 }, run, time + 1.3, this.col.set('#ffd884'), false);
+    if (ticks) this.play(w);
     this.fx.shots(w.shots); this.fx.update(w.hitstop > 0 ? dt * .35 : dt, time);
 
     const mid = ((a.x + b.x) / 2) * MM, gap = Math.abs(a.x - b.x) * MM, top = Math.max(a.y, b.y) * MM;
@@ -162,9 +194,25 @@ export class View {
     // Classic framing: fighters under half the screen height, camera distance almost constant.
     tz = Math.max(tz, (gap + 2.3) / (.536 * this.cam.aspect));
     let rate = 6, turn = this.look.x * .018;
-    if (w.freeze > 0) { const f = w.f[w.freezeBy]; tx = f.x * MM + f.facing * .35; ty = 1.6; tz = 6; rate = 13; turn = f.facing * -.34; }
+    if (w.freeze > 0) { const f = w.f[w.freezeBy]; const cat = f.char === 'zivra' && f.state === 'attack'; tx = f.x * MM + f.facing * (cat ? .7 : .35); ty = cat ? 1.05 : 1.6; tz = (cat ? 5.6 : 6.4) * (this.cam.aspect < 1 && f.state === 'attack' ? 1.75 : 1); rate = 13; turn = f.facing * -.34; }
     else if (w.phase === 'ko' && w.winner >= 0 && w.phaseT > 80) { tx = w.f[w.winner].x * MM; ty = 1.5; tz = 7; rate = 3; turn = Math.sin((w.phaseT - 80) * .012) * .3; }
-    
+    let up = .42;
+    if (w.sceneOn && w.freeze === 0) {
+      // Each part of a finale has its own place for the camera; tall screens keep both beasts in the frame.
+      const t = w.scene, f = w.f[w.sceneBy], v = w.f[1 - w.sceneBy], d = w.sceneDir, far = Math.max(1, 1.5 / this.cam.aspect), vx = v.x * MM, ax = f.x * MM; rate = 9;
+      if (f.char === 'zivra') {
+        if (t < 46) { tx = vx; ty = 1.3; tz = 6.6 * far; turn = d * (.42 - t * .018); up = -.35; }
+        else if (t < 70) { tx = vx + d * .2; ty = 1.5 + v.y * MM * .55; tz = 7.6 * far; turn = d * -.3; up = -.7; rate = 8; }
+        else if (t < 105) { tx = (ax + vx) / 2; ty = Math.max(1.6, (f.y * .72 + v.y * .28) * MM + 1.75); tz = 7.8 * far; turn = d * (-.3 + (t - 70) * .012); up = -1.3; rate = 12; }
+        else { tx = vx; ty = 1.8 + f.y * MM * .62; tz = 9 * far; turn = d * .12; up = -.6; rate = 16; }
+      } else if (t < 48) { tx = (ax + vx) / 2; ty = 1.55 + v.y * MM * .3; tz = 7.6 * far; turn = d * -.3; up = -.5; }
+      else if (t < 70) { tx = vx - d * .35; ty = 1.1; tz = 6 * far; turn = d * (-.3 + (t - 48) * .014); up = .5; }
+      else if (t < 86) { tx = (ax + vx) / 2; ty = 1.85; tz = 8.8 * far; turn = d * -.3; up = -.3; }
+      else if (t < 100) { tx = ax + d * .5; ty = 1.7; tz = 5.6 * far; turn = d * -.55; up = -.5; }
+      else { tx = (ax + vx) / 2; ty = 1.6; tz = 8 * far; turn = d * (-.55 + (t - 100) * .008); up = 0; rate = 7; }
+    } else if (after && w.f[w.sceneBy].touched && w.phase === 'fight') { ty = 1.7; tz = Math.max(tz, 9.4); rate = 5; }
+    if (this.cam.aspect < 1) up = Math.max(up, w.f[0].y + w.f[1].y > 3000 ? -.4 : .6);   // a tall screen sees too much rock from below
+    this.rise += (up - this.rise) * (1 - Math.exp(-8 * dt));
     if (this.opt.menu) { const wide = this.cam.aspect > 1; tz = wide ? 10.4 : 19; ty = wide ? .62 : 1; tx = 0; }
     else if (w.phase === 'intro' && w.round === 1 && w.phaseT < ENTRANCE) {
       // Entrances: low, close, one fighter at a time.
@@ -178,7 +226,7 @@ export class View {
     });
     if (this.opt.menu || this.opt.dex) turn = 0;
     const k = 1 - Math.exp(-rate * dt); this.orbit += (turn - this.orbit) * Math.min(1, k * .7);
-    this.look.x += (tx - this.look.x) * k; this.look.y += (ty - this.look.y) * k; this.pos.z += (tz - this.pos.z) * k; this.pos.x = this.look.x; this.pos.y += (ty + .42 - this.pos.y) * k;
+    this.look.x += (tx - this.look.x) * k; this.look.y += (ty - this.look.y) * k; this.pos.z += (tz - this.pos.z) * k; this.pos.x = this.look.x; this.pos.y += (Math.max(.22, ty + this.rise) - this.pos.y) * k;
     this.shake *= Math.exp(-dt * 9); this.punch *= Math.exp(-dt * 8);
     const s = this.opt.shake ? this.shake : 0, sx = Math.sin(time * 91) * s, sy = Math.cos(time * 77) * s;
     const far = this.pos.z - (this.opt.shake ? this.punch : 0);
@@ -187,6 +235,11 @@ export class View {
     const tall = this.opt.menu && this.cam.aspect <= 1, asp = this.cam.aspect;
     if (tall) this.cam.setViewOffset(asp, 1, 0, .27, asp, 1); else if (this.cam.view?.enabled) this.cam.clearViewOffset();
     this.sun.position.x = this.look.x - 3.5; this.sun.target.position.set(this.look.x, 0, 0); this.sun.target.updateMatrixWorld();
+    // Lightning and furnace light the fighters through the rim lamps, which costs nothing extra.
+    this.bolt *= Math.exp(-dt * 7); this.low += ((w.sceneOn ? 1 : 0) - this.low) * Math.min(1, dt * 8);
+    const m = this.stage.place === 'meadow', fire = CHARS[w.f[w.sceneBy].char].element === 'ember', blaze = this.opt.flash ? this.bolt : this.bolt * .35;
+    this.sun.intensity = (m ? 4.6 : 4.2) * (1 - this.low * .5) + blaze * (fire ? 2 : 1.4);
+    this.rims[0].intensity = (m ? 2.8 : 2.6) + this.low * 2.2 + (fire ? 0 : blaze * 9); this.rims[1].intensity = (m ? 3.6 : 4.4) + (fire ? blaze * 9 + this.low * 2 : 0);
     this.stage.update(time, dt, this.look.x, this.orbit); this.split.value = this.opt.shake ? this.punch * .022 : 0;
     this.cool -= dt;
     if (this.cool < 0) { this.cool = .045; if (this.stage.place === 'temple') { for (const [x, y, z] of FIRES) this.fx.brazier(x, y, z); this.fx.ember(this.look.x); } else { if (Math.random() < .16) { const [x, y, z] = RODS[Math.random() < .5 ? 0 : 1]; this.fx.spark(x, y, z); } this.fx.firefly(this.look.x); } }

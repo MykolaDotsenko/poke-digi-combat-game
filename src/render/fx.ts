@@ -211,19 +211,70 @@ export class Fx {
   /** A small discharge crawling over a lightning rod. */
   spark(x: number, y: number, z: number) { const p = PALETTE.storm, r = () => (Math.random() - .5) * .9; this.bolt(new THREE.Vector3(x, y + .3, z + .1), new THREE.Vector3(x + r(), y - .3 + r(), z + .3), .012, p.mid, .09, 2); }
   firefly(x: number) { if (Math.random() < .4) this.streak.add(hot(Math.random() < .7 ? '#ffd27a' : '#3fe8d0', 1.4), { x: x + (Math.random() - .5) * 15, y: .1 + Math.random() * 2, z: -5 + Math.random() * 5, vx: .5 + Math.random() * .9, vy: (Math.random() - .4) * .5, drag: .999, life: 2 + Math.random() * 2, size: .012 + Math.random() * .014 }); }
-  /** Storm finale: bolts from the sky. */
-  storm(x: number, power: number) {
-    const p = PALETTE.storm, top = new THREE.Vector3(x + (Math.random() - .5) * 3, 7.5, .3), at = new THREE.Vector3(x + (Math.random() - .5) * 1.1, .05, .3);
-    this.bolt(top, at, .05 * power, p.deep, .17, 3); this.bolt(top, at, .034 * power, p.mid, .14, 4); this.bolt(top, at, .028 * power, '#ffffff', .15, 2);
-    this.shock(at.x, .04, p.mid, 1.5, .3, true); this.dust(at.x, 3);
+  /** A flat streak of light burnt into the floor, fading slowly. */
+  private scar(x: number, z: number, long: number, wide: number, c: string, life: number, turn = 0) {
+    const m = this.temp(this.disc, hot(c, 1.5), x, .035, z, life, (o, k) => { o.scale.set(long * Math.min(1, .3 + k * 9), wide, 1); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = (1 - k) ** 1.4; }, 'disc');
+    m.rotation.set(-Math.PI / 2, 0, turn);
+  }
+  private spray(x: number, y: number, n: number, c: string, v: number, up: number, life = .5) {
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = v * (.35 + Math.random() * .65); this.streak.add(hot(i % 3 ? c : '#ffffff', 1.5), { x: x + Math.cos(a) * .25, y: y + Math.abs(Math.sin(a)) * .2, z: .4 + Math.random() * .5, vx: Math.cos(a) * s, vy: Math.abs(Math.sin(a)) * s + up, g: 12, drag: .95, life: life * (.6 + Math.random() * .7), size: .03 + Math.random() * .05, long: .45 }); }
+  }
+  /** Storm finale: one cut. Lightning marks the whole way she went, and the air stays split for a moment. */
+  cut(x: number, dir: number, n: number, y: number) {
+    const p = PALETTE.storm, v = (dx: number, dy: number) => new THREE.Vector3(x + dx * dir, y + dy, .55), slope = n % 2 ? .5 : -.45;
+    this.bolt(v(-2, -slope), v(2, slope), .05, p.deep, .26, 3); this.bolt(v(-1.9, -slope), v(1.9, slope), .034, p.mid, .22, 3); this.bolt(v(-1.7, -slope), v(1.7, slope), .02, '#ffffff', .18, 1);
+    this.temp(this.slash, hot(p.mid, 1.4), x, y, .62, .24, (o, k) => { o.scale.set(2.1 * dir * (.8 + k * .35), 1.15 * (1 - k * .8), 1); o.rotation.z = slope * .8 * dir; ((o as THREE.Mesh).material as THREE.Material).userData.o.value = (1 - k) ** .8; }, 'slash');
+    this.scar(x, .1, 2.3, .1, p.mid, .7); this.dust(x - dir * 1.7, 5, .8);
+  }
+  /** The sky strikes her, and she keeps it. */
+  charge(x: number, y: number, big = false) {
+    const p = PALETTE.storm, at = new THREE.Vector3(x, y, .2);
+    for (const s of big ? [-1, -.4, .3, 1] : [Math.random() * 2 - 1]) { const top = new THREE.Vector3(x + s * 3.4, y + 5.5, .1); this.bolt(top, at, big ? .07 : .036, p.deep, .22, 3); this.bolt(top, at, big ? .045 : .022, s > 0 ? p.mid : '#ffffff', .18, 3); }
+    this.shock(x, y, p.mid, big ? 2.6 : 1.1, big ? .42 : .24); this.spray(x, y, big ? 26 : 6, p.mid, big ? 9 : 5, 0, .35);
+    if (big) this.temp(this.disc, hot(p.mid, 1.7), x, y, -.5, .5, (o, k) => { o.scale.setScalar(2 + k * 1.6); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = .9 * (1 - k) ** 1.4; }, 'flare');
+  }
+  /** Trail of the fall: a rope of lightning from the clouds to her claws. */
+  fall(x: number, y: number) {
+    const p = PALETTE.storm, top = new THREE.Vector3(x - .3, y + 5, .1), at = new THREE.Vector3(x, y, .3);
+    this.bolt(top, at, .09, p.deep, .2, 2); this.bolt(top, at, .06, p.mid, .18, 2); this.bolt(top, at, .035, '#ffffff', .16, 1);
+    this.spray(x, y, 5, p.mid, 5, 4, .3);
+  }
+  /** The last blow of either finale: the floor opens, light and stone go up together. */
+  crash(x: number, el: Element) {
+    const p = PALETTE[el], storm = el === 'storm';
+    this.temp(this.disc, hot(p.mid, 2), x, .9, .7, .42, (o, k) => { o.scale.setScalar(1.5 + k * 2.2); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = .85 * (1 - k) ** 2; }, 'flare');
+    this.temp(this.disc, hot(p.deep, 1.2), x, .8, -.9, .7, (o, k) => { o.scale.setScalar(3.6 + k * 1.4); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = .42 * (1 - k) ** 2; }, 'disc');
+    this.shock(x, .05, p.mid, 6.5, .7, true); this.shock(x, .06, p.core, 4, .45, true); this.shock(x, 1, p.mid, 3.4, .4);
+    for (let i = 0; i < 7; i++) this.scar(x, 0, 1.5 + Math.random() * 1.6, .09, i % 2 ? p.mid : p.deep, 1.7 + Math.random() * .8, i * .45 + Math.random() * .3);
+    this.debris(x, 34); this.dust(x, 26, 2.6); this.spray(x, .2, 70, p.mid, 13, 5, .7);
+    if (storm) for (let i = 0; i < 9; i++) { const a = -.25 + (i / 8) * 3.64, r = 2.4 + Math.random() * 2; this.bolt(new THREE.Vector3(x, .15, .5), new THREE.Vector3(x + Math.cos(a) * r, Math.max(.06, Math.sin(a) * r * .8), .5), .035, i % 2 ? p.mid : '#ffffff', .3, 2); }
+    else this.pillar(x, 60, 1);
+  }
+  /** Fire out of the ground. */
+  pillar(x: number, n: number, power: number) {
+    const p = PALETTE.ember;
+    for (let i = 0; i < n; i++) { const s = (Math.random() - .5) * 1.5 * power, k = i / n; this.flame.add(hot(k < .3 ? '#ffd27a' : k < .65 ? '#ff7a1c' : p.deep, .85), { x: x + s, y: .1 + Math.random() * .7, z: (Math.random() - .5) * .8, vx: s * 1.1, vy: (5 + Math.random() * 11) * power, drag: .965, life: .4 + Math.random() * .5, size: (.2 + Math.random() * .4) * (.6 + power * .5), rot: (Math.random() - .5) * .5 }); }
+  }
+  /** The fissure runs from his fists to the opponent. */
+  fissure(x: number, dir: number, first: boolean) {
+    const p = PALETTE.ember; if (first) { this.debris(x, 12); this.dust(x, 14, 1.8); this.shock(x, .05, p.mid, 2.6, .4, true); this.spray(x, .1, 20, p.mid, 8, 3); }
+    this.scar(x, .05 + (Math.random() - .5) * .16, .34, .1, '#ff8a2a', 1.6, (Math.random() - .5) * .7); this.pillar(x, 7, .5); if (Math.random() < .6) this.debris(x + dir * .1, 3);
+  }
+  /** Embers and air are drawn into his chest. */
+  inhale(m: THREE.Vector3, core: THREE.Vector3, dir: number, k: number) {
+    const p = PALETTE.ember;
+    for (let i = 0; i < 4; i++) { const a = (Math.random() - .5) * 2.6 + (dir > 0 ? 0 : Math.PI), r = 1.6 + Math.random() * 1.6, t = .26; this.streak.add(hot(i % 2 ? p.mid : p.deep, 1.5), { x: m.x + Math.cos(a) * r, y: m.y + Math.sin(a) * r, z: .3, vx: (-Math.cos(a) * r) / t, vy: (-Math.sin(a) * r) / t, life: t, size: .025 + k * .03, long: .22 }); }
+    this.temp(this.disc, hot(p.mid, 1.3), core.x + dir * .28, core.y + .05, .5, .1, (o) => { o.scale.setScalar(.25 + k * .5); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = .25 + k * .5; }, 'disc');
   }
   /** Ember finale: a torrent of fire from the mouth. */
-  breath(m: THREE.Vector3, dir: number) {
-    const p = PALETTE.ember;
-    for (let i = 0; i < 7; i++) {
-      const c = i < 2 ? hot(p.mid, .8) : i < 5 ? hot('#ff6a1c', .75) : hot(p.deep, .7), k = i < 2 ? .5 : 1;
-      this.flame.add(c, { x: m.x + dir * .35, y: m.y, z: .1 + (6 - i) * .05, vx: dir * (13 + Math.random() * 6), vy: (Math.random() - .62) * 3.4 * k, drag: .985, life: .34 + Math.random() * .14, size: (.2 + Math.random() * .36) * (1.2 - k * .2), rot: dir * -1.57 + (Math.random() - .5) * .5 });
+  breath(m: THREE.Vector3, dir: number, to: number, floor: number) {
+    const p = PALETTE.ember, x0 = m.x + dir * .3, y0 = m.y, far = Math.max(1.2, Math.abs(to - x0) + 1), drop = (y0 - floor) / far;
+    for (let i = 0; i < 9; i++) {
+      const heart = i < 3, c = heart ? hot('#ffe2a0', .85) : i < 6 ? hot('#ff7a1c', .8) : hot(p.deep, .7), v = 14 + Math.random() * 6, w = heart ? .5 : 1.5, life = Math.min(.55, far / v + .06);
+      this.flame.add(c, { x: x0 + dir * Math.random() * .3, y: y0, z: .12 + (8 - i) * .04, vx: dir * v, vy: -drop * v + (Math.random() - .5) * w * 2.2, drag: .99, life, size: (heart ? .2 : .3) + Math.random() * .3, rot: dir * -1.57 + (Math.random() - .5) * .5 });
     }
+    this.temp(this.disc, hot('#ffb04a', 1.7), x0, y0, .6, .09, (o) => { o.scale.setScalar(.5 + Math.random() * .25); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = .8; }, 'flare');
+    this.scar(to - dir * Math.random() * 1.4, .1, .5, .16, p.deep, .9, Math.random()); this.streak.add(hot(p.mid, 1.6), { x: to, y: floor, z: .6, vx: dir * (2 + Math.random() * 6), vy: 2 + Math.random() * 5, g: 9, life: .5, size: .04, long: .4 });
   }
 
   /** A ball of living energy: turbulence streams back over a white-hot heart. */

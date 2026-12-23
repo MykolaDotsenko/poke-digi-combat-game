@@ -32,6 +32,8 @@ export class Stage {
   readonly time = uniform(0);
   /** 0..1: the world darkens and speed lines appear during cinematics. */
   readonly drama = uniform(0);
+  /** 1 = speed lines, 0 = only a darkened sky, so the light of a finale stands out. */
+  readonly rays = uniform(1);
   readonly dramaColor = uniform(new THREE.Color('#4dffc3'));
   /** Brightness of distant lightning. */
   readonly storm = uniform(0);
@@ -63,9 +65,10 @@ export class Stage {
 
     const lm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
     const q: N = uv().sub(.5), ang: N = atan(q.y.mul(.56), q.x).mul(28), rad: N = length(vec3(q.x, q.y.mul(.56), 0));
-    const on: N = smoothstep(.4, .52, mx_noise_float(vec3(ang, floor(t.mul(16)).mul(3.1), 0)).add(rad.mul(1.1)));
+    const on: N = smoothstep(.4, .52, mx_noise_float(vec3(ang, floor(t.mul(16)).mul(3.1), 0)).add(rad.mul(1.1))).mul(this.rays);
     lm.colorNode = mix(color('#05040c'), this.dramaColor, on.mul(.8)); lm.opacityNode = this.drama.mul(mix(float(.84), float(.95), on));
-    this.lines = new THREE.Mesh(new THREE.PlaneGeometry(40, 22), lm); this.lines.position.set(0, 3, -9.6); this.lines.visible = false; this.lines.renderOrder = 2; this.group.add(this.lines);
+    this.lines = new THREE.Mesh(new THREE.PlaneGeometry(40, 22), lm); this.lines.position.set(0, 3, -9.6); this.lines.visible = false; this.lines.renderOrder = -1;   // under every flame and spark
+     this.group.add(this.lines);
     this.ready = this.build();
   }
 
@@ -138,7 +141,10 @@ export class Stage {
     }
   }
 
-  private horizon(m: THREE.Material, g: THREE.Group) { const f = new THREE.Mesh(new THREE.PlaneGeometry(110, 44), m); f.position.set(0, 8, -60); f.renderOrder = -5; g.add(f); this.far.push(f); }
+  private horizon(m: THREE.Material, g: THREE.Group) {
+    // Twice as tall as the painting: above it the last row of sky simply goes on, for cameras that look up.
+    const geo = new THREE.PlaneGeometry(110, 88), at = geo.getAttribute('uv'); for (let i = 0; i < at.count; i++) at.setY(i, at.getY(i) * 2);
+    const f = new THREE.Mesh(geo, m); f.position.set(0, 30, -60); f.renderOrder = -5; g.add(f); this.far.push(f); }
 
   /** Switches the arena; the meadow is grown on the first visit. */
   async go(p: Place) {

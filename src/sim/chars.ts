@@ -21,7 +21,7 @@ export const CHARS: Record<string, CharDef> = {
       m('rise', { startup: 5, active: 12, recovery: 26, damage: 101, hitstun: 30, blockstun: 16, push: 30, level: 'mid', box: [-200, 600, 1300, 2700], hitstop: 11, launch: [50, 150], rise: 165, drive: [14, 34], invuln: [0, 8], heavy: true, cancel: ['finale'] }),
       m('dive', { startup: 8, active: 40, recovery: 12, damage: 77, hitstun: 24, blockstun: 14, push: 50, level: 'high', box: [-100, -100, 1150, 900], hitstop: 9, drive: [0, 140], rise: -150, heavy: true }),
       m('throw', { startup: 5, active: 2, recovery: 24, damage: 116, hitstun: 30, blockstun: 0, push: 95, level: 'mid', box: [0, 600, 1150, 1700], hitstop: 12, unblockable: true, launch: [95, 105] }),
-      m('finale', { startup: 6, active: 48, recovery: 34, damage: 25, hitstun: 26, blockstun: 12, push: 14, level: 'mid', box: [0, 0, 3400, 2700], hitstop: 1, rehit: 5, invuln: [0, 54], heavy: true, launch: [30, 40] }),
+      m('finale', { startup: 6, active: 16, recovery: 38, damage: 14, hitstun: 40, blockstun: 22, push: 60, level: 'mid', box: [0, 200, 1150, 2000], hitstop: 9, drive: [0, 235], brace: true, invuln: [0, 22], heavy: true }),
     ]),
   },
   /** Heavy ember drake: long arms, armour, few but painful hits. */
@@ -41,7 +41,7 @@ export const CHARS: Record<string, CharDef> = {
       m('rise', { startup: 14, active: 6, recovery: 27, damage: 108, hitstun: 30, blockstun: 16, push: 30, level: 'low', box: [0, 0, 2900, 1100], hitstop: 13, launch: [34, 158], heavy: true, cancel: ['finale'] }),
       m('dive', { startup: 12, active: 50, recovery: 18, damage: 98, hitstun: 26, blockstun: 16, push: 60, level: 'high', box: [-500, -100, 1150, 1100], hitstop: 12, drive: [0, 40], rise: -190, heavy: true }),
       m('throw', { startup: 6, active: 2, recovery: 26, damage: 125, hitstun: 30, blockstun: 0, push: 100, level: 'mid', box: [0, 600, 1330, 1900], hitstop: 14, unblockable: true, launch: [100, 110] }),
-      m('finale', { startup: 8, active: 54, recovery: 38, damage: 25, hitstun: 26, blockstun: 12, push: 16, level: 'mid', box: [300, 200, 5200, 2400], hitstop: 1, rehit: 5, invuln: [0, 62], heavy: true, launch: [34, 40] }),
+      m('finale', { startup: 10, active: 20, recovery: 42, damage: 16, hitstun: 40, blockstun: 24, push: 60, level: 'mid', box: [200, 0, 1500, 1500], wave: 190, hitstop: 9, invuln: [0, 30], heavy: true }),
     ]),
   },
 };
