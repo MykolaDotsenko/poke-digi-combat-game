@@ -30,12 +30,16 @@ export function pelt(m: THREE.MeshStandardNodeMaterial, map: THREE.Texture, pw: 
     pale: N = smoothstep(0.25, 0.5, c.g),
     bare: N = smoothstep(0.012, 0.045, c.r.max(c.g).max(c.b));
   const face: N = smoothstep(2.08, 2.24, p.y),
-    shin: N = smoothstep(0.75, 0.3, p.y);
+    shin: N = smoothstep(0.75, 0.3, p.y),
+    muzzle: N = smoothstep(0.24, 0.36, p.x).mul(smoothstep(1.86, 1.96, p.y)),
+    paw: N = smoothstep(0.3, 0.8, attribute('paw', 'float'));
   // Short on the head and none on the muzzle, so that the face can be read; longest on the shins and the chest.
   const long: N = float(0.017)
     .add(pale.mul(0.007))
     .add(shin.mul(0.014))
     .mul(face.mul(pale.mul(0.4).add(0.55)).oneMinus())
+    .mul(muzzle.oneMinus())
+    .mul(paw.mul(-0.72).add(1))
     .mul(bare)
     .mul(glows.max(cloth).oneMinus());
   const tuft: N = mx_noise_float(p.mul(11)).mul(0.45).add(0.95),
@@ -52,7 +56,7 @@ export function pelt(m: THREE.MeshStandardNodeMaterial, map: THREE.Texture, pw: 
   const there: N = hair.mul(0.72).add(lock.mul(0.28)).greaterThan(K.mul(0.27).add(0.36)).and(long.greaterThan(0.003));
   m.maskNode = m.maskNode ? (m.maskNode as N).and(there) : there;
   // Little light reaches the roots, the tips catch all of it.
-  const depth: N = K.mul(0.5).add(mix(float(0.52), float(0.66), pale));
+  const depth: N = K.mul(mix(float(0.5), float(0.24), pale)).add(mix(float(0.52), float(0.84), pale));
   (m as any).colorNode = (m as any).colorNode.mul(depth);
   m.emissiveNode = (m.emissiveNode as N).mul(depth);
   m.roughness = 0.8;
