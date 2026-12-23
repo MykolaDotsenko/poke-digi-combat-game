@@ -145,6 +145,21 @@ function set(heavy: boolean) {
     crown: mix(idle, { hips: [-34], spine: [-20], chest: [-14], head: [42], jaw: [-46], armN: [82, 4], foreN: [6], armF: [84, 4], foreF: [6], legN: [-34, 18], shinN: [-32], legF: [78, 14], shinF: [-76] }),
     /** the shoulder goes in first, the head is tucked behind it */
     lunge: mix(idle, { hips: [-30, 0, 34], spine: [-12], chest: [-10, 0, 44], head: [30, 0, -46], jaw: [-24], armN: [-34, 26], foreN: [86], armF: [66, -26], foreF: [118], legN: [-56, 8], shinN: [-12], legF: [82, 8], shinF: [-74] }),
+    /** elbow: the arm folds shut and the whole trunk turns behind its point */
+    elbowW: mix(idle, { hips: [4, 0, 40], spine: [2], chest: [4, 0, 44], head: [6, 0, -56], jaw: [-10], armN: [-40, 34], foreN: [128], armF: [62, 18], foreF: [92], legN: [-10, 18], shinN: [-56], legF: [40, 14], shinF: [-54] }),
+    elbow: mix(idle, { hips: [-24, 0, -30], spine: [-10], chest: [-8, 0, -46], head: [28, 0, 54], jaw: [-28], armN: [98, -16], foreN: [142], armF: [-26, 40], foreF: [96], legN: [-52, 10], shinN: [-14], legF: [74, 10], shinF: [-66] }),
+    /** horns: the neck draws back like a hammer, then the brow falls */
+    buttW: mix(idle, { hips: [16, 0, 8], spine: [14], chest: [18], head: [34], jaw: [-16], armN: [58, 34], foreN: [66], armF: [66, 30], foreF: [62], legN: [-30, 16], shinN: [-40], legF: [22, 12], shinF: [-54] }),
+    butt: mix(idle, { hips: [-24, 0, -4], spine: [-14], chest: [-14], head: [-16], jaw: [-6], armN: [-48, 44], foreN: [54], armF: [-34, 46], foreF: [58], legN: [-38, 14], shinN: [-24], legF: [84, 10], shinF: [-76] }, { squint: .5 }),
+    /** a heavy foot set down on somebody else's */
+    stampW: mix(idle, { hips: [10, 0, 4], spine: [2], chest: [2], head: [4], armN: [14, 46], foreN: [80], armF: [52, 40], foreF: [74], legN: [96, 10], shinN: [-86], footN: [6], legF: [-8, 10], shinF: [-22] }, { up: 'N' }),
+    stamp: mix(idle, { hips: [-26, 0, -10], spine: [-8], chest: [-4], head: [32], jaw: [-28], armN: [-34, 48], foreN: [62], armF: [40, 46], foreF: [66], legN: [70, 6], shinN: [-24], legF: [66, 14], shinF: [-92] }),
+    /** upright whip of the tail; the turn comes from motion.ts */
+    tailW: mix(idle, { hips: [-14, 0, 0], spine: [-10], chest: [-8, 0, -26], head: [20, 0, 26], jaw: [-12], armN: [58, 10], foreN: [96], armF: [-10, 44], foreF: [70], legN: [-8, 18], shinN: [-52], legF: [56, 14], shinF: [-70] }),
+    tail: mix(idle, { hips: [-34, 0, 0], spine: [-6], chest: [0, 0, 22], head: [36, 0, 30], jaw: [-34], armN: [30, 68], foreN: [26], armF: [26, 68], foreF: [30], legN: [-10, 24], shinN: [-32], legF: [70, 16], shinF: [-60] }),
+    /** the furnace in one palm */
+    blastW: mix(idle, { hips: [2, 0, 46], spine: [-2], chest: [2, 0, 50], head: [8, 0, -62], jaw: [-20], armN: [-62, 30], foreN: [96], handN: [-50], armF: [76, 8], foreF: [30], legN: [0, 20], shinN: [-66], legF: [50, 16], shinF: [-66] }),
+    blast: mix(idle, { hips: [-26, 0, -34], spine: [-10], chest: [-10, 0, -50], head: [32, 0, 60], jaw: [-54], armN: [96, -12], foreN: [4], handN: [70], armF: [-58, 40], foreF: [30], legN: [-60, 12], shinN: [-4], legF: [78, 12], shinF: [-72] }),
     /** a small sun held over the head */
     superW: mix(idle, { hips: [12], spine: [10], chest: [14], head: [34], jaw: [-34], armN: [164, 34], foreN: [22], armF: [158, 34], foreF: [24], legN: [-30, 24], shinN: [-32], legF: [42, 18], shinF: [-54] }),
     super: mix(idle, { hips: [-26], spine: [-12], chest: [-8], head: [38], jaw: [-52], armN: [96, 14], foreN: [6], handN: [40], armF: [98, 14], foreF: [6], handF: [40], legN: [-56, 14], shinN: [-6], legF: [76, 12], shinF: [-70] }),
@@ -181,6 +196,18 @@ function set(heavy: boolean) {
     crown: mix(idle, { hips: [-10, 0, -22], spine: [-8], chest: [-6, 0, -10], head: [26, 0, 16], jaw: [-28], armN: [-52, 40], foreN: [30], armF: [24, 46], foreF: [50], legN: [74, 2], shinN: [-2], footN: [-30], legF: [-14, 6], shinF: [-34] }, { up: 'N' }),
     /** on one hip along the floor, the long leg first */
     lunge: mix(crouch, { hips: [52, 0, -8], spine: [-14], chest: [-16], head: [-22], jaw: [-20], armN: [-66, 24], foreN: [10], armF: [54, 40], foreF: [40], legN: [44, 4], shinN: [-2], footN: [-14], legF: [92, 14], shinF: [-128] }, { free: true }),
+    /** knee: both paws pull down what the knee comes up to meet */
+    kneeW: mix(idle, { hips: [-14, 0, 16], spine: [-4], chest: [2, 0, 12], head: [14, 0, -10], armN: [112, 8], foreN: [24], armF: [118, 6], foreF: [22], legN: [-46, 6], shinN: [-46], footN: [-30], legF: [30, 8], shinF: [-44] }),
+    knee: mix(idle, { hips: [12, 0, -22], spine: [-14], chest: [-16, 0, -12], head: [22, 0, 18], jaw: [-26], armN: [46, 22], foreN: [86], armF: [56, 16], foreF: [80], legN: [92, 0], shinN: [-122], footN: [-34], legF: [-22, 4], shinF: [-4], footF: [-22] }, { up: 'N' }),
+    /** flick of the shin at the ankles, everything above it stays covered */
+    flickW: mix(idle, { hips: [2, 0, 24], spine: [-6], chest: [-4, 0, 22], head: [14, 0, -26], legN: [-26, 8], shinN: [-84], footN: [-30], legF: [34, 10], shinF: [-62] }, { up: 'N' }),
+    flick: mix(idle, { hips: [16, 0, -26], spine: [-10], chest: [-10, 0, -8], head: [6, 0, 26], jaw: [-14], armN: [-24, 36], foreN: [70], armF: [66, 14], foreF: [104], legN: [30, 2], shinN: [-2], footN: [-26], legF: [18, 10], shinF: [-60] }, { up: 'N' }),
+    /** spinning heel: a tight coil that opens at the last quarter of the turn */
+    hookW: mix(idle, { hips: [-4, 0, 0], spine: [-10], chest: [-8, 0, 0], head: [12], armN: [44, -6], foreN: [122], armF: [50, -4], foreF: [120], legN: [62, 2], shinN: [-118], footN: [-20], legF: [14, 4], shinF: [-34], footF: [-14] }, { up: 'N' }),
+    hook: mix(idle, { hips: [34, 0, -16], spine: [4], chest: [-2, 0, -8], head: [-22, 0, 20], jaw: [-34], armN: [-48, 44], foreN: [22], armF: [40, 52], foreF: [40], legN: [72, 0], shinN: [-2], footN: [-30], legF: [-38, 6], shinF: [-6], footF: [-16] }, { up: 'N' }),
+    /** both palms from the hip, claws open like a jaw */
+    fangW: mix(idle, { hips: [10, 0, 34], spine: [2], chest: [4, 0, 40], head: [6, 0, -48], jaw: [-12], armN: [-34, 20], foreN: [112], handN: [-30], armF: [10, 6], foreF: [128], handF: [-30], legN: [4, 16], shinN: [-84], legF: [62, 12], shinF: [-88] }),
+    fang: mix(idle, { hips: [-30, 0, -14], spine: [-8], chest: [-6, 0, -18], head: [40, 0, 24], jaw: [-46], armN: [98, -8], foreN: [2], handN: [62], armF: [84, -8], foreF: [2], handF: [-40], legN: [-64, 8], shinN: [-2], legF: [84, 10], shinF: [-72] }),
     /** three ways a claw can come: down across, back across, and straight from the hip */
     clawA: mix(idle, { hips: [-22, 0, -34], spine: [-10], chest: [-12, 0, -52], head: [34, 0, 62], jaw: [-24], armN: [92, -18], foreN: [4], armF: [-46, 34], foreF: [40], legN: [-52, 8], shinN: [-12], legF: [72, 8], shinF: [-66] }),
     clawB: mix(idle, { hips: [-18, 0, 40], spine: [-8], chest: [-10, 0, 52], head: [30, 0, -66], jaw: [-24], armN: [-54, 34], foreN: [36], armF: [96, -14], foreF: [4], legN: [-46, 10], shinN: [-18], legF: [70, 8], shinF: [-62] }),

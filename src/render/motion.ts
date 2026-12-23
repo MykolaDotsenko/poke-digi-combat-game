@@ -92,8 +92,8 @@ function blend(a: Shape, b: Shape, t: number, out: Shape) {
 /** Captured strikes. `rate` speeds a clip up for quick animals; `sink` bends the knees. */
 /** The limb that lands each blow, on a body facing right. Moves that hit upwards or with the whole body only lunge. */
 export const LIMB: Record<CharId, Record<string, 'armL' | 'armR' | 'legL' | 'legR' | 'body'>> = {
-  zivra: { light: 'armL', light2: 'armR', heavy: 'legR', low: 'armR', sweep: 'legR', lift: 'body', shot: 'armR', rush: 'legR', airLight: 'armR', airHeavy: 'legL', dive: 'legR', crown: 'legR', lunge: 'legR' },
-  kordrak: { light: 'armL', light2: 'armR', heavy: 'armR', low: 'armR', lift: 'body', rush: 'body', rise: 'body', sweep: 'body', airLight: 'armR', crown: 'body', lunge: 'body' },
+  zivra: { light: 'armL', light2: 'armR', heavy: 'legR', low: 'armR', sweep: 'legR', lift: 'body', shot: 'armR', rush: 'legR', airLight: 'armR', airHeavy: 'legL', dive: 'legR', crown: 'legR', lunge: 'legR', knee: 'body', flick: 'legR', hook: 'legR', fang: 'armR' },
+  kordrak: { light: 'armL', light2: 'armR', heavy: 'armR', low: 'armR', lift: 'body', rush: 'body', rise: 'body', sweep: 'body', airLight: 'armR', crown: 'body', lunge: 'body', elbow: 'body', butt: 'body', stamp: 'legR', tail: 'body', blast: 'armR' },
 };
 interface Strike { clip: ClipName; from: number; to: number; rate?: number; jaw?: number; travel?: number }
 const STRIKES: Record<CharId, Record<string, Strike>> = {
@@ -139,7 +139,8 @@ function charge(f: Fighter, m: { startup: number; active: number; recovery: numb
 function whirl(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, out: Shape) {
   const coil = m.startup * .5, hit = m.startup + 1, turn = (t: number) => t < coil ? -42 * ease(clamp(t / coil)) : t < hit ? -42 + 262 * clamp((t - coil) / (hit - coil)) ** 1.6 : 220 + 140 * (1 - (1 - clamp((t - hit) / 12)) ** 2);
   const yaw = turn(f.t), speed = yaw - turn(f.t - 1), open = clamp((f.t - coil) / 4), home = ease(clamp((f.t - hit - 9) / (m.active + m.recovery - 10)));
-  under.copy(grounded(p.sweepW)); blend(under, grounded(p.sweep), open, out);
+  const high = f.move === 'tail';
+  under.copy(grounded(high ? p.tailW : p.sweepW)); blend(under, grounded(high ? p.tail : p.sweep), open, out);
   if (home > 0) { under.copy(out); if (f.prev & D) out.copy(grounded(p.coilA)); else stance(); layer.copy(out); blend(under, layer, home, out); }
   spun.setFromAxisAngle(ax.set(0, 1, 0), yaw * RAD); out.q[0].premultiply(spun);
   out.root.x = out.root.z = 0; out.plant[0] = out.plant[1] = yaw > 300 || yaw < 20 ? 1 : 0;   // the feet let go of the floor while they pivot
@@ -209,6 +210,27 @@ function crown(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void,
   rest(f, p, stance, ease(clamp((after / (m.active + m.recovery) - .42) / .58)), out);
   if (f.char === 'zivra') out.plant[1] = after < 5 ? 0 : 1;
   return { key: 'crown', soft: 5 };
+}
+/** Blows from the middle of a string. The coil is short, because the blow before it has already turned the body; contact is held, then the way home. */
+function link(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, out: Shape): Cue {
+  const id = f.move, wind = m.startup * .5, after = f.t - m.startup, kick = id === 'knee' || id === 'flick', go = clamp((f.t - wind) / (m.startup - wind)) ** 1.8;
+  // Past the mark, back onto it: the body has to catch its own weight.
+  const over = after > 0 ? .1 * Math.sin(clamp(after / 7) * Math.PI) - (kick ? .55 * ease(clamp((after - m.active) / 7)) : 0) : 0;
+  under.copy(grounded(p[id + 'W'])); blend(under, grounded(p[id]), go + over, out);
+  if (after >= 0 && !kick) out.root.y -= (f.char === 'kordrak' ? .07 : .045) * Math.exp(-after / 4) * Math.cos(after * .5);
+  if (id === 'knee') out.root.y += .05 * go * (1 - clamp(after / 8));   // up on the toes of the standing leg
+  rest(f, p, stance, ease(clamp((after / (m.active + m.recovery) - .46) / .54)), out);
+  if (kick || id === 'stamp') out.plant[1] = (kick ? after < m.active + 6 : after < 0) ? 0 : 1;
+  return { key: id, soft: Math.min(4.5, m.startup * .5) };
+}
+/** Zivra's spinning heel: she turns her back, and the leg opens over the last quarter of the circle. */
+function pivot(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, out: Shape): Cue {
+  const after = f.t - m.startup, u = clamp((f.t - 1) / (m.startup - 1)), turn = f.t < m.startup ? -360 * (u * u * (1.7 - .7 * u)) : -360 - 38 * (1 - Math.exp(-after / 4)), home = ease(clamp((after / (m.active + m.recovery) - .38) / .62));
+  under.copy(grounded(p.hookW)); blend(under, grounded(p.hook), clamp((u - .62) / .34) ** 1.5 - .7 * ease(clamp((after - m.active - 1) / 7)), out);
+  rest(f, p, stance, home, out);
+  spun.setFromAxisAngle(ax.set(0, 1, 0), (after > 0 ? -360 + (turn + 360) * (1 - home) : turn) * RAD); out.q[0].premultiply(spun);
+  out.root.x = out.root.z = 0; out.plant[1] = after < m.active + 8 ? 0 : 1; out.plant[0] = after < 0 ? 0 : 1; out.tail = u < 1 ? 16 * u : 0; if (!home) out.jaw = -34 * u;
+  return { key: 'hook', soft: 3 };
 }
 /** The lightning step: coil, one flat streak through the opponent, a low stop with her back to them. */
 function flit(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, time: number, out: Shape): Cue {
@@ -481,13 +503,15 @@ export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, 
     if (f.move === 'finale') return opening(f, m, p, stance, time, out);
     switch (f.move) {
       case 'crown': return crown(f, m, p, stance, time, out);
+      case 'knee': case 'flick': case 'fang': case 'elbow': case 'butt': case 'stamp': case 'blast': return link(f, m, p, stance, out);
+      case 'hook': return pivot(f, m, p, stance, out);
       case 'trick': return heavy ? bellows(f, m, p, stance, out) : flit(f, m, p, stance, time, out);
       case 'lunge': return lunge(f, m, p, stance, out);
       case 'super': return heavy ? dawn(f, m, p, stance, time, out) : storm(f, m, p, stance, time, out);
       case 'comet': return sky(f, m, p, time, out);
       case 'crater': return crater(f, m, p, stance, out);
     }
-    if (heavy && f.move === 'sweep') { whirl(f, m, p, stance, out); return { key, soft: 4 }; }
+    if (heavy && (f.move === 'sweep' || f.move === 'tail')) { whirl(f, m, p, stance, out); return { key, soft: 4 }; }
     if (!heavy && f.move === 'sweep') { scythe(f, m, p, stance, out); return { key, soft: 3 }; }
     if (f.move === 'dive') return plunge(f, m, p, stance, time, out);
     if (heavy && f.move === 'shot') { spit(f, m, p, stance, time, out); return { key, soft: 6 }; }

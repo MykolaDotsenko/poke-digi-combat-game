@@ -6,6 +6,7 @@ import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type CharId, typ
 import { PIECES, sculpt } from '../src/audio/kit';
 import { TUNES, climb } from '../src/audio/score';
 import { PLACES, ROAD, foeOf, gather, offer, sum, wave } from '../src/journey';
+import { STRINGS } from '../src/sim/strings';
 import { DANGER, GROUNDS, STRIP, isGround, type Ground } from '../src/sim/hazard';
 import { ASCEND, BURST, HUSH, SUPER, GUARD_MAX, METER, STAGE, createWorld, step, rite } from '../src/sim/world';
 
@@ -98,6 +99,26 @@ describe('combat rules', () => {
     for (const [b, n] of [[LIGHT, 2], [0, 9], [LIGHT, 2], [0, 9], [R | HEAVY, 2], [0, 14], [U | R, 6], [0, 5], [LIGHT, 2], [0, 9], [HEAVY, 2], [0, 20]] as const)
       for (let i = 0; i < n; i++) { step(w, b, 0); best = Math.max(best, w.f[1].combo); }
     expect(best).toBeGreaterThanOrEqual(4);
+  });
+  it('every string can be dialled ahead, lands whole, and a crouching or standing guard never counts as one', () => {
+    const dial = (keys: readonly string[], rate: number) => keys.flatMap((k): [number, number][] => { const b = k.endsWith('L') ? LIGHT : HEAVY, d = k[0] === 'd' ? D : 0; return [[d, d ? 2 : 0], [b | d, 2], [0, rate - 2]]; });
+    for (const me of ['zivra', 'kordrak'] as const) {
+      expect(new Set(STRINGS[me].map((s) => s.keys.join(' '))).size).toBe(STRINGS[me].length);
+      STRINGS[me].forEach((s, n) => {
+        for (const id of s.moves) expect(CHARS[me].moves[id], `${me} ${id}`).toBeDefined();
+        for (const foe of ['zivra', 'kordrak'] as const) for (const rate of [4, 6, 10]) for (const gap of [900, 1450]) {
+          const w = ready(me, foe, gap), ev = run(w, [...dial(s.keys, rate), [0, 120]]), tag = `${me} ${s.name} ${foe} ${rate} ${gap}`;
+          expect(ev.filter((e) => e.type === 'swing').map((e) => e.type === 'swing' && e.move), tag).toEqual(s.moves);
+          expect(ev.filter((e) => e.type === 'string'), tag).toEqual([expect.objectContaining({ by: 0, n })]);
+        }
+        const low = s.moves.some((id) => CHARS[me].moves[id].level === 'high'), hold = GUARD | (low ? 0 : D), w = ready(me, me, 1450); run(w, [[0, 40]], hold);
+        if (!low) { expect(run(w, [...dial(s.keys, 4), [0, 120]], hold).some((e) => e.type === 'string')).toBe(false); expect(w.f[1].hp).toBeGreaterThan(CHARS[me].hp - 60); }
+      });
+    }
+  });
+  it('dialled buttons are forgotten once the fighter is hit or the row breaks off', () => {
+    const w = ready('zivra', 'kordrak', 4000); const ev = run(w, [[HEAVY, 2], [0, 2], [HEAVY, 2], [0, 2], [HEAVY, 2], [0, 90]]);
+    expect(ev.filter((e) => e.type === 'swing').length).toBeLessThanOrEqual(2); expect(w.f[0].queue).toEqual([]);
   });
   it('only one shot per fighter is in flight', () => {
     const w = ready('zivra', 'kordrak', 6000);

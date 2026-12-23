@@ -116,6 +116,8 @@ export interface Fighter {
   bufDir: number; dir: number; dirT: number;
   /** Button that began the current move. */
   btn: number;
+  /** Keys of the string under way (see strings.ts) and presses dialled ahead of the blows, button and directions packed together. */
+  path: string; queue: number[];
   tapDir: number; tapT: number;
   rounds: number;
   shotCooldown: number;
@@ -138,6 +140,8 @@ export type GameEvent =
   | { type: 'breath'; by: 0 | 1 }
   | { type: 'armor'; x: number; y: number; by: 0 | 1 }
   | { type: 'swing'; by: 0 | 1; heavy: boolean; move: string }
+  /** A whole string has landed without a gap. */
+  | { type: 'string'; by: 0 | 1; n: number; x: number; y: number }
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }
   | { type: 'jump' | 'land' | 'dash' | 'fall' | 'surge' | 'finale' | 'throw' | 'surgeEnd' | 'roar'; by: 0 | 1 }
   /** Cues of a finale or a throw. */

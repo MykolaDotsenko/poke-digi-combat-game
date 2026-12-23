@@ -1,12 +1,13 @@
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type Fighter, type World } from './types';
+import { KNOTS, STRINGS, depth } from './strings';
 import { DANGER, STRIP, inStrip } from './hazard';
 import { BURST, METER, STAGE, SUPER, def, moveOf, stageOf } from './world';
 
 export type Level = 0 | 1 | 2;
 const TUNE = [
-  { react: 24, guard: 22, combo: 25, aggr: 34, idle: 46, parry: 0, burst: 0, fancy: 6 },
-  { react: 15, guard: 52, combo: 62, aggr: 58, idle: 20, parry: 9, burst: 6, fancy: 16 },
-  { react: 9, guard: 80, combo: 92, aggr: 78, idle: 7, parry: 24, burst: 16, fancy: 24 },
+  { react: 24, guard: 22, combo: 25, aggr: 34, idle: 46, parry: 0, burst: 0, fancy: 6, learned: 22 },
+  { react: 15, guard: 52, combo: 62, aggr: 58, idle: 20, parry: 9, burst: 6, fancy: 16, learned: 44 },
+  { react: 9, guard: 80, combo: 92, aggr: 78, idle: 7, parry: 24, burst: 16, fancy: 24, learned: 58 },
 ];
 
 /** Plays with the same buttons as a person. Seeded, so matches can be replayed. */
@@ -45,6 +46,8 @@ export class Ai {
     if (this.guardT > 0) { this.guardT--; return GUARD | (this.low ? D : 0); }
     if (this.plan.length) return this.plan.shift()!;
     if (f.state === 'attack') {
+      // A string that has been begun is mostly carried through, sometimes even into a guard.
+      if (f.touched && (e.state !== 'blockstun' || this.chance(8 + t.fancy)) && this.recall(f)) return this.plan.shift()!;
       if (f.touched && e.state !== 'blockstun' && this.chance(t.combo)) this.followUp(f.move, fwd, f.form === 2 || (f.form === 1 && f.surge < 200));
       return this.plan.shift() ?? 0;
     }
@@ -103,6 +106,14 @@ export class Ai {
     if (!warn || h.t < 14) return GUARD;
     if (fwd === home && dist < 1900) { this.queue([U | home, 6]); return this.plan.shift()!; }
     return h.t % 4 < 2 ? home : h.t > 40 ? 0 : home;   // two quick taps make a dash
+  }
+
+  /** Picks one of the strings that go on from here; which one is decided anew at every knot, so they stay hard to read. */
+  private recall(f: Fighter): boolean {
+    const n = depth(f.path), left = n ? STRINGS[f.char].filter((s) => s.keys.length > n && s.keys.slice(0, n).join(' ') === f.path) : [];
+    if (!left.length || KNOTS[f.char][f.path].move !== f.move || !this.chance(n > 1 ? TUNE[this.level].combo : TUNE[this.level].learned)) return false;
+    const key = left[this.roll(left.length)].keys[n]; this.queue([0, 1], [key === 'H' ? HEAVY : LIGHT, 2], [0, 1]);
+    return true;
   }
 
   private followUp(move: string, fwd: number, surge: boolean) {

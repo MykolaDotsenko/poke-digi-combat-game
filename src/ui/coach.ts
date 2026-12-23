@@ -1,4 +1,5 @@
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type GameEvent, type World } from '../sim/types';
+import { STRINGS, depth, type Str } from '../sim/strings';
 import { METER, SUPER } from '../sim/world';
 
 type Name = (bit: number) => string;
@@ -29,11 +30,23 @@ export const LESSONS: Lesson[] = [
 
 /** Walks a newcomer through the controls one task at a time; afterwards training is free. */
 export class Coach {
-  i = 0; private n = 0; private rest = 0; private t = 0;
+  i = 0; /** the string being learned */ s = 0; private lit = 0; private n = 0; private rest = 0; private t = 0;
   get lesson(): Lesson | undefined { return LESSONS[this.i]; }
   get resting() { return this.rest > 0; }
-  start(on: boolean) { this.i = on ? 0 : LESSONS.length; this.n = this.rest = this.t = 0; }
-  skip() { this.n = this.rest = 0; this.i++; }
+  start(on: boolean) { this.i = on ? 0 : LESSONS.length; this.s = this.lit = this.n = this.rest = this.t = 0; }
+  skip() { this.n = this.rest = this.lit = 0; if (this.lesson) this.i++; else this.s++; }
+  /** After the lessons: the fighter's own strings, one after another. */
+  string(w: World): Str | undefined { return this.lesson ? undefined : STRINGS[w.f[0].char][this.s]; }
+  /** Keys of the string that have already gone through. */
+  get done() { return this.lit; }
+  /** Returns true on the tick a string has landed whole. */
+  drill(w: World): boolean {
+    const s = this.string(w), f = w.f[0]; if (!s || w.phase !== 'fight') return false;
+    if (this.rest) { if (--this.rest === 0) { this.lit = 0; this.s++; } return false; }
+    if (w.events.some((e) => e.type === 'string' && e.by === 0 && e.n === this.s)) { this.lit = s.keys.length; this.rest = 70; return true; }
+    const n = depth(f.path); this.lit = f.state === 'attack' && f.path && f.touched && s.keys.slice(0, n).join(' ') === f.path ? n : f.state === 'attack' && f.path ? Math.min(this.lit, n) : 0;
+    return false;
+  }
   progress() { const k = this.lesson?.times ?? 1; return k > 1 ? ` (${this.n} з ${k})` : ''; }
   /** Returns true on the tick a task is finished. */
   tick(w: World): boolean {

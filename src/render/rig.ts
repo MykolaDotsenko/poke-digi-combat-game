@@ -247,7 +247,7 @@ export class Rig {
     // A heavy tail slides over the floor, never through it.
     const tip = this.bones.get('tail3')!.b.getWorldPosition(this.tmp).y;
     if (ticks) this.tailUp = Math.max(0, Math.min(40, this.tailUp + Math.max(-1.2, (.3 - tip) * 26) * (c > .2 ? -1 : 1)));
-    const u = this.tailUp, bend = this.whip += (aim.tail * f.facing - this.whip) * Math.min(1, ticks * .55), whirl = moveOf(f)?.id === 'sweep' && !cat ? Math.min(1, Math.abs(bend) / 14) : 0;
+    const u = this.tailUp, bend = this.whip += (aim.tail * f.facing - this.whip) * Math.min(1, ticks * .55), whirl = ['sweep', 'tail'].includes(moveOf(f)?.id ?? '') && !cat ? Math.min(1, Math.abs(bend) / 14) : 0;
     for (const n of ['tail2', 'tail3']) { const b = this.bones.get(n)!; b.b.position.copy(b.pos).multiplyScalar(1 + .3 * whirl); }   // at full speed the tail draws out
     this.rotate('tail1', w(0, 6) - s * 10 + c * 62 - u, 0, w(1, 12) + bend * .7); this.rotate('tail2', w(-.8, 8) - s * 12 + c * 24 + wrap - u * .5, 0, w(.2, 14) + bend); this.rotate('tail3', w(-1.6, 10) - s * 14 + wrap - u * .3, 0, w(-.6, 14) + bend);
     this.rotate('crest', w(2, 3) + s * 12 - power * 16, 0, w(1.4, 3));
@@ -292,7 +292,7 @@ export class Rig {
         // The horns, not the hips, arrive at the opponent; after the hit the body stays where it struck.
         if (!f.touched || f.t <= f.lastHit) this.ram = Math.max(-1.1, Math.min(.45, end - (this.bones.get('head')!.b.getWorldPosition(this.tmp).x - f.x * MM) * dir - .3));
         lunge = this.ram;
-      } else if (mv.id === 'sweep' && !cat) {
+      } else if ((mv.id === 'sweep' || mv.id === 'tail') && !cat) {
         const at = (n: string) => this.bones.get(n)!.pos.length(); lunge = Math.max(-.5, Math.min(.75, end + .1 - (at('tail2') + at('tail3') * 2) * 1.3 - .2));
       } else if (which === 'body') lunge = mv.id === 'lift' ? Math.max(0, Math.min(.35, end - .75)) : Math.max(-.85, Math.min(.3, end - (mv.id === 'rise' ? 1.35 : 1.3)));
       else {
@@ -327,7 +327,7 @@ export class Rig {
     this.back = this.body.worldToLocal(this.bones.get('footL')!.b.getWorldPosition(this.h)).x < this.body.worldToLocal(this.bones.get('footR')!.b.getWorldPosition(this.k)).x ? 'L' : 'R';
     for (const s of ['L', 'R'] as const) if (this.plant[s] > .02) this.stepOn(s, this.plant[s], s === near ? 0 : Math.PI * .84);
     this.group.updateMatrixWorld(true);
-    this.live = !!which && which !== 'body' && force > .25; this.lashing = mv?.id === 'sweep' && !cat && Math.abs(this.whip) > 9;
+    this.live = !!which && which !== 'body' && force > .25; this.lashing = (mv?.id === 'sweep' || mv?.id === 'tail') && !cat && Math.abs(this.whip) > 9;
     if (force > 0 && which && which !== 'body') this.reachFor(this.limb, this.target, force);
 
     if (hold?.by && other) this.clasp(hold, other);

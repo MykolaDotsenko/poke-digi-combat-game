@@ -123,6 +123,12 @@ export class Sound {
       case 'breath': [62, 69, 74, 81].forEach((n, k) => this.tone('triangle', hz(n), hz(n), t + k * .06, .7, .3)); this.hiss('bandpass', 500, 3800, t, .5, .4, 2); break;
       case 'armor': this.tone('square', 240, 150, t, .16, .3); this.tone('triangle', 1300, 900, t, .22, .3); break;
       case 'super': this.dip(.6, .5); break;
+      case 'string': {
+        // The whole row has landed: a struck plate and three steps up, bright for the storm, dark for the ember.
+        const root = w.f[e.by].char === 'zivra' ? 62 : 50; this.dip(.55, .22);
+        [0, 7, 12].forEach((n, k) => { this.tone('sawtooth', hz(root + n), hz(root + n), t + k * .055, .34, .1); this.tone('triangle', hz(root + n + 12), hz(root + n + 12), t + k * .055, .5, .26); });
+        this.tone('sine', 128, 30, t, .5, .8); this.hiss('highpass', 6400, 2600, t, .3, .34); break;
+      }
       case 'shot': { const f = w.f[e.by], big = f.move === 'super'; if (big) this.dip(.45, .3); this.boom(`${f.char}:${big ? 'sun' : f.move === 'comet' ? 'bolt' : 'shot'}`, f.x); break; }
       case 'shotEnd': this.hiss('bandpass', 1800, 400, t, .2, .3); break;
       case 'jump': this.boom(`${w.f[e.by].char}:jump`, w.f[e.by].x); break;

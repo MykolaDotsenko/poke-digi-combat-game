@@ -1,6 +1,7 @@
 import { CHARS } from './chars';
 import { SCORE, place } from './finale';
 import { GRAB, carry } from './grip';
+import { KNOTS, depth } from './strings';
 import { DANGER, brew, calm, glide, hazard, inStrip, type Ground } from './hazard';
 import {
   DASH, D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U,
@@ -40,7 +41,7 @@ function fighter(char: CharId, side: 0 | 1, mods: Mods, rounds = 0, meter = 0): 
   return {
     char, mods, x: side ? 1700 : -1700, y: 0, vx: 0, vy: 0, facing: side ? -1 : 1, hp: maxHp({ char, mods }), meter, surge: mods.fixed ? SURGE_TICKS : 0, form: mods.fixed,
     state: 'idle', t: 0, move: '', touched: false, lastHit: 0, armor: 0, nth: 0, stun: 0, crouching: false, airActions: 1,
-    combo: 0, comboDamage: 0, prev: 0, buf: 0, bufT: 0, bufDir: 0, dir: 0, dirT: 0, btn: 0, tapDir: 0, tapT: 0, rounds, shotCooldown: 0, guard: GUARD_MAX, raised: 0, parryWait: 0, bounced: false,
+    combo: 0, comboDamage: 0, prev: 0, buf: 0, bufT: 0, bufDir: 0, dir: 0, dirT: 0, btn: 0, path: '', queue: [], tapDir: 0, tapT: 0, rounds, shotCooldown: 0, guard: GUARD_MAX, raised: 0, parryWait: 0, bounced: false,
   };
 }
 
@@ -61,8 +62,11 @@ const slick = (w: World, f: Fighter) => w.hazard?.ground === 'mere' && f.y === 0
 /** Friction: how much of its speed a body keeps, in tenths. On ice almost everything. */
 const drag = (w: World, f: Fighter, tenths: number) => Math.trunc((f.vx * (slick(w, f) ? 93 : tenths * 10)) / 100);
 
-function start(w: World, i: 0 | 1, id: string) {
+function start(w: World, i: 0 | 1, id: string, path?: string) {
   const f = w.f[i], m = def(f).moves[id];
+  // The first blow of a string may come from any stance; the ones after it are named by the caller.
+  if (path === undefined) { const key = keyOf(f.buf, id === 'low'); path = f.bufT && KNOTS[f.char][key]?.move === id ? key : ''; if (f.state !== 'attack') f.queue = []; }
+  f.path = path;
   set(f, 'attack');
   f.move = id; f.touched = false; f.nth = 0; f.lastHit = -99; f.armor = m.armor ? 1 : 0; f.bufT = 0; f.btn = f.buf;
   if (f.y === 0 && !slick(w, f)) f.vx = 0;
@@ -77,6 +81,7 @@ function start(w: World, i: 0 | 1, id: string) {
   } else w.events.push({ type: 'swing', by: i, heavy: !!m.heavy, move: id });
 }
 
+const keyOf = (btn: number, down = false) => (btn === LIGHT ? (down ? 'dL' : 'L') : btn === HEAVY ? 'H' : '');
 const backOf = (f: Fighter) => (f.facing > 0 ? L : R);
 /** Holding away from the opponent guards as well as the guard button does; only the button can parry. */
 export const defends = (f: Fighter) => f.state === 'guard' || f.state === 'blockstun' || (FREE.has(f.state) && !!(f.prev & (GUARD | backOf(f))));
@@ -84,7 +89,13 @@ export const defends = (f: Fighter) => f.state === 'guard' || f.state === 'block
 /** Remembers a press together with the direction it was meant for, even if the stick let go a moment earlier. */
 function remember(f: Fighter, input: number, buttons: number[]) {
   const pressed = input & ~f.prev;
-  for (const b of buttons) if (pressed & b) { f.buf = b; f.bufT = BUFFER; f.bufDir = input & AIM || (f.dirT ? f.dir : 0); break; }
+  for (const b of buttons) if (pressed & b) {
+    const aim = input & AIM || (f.dirT ? f.dir : 0);
+    // Dialled ahead: while a blow is still on its way the next buttons wait in line. The great ones never wait.
+    if (f.state === 'attack' && f.bufT && b & (LIGHT | HEAVY | SPECIAL) && f.buf & (LIGHT | HEAVY)) { if (f.queue.length < 3) f.queue.push(b | aim); }
+    else { f.buf = b; f.bufT = BUFFER; f.bufDir = aim; if (b & (SURGE | DASH)) f.queue = []; }
+    break;
+  }
   if (input & AIM & ~GUARD) { f.dir = input & AIM & ~GUARD; f.dirT = 3; } else if (f.dirT) f.dirT--;
 }
 
@@ -188,8 +199,11 @@ function control(w: World, i: 0 | 1, input: number) {
     const m = d.moves[f.move];
     if (m.jumpCancel && input & U && f.y === 0) return jump(w, i, input | (f.facing > 0 ? R : L));
     let id = wanted(f, input);
+    // A learned string goes first, unless a direction asks for a blow that is possible here.
+    const path = `${f.path} ${keyOf(f.buf)}`, knot = f.path && id ? KNOTS[f.char][path] : undefined, asked = (f.bufDir & (D | L | R)) !== 0 && m.cancel?.includes(id);
+    if (knot && !asked) return start(w, i, knot.move, path);
     if (id && f.buf === LIGHT && !m.cancel?.includes(id)) id = CHAIN[f.move] ?? id;
-    if (id === 'rush' && f.buf === LIGHT && !foe.combo) id = '';   // the string stops on a guard
+    if (id === 'rush' && f.buf === LIGHT && !foe.combo) id = '';   // tapping stops on a guard
     if (id && m.cancel?.includes(id) && !(id === 'shot' && w.shots.some((s) => s.owner === i))) start(w, i, id);
   }
 }
@@ -197,7 +211,11 @@ function control(w: World, i: 0 | 1, input: number) {
 function advance(w: World, i: 0 | 1) {
   const f = w.f[i], d = def(f);
   f.t++;
-  if (f.bufT) f.bufT--;
+  // Before contact a dialled button does not grow old; after it the line moves up.
+  const waits = f.state === 'attack' && !f.touched && f.path !== '' && f.t < def(f).moves[f.move].startup + def(f).moves[f.move].active;
+  if (f.bufT && !waits) f.bufT--;
+  if (f.state !== 'attack') f.queue.length = 0;
+  else if (!f.bufT && f.queue.length) { const q = f.queue.shift()!; f.buf = q & PRESS; f.bufDir = q & AIM; f.bufT = BUFFER; }
   if (f.tapT) f.tapT--;
   if (f.shotCooldown) f.shotCooldown--;
   if (f.parryWait) f.parryWait--;
@@ -362,6 +380,8 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   }
   w.hitstop = Math.max(w.hitstop, m.hitstop + (counter ? 3 : 0));
   w.events.push({ type: 'hit', x, y, by, heavy: !!m.heavy || isShot, damage: dmg, element: el, special: isShot || !!m.cost || ['rush', 'rise', 'dive', 'finale', 'trick', 'crater'].includes(m.id), dir, counter });
+  const knot = isShot ? undefined : KNOTS[a.char][a.path], long = depth(a.path);
+  if (knot && knot.ends >= 0 && knot.move === m.id && v.combo >= long) { charge(a, 40); w.events.push({ type: 'string', by, n: knot.ends, x, y }); }
 }
 
 /** One tick of a finale that has landed. The last blow hands both fighters back to the ordinary rules. */

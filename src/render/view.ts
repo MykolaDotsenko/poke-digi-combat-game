@@ -34,7 +34,7 @@ export class View {
   private stage = new Stage(); private fx = new Fx(); private peril = new Peril(); private rigs: Rig[] = []; private cubs: Cub[] = []; private crown: Rig | null = null;
   private post!: THREE.RenderPipeline; private useBloom = true;
   private look = new THREE.Vector3(0, 1.6, 0); private pos = new THREE.Vector3(0, 2, 11);
-  private orbit = 0; private shake = 0; private punch = 0; private drama = 0; private sun: THREE.DirectionalLight; private slow = 0; private ratio = 1;
+  private palm = new THREE.Vector3(); private orbit = 0; private shake = 0; private punch = 0; private drama = 0; private sun: THREE.DirectionalLight; private slow = 0; private ratio = 1;
   private split = uniform(0); private cool = 0; private skies: Partial<Record<Place, THREE.Texture>> = {}; private sky: THREE.HemisphereLight; private rims: THREE.DirectionalLight[];
   readonly ready: Promise<void>;
 
@@ -126,6 +126,7 @@ export class View {
       } else if (e.type === 'block' || e.type === 'armor') { fx.block(e.x * MM, e.y * MM); this.shake = Math.max(this.shake, .05); }
       else if (e.type === 'parry') { fx.parry(e.x * MM, e.y * MM); this.punch = Math.max(this.punch, .9); this.shake = Math.max(this.shake, .08); }
       else if (e.type === 'break') { fx.shatter(e.x * MM, e.y * MM, '#ff8a4a'); this.shake = .3; this.punch = .7; }
+      else if (e.type === 'string') { const q = PALETTE[CHARS[w.f[e.by].char].element]; fx.shatter(e.x * MM, e.y * MM, q.mid); fx.shock(e.x * MM, e.y * MM, q.core, 3.1, .42); fx.shock(e.x * MM, .05, q.mid, 3, .5, true); this.punch = Math.max(this.punch, 1); this.shake = Math.max(this.shake, .26); if (w.f[e.by].char === 'zivra') this.bolt = Math.max(this.bolt, .7); for (const c of this.cubs) c.hop(2.4); }
       else if (e.type === 'burst') { fx.shatter(e.x * MM, e.y * MM, PALETTE[CHARS[w.f[e.by].char].element].mid); this.shake = .24; this.punch = .6; }
       else if (e.type === 'wall') { const x = e.x * MM; fx.shatter(x, e.y * MM, '#8fd0ff'); fx.debris(x, 14); fx.dust(x, 10); this.shake = .36; this.rigs[e.by].hitFlash(.3, .12); }
       else if (e.type === 'land') { const f = w.f[e.by], x = f.x * MM; if (f.state === 'attack' && f.move === 'dive') { const el = CHARS[f.char].element; fx.crater(x + (el === 'storm' ? f.facing * .4 : 0), el); this.shake = Math.max(this.shake, el === 'ember' ? .34 : .16); if (el === 'ember') this.punch = Math.max(this.punch, .35); } else if (f.char === 'kordrak') { fx.dust(x, 13, 1.5); fx.debris(x, 3); this.shake = Math.max(this.shake, .07); } else fx.dust(x, 6); }
@@ -153,8 +154,8 @@ export class View {
       }
       if (!m || w.hitstop || w.freeze) continue;
       const st = stageOf(m, f.t);
-      if (f.t === m.startup && m.heavy && ['heavy', 'lift', 'sweep', 'airHeavy', 'crown'].includes(m.id)) {
-        const [dy, tilt] = m.id === 'sweep' ? [.3, -.3] : m.id === 'lift' ? [1.7, 1] : m.id === 'crown' ? [1.6, -1.1] : [1.4, 0];
+      if (f.t === m.startup && m.heavy && ['heavy', 'lift', 'sweep', 'airHeavy', 'crown', 'hook', 'tail', 'butt'].includes(m.id)) {
+        const [dy, tilt] = m.id === 'sweep' ? [.3, -.3] : m.id === 'lift' ? [1.7, 1] : m.id === 'crown' || m.id === 'butt' ? [1.6, -1.1] : m.id === 'tail' ? [.95, -.12] : m.id === 'hook' ? [1.5, .25] : [1.4, 0];
         fx.arc(x + f.facing * .35 * big, y + dy * big, f.facing, 1.3 * big, tilt, el);
       }
       if (st === 1 && ['rush', 'rise'].includes(m.id)) { fx.trail(x, y + 1.2, el); fx.trail(x, y + .8, el); }
@@ -176,6 +177,19 @@ export class View {
         const r = this.rigs[i]; if (f.t > 3 && f.t < m.startup - 1) fx.inhale(r.mouth, r.core, f.facing, (f.t / m.startup) * .55);
         else if (f.t === m.startup + 1) { fx.muzzle(r.mouth, f.facing); this.shake = Math.max(this.shake, .1); }
       }
+      // Blows of the strings: lightning gathers in two paws, fire in one palm, a foot cracks the floor.
+      if (m.id === 'fang') {
+        if (f.t < m.startup) { if (f.t % 3 === 1) fx.charge(x - f.facing * .1, y + 1); }
+        else if (f.t === m.startup) { const at = x + f.facing * 1.35; fx.shock(at, 1.35, PALETTE.storm.mid, 1.9, .28); fx.spray(at, 1.35, 16, PALETTE.storm.mid, 9, 0, .34); this.bolt = Math.max(this.bolt, .5); }
+      }
+      if (m.id === 'blast') {
+        const r = this.rigs[i], palm = this.palm.set(x + f.facing * 1.45, 1.5, .25);
+        if (f.t < m.startup - 1) fx.inhale(this.palm.set(x - f.facing * .75, 1.35, .3), r.core, -f.facing, f.t / m.startup * .5);
+        else if (f.t === m.startup) { fx.muzzle(palm, f.facing); fx.shock(palm.x, palm.y, PALETTE.ember.mid, 2.2, .3); fx.dust(x - f.facing * .5, 9, 1.3); this.shake = Math.max(this.shake, .16); }
+      }
+      if (m.id === 'stamp' && f.t === m.startup) { const at = x + f.facing * .95; fx.dust(at, 9, 1.1); fx.debris(at, 5); fx.shock(at, .05, PALETTE.ember.mid, 1.5, .26, true); this.shake = Math.max(this.shake, .13); }
+      if (m.id === 'flick' && f.t >= m.startup - 1 && f.t < m.startup + 3) fx.scrape(this.rigs[i].foot, f.facing, 'storm');
+      if (m.id === 'tail' && f.t >= m.startup - 4 && f.t < m.startup + 7 && f.t % 2 === 0) fx.trail(this.tip.x, this.tip.y, el);
       if (m.id === 'sweep' && f.char === 'zivra' && f.t >= m.startup - 2 && f.t < m.startup + 7) fx.scrape(this.rigs[i].foot, f.facing, 'storm');
       if (m.id === 'sweep' && f.char === 'kordrak' && f.t >= m.startup - 4 && f.t < m.startup + 9) { fx.scrape(this.tip, f.facing); if (f.t === m.startup) this.shake = Math.max(this.shake, .1); }
       if (m.id === 'crown' && f.t === m.startup + 1) {
