@@ -28,7 +28,9 @@ export class Shape {
   jaw = 0; squint = 0;
   /** Captured clips know the height of the hips; posed ones are set on the ground by their feet. */
   captured = false; push = 0; lift = 0; free = false;
-  copy(o: Shape) { o.q.forEach((q, i) => this.q[i].copy(q)); this.root.copy(o.root); for (const i of [0, 1]) { this.foot[i] = o.foot[i]; this.plant[i] = o.plant[i]; } Object.assign(this, { jaw: o.jaw, squint: o.squint, captured: o.captured, push: o.push, lift: o.lift, free: o.free }); return this; }
+  /** How firmly the eyes hold the opponent; 0 lets the head go where the pose puts it. */
+  look = 1;
+  copy(o: Shape) { o.q.forEach((q, i) => this.q[i].copy(q)); this.root.copy(o.root); for (const i of [0, 1]) { this.foot[i] = o.foot[i]; this.plant[i] = o.plant[i]; } Object.assign(this, { jaw: o.jaw, squint: o.squint, captured: o.captured, push: o.push, lift: o.lift, free: o.free, look: o.look }); return this; }
 }
 
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler();
@@ -87,15 +89,39 @@ const STRIKES: Record<CharId, Record<string, Strike>> = {
     light: { clip: 'jab', from: 8, to: 26, travel: .6 }, light2: { clip: 'cross', from: 3, to: 30, travel: .8 },
     heavy: { clip: 'roundhouse', from: 10, to: 62, jaw: -20, travel: .35 }, lift: { clip: 'backflip', from: 0, to: 46, jaw: -18, travel: .12 },
     shot: { clip: 'lunge', from: 8, to: 62, jaw: -24, travel: .3 }, rush: { clip: 'spinkick', from: 6, to: 42, jaw: -20, travel: .1 },
-    low: { clip: 'low', from: 6, to: 44 }, airLight: { clip: 'cross', from: 2, to: 28, travel: 0 },
+    low: { clip: 'low', from: 6, to: 44, travel: .3 }, airLight: { clip: 'cross', from: 2, to: 28, travel: 0 },
     rise: { clip: 'uppercut', from: 8, to: 52, jaw: -28, travel: 0 }, airHeavy: { clip: 'jumpkick', from: 26, to: 62, jaw: -18, travel: 0 },
   },
   kordrak: {
     light: { clip: 'jabK', from: 10, to: 30, travel: .6 }, light2: { clip: 'crossK', from: 3, to: 34, travel: .8 },
     heavy: { clip: 'overhand', from: 6, to: 58, jaw: -26, travel: .8 }, lift: { clip: 'uppercut', from: 4, to: 52, jaw: -30, travel: .5 },
-    low: { clip: 'low', from: 4, to: 44 }, airLight: { clip: 'crossK', from: 2, to: 32, travel: 0 }, airHeavy: { clip: 'slam', from: 34, to: 104, jaw: -28, travel: 0 },
+    low: { clip: 'low', from: 4, to: 44, travel: .3 }, airLight: { clip: 'crossK', from: 2, to: 32, travel: 0 }, airHeavy: { clip: 'slam', from: 34, to: 104, jaw: -28, travel: 0 },
   },
 };
+
+const tilt = new THREE.Quaternion(), un = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), under = new Shape(), layer = new Shape();
+/** A hand-made pose that can be mixed with captured clips: its hip height follows from the bend of its legs. */
+function grounded(p: Pose): Shape {
+  const at = (k: Joint) => p.j[k]?.[0] ?? 0, tall = (s: 'N' | 'F') => { const a = at('hips') + at(`leg${s}`); return (Math.cos(a * RAD) + Math.cos((a + at(`shin${s}`)) * RAD)) / 2; };
+  layer.copy(fromPose(p)); layer.root.set(0, Math.max(tall('N'), tall('F')) - 1, 0); return layer;
+}
+/** Kordrak's horn charge: dig in, sprint with the head down, toss the victim off the horns, or skid to a halt. */
+function charge(f: Fighter, m: { startup: number; active: number; recovery: number }, p: Record<string, Pose>, stance: () => void, out: Shape) {
+  const go = clamp((f.t - m.startup * .45) / (m.startup * .5)), late = f.t - m.startup - m.active, c = CLIPS.run;
+  sample('run', (Math.max(0, f.t - m.startup * .45) * 1.9 + 4) % (c.n - 1), out);
+  // The trunk leans into the run while the legs keep their stride.
+  tilt.setFromAxisAngle(Z, -14 * RAD); un.copy(out.q[0]).invert().multiply(qa.copy(tilt).invert()).multiply(out.q[0]);
+  out.q[0].premultiply(tilt); for (const i of [10, 13]) out.q[i].premultiply(un);
+  const low = fromPose(p.rush); for (let i = 1; i < 10; i++) out.q[i].slerp(low.q[i], .88);
+  out.root.x = 0; out.root.z = 0; out.root.y -= .05; out.jaw = -8; out.look = 0;
+  if (go < 1) { under.copy(out); blend(grounded(p.rushW), under, ease(go), out); }
+  const hit = f.touched ? f.t - f.lastHit : -1;
+  if (hit > 0) { const u = clamp(hit / 6); blend(out, grounded(p.toss), (1 - (1 - u) ** 3) * (1 + .12 * Math.sin(clamp((hit - 4) / 7) * Math.PI)), out); }
+  else if (late > -2 && !f.touched) blend(out, grounded(p.skid), ease(clamp((late + 2) / 6)), out);
+  const home = clamp((late / m.recovery - .42) / .58);
+  if (home > 0) { under.copy(out); stance(); layer.copy(out); blend(under, layer, ease(home), out); }
+  out.captured = true; out.free = false; out.look = home;
+}
 
 const ease = (t: number) => t * t * (3 - 2 * t), clamp = (t: number) => Math.max(0, Math.min(1, t));
 const tmp = new Shape();
@@ -103,6 +129,7 @@ const tmp = new Shape();
 /** What the body should do right now. `key` changes when a new movement begins; `soft` = ticks the change takes to settle. */
 export interface Cue { key: string; soft: number }
 export function direct(f: Fighter, time: number, out: Shape, struck = 1): Cue {
+  out.look = 1;
   const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => {
     sample(heavy ? 'stanceK' : 'stanceZ', (time * (heavy ? 34 : 60)) % ((heavy ? 49 : 57) - 1), out);
     // The captured boxer tucks both arms in; a beast shows its reach: lead arm out towards the opponent, rear claw by the chin.
@@ -111,10 +138,17 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1): Cue {
   const pose = (q: Pose, soft: number, key: string): Cue => { out.copy(fromPose(q)); return { key, soft }; };
   if (m) {
     const st = stageOf(m, f.t), key = `${f.move}:${f.touched && f.move === 'throw' ? 1 : 0}`, back = clamp((f.t - m.startup - m.active) / m.recovery), s = STRIKES[f.char][f.move];
+    if (heavy && f.move === 'rush') { charge(f, m, p, stance, out); return { key, soft: 5 }; }
     if (s) {
       const c = CLIPS[s.clip], hit = c.key, rate = Math.max(1, Math.min(2.6, (hit - s.from) / m.startup)) * (s.rate ?? 1), hold = Math.min(m.active, 3) * .5;
       sample(s.clip, st === 0 ? hit - (m.startup - f.t) * rate : st === 1 ? hit + Math.min(f.t - m.startup, 3) * .5 : hit + hold + (s.to - hit - hold) * back ** 1.5, out);
       const start = c.root[Math.max(0, Math.round(hit - m.startup * rate)) * 3]; out.root.x = (out.root.x - start) * (s.travel ?? 1); out.root.z = 0;
+      if (f.move === 'low') {
+        // Down behind the fist: a low shoulder lets the arm run out flat instead of hanging. The other arm keeps guard.
+        const w = Math.min(ease(clamp(f.t / m.startup)), 1 - ease(clamp((back - .35) / .65))), cover = fromPose(p.crouchGuard);
+        out.root.y -= (heavy ? .3 : .18) * w; for (let i = 4; i < 7; i++) out.q[i].slerp(cover.q[i], .8 * w);
+        tilt.setFromAxisAngle(Z, (heavy ? 17 : 12) * RAD * w); out.q[1].premultiply(tilt); out.q[2].premultiply(tilt);   // chest up, so heads do not meet
+      }
       if (f.y > 0) { out.root.y = Math.min(out.root.y, 0); out.plant[0] = out.plant[1] = 0; out.free = true; }
       out.jaw = (s.jaw ?? -6) * (st === 0 ? clamp(f.t / m.startup) ** 2 : 1 - back);
       return { key, soft: Math.min(4, m.startup * .6) };

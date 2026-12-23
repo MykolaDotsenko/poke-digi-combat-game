@@ -198,7 +198,7 @@ function advance(w: World, i: 0 | 1) {
     case 'ko': if (f.y === 0) f.vx = Math.trunc((f.vx * 8) / 10); break;
     case 'attack': {
       const m = d.moves[f.move], st = stageOf(m, f.t);
-      if (m.drive && st !== 2) f.vx = f.facing * m.drive[st];
+      if (m.drive && st !== 2) f.vx = f.facing * (m.brace && f.touched ? 0 : m.drive[st]);
       else if (f.y === 0) f.vx = Math.trunc((f.vx * 7) / 10);
       if (m.rise && f.t < m.startup && f.move === 'dive') { f.vy = 12; f.vx = 0; }
       if (f.t === m.startup) {

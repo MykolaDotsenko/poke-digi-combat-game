@@ -32,7 +32,7 @@ function set(heavy: boolean) {
     dash: mix(idle, { hips: [-38], spine: [-6], head: [44], armN: [-60, 20], foreN: [30], armF: [-48, 20], foreF: [30], legN: [-46], shinN: [-30], legF: [70], shinF: [-60] }),
     backdash: mix(idle, { hips: [14], head: [2], armN: [70, 10], foreN: [40], armF: [84, 10], foreF: [30], legN: [-40], shinN: [-60], legF: [54], shinF: [-10] }, { free: true, lift: .18 }),
     hurtLow: mix(hurt, { hips: [-26], spine: [-24], chest: [-14], head: [-8], armN: [48, 10], foreN: [60], armF: [58, 6], foreF: [60] }),
-    hurtLeg: mix(hurt, { hips: [-20, 0, 24], spine: [-10], chest: [-8, 0, 20], head: [12, 0, -10], armN: [40, 34], foreN: [40], armF: [66, 26], foreF: [30], legN: [22, 16], shinN: [-74], legF: [40, 8], shinF: [-34] }),
+    hurtLeg: mix(hurt, { hips: [-4, 0, 24], spine: [2], chest: [6, 0, 20], head: [-6, 0, -10], armN: [40, 34], foreN: [40], armF: [66, 26], foreF: [30], legN: [22, 16], shinN: [-74], legF: [40, 8], shinF: [-34] }),
     launched: P({ hips: [82], spine: [16], chest: [16], head: [26], jaw: [-28], armN: [150, 34], foreN: [20], armF: [130, 40], foreF: [24], legN: [44, 12], shinN: [-30], legF: [66, 6], shinF: [-52], footN: [-20], footF: [-20] }, { free: true, squint: 1 }),
     down: P({ hips: [90], spine: [2], chest: [0], head: [4], jaw: [-14], armN: [28, 60], foreN: [16], armF: [150, 50], foreF: [10], legN: [8, 16], shinN: [-6], legF: [36, 6], shinF: [-60], footN: [-20], footF: [-10] }, { free: true, squint: 1 }),
     getup: mix(crouch, { hips: [-44], head: [30], armN: [70, 20], foreN: [10], armF: [60, 20], foreF: [16] }),
@@ -58,8 +58,12 @@ function set(heavy: boolean) {
     airHeavy: mix(air, { hips: [-46], spine: [-10], head: [40], jaw: [-28], armN: [66, -6], foreN: [10], armF: [74, -6], foreF: [10], legN: [-30], shinN: [-50], legF: [10], shinF: [-60] }),
     shotW: mix(idle, { hips: [12], spine: [12], chest: [12], head: [22], armN: [-30, 40], armF: [-10, 40], jaw: [-4] }),
     shot: mix(idle, { hips: [-18], spine: [-12], chest: [-8], head: [14], jaw: [-46], armN: [-46, 40], foreN: [50], armF: [-36, 40], foreF: [50], legN: [-46], shinN: [-8] }),
-    rushW: mix(crouch, { hips: [-26, 0, 30], chest: [-10, 0, 20], armN: [20, 10], foreN: [120] }),
-    rush: mix(idle, { hips: [-40, 0, -30], spine: [-10], chest: [-8, 0, -30], head: [40, 0, 50], armN: [48, 6], foreN: [118], armF: [-50, 30], foreF: [40], legN: [-56], shinN: [-30], legF: [82], shinF: [-70] }),
+    /** coiled on the back leg, claws dragging */
+    rushW: mix(idle, { hips: [-32, 0, 16], spine: [-16], chest: [-12], head: [-4], armN: [-26, 34], foreN: [46], armF: [-8, 34], foreF: [52], legN: [8, 14], shinN: [-62], legF: [98, 8], shinF: [-92] }),
+    /** trunk and arms of the charge; the legs run */
+    rush: mix(idle, { spine: [-20], chest: [-14], head: [-18], armN: [-34, 32], foreN: [70], armF: [-24, 32], foreF: [78] }),
+    toss: mix(idle, { hips: [8, 0, 6], spine: [12], chest: [18], head: [34], jaw: [-42], armN: [-46, 52], foreN: [34], armF: [-20, 52], foreF: [30], legN: [-42, 14], shinN: [-10], legF: [34, 8], shinF: [-58] }),
+    skid: mix(idle, { hips: [12, 0, 10], spine: [-12], chest: [-10], head: [10], jaw: [-20], armN: [30, 54], foreN: [36], armF: [64, 40], foreF: [30], legN: [-22, 14], shinN: [-66], legF: [44, 8], shinF: [-26] }),
     riseW: mix(idle, { hips: [14], spine: [10], chest: [10], head: [10], armN: [170, 10], foreN: [24], armF: [166, 10], foreF: [24], jaw: [-20] }),
     rise2: mix(crouch, { hips: [-58], spine: [-18], chest: [-10], head: [50], jaw: [-36], armN: [96, 6], foreN: [4], armF: [100, 6], foreF: [4], legN: [10, 24], legF: [70, 20], shinF: [-90] }),
     diveW: mix(air, { hips: [20], legN: [80], legF: [90] }),
@@ -89,7 +93,7 @@ function set(heavy: boolean) {
     finale: mix(idle, { hips: [4], spine: [8], chest: [10], head: [22], jaw: [-34], armN: [140, 34], foreN: [10], armF: [150, 34], foreF: [10], legN: [-30, 20], shinN: [-12], legF: [40, 14], shinF: [-34] }),
   });
   for (const [n, p] of Object.entries(all)) if (n.endsWith('W') && p.push === undefined) p.push = -.09;
-  for (const [n, v] of [['light', .06], ['light2', .12], ['heavy', .16], ['lift', .1], ['low', .06], ['shot', -.06], ['finale', -.1], ['throw', .08], ['hurt', -.14], ['hurtLow', -.3], ['guard', -.05]] as const) all[n].push ??= v;
+  for (const [n, v] of [['light', .06], ['light2', .12], ['heavy', .16], ['lift', .1], ['low', .06], ['shot', -.06], ['finale', -.1], ['throw', .08], ['hurt', -.14], ['hurtLow', -.3], ['hurtLeg', -.28], ['guard', -.05]] as const) all[n].push ??= v;
   return all;
 }
 export const POSES: Record<CharId, Record<string, Pose>> = { zivra: set(false), kordrak: set(true) };

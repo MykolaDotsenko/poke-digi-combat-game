@@ -32,6 +32,7 @@ CLIPS = {
     'slam': ('29_23', 356, 396, 408, 'head'),          # both arms from overhead down
     'getup': ('140_08', 104, 140, 166, 'head'),        # from the back, over one hand, to the feet
     'roar': ('29_23', 346, 372, 398, 'head'),
+    'run': ('09_06', 4, 4, 27, 'head'),                # one sprint cycle, looped
 }
 JOINTS = ['hips', 'spine', 'chest', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR']
 PARENT = [-1, 0, 1, 2, 2, 4, 5, 2, 7, 8, 0, 10, 11, 0, 13, 14]
@@ -114,7 +115,8 @@ for name, (file, a, key, b, look) in CLIPS.items():
     ground = min(P[:, I['LeftFoot'], 1].min(), P[:, I['RightFoot'], 1].min()) if name not in ('backflip', 'spinkick', 'slip', 'jumpkick') else np.percentile(cache[file][2][:, [I['LeftFoot'], I['RightFoot']], 1], 4)
     root[:, 1] = (P[:, 0, 1] - ground) / leg - 1.0            # hips above a straight leg
     foot = np.stack([(P[:, I[k], 1] - ground) / leg for k in ('LeftFoot', 'RightFoot')], 1)
-    if name.startswith('stance'):                              # close the loop
+    if name.startswith('stance') or name == 'run':             # close the loop
+        if name == 'run': root[:, 0] = 0                       # the game moves the body
         n = len(q); w = np.linspace(0, 1, n)[:, None]
         for i in range(16):
             e = q[0, i] * np.sign(q[0, i] @ q[-1, i]) - q[-1, i]; q[:, i] += e * w ** 1.5

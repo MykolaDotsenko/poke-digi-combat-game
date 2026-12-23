@@ -202,7 +202,7 @@ export class Rig {
       if (n === 'hips' || n === 'spine' || n === 'chest') G.multiply(D);
       if (n === 'head') {
         // Eyes stay on the opponent while the body twists under them.
-        const upright = Math.max(0, Math.min(1, (this.tmp.set(0, 1, 0).applyQuaternion(G).y - .45) * 3)), gaze = aim.captured && !aim.free && f.state !== 'taunt' && f.state !== 'win' ? .72 * upright : 0;
+        const upright = Math.max(0, Math.min(1, (this.tmp.set(0, 1, 0).applyQuaternion(G).y - .45) * 3)), gaze = aim.captured && !aim.free && f.state !== 'taunt' && f.state !== 'win' ? .72 * upright * aim.look : 0;
         if (gaze) D.slerp(this.sq.copy(G).invert(), gaze);
         D.multiply(this.turn(0, 0, this.jerk * 1.3 - breath * .02));
       }
@@ -257,10 +257,14 @@ export class Rig {
     let lunge = 0;
     if (force > 0 && mv && which) {
       const dir = f.facing, box = mv.id === 'shot' ? 1.5 : mv.box[2] * MM, gap = foe ? (foe.x - f.x) * dir * MM - CHARS[foe.char].width * MM * .42 : 9, end = gap > 0 && gap < box + .35 ? gap : box, leg = which.startsWith('leg');
-      if (which === 'body') lunge = mv.id === 'lift' ? Math.max(0, Math.min(.35, end - .75)) : Math.max(-.85, Math.min(.3, end - (mv.id === 'rise' ? 1.35 : 1.3)));
+      if (mv.id === 'rush' && which === 'body') {
+        // The horns, not the hips, arrive at the opponent; after the hit the body stays where it struck.
+        if (!f.touched || f.t <= f.lastHit) this.ram = Math.max(-1.1, Math.min(.45, end - (this.bones.get('head')!.b.getWorldPosition(this.tmp).x - f.x * MM) * dir - .3));
+        lunge = this.ram;
+      } else if (which === 'body') lunge = mv.id === 'lift' ? Math.max(0, Math.min(.35, end - .75)) : Math.max(-.85, Math.min(.3, end - (mv.id === 'rise' ? 1.35 : 1.3)));
       else {
         const S = this.bones.get(this.limb)!.b.getWorldPosition(this.target), tip = this.bones.get((leg ? 'foot' : 'hand') + this.limb.slice(3))!.b.getWorldPosition(this.tmp), L = this.span(this.limb) * 1.0, y = tip.y - this.off * (f.y > 0 ? 0 : 1) + f.y * MM, dy = Math.min(L * .8, Math.abs(tip.y - S.y));
-        const tail = leg ? .1 : .15; lunge = end - tail - (S.x - f.x * MM) * dir - Math.sqrt(L * L - dy * dy); lunge = Math.max(leg ? -.32 : -.6, Math.min(leg ? .42 : .6, lunge));
+        const tail = leg ? .1 : .15; lunge = end - tail - (S.x - f.x * MM) * dir - Math.sqrt(L * L - dy * dy); lunge = Math.max(leg ? -.32 : mv.id === 'low' ? -.85 : -.6, Math.min(leg ? .42 : .6, lunge));
         this.target.set(f.x * MM + (end - tail) * dir, Math.max(mv.box[1] * MM + f.y * MM + .12, Math.min(mv.box[3] * MM + f.y * MM - .1, y)), tip.z * .4 + .14);
       }
       lunge *= force; if (f.y > 0) lunge *= .4;
@@ -336,7 +340,7 @@ export class Rig {
     b.quaternion.premultiply(this.sq.setFromAxisAngle(this.side.applyQuaternion(this.pq), by)); b.updateMatrixWorld(true);
   }
   private span(limb: string) { const s = limb.slice(3), arm = limb.startsWith('arm'); return this.bones.get((arm ? 'fore' : 'shin') + s)!.pos.length() + this.bones.get((arm ? 'hand' : 'foot') + s)!.pos.length(); }
-   private lunge = 0; private back: 'L' | 'R' = 'L'; private limb: 'armL' | 'armR' | 'legL' | 'legR' = 'armR'; private target = new THREE.Vector3(); private live = false;
+   private lunge = 0; private ram = 0; private back: 'L' | 'R' = 'L'; private limb: 'armL' | 'armR' | 'legL' | 'legR' = 'armR'; private target = new THREE.Vector3(); private live = false;
   private p0 = new THREE.Vector3(); private p1 = new THREE.Vector3(); private p2 = new THREE.Vector3(); private u = new THREE.Vector3(); private v = new THREE.Vector3(); private rq = new THREE.Quaternion();
   /** World turn that takes direction `from` to `to`, by `w`, applied to one bone. */
   private swing(b: THREE.Bone, from: THREE.Vector3, to: THREE.Vector3, w: number) {

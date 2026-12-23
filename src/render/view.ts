@@ -121,6 +121,13 @@ export class View {
         fx.arc(x + f.facing * .35 * big, y + dy * big, f.facing, 1.3 * big, tilt, el);
       }
       if (st === 1 && ['rush', 'rise', 'dive'].includes(m.id)) { fx.trail(x, y + 1.2, el); fx.trail(x, y + .8, el); }
+      if (m.id === 'rush' && f.char === 'kordrak') {
+        // Claws tear the ground, every stride thumps, a missed charge ploughs to a stop.
+        const back = x - f.facing * .7;
+        if (f.t === 3 || f.t === 6) { fx.debris(back, 5); fx.dust(back, 6, .8); }
+        else if (st === 1 && f.t % 6 === 0) { fx.dust(back, 7, 1.1); fx.debris(back, 3); this.shake = Math.max(this.shake, .09); }
+        else if (st === 2 && !f.touched && f.t === m.startup + m.active) { fx.dust(x + f.facing * .5, 14, 1.4); fx.debris(x + f.facing * .5, 8); }
+      }
       if (m.id === 'rise' && f.char === 'kordrak' && f.t === m.startup) {
         for (let k = 0; k < 4; k++) { const gx = x + f.facing * (.8 + k * .6); fx.impact(gx, .3, el, .35, f.facing); fx.debris(gx, 6); }
         this.shake = .22;

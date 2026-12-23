@@ -24,6 +24,8 @@ export interface Move {
   /** Victim is thrown into the air with this velocity. */
   launch?: readonly [number, number];
   knockdown?: boolean;
+  /** The body stops where it struck instead of driving on through the opponent. */
+  brace?: boolean;
   /** Moves this one can be cancelled into once it has touched the opponent. */
   cancel?: readonly string[];
   jumpCancel?: boolean;
