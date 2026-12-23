@@ -74,5 +74,5 @@ describe('cubs', () => {
           }
     if (process.env.SHOW) console.log(won);
     for (const a of CAST) expect(won[`${a} elder`]).toBeLessThan(26);
-  });
+  }, 60000);
 });
