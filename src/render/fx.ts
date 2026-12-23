@@ -1,17 +1,17 @@
 import * as THREE from 'three/webgpu';
-import { float, instanceIndex, length, materialColor, mx_fractal_noise_float, mx_noise_float, normalLocal, positionLocal, smoothstep, uniform, uv, vec3 } from 'three/tsl';
+import { atan, cos, exp, float, instanceIndex, length, materialColor, mix, mx_fractal_noise_float, mx_noise_float, positionLocal, sin, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { MM } from './rig';
 import type { Element, Shot } from '../sim/types';
 
 type N = any;
 const clock: N = uniform(0);
-const glowMat = (o: THREE.MeshBasicNodeMaterialParameters = {}) => new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, ...o });
+const glowMat = (o: THREE.MeshBasicNodeMaterialParameters = {}) => new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, ...o });
 /** Sprite materials: turbulent fire, a soft spark, lit smoke. */
 const fireMat = () => {
   const m = glowMat({ blending: THREE.NormalBlending }), u: N = uv(), id: N = float(instanceIndex).mul(1.73);
-  const n: N = mx_fractal_noise_float(vec3(u.x.mul(3.2).add(id), u.y.mul(2.4).sub(clock.mul(3.4)), id), 3), x: N = u.x.sub(.5).mul(2), y: N = u.y;
-  const d: N = x.abs().mul(y.mul(1.1).add(1.05)).add(y.sub(.32).abs().mul(1.25)).sub(n.mul(.42));
-  const q: N = smoothstep(.75, .1, d); m.opacityNode = smoothstep(.86, .3, d).mul(.9); m.colorNode = vec3(q.mul(.9).add(.75), q.mul(1.25).add(.4), q.mul(.9).add(.2)); return m;
+  const n: N = mx_fractal_noise_float(vec3(u.x.mul(3.6).add(id), u.y.mul(1.9).sub(clock.mul(2.9)), id), 4), x: N = u.x.sub(.5).mul(2).add(n.mul(u.y).mul(.5)), y: N = u.y;
+  const d: N = x.abs().mul(y.mul(1.5).add(1.0)).add(y.sub(.3).abs().mul(1.15)).sub(n.mul(.55)), edge: N = smoothstep(0, .2, y).mul(smoothstep(1, .7, y)).mul(smoothstep(1, .7, u.x.sub(.5).mul(2).abs()));
+  const q: N = smoothstep(.7, .0, d); m.opacityNode = smoothstep(.9, .15, d).mul(edge).mul(.95); m.colorNode = vec3(q.mul(1.5).add(.7), q.mul(1.9).add(.3), q.mul(1.5).add(.12)); return m;
 };
 const sparkMat = () => { const m = glowMat(), d: N = length(uv().sub(.5)).mul(2); m.opacityNode = smoothstep(1, 0, d); m.colorNode = vec3(1, 1, 1).mul(smoothstep(.6, 0, d).mul(2).add(.6)); return m; };
 const smokeMat = () => {
@@ -60,14 +60,7 @@ class Pool {
   }
 }
 
-function starGeo(points: number, inner: number, jag: number) {
-  const s = new THREE.Shape();
-  for (let i = 0; i < points * 2; i++) {
-    const a = (i / (points * 2)) * Math.PI * 2, r = i % 2 ? inner : 1 - ((i * 7919) % 10) / 10 * jag;
-    s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
-  }
-  return new THREE.ShapeGeometry(s);
-}
+type Kind = 'glow' | 'ring' | 'disc' | 'flare' | 'slash' | 'orb';
 interface Timed { o: THREE.Object3D; t: number; life: number; tick: (o: THREE.Object3D, k: number) => void }
 class Orb { group = new THREE.Group(); used = false }
 
@@ -79,63 +72,90 @@ export class Fx {
   private rock = new Pool(new THREE.DodecahedronGeometry(1), 90, new THREE.MeshStandardNodeMaterial({ roughness: .9 }));
   private timed: Timed[] = [];
   private time = clock;
-  private star = [starGeo(9, .3, .5), starGeo(7, .36, .4), starGeo(13, .42, .55)];
   private ring = new THREE.PlaneGeometry(2.3, 2.3); private disc = new THREE.PlaneGeometry(2, 2);
-  private ringMat() { const m = glowMat({ side: THREE.DoubleSide }), d: N = length(uv().sub(.5)).mul(2.3); const o: N = uniform(1); m.opacityNode = smoothstep(.72, .98, d).mul(smoothstep(1.06, 1, d)).mul(o); m.userData.o = o; return m; }
+  private ringMat() { const m = glowMat({ side: THREE.DoubleSide }), d: N = length(uv().sub(.5)).mul(2.3); const o: N = uniform(1); m.opacityNode = smoothstep(.88, .995, d).pow(2).mul(smoothstep(1.03, 1, d)).mul(o); m.userData.o = o; return m; }
   private discMat() { const m = glowMat(), d: N = length(uv().sub(.5)).mul(2), o: N = uniform(1); m.colorNode = materialColor; m.opacityNode = smoothstep(1, 0, d).pow(2.2).mul(o); m.userData.o = o; return m; }
+  /** White-hot core, torn rays and a long thin glint: how a camera sees a hard flash. */
+  private flareMat() {
+    const m = glowMat(), seed: N = uniform(0), p: N = uv().sub(.5).mul(2), d: N = length(p), a: N = atan(p.y, p.x), o: N = uniform(1), fall: N = smoothstep(1, .1, d);
+    const rays: N = mx_noise_float(vec3(cos(a).mul(4.5), sin(a).mul(4.5), seed)).mul(.5).add(.5).pow(3).mul(fall.pow(1.6)).mul(2.4), core: N = exp(d.mul(-9)).mul(5), glint: N = exp(p.y.abs().mul(-70)).mul(smoothstep(1, 0, p.x.abs()).pow(2)).mul(1.1);
+    const v: N = rays.add(core).add(glint); m.colorNode = mix(materialColor, vec3(1.6, 1.6, 1.6), smoothstep(.9, 3, v)); m.opacityNode = v.mul(fall).mul(o).clamp(0, 1); m.userData.o = o; m.userData.seed = seed; return m;
+  }
+  /** A shell of bent air: thin bright front, faint body. */
   private slash = this.crescent();
   private orbs = new Map<Shot, Orb>();
 
   constructor() { this.group.add(this.puff.mesh, this.rock.mesh, this.flame.mesh, this.streak.mesh); }
 
-  private crescent() {
-    const s = new THREE.Shape(); s.absarc(0, 0, 1, -1.15, 1.25, false); s.absarc(-.2, .02, .93, 1.05, -.95, true);
-    return new THREE.ShapeGeometry(s, 20);
+  private crescent() { return new THREE.RingGeometry(.62, 1, 40, 1, -1.2, 2.5); }
+  private slashMat() {
+    const m = glowMat({ side: THREE.DoubleSide }), p: N = positionLocal, r: N = length(p.xy), a: N = atan(p.y, p.x).add(1.2).div(2.5), o: N = uniform(1), n: N = mx_noise_float(vec3(r.mul(34), a.mul(1.6), 2)).mul(.5).add(.5);
+    const edge: N = smoothstep(.62, .98, r).pow(2.2).mul(smoothstep(1, .985, r)), tail: N = smoothstep(0, .85, a).mul(smoothstep(1, .93, a));
+    m.colorNode = mix(materialColor, vec3(1.5, 1.5, 1.5), smoothstep(.75, 1, edge.mul(tail))); m.opacityNode = edge.mul(tail).mul(n.mul(.8).add(.35)).mul(o); m.userData.o = o; return m;
   }
-  private temp(geo: THREE.BufferGeometry, c: THREE.Color, x: number, y: number, z: number, life: number, tick: Timed['tick'], mat: THREE.MeshBasicNodeMaterial = glowMat({ side: THREE.DoubleSide })) {
-    mat.color.copy(c); const m = new THREE.Mesh(geo, mat);
+  /** Finished materials wait here for the next effect: building a shader in the middle of a blow would drop frames. */
+  private spare: Record<Kind, THREE.MeshBasicNodeMaterial[]> = { glow: [], ring: [], disc: [], flare: [], slash: [], orb: [] };
+  private build: Record<Kind, () => THREE.MeshBasicNodeMaterial> = { glow: () => glowMat({ side: THREE.DoubleSide }), ring: () => this.ringMat(), disc: () => this.discMat(), flare: () => this.flareMat(), slash: () => this.slashMat(), orb: () => this.orbMat() };
+  private take(kind: Kind) { const m = this.spare[kind].pop() ?? this.build[kind](); m.userData.kind = kind; if (m.userData.seed) m.userData.seed.value = Math.random() * 50; return m; }
+  /** Puts one of everything in front of the camera, invisibly small, so that all shaders are ready before the first blow. */
+  warm() {
+    const tiny = (o: THREE.Object3D) => { o.scale.setScalar(.0005); }, c = new THREE.Color('#fff');
+    for (let i = 0; i < 3; i++) for (const k of Object.keys(this.build) as Kind[]) this.temp(this.disc, c, 0, 1.5, .5, .2, tiny, k);
+  }
+  private temp(geo: THREE.BufferGeometry, c: THREE.Color, x: number, y: number, z: number, life: number, tick: Timed['tick'], kind: Kind = 'glow') {
+    const mat = this.take(kind); mat.color.copy(c); const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z); m.renderOrder = 5; this.group.add(m); this.timed.push({ o: m, t: 0, life, tick }); tick(m, 0); return m;
   }
 
   impact(x: number, y: number, el: Element, power: number, dir: number) {
-    const p = PALETTE[el], z = .75, size = .42 + power * .5, rot = Math.random() * 6.28;
-    const pop = (s: number) => (o: THREE.Object3D, k: number) => { o.scale.setScalar(Math.max(.001, s * (k < .25 ? .5 + k * 2 : 1 - (k - .25) ** 2 * 1.7))); o.rotation.z = rot + k * .3; };
-    const light = (o: THREE.Object3D, k: number) => { o.scale.setScalar(size * 2.5 * (1 + k * .3)); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = .75 * (1 - k) ** 2; };
-    this.temp(this.disc, hot(p.deep, .9), x, y, z, .34, light, this.discMat());
-    this.temp(this.disc, hot(p.mid, 1.2), x, y, z + .02, .14, (o, k) => { o.scale.setScalar(size * 1.15 * (1 - k * .5)); }, this.discMat());
-    this.temp(this.star[0], hot(p.mid, 1.1), x, y, z + .03, .15, pop(size * .95));
-    this.temp(this.star[1], hot('#ffffff', 1.3), x, y, z + .06, .1, pop(size * .5));
+    const p = PALETTE[el], z = .75, size = .42 + power * .5;
+    const light = (o: THREE.Object3D, k: number) => { o.scale.setScalar(size * 2.1 * (1 + k * .3)); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = .32 * (1 - k) ** 2; };
+    this.temp(this.disc, hot(p.deep, .9), x, y, z, .3, light, 'disc');
+    const flare = this.temp(this.disc, hot(p.mid, 1.7), x, y, z + .05, .17, (o, k) => { o.scale.setScalar(size * (1.25 + k * 1.3)); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = (1 - k) ** 1.4; }, 'flare'); flare.rotation.z = (Math.random() - .5) * .5;
     for (let i = 0; i < 2 + power * 4; i++) this.puff.add(new THREE.Color('#6a5a64'), { x, y, z: .5, vx: dir * (.6 + Math.random() * 2), vy: .4 + Math.random() * 1.2, drag: .93, life: .5 + Math.random() * .4, size: .16 + power * .16 });
-    this.shock(x, y, p.mid, .35 + power * 1.05, .22);
+    if (power > .95) this.shock(x, y, p.mid, .3 + power * .7, .2); if (power > .5) this.shock(x, .04, p.mid, 1 + power, .32, true);
     const n = Math.round(16 + power * 34);
     for (let i = 0; i < n; i++) {
       const a = (dir > 0 ? 0 : Math.PI) + (Math.random() - .5) * 2.7, v = 4 + Math.random() * (7 + power * 9);
       this.streak.add(hot(i % 3 ? p.mid : p.core, 1.35), { x, y, z: z + .1, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 1.5, g: 9, drag: .93, life: .22 + Math.random() * .3, size: .03 + Math.random() * .05, long: .55 });
     }
     if (el === 'ember') for (let i = 0; i < 5 + power * 9; i++) this.flame.add(hot(i % 2 ? p.deep : p.mid, 1.2), { x: x + (Math.random() - .5) * .5, y: y + (Math.random() - .5) * .5, z: .6, vx: (Math.random() - .3) * dir * 3, vy: 1.5 + Math.random() * 3, drag: .93, life: .3 + Math.random() * .3, size: .13 + Math.random() * .2, rot: (Math.random() - .5) * .6 });
-    else for (let i = 0; i < 2 + power * 4; i++) this.bolt(new THREE.Vector3(x, y, .7), new THREE.Vector3(x + (Math.random() - .5) * 2.6, y + (Math.random() - .5) * 2.4, .7), .028, i % 2 ? p.mid : p.core, .16);
+    else for (let i = 0; i < 2 + power * 4; i++) this.bolt(new THREE.Vector3(x, y, .7), new THREE.Vector3(x + (Math.random() - .5) * 2.6, y + (Math.random() - .5) * 2.4, .7), .011, i % 2 ? p.mid : p.core, .16);
   }
   shock(x: number, y: number, c: string, r: number, life: number, flat = false) {
-    const m = this.temp(this.ring, hot(c, 1.3), x, y, flat ? 0 : .7, life, (o, k) => { const e = 1 - (1 - k) ** 3; o.scale.setScalar(.2 + r * e); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = .8 * (1 - k); }, this.ringMat());
+    const m = this.temp(this.ring, hot(c, 1.3), x, y, flat ? 0 : .7, life, (o, k) => { const e = 1 - (1 - k) ** 3; o.scale.setScalar(.2 + r * e); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = .75 * (1 - k) ** 1.5; }, 'ring');
     if (flat) m.rotation.x = -Math.PI / 2;
   }
   block(x: number, y: number) {
     this.shock(x, y, '#bfe9ff', .75, .2);
-    this.temp(this.star[1], hot('#d9f4ff', 1.2), x, y, .75, .12, (o, k) => o.scale.setScalar(.42 * (1 - k * .8)));
+    this.temp(this.disc, hot('#bfe4ff', 1.5), x, y, .75, .14, (o, k) => { o.scale.setScalar(.75 + k * .4); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = 1 - k; }, 'flare');
     for (let i = 0; i < 9; i++) { const a = Math.random() * 6.28; this.streak.add(hot('#d6f3ff', 1.1), { x, y, z: .8, vx: Math.cos(a) * 6, vy: Math.sin(a) * 6, drag: .9, life: .2, size: .035, long: .3 }); }
   }
-  arc(x: number, y: number, dir: number, size: number, tilt: number, el: Element) {
-    this.temp(this.slash, hot(PALETTE[el].mid, 1.05), x, y, .5, .15, (o, k) => { o.scale.set(size * dir * (.82 + k * .3), size * (1 - k * .75), 1); o.rotation.z = tilt * dir + k * .5 * dir; ((o as THREE.Mesh).material as THREE.Material).opacity = .7 * (1 - k); });
+  /** Parry: a hard white burst and a ring that stands in the air. */
+  parry(x: number, y: number) {
+    this.temp(this.disc, hot('#ffffff', 2), x, y, .8, .34, (o, k) => { o.scale.setScalar(1.5 + k * 1.6); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = (1 - k) ** 1.5; }, 'flare');
+    this.shock(x, y, '#e8fbff', 1.7, .4); this.shock(x, y, '#ffd98a', 1, .3); this.shock(x, .05, '#bfe9ff', 2.2, .4, true);
+    for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, v = 5 + Math.random() * 9; this.streak.add(hot(i % 3 ? '#eafcff' : '#ffd98a', 1.7), { x, y, z: .85, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 5, drag: .92, life: .3 + Math.random() * .3, size: .025 + Math.random() * .03, long: .6 }); }
   }
-  bolt(a: THREE.Vector3, b: THREE.Vector3, w: number, c: string, life = .12) {
-    const n = 9, d = b.clone().sub(a), nx = -d.y, ny = d.x, pts: number[] = [], idx: number[] = [];
-    for (let i = 0; i <= n; i++) {
-      const t = i / n, off = i && i < n ? (Math.random() - .5) * .34 : 0, x = a.x + d.x * t + nx * off, y = a.y + d.y * t + ny * off, l = d.length() || 1, ww = w * (1 - t * .7);
-      pts.push(x - (nx / l) * ww, y - (ny / l) * ww, a.z, x + (nx / l) * ww, y + (ny / l) * ww, a.z);
-      if (i < n) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-    }
+  /** Guard shattered or combo broken: splinters of light fly out. */
+  shatter(x: number, y: number, c: string) {
+    this.shock(x, y, c, 2.6, .4); this.shock(x, .05, c, 3, .5, true);
+    for (let i = 0; i < 46; i++) { const a = Math.random() * 6.28, v = 4 + Math.random() * 8; this.streak.add(hot(c, 1.5), { x: x + Math.cos(a) * .4, y: y + Math.sin(a) * .6, z: .7, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 2, g: 11, drag: .95, life: .4 + Math.random() * .4, size: .03 + Math.random() * .06, long: .3 }); }
+  }
+  arc(x: number, y: number, dir: number, size: number, tilt: number, el: Element) {
+    this.temp(this.slash, hot(PALETTE[el].mid, 1.05), x, y, .5, .15, (o, k) => { o.scale.set(size * dir * (.82 + k * .3), size * (1 - k * .75), 1); o.rotation.z = tilt * dir + k * .5 * dir; ((o as THREE.Mesh).material as THREE.Material).userData.o.value = 1 - k; }, 'slash');
+  }
+  /** Lightning by halving: every split bends the path a little less, and some splits grow a twig. */
+  bolt(a: THREE.Vector3, b: THREE.Vector3, w: number, c: string, life = .12, twigs = 2) {
+    let path = [[a.x, a.y], [b.x, b.y]]; const len = Math.hypot(b.x - a.x, b.y - a.y) || 1, pts: number[] = [], idx: number[] = [];
+    for (let s = 0, k = .17; s < 5; s++, k *= .5) path = path.flatMap((p, i) => { const q = path[i + 1]; if (!q) return [p]; const o = (Math.random() - .5) * 2 * k * len, dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1; return [p, [(p[0] + q[0]) / 2 - (dy / l) * o, (p[1] + q[1]) / 2 + (dx / l) * o]]; });
+    path.forEach(([x, y], i) => {
+      const p = path[Math.max(0, i - 1)], q = path[Math.min(path.length - 1, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / l, ny = (q[0] - p[0]) / l, ww = w * (1 - (i / path.length) * .75);
+      pts.push(x - nx * ww, y - ny * ww, a.z, x + nx * ww, y + ny * ww, a.z); if (i < path.length - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setIndex(idx);
-    const m = this.temp(g, hot(c, 1.7), 0, 0, .1, life, (o, k) => { o.visible = Math.floor(k * 6) % 3 !== 1; }); m.userData.own = true;
+    const m = this.temp(g, hot(c, 2), 0, 0, .1, life, (o, k) => { o.visible = Math.floor(k * 6) % 3 !== 1; }); m.userData.own = true;
+    for (let i = 0; i < twigs; i++) { const [x, y] = path[4 + Math.floor(Math.random() * 20)], t = new THREE.Vector3(x, y, a.z); this.bolt(t, new THREE.Vector3(x + (b.x - a.x) * .22 + (Math.random() - .5) * len * .34, y + (b.y - a.y) * .22 + (Math.random() - .5) * len * .34, a.z), w * .5, c, life, 0); }
   }
   dust(x: number, n: number, spread = 1) {
     for (let i = 0; i < n; i++) { const s = i % 2 ? 1 : -1; this.puff.add(new THREE.Color('#8d7a80'), { x: x + s * .15, y: .1, z: .35 + Math.random() * .3, vx: s * (1 + Math.random() * 2.6) * spread, vy: .3 + Math.random() * .9, drag: .9, life: .3 + Math.random() * .25, size: .13 + Math.random() * .2 }); }
@@ -149,7 +169,7 @@ export class Fx {
       const s = (Math.random() - .5) * 1.3;
       this.flame.add(hot(Math.random() < .5 ? p.mid : p.deep, 1.15), { x: x + s, y: y + Math.random() * h * .6, z: -.65 - Math.random() * .3, vx: -s * .8, vy: 2.4 + Math.random() * 2.5, drag: .98, life: .32 + Math.random() * .25, size: .15 + Math.random() * (strong ? .34 : .2), rot: (Math.random() - .5) * .3 });
     }
-    if (el === 'storm' && Math.random() < (strong ? .6 : .14)) { const a = new THREE.Vector3(x + (Math.random() - .5), y + Math.random() * h, .55); this.bolt(a, a.clone().add(new THREE.Vector3((Math.random() - .5) * 1.1, (Math.random() - .5) * 1.1, 0)), .02, p.core, .1); }
+    if (el === 'storm' && Math.random() < (strong ? .6 : .14)) { const a = new THREE.Vector3(x + (Math.random() - .5), y + Math.random() * h, .55); this.bolt(a, a.clone().add(new THREE.Vector3((Math.random() - .5) * 1.1, (Math.random() - .5) * 1.1, 0)), .009, p.core, .1, 1); }
   }
   trail(x: number, y: number, el: Element) {
     const p = PALETTE[el];
@@ -164,7 +184,7 @@ export class Fx {
   /** Storm finale: bolts from the sky. */
   storm(x: number, power: number) {
     const p = PALETTE.storm, top = new THREE.Vector3(x + (Math.random() - .5) * 3, 7.5, .3), at = new THREE.Vector3(x + (Math.random() - .5) * 1.1, .05, .3);
-    this.bolt(top, at, .13 * power, p.deep, .17); this.bolt(top, at, .08 * power, p.mid, .14); this.bolt(top, at, .045 * power, '#ffffff', .12);
+    this.bolt(top, at, .05 * power, p.deep, .17, 3); this.bolt(top, at, .034 * power, p.mid, .14, 4); this.bolt(top, at, .028 * power, '#ffffff', .15, 2);
     this.shock(at.x, .04, p.mid, 1.5, .3, true); this.dust(at.x, 3);
   }
   /** Ember finale: a torrent of fire from the mouth. */
@@ -176,18 +196,16 @@ export class Fx {
     }
   }
 
+  /** A ball of living energy: turbulence streams back over a white-hot heart. */
+  private orbMat() {
+    const m = glowMat(), p: N = uv().sub(.5).mul(2), q: N = vec2(p.x.mul(p.x.lessThan(0).select(float(.62), float(1.25))), p.y.mul(1.2)), d: N = length(q), o: N = uniform(1);
+    const n: N = mx_fractal_noise_float(vec3(p.x.mul(2.6).add(clock.mul(5.5)), p.y.mul(4.2), clock.mul(1.7)), 4), e: N = d.sub(n.mul(.26)), body: N = smoothstep(.62, .12, e), heart: N = smoothstep(.34, .06, e), halo: N = exp(d.mul(-4.2)).mul(.7).mul(smoothstep(1, .6, length(p)));
+    m.colorNode = mix(materialColor, vec3(1.8, 1.8, 1.7), heart); m.opacityNode = body.mul(n.mul(.5).add(.75)).add(halo).mul(smoothstep(1, .75, length(p))).mul(o).clamp(0, 1); m.userData.o = o; return m;
+  }
   private makeOrb(s: Shot): Orb {
-    const o = new Orb(), p = PALETTE[s.element], r = s.r * MM;
-    const layer = (c: string, k: number, size: number, amp: number, z: number) => {
-      const mat = glowMat({ color: hot(c, k) });
-      const n = mx_noise_float(positionLocal.mul(3.2).add(vec3(this.time.mul(7), this.time.mul(-5), 0)));
-      mat.positionNode = positionLocal.add(normalLocal.mul(n.mul(amp)));
-      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), mat); m.scale.setScalar(size); m.position.z = z; o.group.add(m);
-    };
-    layer(p.deep, .55, r * 1.05, .55, -.3); layer(p.mid, .6, r * .78, .4, .1); layer(p.core, .8, r * .4, .22, .5);
-    const halo = new THREE.Mesh(this.disc, this.discMat()); (halo.material as THREE.MeshBasicNodeMaterial).color.copy(hot(p.deep, .8)); halo.scale.setScalar(r * 2.8); halo.position.z = -.4; o.group.add(halo);
+    const o = new Orb(), p = PALETTE[s.element], r = s.r * MM, layer = (c: string, k: number, size: number, z: number) => { const mat = this.take('orb'); mat.color.copy(hot(c, k)); mat.userData.o.value = 1; const m = new THREE.Mesh(this.disc, mat); m.scale.set(Math.sign(s.vx) * size, size, 1); m.position.z = z; o.group.add(m); };
+    layer(s.element === 'ember' ? '#ff6a14' : p.deep, 1.3, r * 3.1, .1); layer(p.mid, 1.6, r * 1.9, .2);
     const lamp = new THREE.PointLight(p.mid, 14, 6, 1.8); lamp.position.z = .6; o.group.add(lamp);
-    if (s.element === 'ember') { const c = o.group.children; c[0].scale.x *= 1.5; c[0].position.x = -Math.sign(s.vx) * r * .4; c[1].scale.x *= 1.2; }
     this.group.add(o.group); return o;
   }
   shots(list: Shot[]) {
@@ -201,7 +219,7 @@ export class Fx {
   }
   private dispose(o: THREE.Object3D) {
     this.group.remove(o);
-    o.traverse((m) => { const q = m as THREE.Mesh; if (q.isMesh) { (q.material as THREE.Material).dispose(); if (q.userData.own || q.geometry.type === 'IcosahedronGeometry') q.geometry.dispose(); } });
+    o.traverse((m) => { const q = m as THREE.Mesh; if (q.isMesh) { const mat = q.material as THREE.MeshBasicNodeMaterial; this.spare[mat.userData.kind as Kind].push(mat); if (q.userData.own) q.geometry.dispose(); } });
   }
   update(dt: number, time: number) {
     this.time.value = time;

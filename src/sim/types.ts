@@ -84,6 +84,12 @@ export interface Fighter {
   tapDir: number; tapT: number;
   rounds: number;
   shotCooldown: number;
+  /** Strength left in the guard, 0..GUARD_MAX; an empty one breaks. */
+  guard: number;
+  /** Ticks since the guard went up, and ticks until a raised guard can parry again. */
+  raised: number; parryWait: number;
+  /** One bounce off the edge of the ring per combo. */
+  bounced: boolean;
 }
 
 export interface Shot { owner: 0 | 1; x: number; y: number; vx: number; r: number; life: number; damage: number; element: Element }
@@ -91,8 +97,9 @@ export interface Shot { owner: 0 | 1; x: number; y: number; vx: number; r: numbe
 export type Phase = 'intro' | 'fight' | 'ko' | 'end';
 
 export type GameEvent =
-  | { type: 'hit'; x: number; y: number; by: 0 | 1; heavy: boolean; damage: number; element: Element; special: boolean; dir: number }
+  | { type: 'hit'; x: number; y: number; by: 0 | 1; heavy: boolean; damage: number; element: Element; special: boolean; dir: number; counter: boolean }
   | { type: 'block'; x: number; y: number; by: 0 | 1 }
+  | { type: 'parry' | 'break' | 'wall' | 'burst'; x: number; y: number; by: 0 | 1 }
   | { type: 'armor'; x: number; y: number; by: 0 | 1 }
   | { type: 'swing'; by: 0 | 1; heavy: boolean; move: string }
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }

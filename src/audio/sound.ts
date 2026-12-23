@@ -101,6 +101,10 @@ export class Sound {
         break;
       }
       case 'block': this.tone('triangle', 900, 520, t, .09, .4); this.hiss('bandpass', 2600, 1500, t, .07, .4, 3); break;
+      case 'parry': [1320, 1980, 2970].forEach((h, i) => this.tone('triangle', h, h * .97, t + i * .012, .5 - i * .1, .34 - i * .08)); this.hiss('highpass', 7000, 3000, t, .12, .5); this.tone('sine', 150, 50, t, .2, .6); break;
+      case 'break': this.hiss('bandpass', 3800, 700, t, .34, .8, 1.4); [900, 1240, 1710].forEach((h, i) => this.tone('square', h, h * .4, t + i * .03, .2, .13)); this.tone('sine', 130, 34, t, .4, .9); break;
+      case 'burst': this.tone('sawtooth', 120, 900, t, .22, .3); this.hiss('bandpass', 400, 5200, t, .3, .7, 1.5); this.tone('sine', 160, 36, t + .05, .4, .9); break;
+      case 'wall': this.tone('sine', 110, 28, t, .5, 1); this.hiss('lowpass', 2400, 120, t, .4, .9); this.hiss('bandpass', 3000, 900, t + .03, .2, .4, 3); break;
       case 'armor': this.tone('square', 240, 150, t, .16, .3); this.tone('triangle', 1300, 900, t, .22, .3); break;
       case 'shot': if (CHARS[w.f[e.by].char].element === 'storm') { this.tone('sawtooth', 300, 2100, t, .16, .18); this.hiss('highpass', 3000, 7000, t, .2, .24); } else { this.hiss('lowpass', 300, 2200, t, .36, .6); this.tone('sine', 130, 60, t, .3, .5); } break;
       case 'shotEnd': this.hiss('bandpass', 1800, 400, t, .2, .3); break;

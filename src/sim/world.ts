@@ -5,6 +5,8 @@ import {
 } from './types';
 
 export const STAGE = 5600, METER = 1000, SURGE_TICKS = 600, ROUND_TICKS = 60 * 60, WINS = 2;
+/** A guard raised this many ticks before contact turns the blow back. */
+export const PARRY = 6, GUARD_MAX = 100, BURST = 600;
 /** Damage in per cent for each form. */
 export const FORM_POWER = [100, 115, 130] as const;
 const MAX_GAP = 7600, BUFFER = 9, FREEZE = 46, EVOLVE = 48;
@@ -21,7 +23,7 @@ function fighter(char: CharId, side: 0 | 1, rounds = 0, meter = 0): Fighter {
   return {
     char, x: side ? 1700 : -1700, y: 0, vx: 0, vy: 0, facing: side ? -1 : 1, hp: CHARS[char].hp, meter, surge: 0, form: 0,
     state: 'idle', t: 0, move: '', touched: false, lastHit: 0, armor: 0, stun: 0, crouching: false, airActions: 1,
-    combo: 0, comboDamage: 0, prev: 0, buf: 0, bufT: 0, tapDir: 0, tapT: 0, rounds, shotCooldown: 0,
+    combo: 0, comboDamage: 0, prev: 0, buf: 0, bufT: 0, tapDir: 0, tapT: 0, rounds, shotCooldown: 0, guard: GUARD_MAX, raised: 0, parryWait: 0, bounced: false,
   };
 }
 
@@ -76,7 +78,17 @@ function control(w: World, i: 0 | 1, input: number) {
     if (f.tapDir === dir && f.tapT > 0) tapDash = dir;
     f.tapDir = dir; f.tapT = 13;
   }
+  if (pressed & GUARD) { f.raised = f.parryWait ? PARRY : 0; f.parryWait = 26; }
   f.prev = input;
+  // Breaker: part of the meter buys a way out of any combo.
+  if ((f.state === 'hit' || (f.state === 'launched' && f.combo > 1)) && f.bufT && f.buf === SURGE && f.meter >= BURST) {
+    f.meter -= BURST; f.bufT = 0; f.combo = 0; f.comboDamage = 0; f.bounced = false; f.vx = 0;
+    if (f.y > 0) { f.vy = 40; f.airActions = 1; set(f, 'air'); } else set(f, 'idle');
+    const away = foe.x >= f.x ? 1 : -1;
+    if (Math.abs(foe.x - f.x) < 2400 && foe.state !== 'surging') { set(foe, 'hit'); foe.stun = 22; foe.vx = away * 190; foe.move = ''; }
+    w.hitstop = Math.max(w.hitstop, 12); w.events.push({ type: 'burst', by: i, x: f.x, y: f.y + 1000 });
+    return;
+  }
   const boost = f.surge > 0 ? 6 : 5;
 
   if (FREE.has(f.state)) {
@@ -131,6 +143,9 @@ function advance(w: World, i: 0 | 1) {
   if (f.bufT) f.bufT--;
   if (f.tapT) f.tapT--;
   if (f.shotCooldown) f.shotCooldown--;
+  if (f.parryWait) f.parryWait--;
+  if (f.raised < 99) f.raised++;
+  if (f.state !== 'guard' && f.state !== 'blockstun' && w.tick % 6 === 0) f.guard = Math.min(GUARD_MAX, f.guard + 2);
   // The woken Core keeps charging on its own.
   if (f.form === 1 && f.state !== 'surging' && f.move !== 'finale') f.meter = Math.min(METER, f.meter + 1);
   if (f.surge && f.state !== 'surging' && --f.surge === 0) { f.form = 0; w.events.push({ type: 'surgeEnd', by: i }); }
@@ -142,9 +157,9 @@ function advance(w: World, i: 0 | 1) {
     case 'surging': if (f.t >= 34) set(f, 'idle'); break;
     case 'blockstun': case 'hit':
       f.vx = Math.trunc((f.vx * 9) / 10);
-      if (f.t >= f.stun) { f.combo = 0; f.comboDamage = 0; set(f, 'idle'); }
+      if (f.t >= f.stun) { f.combo = 0; f.comboDamage = 0; f.bounced = false; set(f, 'idle'); }
       break;
-    case 'down': f.vx = Math.trunc((f.vx * 8) / 10); if (f.t >= 26) { f.combo = 0; f.comboDamage = 0; set(f, 'getup'); } break;
+    case 'down': f.vx = Math.trunc((f.vx * 8) / 10); if (f.t >= 26) { f.combo = 0; f.comboDamage = 0; f.bounced = false; set(f, 'getup'); } break;
     case 'getup': f.vx = 0; if (f.t >= 18) set(f, 'idle'); break;
     case 'ko': if (f.y === 0) f.vx = Math.trunc((f.vx * 8) / 10); break;
     case 'attack': {
@@ -169,6 +184,11 @@ function advance(w: World, i: 0 | 1) {
   }
 
   f.x += f.vx;
+  if (f.state === 'launched' && !f.bounced && Math.abs(f.x) >= STAGE && Math.abs(f.vx) >= 45) {
+    // The barrier at the edge throws a flying body back into reach.
+    f.bounced = true; f.vx = -Math.trunc((f.vx * 4) / 10); f.vy = 105; f.x = Math.sign(f.x) * STAGE; w.hitstop = Math.max(w.hitstop, 9);
+    w.events.push({ type: 'wall', x: f.x, y: f.y + 700, by: i });
+  }
   if (f.y > 0) {
     // Long juggles fall faster and faster, which caps every combo.
     f.vy -= d.gravity + (f.state === 'launched' ? Math.min(Math.max(0, f.combo - 3), 14) - 1 : 0);
@@ -208,7 +228,21 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   const guarding = v.state === 'guard' || v.state === 'blockstun';
   const blocked = guarding && !m.unblockable && !(m.level === 'low' && !v.crouching) && !(m.level === 'high' && v.crouching);
   if (!isShot) a.touched = true;
+  if (guarding && v.state === 'guard' && v.raised <= PARRY && blocked) {
+    // Parry: no damage, the attacker reels, the defender may answer at once.
+    set(v, 'idle'); v.raised = 99; v.parryWait = 0; v.meter = Math.min(METER, v.meter + 90); v.guard = Math.min(GUARD_MAX, v.guard + 25);
+    if (!isShot) { if (a.y > 0) { set(a, 'launched'); a.vx = -dir * 40; a.vy = 60; } else { set(a, 'hit'); a.stun = 26; a.vx = -dir * 70; } a.armor = 0; a.combo = 0; }
+    w.hitstop = Math.max(w.hitstop, 14);
+    w.events.push({ type: 'parry', x, y, by: (1 - by) as 0 | 1 });
+    return;
+  }
   if (blocked) {
+    v.guard -= m.heavy || isShot ? 24 : 10;
+    if (v.guard <= 0) {
+      v.guard = GUARD_MAX; set(v, 'hit'); v.stun = 52; v.vx = dir * 60; v.combo = 0; w.hitstop = Math.max(w.hitstop, 16);
+      w.events.push({ type: 'break', x, y, by });
+      return;
+    }
     v.hp = Math.max(1, v.hp - (m.heavy || isShot ? Math.trunc(baseDamage / 10) : 0));
     set(v, 'blockstun'); v.stun = m.blockstun; v.vx = dir * m.push;
     if (!isShot && Math.abs(v.x) > STAGE - 400) a.vx = -dir * m.push;
@@ -249,7 +283,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   }
   w.hitstop = Math.max(w.hitstop, m.hitstop + (counter ? 3 : 0));
   if (m.id === 'throw') w.events.push({ type: 'throw', by });
-  w.events.push({ type: 'hit', x, y, by, heavy: !!m.heavy || isShot, damage: dmg, element: el, special: isShot || ['rush', 'rise', 'dive', 'finale'].includes(m.id), dir });
+  w.events.push({ type: 'hit', x, y, by, heavy: !!m.heavy || isShot, damage: dmg, element: el, special: isShot || ['rush', 'rise', 'dive', 'finale'].includes(m.id), dir, counter });
 }
 
 function attacks(w: World) {
@@ -290,7 +324,9 @@ function shots(w: World) {
     }
     if (s.life <= 0 || Math.abs(s.x) > STAGE + 900) { w.events.push({ type: 'shotEnd', by: s.owner, x: s.x, y: s.y }); continue; }
     if (!invulnerable(v) && overlap([s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r], hurtbox(v))) {
+      const n = w.events.length;
       strike(w, s.owner, def(w.f[s.owner]).moves.shot, s.damage, s.x, s.y, s.vx > 0 ? 1 : -1, true);
+      if (w.events[n]?.type === 'parry') { s.owner = (1 - s.owner) as 0 | 1; s.vx = -Math.trunc((s.vx * 5) / 4); s.life = 90; keep.push(s); continue; }   // sent back to its maker
       s.life = 0;
       w.events.push({ type: 'shotEnd', by: s.owner, x: s.x, y: s.y });
       continue;

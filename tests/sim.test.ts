@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Ai } from '../src/sim/ai';
 import { CHARS } from '../src/sim/chars';
 import { D, GUARD, HEAVY, LIGHT, R, SPECIAL, SURGE, U, type CharId, type World } from '../src/sim/types';
-import { METER, STAGE, createWorld, step } from '../src/sim/world';
+import { BURST, GUARD_MAX, METER, STAGE, createWorld, step } from '../src/sim/world';
 
 function ready(a: CharId = 'zivra', b: CharId = 'kordrak', gap = 1000): World {
   const w = createWorld(a, b);
@@ -18,13 +18,14 @@ function run(w: World, p1: [number, number][], p2 = 0) {
 }
 function match(seed: number, a: CharId, b: CharId, la: 0 | 1 | 2 = 2, lb: 0 | 1 | 2 = 2) {
   const w = createWorld(a, b), x = new Ai(0, la, seed), y = new Ai(1, lb, seed * 7 + 3);
-  let maxCombo = 0, maxDamage = 0, n = 0, nano = 0, divine = 0;
+  let maxCombo = 0, maxDamage = 0, n = 0, nano = 0, divine = 0; const seen: Record<string, number> = {};
   for (; w.phase !== 'end' && n < 60 * 60 * 6; n++) {
     step(w, x.think(w), y.think(w));
+    for (const e of w.events) seen[e.type] = (seen[e.type] ?? 0) + 1;
     for (const e of w.events) if (e.type === 'surge') { if (w.f[e.by].form === 2) divine++; else nano++; }
     for (const f of w.f) { maxCombo = Math.max(maxCombo, f.combo); maxDamage = Math.max(maxDamage, f.comboDamage); }
   }
-  return { w, n, maxCombo, maxDamage, nano, divine };
+  return { w, n, maxCombo, maxDamage, nano, divine, seen };
 }
 
 describe('combat rules', () => {
@@ -92,6 +93,34 @@ describe('combat rules', () => {
   });
 });
 
+describe('defence', () => {
+  const hitAt = (w: World, raise: number) => { const ev: World['events'] = []; for (let i = 0; i < 40; i++) { step(w, i < 2 ? HEAVY : 0, i >= raise ? GUARD : 0); ev.push(...w.events); } return ev; };
+  it('a guard raised at the last moment parries, an early one only blocks', () => {
+    const at = CHARS.zivra.moves.heavy.startup, a = ready(), late = hitAt(a, at - 2);
+    expect(late.some((e) => e.type === 'parry')).toBe(true); expect(a.f[1].hp).toBe(CHARS.kordrak.hp);
+    const early = hitAt(ready(), 0); expect(early.some((e) => e.type === 'parry')).toBe(false); expect(early.some((e) => e.type === 'block')).toBe(true);
+  });
+  it('a parried shot flies back', () => {
+    const w = ready('zivra', 'kordrak', 3000); let back = false;
+    for (let i = 0; i < 120; i++) { const s = w.shots[0]; step(w, i < 2 ? SPECIAL : 0, s && w.f[1].x - s.x < 900 ? GUARD : 0); back ||= w.shots.some((x) => x.owner === 1 && x.vx < 0); }
+    expect(back).toBe(true);
+  });
+  it('a worn-out guard breaks', () => {
+    const w = ready(); w.f[1].guard = 5; const ev = hitAt(w, 0);
+    expect(ev.some((e) => e.type === 'break')).toBe(true); expect(w.f[1].guard).toBeLessThanOrEqual(GUARD_MAX);
+  });
+  it('part of the meter buys a breaker', () => {
+    const w = ready(); w.f[1].meter = BURST; let burst = false;
+    for (let i = 0; i < 40; i++) { step(w, i < 2 ? HEAVY : 0, w.f[1].state === 'hit' && w.f[1].t === 2 ? SURGE : 0); burst ||= w.events.some((e) => e.type === 'burst'); }
+    expect(burst).toBe(true); expect(w.f[1].meter).toBeLessThan(BURST);
+  });
+  it('a body thrown at the edge bounces back once', () => {
+    const w = ready(); w.f[0].x = STAGE - 1100; w.f[1].x = STAGE - 100; let walls = 0;
+    for (let i = 0; i < 90; i++) { step(w, i < 2 ? R | SPECIAL : 0, 0); walls += w.events.filter((e) => e.type === 'wall').length; }
+    expect(walls).toBeLessThanOrEqual(1);
+  });
+});
+
 describe('entrances', () => {
   it('play once, before round one, and an attack button skips them', () => {
     const w = createWorld('zivra', 'kordrak'); let roars = 0, n = 0;
@@ -118,16 +147,18 @@ describe('whole matches', () => {
     }
   });
   it('matches end, no combo is infinite, and the pair is balanced', () => {
-    let z = 0, maxDmg = 0, ticks = 0, nano = 0, divine = 0; const N = 120;
+    let z = 0, maxDmg = 0, ticks = 0, nano = 0, divine = 0; const N = 120, all: Record<string, number> = {};
     for (let s = 1; s <= N; s++) {
       const side = s % 2 === 0;
       const r = match(s * 13, side ? 'zivra' : 'kordrak', side ? 'kordrak' : 'zivra');
       expect(r.w.phase).toBe('end');
       const win = r.w.f[0].rounds > r.w.f[1].rounds ? 0 : 1;
       if (r.w.f[win].char === 'zivra') z++;
-      maxDmg = Math.max(maxDmg, r.maxDamage); ticks += r.n; nano += r.nano; divine += r.divine;
+      maxDmg = Math.max(maxDmg, r.maxDamage); ticks += r.n; nano += r.nano; divine += r.divine; for (const k in r.seen) all[k] = (all[k] ?? 0) + r.seen[k];
     }
     console.info(`zivra ${z}/${N}, max combo damage ${maxDmg}, average match ${(ticks / N / 60).toFixed(0)} s, per match: nano ${(nano / N).toFixed(2)}, divine ${(divine / N).toFixed(2)}`);
+    console.info(['parry', 'break', 'wall', 'burst', 'block', 'hit'].map((k) => `${k} ${((all[k] ?? 0) / N).toFixed(2)}`).join(', '));
+    for (const k of ['parry', 'break', 'wall', 'burst']) expect(all[k] ?? 0).toBeGreaterThan(0);
     expect(z / N).toBeGreaterThan(0.35); expect(z / N).toBeLessThan(0.65);
     expect(maxDmg).toBeLessThan(620);
   });

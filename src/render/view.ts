@@ -35,7 +35,7 @@ export class View {
     this.scene.background = new THREE.Color('#120d1c'); this.scene.fog = new THREE.Fog('#3a2338', 13, 40);
     this.scene.add(this.stage.group, this.fx.group, this.sun, this.sun.target, rift, kick, sky); this.scene.environmentIntensity = .5;
     this.ready = Promise.all([this.renderer.init(), this.stage.ready, statue('zivra'), statue('kordrak')]).then(([, , z, k]) => {
-      this.stage.guardians([z, k]); this.stage.lit([this.sun, sky]); this.environment();
+      this.stage.guardians([z, k]); this.stage.lit([this.sun, sky]); this.fx.warm(); this.environment();
       this.post = new THREE.RenderPipeline(this.renderer);
       const tex: any = pass(this.scene, this.cam).getTextureNode(), u: any = uv(), off: any = u.sub(.5).mul(this.split);
       // Colour fringes flare on heavy hits; the frame edges stay dark.
@@ -59,7 +59,7 @@ export class View {
   }
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * this.ratio); this.renderer.setSize(w, h, false);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.6 : 2) * this.ratio); this.renderer.setSize(w, h, false);
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
   }
   async fighters(a: CharId, b: CharId, alt = a === b) {
@@ -82,6 +82,10 @@ export class View {
         if (e.heavy) for (const c of this.cubs) c.hop();
         this.shake = Math.max(this.shake, pw * .24); if (e.heavy) { this.punch = Math.max(this.punch, pw * .5); if (e.damage > 90) fx.debris(e.x * MM, 9); }
       } else if (e.type === 'block' || e.type === 'armor') { fx.block(e.x * MM, e.y * MM); this.shake = Math.max(this.shake, .05); }
+      else if (e.type === 'parry') { fx.parry(e.x * MM, e.y * MM); this.punch = Math.max(this.punch, .9); this.shake = Math.max(this.shake, .08); }
+      else if (e.type === 'break') { fx.shatter(e.x * MM, e.y * MM, '#ff8a4a'); this.shake = .3; this.punch = .7; }
+      else if (e.type === 'burst') { fx.shatter(e.x * MM, e.y * MM, PALETTE[CHARS[w.f[e.by].char].element].mid); this.shake = .24; this.punch = .6; }
+      else if (e.type === 'wall') { const x = e.x * MM; fx.shatter(x, e.y * MM, '#8fd0ff'); fx.debris(x, 14); fx.dust(x, 10); this.shake = .36; this.rigs[e.by].hitFlash(.3, .12); }
       else if (e.type === 'land') fx.dust(w.f[e.by].x * MM, 6);
       else if (e.type === 'jump') fx.dust(w.f[e.by].x * MM, 5, .7);
       else if (e.type === 'dash') fx.dust(w.f[e.by].x * MM, 7, 1.3);

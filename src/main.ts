@@ -3,7 +3,7 @@ import { View } from './render/view';
 import { Ai, type Level } from './sim/ai';
 import { CHARS } from './sim/chars';
 import type { CharId, World } from './sim/types';
-import { METER, SURGE_TICKS, WINS, createWorld, step } from './sim/world';
+import { METER, SURGE_TICKS, WINS, createWorld, step, GUARD_MAX } from './sim/world';
 import { DEX, ECHO, ECHO_END, ENDING, TALE, VOW } from './story';
 import { Input } from './ui/input';
 
@@ -35,6 +35,8 @@ let acc = 0, last = 0, clock = 0, lag = [1, 1], comboT = [0, 0], slowmo = 0, loa
 const again = (el: HTMLElement, cls: string) => { el.classList.remove('on', 'long'); void el.offsetWidth; el.classList.add(...cls.split(' ')); };
 const say = (t: string, long = false) => { call.textContent = t; again(call, long ? 'on long' : 'on'); };
 
+/** Short praise on the side of the fighter who earned it. */
+const note = (by: number, text: string, hot = false) => { const n = $(`.note.p${by + 1}`); n.textContent = text; n.classList.toggle('hot', hot); again(n, 'on'); };
 function banner(by: number, text: string, sub = '') {
   cut.style.setProperty('--c', COLOR[world.f[by].char]); cut.classList.toggle('r', by === 1); const el = $('span', cut); el.textContent = text;
   if (sub) { const sm = document.createElement('small'); sm.textContent = sub; el.append(sm); }
@@ -83,8 +85,8 @@ function help(back: () => void) {
   menu.className = 'panel full';
   const r = (a: string, b: string) => `<div><span>${a}</span><b>${b}</b></div>`;
   menu.innerHTML = `<h2>Керування</h2><div class="keys"><h3>Кнопки (гравець 1 / гравець 2)</h3>${r('Рух, стрибок, присід', 'WASD / стрілки')}${r('Удар', 'F / J')}${r('Сильний удар', 'G / K')}${r('Стихія', 'H / L')}${r('Блок', 'R / U')}${r('Сплеск', 'T / I')}${r('Ривок', 'двічі вбік, Shift / O')}
-  <h3>Прийоми</h3>${r('Серія', 'Удар, Удар, Сильний')}${r('Підкид', 'вперед + Сильний')}${r('Підсічка', 'вниз + Сильний')}${r('Кидок, пробиває блок', 'Блок + Удар')}${r('Снаряд', 'Стихія')}${r('Таран', 'вперед + Стихія')}${r('Удар угору / розлом', 'вниз + Стихія')}${r('Піке', 'Стихія в повітрі')}${r('Комбо в повітрі', 'після підкиду вгору')}${r('Еволюція', 'Сплеск із повною шкалою')}${r('Фінал', 'Сплеск під час еволюції')}</div>
-  <p>Низькі удари блокуй у присіді, стрибкові стоячи. Повна шкала внизу дає еволюцію: Сплеск піднімає звіра до нанотехнологічної стадії на десять секунд. Набереш шкалу ще раз, поки вона триває, і Сплеск відкриє божественну. Сплеск без повної шкали витрачає форму на фінал. Геймпад теж працює.</p><button class="btn go" id="back">Зрозуміло</button>`;
+  <h3>Прийоми</h3>${r('Серія', 'Удар, Удар, Сильний')}${r('Підкид', 'вперед + Сильний')}${r('Підсічка', 'вниз + Сильний')}${r('Кидок, пробиває блок', 'Блок + Удар')}${r('Відбиття, повертає снаряд', 'Блок у мить удару')}${r('Зрив чужого комбо, 60% шкали', 'Сплеск, поки б’ють')}${r('Снаряд', 'Стихія')}${r('Таран', 'вперед + Стихія')}${r('Удар угору / розлом', 'вниз + Стихія')}${r('Піке', 'Стихія в повітрі')}${r('Комбо в повітрі', 'після підкиду вгору')}${r('Еволюція', 'Сплеск із повною шкалою')}${r('Фінал', 'Сплеск під час еволюції')}</div>
+  <p>Низькі удари блокуй у присіді, стрибкові стоячи. Блок не вічний: смужка під здоров’ям тане, і порожній блок пробивають. Хто летить об край арени, відскакує назад під новий удар. Повна шкала внизу дає еволюцію: Сплеск піднімає звіра до нанотехнологічної стадії на десять секунд. Набереш шкалу ще раз, поки вона триває, і Сплеск відкриє божественну. Сплеск без повної шкали витрачає форму на фінал. Геймпад теж працює.</p><button class="btn go" id="back">Зрозуміло</button>`;
   $('#back').onclick = back; $('#back').focus();
 }
 function tale() {
@@ -140,7 +142,11 @@ function react() {
     else if (e.type === 'surge') { const f = world.f[e.by], n = f.form + 1; banner(e.by, DEX[f.char].stages[n].name, `${KIND[n]} стадія`); }
     else if (e.type === 'roar') { const c = world.f[e.by].char; banner(e.by, NAME[c], cfg.me === cfg.foe && e.by ? ECHO : VOW[c]); }
     else if (e.type === 'matchEnd') over();
-    else if (e.type === 'hit') comboT[1 - e.by] = 55;
+    else if (e.type === 'hit') { comboT[1 - e.by] = 55; if (e.counter) note(e.by, 'Контрудар', true); }
+    else if (e.type === 'parry') note(e.by, 'Відбито');
+    else if (e.type === 'break') note(e.by, 'Блок пробито', true);
+    else if (e.type === 'burst') note(e.by, 'Зрив');
+    else if (e.type === 'wall') note(1 - e.by, 'Об край', true);
   }
 }
 function tick() {
@@ -161,6 +167,7 @@ function drawHud(dt: number) {
     const nm = DEX[f.char].stages[f.form + 1].name, ne = $(`.side.${p} .name`); if (ne.textContent !== nm) ne.textContent = nm;
     if (!f.combo) lag[i] += (v - lag[i]) * Math.min(1, dt * 5); lag[i] = Math.max(v, lag[i]);
     $('.now', box).style.transform = `scaleX(${v})`; $('.lag', box).style.transform = `scaleX(${lag[i]})`; box.classList.toggle('low', v < .28);
+    const g = $(`.side.${p} .grd`); g.classList.toggle('on', f.guard < GUARD_MAX); g.classList.toggle('weak', f.guard < 40); $('i', g).style.transform = `scaleX(${f.guard / GUARD_MAX})`;
     const pips = $(`.side.${p} .pips`), html = Array.from({ length: WINS }, (_, k) => `<i class="${k < f.rounds ? 'on' : ''}"></i>`).join(''); if (pips.innerHTML !== html) pips.innerHTML = html;
     const m = $(`.meter.${p}`), full = f.form > 0 || f.meter >= METER; m.classList.toggle('full', full); m.classList.toggle('divine', f.form === 2);
     $('i', m).style.transform = `scaleX(${f.form === 2 ? 1 : f.meter / METER})`; $('u', m).style.transform = `scaleX(${f.surge / SURGE_TICKS})`; const lbl = f.state === 'attack' && f.move === 'finale' ? '' : f.form === 2 ? 'Божественний фінал готовий' : f.meter >= METER ? (f.form ? 'Божественна форма готова' : 'Еволюція готова') : f.form ? 'Фінал готовий' : ''; if ($('b', m).textContent !== lbl) $('b', m).textContent = lbl;

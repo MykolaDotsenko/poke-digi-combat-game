@@ -1,11 +1,11 @@
 import { D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type World } from './types';
-import { METER, def, moveOf, stageOf } from './world';
+import { BURST, METER, def, moveOf, stageOf } from './world';
 
 export type Level = 0 | 1 | 2;
 const TUNE = [
-  { react: 24, guard: 22, combo: 25, aggr: 34, idle: 46 },
-  { react: 15, guard: 52, combo: 62, aggr: 58, idle: 20 },
-  { react: 9, guard: 80, combo: 92, aggr: 78, idle: 7 },
+  { react: 24, guard: 22, combo: 25, aggr: 34, idle: 46, parry: 0, burst: 0 },
+  { react: 15, guard: 52, combo: 62, aggr: 58, idle: 20, parry: 9, burst: 6 },
+  { react: 9, guard: 80, combo: 92, aggr: 78, idle: 7, parry: 24, burst: 16 },
 ];
 
 /** Plays with the same buttons as a person. Seeded, so matches can be replayed. */
@@ -25,6 +25,13 @@ export class Ai {
 
     // Threats: an opponent's swing or an incoming shot, noticed after a human-like delay.
     const em = moveOf(e), shot = w.shots.find((s) => s.owner !== this.me && Math.abs(s.x - f.x) < 1900 && Math.sign(f.x - s.x) === Math.sign(s.vx));
+    // Break out of a long combo when there is meter to spare.
+    if ((f.state === 'hit' || f.state === 'launched') && f.meter >= BURST && f.combo === 4 && f.t === 2 && this.chance(t.burst)) return SURGE;
+    // Answer a parry with the heaviest string at hand.
+    if (e.state === 'hit' && f.state === 'idle' && e.combo === 0 && dist < reach + 500 && !this.plan.length) this.queue([dist > reach ? fwd : 0, 2], [LIGHT, 2], [0, 1]);
+    // A parry has to be raised at the last moment.
+    if (em && !em.projectile && !em.unblockable && em.startup - e.t === 3 && dist < em.box[2] + 700 && !this.guardT && f.state !== 'attack' && this.chance(t.parry)) { this.plan = []; this.queue([GUARD, 7]); return this.plan.shift()!; }
+    if (shot && Math.abs(shot.x - f.x) - shot.r - 300 < Math.abs(shot.vx) * 3 && !this.guardT && this.chance(t.parry)) { this.plan = []; this.queue([GUARD, 7]); return this.plan.shift()!; }
     const danger = (em && stageOf(em, e.t) < 2 && !em.projectile && dist < em.box[2] + 1000) || shot;
     this.seen = danger ? this.seen + 1 : 0;
     if (danger && this.seen === Math.min(t.react, 7 + this.roll(t.react)) && this.chance(t.guard)) {
