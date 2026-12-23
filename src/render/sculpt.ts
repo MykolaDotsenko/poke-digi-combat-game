@@ -3,7 +3,7 @@ import { BEASTS } from '../cast';
 import * as THREE from 'three/webgpu';
 import { fetched, has } from '../depot';
 import { load, unpack } from './unpack';
-import { lookOf } from './look';
+import { lookOf, type Look } from './look';
 import { forge, melt } from './regalia';
 import { Wings } from './wings';
 
@@ -114,6 +114,10 @@ function lengthen(scene: THREE.Group, by: { arm: number; leg: number }) {
     if (!(up as THREE.Bone).isBone) b.position.add(new THREE.Vector3(0, rise, 0).applyQuaternion(up.getWorldQuaternion(pq).invert()));
     else if (next[up.name]?.[0] === n) b.position.multiplyScalar(next[up.name][1]);
   }
+  settle(scene, was);
+}
+/** After joints have moved: the skin that was moved with them rests where it is now. */
+function settle(scene: THREE.Group, was: Map<string, THREE.Matrix4>) {
   scene.updateMatrixWorld(true);
   const seen = new Set<THREE.Skeleton>(),
     inv = new THREE.Matrix4();
@@ -126,11 +130,78 @@ function lengthen(scene: THREE.Group, by: { arm: number; leg: number }) {
     });
   });
 }
+/** Gives a sculpt the proportions of a drawn character. Hands and feet grow around their joints, everything on the head grows with it. */
+function exaggerate(scene: THREE.Group, { head, hand, foot, eyes }: Look['toon'], form: 0 | 1) {
+  scene.updateMatrixWorld(true);
+  const was = new Map<string, THREE.Matrix4>(),
+    grow = new Map<string, { at: THREE.Vector3; by: THREE.Vector3 }>(),
+    by: Record<string, THREE.Vector3> = {
+      head: new THREE.Vector3(head, head, head),
+      hand: new THREE.Vector3(hand, hand, hand),
+      foot: new THREE.Vector3(foot, 1, foot), // the sole stays on the ground
+    },
+    bones: THREE.Bone[] = [];
+  scene.traverse((o) => {
+    const b = o as THREE.Bone;
+    if (!b.isBone) return;
+    bones.push(b);
+    was.set(b.name, b.matrixWorld.clone());
+    const own = by[b.name.replace(/[LR]$/, '')],
+      up = grow.get(b.parent!.name);
+    if (up) grow.set(b.name, up);
+    else if (own) grow.set(b.name, { at: new THREE.Vector3().setFromMatrixPosition(b.matrixWorld), by: own });
+  });
+  const v = new THREE.Vector3(),
+    sum = new THREE.Vector3(),
+    d = new THREE.Vector3(),
+    done = new Set<THREE.BufferGeometry>();
+  scene.traverse((q) => {
+    const m = q as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh || done.has(m.geometry)) return;
+    done.add(m.geometry);
+    const { position: p, skinIndex: si, skinWeight: sw } = m.geometry.attributes,
+      list = m.skeleton.bones.map((b) => grow.get(b.name));
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      // A painted eye grows when the skin around its middle is drawn outwards.
+      if (eyes) {
+        const [x, y, z] = eyes.at[form];
+        d.set(v.x - x, v.y - y, Math.abs(v.z) - z);
+        const near = Math.max(0, 1 - d.length() / 0.105);
+        if (near) {
+          d.multiplyScalar((eyes.by[form] - 1) * near * near * (3 - 2 * near));
+          v.add(d.set(d.x, d.y, d.z * Math.sign(v.z)));
+        }
+      }
+      sum.set(0, 0, 0);
+      for (let j = 0; j < 4; j++) {
+        const g = list[si.getComponent(i, j)];
+        if (g) sum.addScaledVector(d.copy(v).sub(g.at).multiply(d2.copy(g.by).subScalar(1)), sw.getComponent(i, j));
+      }
+      v.add(sum);
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    p.needsUpdate = true;
+    m.geometry.computeBoundingSphere();
+  });
+  // Joints that sit on a grown part move out with it.
+  for (const b of bones) {
+    const g = grow.get(b.name);
+    if (!g || grow.get(b.parent!.name) !== g) continue;
+    v.setFromMatrixPosition(was.get(b.name)!).sub(g.at).multiply(g.by).add(g.at);
+    b.parent!.updateWorldMatrix(true, false);
+    b.position.copy(b.parent!.worldToLocal(v));
+  }
+  settle(scene, was);
+}
+const d2 = new THREE.Vector3();
 const cache = new Map<string, Promise<{ scene: THREE.Group }>>();
 export const source = (char: CharId, form: number) =>
   keep(cache, sculpt(char, form), () =>
     load(`models/${sculpt(char, form)}.glb.gz`).then((m) => {
-      lengthen(m.scene, lookOf(char).limbs);
+      const { limbs, toon } = lookOf(char);
+      lengthen(m.scene, limbs);
+      exaggerate(m.scene, toon, form === 1 ? 1 : 0);
       return m;
     }),
   );

@@ -1,6 +1,6 @@
 import type { CharId } from '../../sim/types';
 import * as THREE from 'three/webgpu';
-import { SUN, bump, rgb, scatter, type N, type Power } from './parts';
+import { SUN, bump, drawn, rgb, scatter, vivid, type N, type Power } from './parts';
 import { lookOf } from '../look';
 import {
   attribute,
@@ -40,7 +40,8 @@ export function hide(
     storm = coat === 'fur',
     p: N = positionGeometry;
   for (const t of [src.map, src.normalMap, map]) if (t) t.anisotropy = 8;
-  const raw: N = texture(src.map!).rgb,
+  // The picture is read a little blurred: broad strokes of colour instead of every pore.
+  const raw: N = vivid((texture(src.map!) as N).bias(1.1).rgb),
     surf: N = texture(map),
     fold: N = surf.r,
     shade: N = smoothstep(0.12, 0.95, fold).mul(0.82).add(0.18);
@@ -50,7 +51,7 @@ export function hide(
         .mul(smoothstep(0.1, 0.3, raw.r.sub(raw.g.mul(1.45))))
         .mul(smoothstep(0.02, 0.1, raw.g.sub(raw.b.mul(1.1))));
   const g: N = normalViewGeometry;
-  let relief: N = normalMap(texture(src.normalMap!), uniform(new THREE.Vector2(1, 1).multiplyScalar(form ? 0.7 : storm ? 1 : 1.15)));
+  let relief: N = normalMap(texture(src.normalMap!), uniform(new THREE.Vector2(1, 1).multiplyScalar(form ? 0.6 : storm ? 0.6 : 0.7)));
   let paint: N = alt ? mix(hue(raw, float(storm ? 2.35 : 2.8)), raw, lit) : raw,
     rough: N,
     metal: N = float(0),
@@ -62,18 +63,18 @@ export function hide(
     clump: N = hair ? float(0) : mx_noise_float(p.mul(storm ? vec3(34, 11, 34) : vec3(17, 17, 17)));
   if (storm) {
     rough = clump.mul(0.08).add(0.7);
-    relief = relief.add(vec3(strand.mul(0.2).add(clump.mul(0.12)), strand.mul(0.07), 0)).normalize();
-    paint = paint.mul(strand.mul(0.22).add(clump.mul(0.13)).add(1.02));
+    relief = relief.add(vec3(strand.mul(0.05).add(clump.mul(0.08)), strand.mul(0.02), 0)).normalize();
+    paint = paint.mul(strand.mul(0.05).add(clump.mul(0.1)).add(1.06));
   } else {
     // Every scale is a small plate of its own: dull in the grooves, worn smooth in the middle, never one even sheen.
     const cell: N = mx_worley_noise_float(p.mul(vec3(30, 26, 30))),
       groove: N = smoothstep(0.3, 0.62, cell),
       back: N = smoothstep(0.02, 0.12, raw.g.sub(raw.r));
     rough = surf.g.mul(0.42).add(0.27).add(strand.mul(0.09)).add(clump.mul(0.12)).add(groove.mul(0.16).mul(back));
-    relief = mix(relief, bump(cell.mul(-1), 0.006), back.mul(0.42))
-      .add(vec3(strand, clump, 0).mul(0.05))
+    relief = mix(relief, bump(cell.mul(-1), 0.006), back.mul(0.26))
+      .add(vec3(strand, clump, 0).mul(0.02))
       .normalize();
-    paint = paint.mul(clump.mul(0.2).add(1)).mul(groove.mul(back).mul(-0.24).add(1.04));
+    paint = paint.mul(clump.mul(0.08).add(1)).mul(groove.mul(back).mul(-0.2).add(1.08));
   }
   if (form) {
     // Nanotech plate: whatever is neither hide nor glow is metal.
@@ -99,7 +100,7 @@ export function hide(
     if (storm) {
       const violet: N = smoothstep(0.02, 0.1, raw.b.sub(raw.g.max(raw.r.mul(0.72)))).mul(lit.oneMinus()),
         mark: N = smoothstep(0.115, 0.06, l.div(shade.mul(0.6).add(0.4))).mul(violet),
-        paw: N = smoothstep(0.2, 0.7, attribute('paw', 'float')).max(smoothstep(2.42, 2.5, p.y));
+        paw: N = smoothstep(0.2, 0.7, attribute('paw', 'float')).max(smoothstep(2.51, 2.61, p.y));
       const snow: N = mix(vec3(0.44, 0.44, 0.78), vec3(0.84, 0.92, 1.08), smoothstep(0.03, 0.2, l)).mul(strand.mul(0.12).add(1)),
         sun: N = vec3(1, 0.68, 0.24);
       paint = mix(paint, mix(mix(snow, sun, mark), raw.mul(1.15), paw), D.mul(violet));
@@ -107,7 +108,7 @@ export function hide(
       rough = mix(rough, float(0.34), metal);
     } else {
       const seam: N = smoothstep(0.62, 0.3, fold),
-        horn: N = smoothstep(2.56, 2.62, p.y)
+        horn: N = smoothstep(2.6, 2.67, p.y)
           .mul(smoothstep(0.1, 0.0, raw.b.sub(raw.r)))
           .mul(smoothstep(0.35, 0.1, l)),
         teal: N = smoothstep(0.02, 0.1, raw.b.sub(raw.r));
@@ -188,6 +189,7 @@ export function hide(
     (m as any).colorNode = paint.mul(on.oneMinus());
     m.emissiveNode = mix(m.emissiveNode as N, light, on).add(pw.tint.mul(seam).mul(1.4));
   }
+  drawn(m, (m as any).colorNode, metal);
   scatter(m, p, pw);
   return m;
 }
@@ -219,7 +221,7 @@ export function furry(face: THREE.Box3): THREE.Material {
   );
   const tuft: N = mx_noise_float(p.mul(13)).mul(0.35).add(0.85).mul(open.mul(0.88).add(0.12));
   m.positionNode = positionLocal.add((normalLocal as N).mul(tuft.mul(len).mul(K))).add(vec3(0, -0.45, 0).mul(len).mul(K).mul(K));
-  const strand: N = mx_noise_float(p.mul(vec3(150, 95, 150)))
+  const strand: N = mx_noise_float(p.mul(vec3(78, 44, 78)))
     .mul(0.5)
     .add(0.5);
   m.maskNode = strand.greaterThan(cut);
@@ -231,10 +233,11 @@ export function furry(face: THREE.Box3): THREE.Material {
     vec3(0.075, 0.03, 0.22),
     spot.mul(0.85).mul(spots),
   );
-  m.colorNode = paint.mul(K.mul(0.55).add(0.5)).mul(strand.mul(0.35).add(0.82));
+  m.colorNode = paint.mul(K.mul(0.3).add(0.74)).mul(strand.mul(0.14).add(0.95));
   m.roughness = 0.82;
   m.emissiveNode = paint.mul(rim.pow(2.2).mul(top).mul(K.mul(0.55).add(0.05))).add(mix(paint.mul(0.05), c.mul(K.mul(0.5).add(0.3)), lamp));
   m.envMapIntensity = 0.9;
+  drawn(m, m.colorNode, lamp);
   return m;
 }
 /** The hatchling wears wet little scales. `kind` = back, glowing crest, claw. */
@@ -275,5 +278,6 @@ export function scaly(): THREE.Material {
   m.colorNode = paint.mul(smoothstep(0.75, 0.3, w).mul(0.35).add(0.72));
   m.roughnessNode = mix(float(0.38), float(0.4), claw);
   m.envMapIntensity = 0.9;
+  drawn(m, m.colorNode, crest);
   return m;
 }

@@ -31,9 +31,9 @@ export function pelt(m: THREE.MeshStandardNodeMaterial, map: THREE.Texture, pw: 
     cloth: N = smoothstep(0.08, 0.2, c.r.sub(c.b.mul(1.5))).mul(smoothstep(0.12, 0.04, c.g)),
     pale: N = smoothstep(0.25, 0.5, c.g),
     bare: N = smoothstep(0.012, 0.045, c.r.max(c.g).max(c.b));
-  const face: N = smoothstep(2.08, 2.24, p.y),
+  const face: N = smoothstep(2.1, 2.3, p.y),
     shin: N = smoothstep(0.75, 0.3, p.y),
-    muzzle: N = smoothstep(0.24, 0.36, p.x).mul(smoothstep(1.86, 1.96, p.y)),
+    muzzle: N = smoothstep(0.28, 0.42, p.x).mul(smoothstep(1.86, 1.96, p.y)),
     paw: N = smoothstep(0.3, 0.8, attribute('paw', 'float'));
   // Short on the head and none on the muzzle, so that the face can be read; longest on the shins and the chest.
   const long: N = float(0.017)
@@ -49,16 +49,16 @@ export function pelt(m: THREE.MeshStandardNodeMaterial, map: THREE.Texture, pw: 
   // Hair leaves the skin straight and then bends down under its own weight; air moves the tips.
   const sway: N = sin(pw.time.mul(1.7).add(p.y.mul(5)).add(p.x.mul(3))).mul(0.12);
   m.positionNode = positionLocal.add((normalLocal as N).mul(out)).add(vec3(sway, -0.6, 0).mul(out).mul(K));
-  const hair: N = mx_noise_float(p.mul(vec3(190, 105, 190)))
+  const hair: N = mx_noise_float(p.mul(vec3(62, 24, 62)))
       .mul(0.5)
       .add(0.5),
     lock: N = mx_noise_float(p.mul(vec3(38, 17, 38)))
       .mul(0.5)
       .add(0.5);
-  const there: N = hair.mul(0.72).add(lock.mul(0.28)).greaterThan(K.mul(0.27).add(0.36)).and(long.greaterThan(0.003));
+  const there: N = hair.mul(0.6).add(lock.mul(0.4)).greaterThan(K.mul(0.27).add(0.36)).and(long.greaterThan(0.003));
   m.maskNode = m.maskNode ? (m.maskNode as N).and(there) : there;
   // Little light reaches the roots, the tips catch all of it.
-  const depth: N = K.mul(mix(float(0.5), float(0.24), pale)).add(mix(float(0.52), float(0.84), pale));
+  const depth: N = K.mul(mix(float(0.26), float(0.14), pale)).add(mix(float(0.8), float(0.92), pale));
   (m as any).colorNode = (m as any).colorNode.mul(depth);
   m.emissiveNode = (m.emissiveNode as N).mul(depth);
   m.roughness = 0.8;
@@ -76,7 +76,7 @@ export function down(m: THREE.MeshStandardNodeMaterial, pw: Power, chick = false
       ? smoothstep(0.1, 0.2, p.x)
           .mul(smoothstep(0.56, 0.62, p.y))
           .mul(1.5)
-      : smoothstep(2.4, 2.5, p.y),
+      : smoothstep(2.41, 2.53, p.y),
     long: N = small
       .mul(0.013)
       .add(skin.mul(0.02))
@@ -85,12 +85,12 @@ export function down(m: THREE.MeshStandardNodeMaterial, pw: Power, chick = false
   const out: N = long.mul(K),
     sway: N = sin(pw.time.mul(1.4).add(p.y.mul(6)).add(p.z.mul(4))).mul(0.18);
   m.positionNode = positionLocal.add((normalLocal as N).mul(out)).add(vec3(sway, -0.55, 0).mul(out).mul(K));
-  const hair: N = mx_noise_float(p.mul(vec3(230, 120, 230)))
+  const hair: N = mx_noise_float(p.mul(vec3(105, 46, 105)))
     .mul(0.5)
     .add(0.5);
   const there: N = hair.greaterThan(K.mul(0.3).add(0.4)).and(long.greaterThan(0.002));
   m.maskNode = m.maskNode ? (m.maskNode as N).and(there) : there;
-  const depth: N = K.mul(0.2).add(0.94);
+  const depth: N = K.mul(0.1).add(0.98);
   m.normalNode = normalViewGeometry; // hair this fine has no relief of its own
   (m as any).colorNode = (m as any).colorNode.mul(depth);
   m.roughness = 0.9;

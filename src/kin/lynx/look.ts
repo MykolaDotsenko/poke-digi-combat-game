@@ -183,6 +183,18 @@ function regalia(s: Smith) {
 
 export const lynx: Look = {
   limbs: { arm: 1.46, leg: 1.2 },
+  toon: {
+    head: 1.2,
+    hand: 1.1,
+    foot: 1.08,
+    eyes: {
+      by: [1.42, 1.42],
+      at: [
+        [0.352, 2.22, 0.066],
+        [0.214, 2.44, 0.065],
+      ],
+    },
+  },
   ink: 0.0042,
   twin: 0.42, // fur tufts need a finer pen
   body: {

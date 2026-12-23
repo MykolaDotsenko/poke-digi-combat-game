@@ -8,6 +8,7 @@ import {
   mix,
   mx_worley_noise_float,
   normalViewGeometry,
+  output,
   positionGeometry,
   positionView,
   smoothstep,
@@ -15,6 +16,7 @@ import {
   uv,
   vec2,
   vec3,
+  vec4,
 } from 'three/tsl';
 import type { Look, RGB } from '../look';
 
@@ -59,6 +61,28 @@ export function bump(h: N, strength: number | N): N {
     .mul(strength);
   return n.mul(det.abs()).sub(g).normalize();
 }
+/**
+ * Light laid on in steps, the way an animator paints it: what the sun gives is measured against the paint underneath and
+ * gathered into a few flat tones with soft edges. `real` (0..1) keeps the true light where a thing must shine: metal, ice.
+ */
+export function drawn(m: THREE.MeshStandardNodeMaterial, paint: N, real: N = float(0)) {
+  const W = vec3(0.3, 0.55, 0.15),
+    out: N = output,
+    light: N = out.rgb.dot(W).div(paint.dot(W).add(0.035)).clamp(0.02, 6),
+    // steps grow with the light, so that dim arenas get as many as bright ones
+    s: N = light.log2().mul(1.15),
+    f: N = s.fract(),
+    tone: N = s
+      .floor()
+      .add(smoothstep(0.36, 0.64, f))
+      .add(0.02)
+      .div(1.15)
+      .exp2(),
+    flat: N = out.rgb.mul(tone.div(light));
+  m.outputNode = vec4(mix(flat, out.rgb, real.mul(0.8).add(0.2)), out.a);
+}
+/** Paint as clean as in a cartoon: fuller colour, no greys. */
+export const vivid = (c: N, by = 1.2): N => mix(vec3(c.dot(vec3(0.3, 0.55, 0.15))), c, by).max(0);
 /** Colours of a beast are numbers handed to the shader, not part of it: beasts of one make share one program. */
 export const rgb = (c: RGB): N => uniform(new THREE.Vector3(...c));
 

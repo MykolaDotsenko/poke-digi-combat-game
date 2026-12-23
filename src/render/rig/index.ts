@@ -129,7 +129,7 @@ export class Rig extends Ground {
         .add(
           this.ahead
             .set(crest[0], crest[1], (i ? 1 : -1) * crest[2])
-            .multiplyScalar(this.body.scale.x)
+            .multiplyScalar(this.body.scale.x * this.look.toon.head)
             .applyQuaternion(this.pq),
         );
     const want = lying

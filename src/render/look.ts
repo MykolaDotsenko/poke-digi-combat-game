@@ -20,6 +20,11 @@ export interface Vanes {
 export interface Look {
   /** Factors that give the arms and legs of the sculpt a fighter's reach. */
   limbs: { arm: number; leg: number };
+  /**
+   * What makes the sculpt a drawn character: a larger head and paws, and larger eyes. `eyes` holds, for the living body and
+   * for the nanotech one, where the right eye is (metres, after the limbs were stretched); the left one mirrors it.
+   */
+  toon: { head: number; hand: number; foot: number; eyes?: { by: readonly [number, number]; at: readonly [RGB, RGB] } };
   /** Contour width in metres, and how far the hue turns for a twin of the same beast. */
   ink: number;
   twin: number;

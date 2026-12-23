@@ -23,6 +23,9 @@ interface Aim {
   rate: number;
 }
 
+/** How far the camera keeps from a fight: the beasts take up two fifths of the height, the arena the rest. */
+const FAR = 11.8;
+
 /** Where the camera stands and how it moves. */
 export class Camera extends Troupe {
   protected look = new THREE.Vector3(0, 1.6, 0);
@@ -39,9 +42,9 @@ export class Camera extends Troupe {
       top = Math.max(a.y, b.y) * MM;
     let tx = Math.max(-4.2, Math.min(4.2, mid)),
       ty = 1.86 + Math.max(0, top - 0.5) * 0.3,
-      tz = Math.max(10.4, 10.4 + (top - 1.6) * 0.5);
+      tz = Math.max(FAR, FAR + (top - 1.6) * 0.5);
     // Classic framing: fighters under half the screen height, camera distance almost constant.
-    tz = Math.max(tz, (gap + 2.3) / (0.536 * this.cam.aspect));
+    tz = Math.max(tz, (gap + 2.9) / (0.536 * this.cam.aspect));
     let rate = 6,
       turn = this.look.x * 0.018;
     let up = 0.42;
@@ -136,7 +139,7 @@ export class Camera extends Troupe {
     if (this.cam.aspect < 1) up = Math.max(up, w.f[0].y + w.f[1].y > 3000 ? -0.4 : 0.6); // a tall screen sees too much rock from below
     if (this.opt.menu) {
       const wide = this.cam.aspect > 1;
-      tz = wide ? 10.4 : 21.5;
+      tz = wide ? FAR : 23.5;
       ty = wide ? 0.62 : 1;
       tx = 0;
     } else if (w.phase === 'intro' && w.round === 1 && w.phaseT < ENTRANCE) {

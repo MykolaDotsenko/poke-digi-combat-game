@@ -121,6 +121,7 @@ function regalia(s: Smith) {
 
 export const crane: Look = {
   limbs: { arm: 1.12, leg: 1.04 },
+  toon: { head: 1.22, hand: 1, foot: 1.08 },
   ink: 0.0042,
   twin: 0.5,
   body: {

@@ -1,4 +1,4 @@
-import { SUN, bump, quill, scatter, type N, type Power } from './parts';
+import { SUN, bump, drawn, quill, scatter, vivid, type N, type Power } from './parts';
 import * as THREE from 'three/webgpu';
 import {
   attribute,
@@ -28,7 +28,7 @@ export function plume(pw: Power, alt: boolean, form = 0): THREE.MeshStandardNode
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }),
     p: N = positionGeometry,
     U: N = quill().toVar(),
-    raw: N = attribute('color', 'vec3');
+    raw: N = vivid(attribute('color', 'vec3'), 1.25);
   const cut: N = step(3.5, U.x),
     great: N = step(7.5, U.x),
     side: N = U.x.sub(cut.mul(4)).sub(great.mul(4)),
@@ -229,6 +229,7 @@ export function plume(pw: Power, alt: boolean, form = 0): THREE.MeshStandardNode
       pw.tint.mul(seam).mul(1.4),
     );
   }
+  drawn(m, (m as any).colorNode, shine.max(ice));
   scatter(m, p, pw);
   if (!form) {
     const there: N = inside.greaterThan(0.5);

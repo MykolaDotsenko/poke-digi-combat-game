@@ -45,6 +45,8 @@ export class Lens {
   readonly soft = uniform(1);
   /** How much of a mirror the floor is: wet stone a little, ice a lot. */
   readonly wet = uniform(0);
+  /** Thickness of the drawn line, in points of the picture. */
+  readonly ink = uniform(1.6);
   private shape = uniform(16 / 9);
   private smears = [0, 1].map(() => ({ tip: uniform(new THREE.Vector2()), way: uniform(new THREE.Vector2()), wide: uniform(0.05) }));
   private outputs: { rich: N; plain: N };
@@ -160,9 +162,28 @@ export class Lens {
       });
       return sum.div(sum.a).rgb;
     })();
+    /** A drawn line where a body ends: only around what stands between the camera and the far side of the ring. */
+    const inked: N = Fn(([picture]: [N]) => {
+      const px: N = vec2(1, 1)
+          .div(vec2(depth.size(0)))
+          .mul(this.ink),
+        z: N = away(uv()).toVar(),
+        here: N = smoothstep(this.focus.add(2.4), this.focus.add(1.6), z);
+      // How many of the points around lie well behind this one: about half at a true edge, few or all at a loose hair.
+      let behind: N = float(0);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        behind = behind.add(smoothstep(0.14, 0.34, away(uv().add(px.mul(vec2(Math.cos(a), Math.sin(a))))).sub(z)));
+      }
+      const line: N = smoothstep(1.2, 2.8, behind)
+        .mul(smoothstep(7.4, 5.6, behind))
+        .mul(here)
+        .mul(0.88);
+      return mix(picture, picture.mul(vec3(0.14, 0.1, 0.2)), line);
+    });
     const fringe: N = uv().sub(0.5).mul(this.split),
       plain: N = vec3(color.sample(uv().add(fringe)).r, color.sample(uv()).g, color.sample(uv().sub(fringe)).b);
-    this.outputs = { rich: this.grade(rich.add(glow)), plain: this.grade(plain.add(glow)) };
+    this.outputs = { rich: this.grade(inked(rich).add(glow)), plain: this.grade(inked(plain).add(glow)) };
     this.use(true);
   }
   /** Violet shadows, amber highlights, dark edges, a little grain against banding. */

@@ -167,6 +167,18 @@ function regalia(s: Smith) {
 
 export const drake: Look = {
   limbs: { arm: 1.42, leg: 1.16 },
+  toon: {
+    head: 1.17,
+    hand: 1.08,
+    foot: 1.06,
+    eyes: {
+      by: [1.75, 1.22],
+      at: [
+        [0.512, 2.56, 0.095],
+        [0.346, 2.708, 0.082],
+      ],
+    },
+  },
   ink: 0.007,
   twin: 0.5,
   body: {
