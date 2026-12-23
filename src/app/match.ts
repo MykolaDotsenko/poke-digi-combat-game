@@ -1,0 +1,191 @@
+import { $, call, coach, cut, game, hud, idle, input, live, menu, opt, sound, tip, touch, view } from './desk';
+import { cfg, save } from './settings';
+import { chapterOf, foeOf, open } from '../tale';
+import { ARENAS, PLACES, type Place } from '../lands';
+import type { CharId, Mods } from '../sim/types';
+import { BEASTS } from '../cast';
+import { createWorld } from '../sim/world';
+import { ground } from './hazards';
+import { Ai, type Level } from '../sim/ai';
+import { COLOR, NAME } from './words';
+import { onload } from '../depot';
+import { gather, sum, wave } from '../journey';
+
+/** How a fight begins: who meets whom, where, and what has to be fetched first. */
+
+/** Automatic quality remembers what this device could manage. */
+export const QUALITY = { auto: 'Графіка: авто', high: 'Графіка: висока', low: 'Графіка: економна' };
+export const picture = () => view.quality(cfg.gfx === 'high' ? 0 : cfg.gfx === 'low' ? 3 : cfg.slow, cfg.gfx === 'auto');
+/** The chapter that is being played or is chosen in the menu. */
+export const chapter = () => {
+  const c = chapterOf(cfg.me, live.trip?.chapter ?? cfg.chapter[cfg.me]);
+  return open(cfg.me, c, cfg.done) ? c : chapterOf(cfg.me);
+};
+export const last = () => live.trip?.kind === 'road' && live.trip.at === chapter().trials.length - 1;
+const score = () =>
+  sound.play(
+    live.screen === 'play' && last() ? 'boss' : ARENAS[live.place].tune,
+    live.screen !== 'play' && live.screen !== 'pause',
+    ARENAS[live.place].echo,
+  );
+async function travel(p: Place) {
+  if (await view.go(p)) {
+    live.place = p;
+    score();
+  }
+}
+export const wander = (p: Place) => void travel(p).catch(lost);
+/** Every wish to see somebody else gets a number: only the last one may change the picture. */
+let turn = 0;
+export async function begin(demo: boolean, dex: CharId | null = null, meet = false): Promise<boolean> {
+  const mine = ++turn,
+    next = (!demo || meet) && live.trip ? plan() : null,
+    a = dex ?? cfg.me,
+    b = dex ?? next?.foe ?? cfg.foe,
+    twins = !dex && a === b,
+    echo = twins && (!demo || meet) && cfg.mode !== 'duo';
+  const where = dex ? BEASTS[dex].home : (next?.place ?? scene()),
+    seed = Math.floor(Math.random() * 1e9);
+  let enter: () => void;
+  try {
+    [enter] = await Promise.all([view.fighters(a, b, { alt: twins, echo, dex: !!dex, full: !demo || meet }), travel(where)]);
+  } catch (e) {
+    if (mine === turn) lost(e);
+    return false;
+  }
+  if (mine !== turn) return false;
+  // From here to the end nothing waits, so the old picture gives way to the new one in a single step.
+  opt.dex = dex;
+  enter();
+  live.guest = next?.name ?? (echo ? 'Відлуння' : '');
+  live.tally = { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 };
+  live.world = createWorld(a, b, { ...next?.setup, ground: demo ? undefined : ground(where), seed });
+  live.sign = 0;
+  if (demo) {
+    live.world.phase = 'fight';
+    live.world.f[0].x = -1550;
+    live.world.f[1].x = 1550;
+  }
+  if (dex) {
+    live.world.f[0].x = -2050;
+    live.world.f[1].x = 1000;
+  }
+  live.ai = demo
+    ? [idle, idle]
+    : [undefined, next || cfg.mode === 'cpu' ? new Ai(1, next?.level ?? cfg.level, seed) : cfg.mode === 'train' ? coach : undefined];
+  coach.start(!demo && cfg.mode === 'train' && !cfg.taught);
+  live.hint = 0;
+  if (!demo && (next || cfg.mode === 'cpu') && cfg.fights < 3) {
+    cfg.fights++;
+    live.hint = 60 * 14;
+    save();
+  }
+  input.solo = cfg.mode !== 'duo';
+  input.clear();
+  live.acc = 0;
+  live.lag = [1, 1];
+  live.world.f[0].prev = 1023; // the press that chose “fight” must not skip the entrance
+  [a, b].forEach((c, i) => {
+    $(`.side.p${i + 1} .name`).textContent = NAME[c];
+    $(`.meter.p${i + 1}`).style.setProperty('--c', COLOR[c]);
+  });
+  // Nothing moves until every shader is ready, so that the fight opens without a stutter.
+  live.loading = true;
+  await view.warm(live.world.hazard?.ground);
+  if (mine !== turn) return false;
+  live.loading = false;
+  if (demo) view.ahead();
+  return true;
+}
+/** Starts the next fight, or stays in the menu if its files did not come. */
+export const fight = async () => {
+  if (await begin(false)) show('play');
+};
+/** A slim line at the top while files are on their way; quick loads never show it. */
+const line = $('#wait');
+let late = 0;
+export function watchFiles() {
+  onload((done, asked) => {
+    line.style.setProperty('--k', String(done / asked));
+    $('#load').style.setProperty('--k', String(done / asked));
+    if (done < asked) late ||= window.setTimeout(() => line.classList.add('on'), 250);
+    else {
+      clearTimeout(late);
+      late = 0;
+      line.classList.remove('on');
+    }
+  });
+}
+let sorry = 0;
+function lost(e: unknown) {
+  console.error(e);
+  const t = $('#lost');
+  t.classList.add('on');
+  clearTimeout(sorry);
+  sorry = window.setTimeout(() => t.classList.remove('on'), 6000);
+}
+export function show(s: 'menu' | 'play' | 'pause' | 'over') {
+  live.screen = s;
+  opt.menu = s === 'menu';
+  menu.hidden = s === 'play';
+  hud.hidden = s !== 'play';
+  touch.hidden = s !== 'play' || !matchMedia('(pointer:coarse)').matches;
+  if (s === 'play') game.dataset.playing = '1';
+  else delete game.dataset.playing;
+  sound.pause(s === 'pause');
+  score();
+  if (s !== 'play') {
+    tip.hidden = true;
+    for (const e of [call, cut]) e.classList.remove('on', 'long');
+  }
+}
+/** A random arena, never the one just seen. */
+const elsewhere = () => {
+  const o = PLACES.filter((p) => p !== live.place);
+  return o[Math.floor(Math.random() * o.length)];
+};
+/** Where the menu and free fights take place: the road shows its next stop. */
+export const scene = (): Place =>
+  cfg.mode === 'road'
+    ? chapter().trials[saved()?.at ?? 0].place
+    : cfg.mode === 'waves'
+      ? wave(saved()?.at ?? 0, cfg.me, cfg.level).place
+      : cfg.place === 'random'
+        ? elsewhere()
+        : cfg.place;
+/** An unfinished journey of this very beast and difficulty can be continued. */
+export const saved = () =>
+  cfg.trip &&
+  cfg.trip.kind === cfg.mode &&
+  cfg.trip.me === cfg.me &&
+  cfg.trip.level === cfg.level &&
+  cfg.trip.at > 0 &&
+  (cfg.mode !== 'road' || chapterOf(cfg.me, cfg.trip.chapter) === chapter())
+    ? cfg.trip
+    : null;
+/** What the next fight of the journey looks like. */
+export function plan() {
+  const t = live.trip!,
+    mine = gather(t.picks);
+  if (t.kind === 'waves') {
+    const v = wave(t.at, cfg.me, cfg.level);
+    return {
+      foe: v.foe,
+      level: v.level,
+      place: v.place,
+      name: v.name,
+      setup: { mods: [mine, sum({}, v.mods)] as [Mods, Mods], wins: 1, hp: t.hp },
+    };
+  }
+  const r = chapter().trials[t.at],
+    k = Math.min(5, t.falls ?? 0);
+  mine.hp += k * 7;
+  mine.power += k * 5;
+  return {
+    foe: foeOf(cfg.me, r),
+    level: Math.max(0, Math.min(2, r.level + cfg.level - 1)) as Level,
+    place: r.place,
+    name: r.name,
+    setup: { mods: [sum(mine, r.both), sum(sum({}, r.mods), r.both)] as [Mods, Mods], wins: r.wins },
+  };
+}

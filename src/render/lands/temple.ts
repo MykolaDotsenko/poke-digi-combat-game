@@ -19,7 +19,7 @@ import {
   vec3,
 } from 'three/tsl';
 import { HALF, toView, flame, type Land, type N } from './kit';
-import { load } from '../rig';
+import { load } from '../unpack';
 import { lighter, weldable } from '../light';
 
 /** Lamp positions. */

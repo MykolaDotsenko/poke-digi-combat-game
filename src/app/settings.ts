@@ -1,0 +1,71 @@
+import { CAST, type CharId } from '../sim/types';
+import { PLACES, type Place } from '../lands';
+import type { Level } from '../sim/ai';
+import type { Keys } from '../ui/input';
+import type { Ground } from '../sim/hazard';
+import { chapterOf } from '../tale';
+
+/** Settings and progress: what a newcomer gets, what the last visit left, how it is kept. */
+
+export type Mode = 'road' | 'waves' | 'cpu' | 'duo' | 'train';
+/** Settings and progress, as a newcomer gets them. */
+const FRESH = {
+  me: 'zivra' as CharId,
+  foe: 'kordrak' as CharId,
+  mode: 'road' as Mode,
+  place: 'temple' as Place | 'random',
+  level: 1 as Level,
+  music: true,
+  sfx: true,
+  shake: !matchMedia('(prefers-reduced-motion:reduce)').matches,
+  keys: null as Keys | null,
+  hazards: true,
+  met: {} as Partial<Record<Ground, number>>,
+  taught: false,
+  fights: 0,
+  record: 0,
+  gfx: 'auto' as 'auto' | 'high' | 'low',
+  slow: 0,
+  done: [] as string[],
+  chapter: {} as Partial<Record<CharId, string>>,
+  trip: null as null | {
+    kind: 'road' | 'waves';
+    chapter?: string;
+    at: number;
+    picks: string[];
+    hp?: number;
+    falls?: number;
+    me: CharId;
+    level: Level;
+  },
+};
+/** Brings back what the last visit left behind. */
+function recall(cfg: typeof FRESH) {
+  try {
+    Object.assign(cfg, JSON.parse(localStorage.getItem('riftfang') ?? '{}'));
+    // Older versions knew one road for each beast and kept a list of those who had walked it.
+    const old = cfg as { crowned?: string[] };
+    for (const c of old.crowned ?? []) if (!cfg.done.includes(`${c}/road`)) cfg.done.push(`${c}/road`);
+    delete old.crowned;
+  } catch {
+    /* storage may be blocked */
+  }
+  // What was saved may name a beast or an arena that this version does not have.
+  for (const k of ['me', 'foe'] as const) if (!CAST.includes(cfg[k])) cfg[k] = CAST[k === 'me' ? 0 : 1];
+  if (cfg.place !== 'random' && !PLACES.includes(cfg.place)) cfg.place = PLACES[0];
+  if (
+    cfg.trip &&
+    (!CAST.includes(cfg.trip.me) || (cfg.trip.kind === 'road' && !chapterOf(cfg.trip.me, cfg.trip.chapter).trials[cfg.trip.at]))
+  )
+    cfg.trip = null;
+  return cfg;
+}
+/** What this player has chosen and reached; `save` keeps it for the next visit. */
+export const cfg = recall({ ...FRESH });
+export const save = () => {
+  try {
+    localStorage.setItem('riftfang', JSON.stringify(cfg));
+  } catch {
+    /* fine without it */
+  }
+};

@@ -1,0 +1,320 @@
+import { Wardrobe } from './wardrobe';
+import { JOINTS, PARENT, Shape, direct, mirror, type Blow } from '../motion';
+import * as THREE from 'three/webgpu';
+import { FORE, type Moment } from './skeleton';
+import { MM } from '../units';
+import { moveOf } from '../../sim/fighter';
+import type { Fighter } from '../../sim/types';
+
+/** The pose of the moment: which movement plays, how it melts into the next, and everything loose that trails behind. */
+export class Poser extends Wardrobe {
+  protected aim = new Shape();
+  protected shown = new Shape();
+  protected cue = '';
+  protected soft = 1;
+  protected since = 99;
+  /** What is left of the previous movement: it melts away while the new one already plays. */
+  protected rest = JOINTS.map(() => new THREE.Quaternion());
+  protected carry = { push: 0, lift: 0, jaw: 0, squint: 0 };
+  protected jerk = 0;
+  protected jerkV = 0;
+  protected bend = 0;
+  protected bendV = 0;
+  protected air = false;
+  protected touch = 99;
+  protected flight = -1;
+  protected goal90 = 90;
+  protected squint = 0;
+  protected speed = 0;
+  protected sway = 0;
+  protected lastX = 0;
+  /** How long it has stood on the floor, and how far it has turned over in the air. */
+  protected tumble(p: Moment) {
+    const { f, ticks, scene, hold } = p;
+    const make = this.look.body;
+    this.touch =
+      f.y > 0
+        ? 0
+        : f.state === 'attack' || f.state === 'down' || f.state === 'getup' || f.state === 'dash' || f.state === 'backdash' || hold || scene
+          ? 99
+          : this.touch + ticks;
+    p.flying = f.state === 'launched' || (f.state === 'ko' && f.y > 0);
+    const b = this.blow;
+    if (p.flying) {
+      // The turn is spread over the time left in the air, so the back always meets the floor.
+      const g = 9,
+        left = (f.vy + Math.sqrt(Math.max(0, f.vy * f.vy + 2 * g * f.y))) / g,
+        mark = f.combo * 8 + (f.state === 'ko' ? 1 : 0);
+      if (mark !== this.flight) {
+        if (this.flight < 0) b.turn = 0;
+        this.flight = mark;
+        this.goal90 = 90 + (b.turn > 96 ? 360 : 0) + (left > make.tumble && b.turn < 96 ? 360 : 0);
+      }
+      b.turn += (this.goal90 - b.turn) * Math.min(1, ticks / Math.max(1, left + 1));
+    } else {
+      this.flight = -1;
+      b.turn = f.state === 'down' || f.state === 'ko' ? 90 : 0;
+    }
+  }
+  /** Asks for the pose of this moment and lets the previous movement melt into it. */
+  protected blend(p: Moment) {
+    const { f, ticks, time, scene, hold } = p,
+      { aim, shown } = this,
+      b = this.blow;
+    b.landed = this.touch;
+    const cue = direct(f, time, aim, b, scene, hold),
+      key = cue.key + f.facing;
+    if (f.facing < 0) mirror(aim);
+    if (aim.captured) {
+      const { fit } = this.bodies[this.worn];
+      for (let i = 0; i < JOINTS.length; i++) {
+        const p = PARENT[i];
+        aim.q[i].multiply(fit[i]);
+        if (p >= 0) aim.q[i].premultiply(this.sq.copy(fit[p]).invert());
+      }
+    }
+    p.calm = f.state === 'idle' || f.state === 'crouch' || f.state === 'guard' || f.state === 'win';
+    const push = aim.captured ? aim.root.x * this.leg * 0.9 : aim.push;
+    if (key !== this.cue) {
+      if (this.cue) {
+        this.rest.forEach((q, i) => {
+          q.copy(aim.q[i]).invert().premultiply(shown.q[i]);
+          if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+        });
+        this.carry = { push: shown.push - push, lift: shown.lift - aim.lift, jaw: shown.jaw - aim.jaw, squint: shown.squint - aim.squint };
+        this.since = 0;
+        this.soft = cue.soft;
+      }
+      this.cue = key;
+    }
+    this.since += ticks;
+    // The old movement fades like a damped spring, so nothing ever pops from pose to pose.
+    const t3 = (3 * this.since) / this.soft,
+      left = this.since > this.soft * 4 ? 0 : (1 + t3) * Math.exp(-t3);
+    for (let i = 0; i < JOINTS.length; i++) shown.q[i].copy(this.q.identity().slerp(this.rest[i], left)).multiply(aim.q[i]);
+    shown.push = push + this.carry.push * left;
+    shown.lift = aim.lift + this.carry.lift * left;
+    shown.jaw = aim.jaw + this.carry.jaw * left;
+    shown.squint = aim.squint + this.carry.squint * left;
+  }
+  /** Turns the joints: the pose itself, breath, the shake of a blow, eyes kept on the opponent. */
+  protected spine(p: Moment) {
+    const { f, ticks } = p,
+      { aim, shown } = this,
+      make = this.look.body;
+    // Blows shake the spine, landings press the body down.
+    const down = f.y > 0;
+    if (this.air && !down && f.state !== 'ko' && f.state !== 'down') this.bendV += make.land;
+    this.air = down;
+    for (let i = 0; i < Math.min(ticks, 5); i++) {
+      this.jerkV += -this.jerk * 0.16 - this.jerkV * 0.24;
+      this.jerk += this.jerkV;
+      this.bendV += -this.bend * 0.09 - this.bendV * 0.3;
+      this.bend += this.bendV;
+    }
+    const breath = (p.breath = p.calm ? Math.sin(p.time * make.breath) : 0),
+      lean = Math.max(-1, Math.min(1, this.speed * 9)),
+      G = this.world.identity();
+    const spread = aim.captured && !aim.free ? make.elbows : 0;
+    JOINTS.forEach((n, i) => {
+      const D = this.q.copy(shown.q[i]);
+      if (n === 'hips') D.premultiply(this.turn(0, 0, -lean * 0.1));
+      else if (n === 'spine') D.multiply(this.turn(0, 0, this.jerk * 0.5 - breath * 0.02));
+      else if (n === 'chest') D.multiply(this.turn(0, 0, this.jerk * 0.7 + breath * 0.035));
+      else if (n.startsWith('arm')) D.premultiply(this.turn((n === 'armR' ? -1 : 1) * spread, 0, -this.jerk * 0.8 + breath * 0.03));
+      // Muzzles are longer than faces: open the elbows a little so the guard does not hide them.
+      if (aim.captured && n.startsWith('fore')) D.slerp(this.sq.identity(), make.reach);
+      if (n === 'hips' || n === 'spine' || n === 'chest') G.multiply(D);
+      if (n === 'head') {
+        // Eyes stay on the opponent while the body twists under them.
+        const upright = Math.max(0, Math.min(1, (this.tmp.set(0, 1, 0).applyQuaternion(G).y - 0.45) * 3)),
+          gaze = aim.captured && !aim.free && f.state !== 'taunt' && f.state !== 'win' ? 0.72 * upright * aim.look : 0;
+        if (gaze) D.slerp(this.sq.copy(G).invert(), gaze);
+        D.multiply(this.turn(0, 0, this.jerk * 1.3 - breath * 0.02));
+        if (make.plumed) {
+          // A long neck shares the turn of the head among its joints and keeps its S: drawn back in rest, shot out straight behind the beak.
+          const s = this.crook + breath * 0.05,
+            part = this.nq.identity().slerp(D, 0.38),
+            set = (n: string, q: THREE.Quaternion, z: number) => {
+              const b = this.bones.get(n)!;
+              b.b.quaternion
+                .copy(b.inv)
+                .multiply(this.q2.setFromAxisAngle(FORE, z * f.facing).premultiply(q))
+                .multiply(b.parent)
+                .multiply(b.rest);
+            };
+          set('neck1', part, s * 0.62);
+          set('neck2', part, -s * 0.95);
+          D.premultiply(this.nq.multiply(part).invert());
+          D.premultiply(this.q2.setFromAxisAngle(FORE, s * 0.33 * f.facing));
+        }
+      }
+      const b = this.bones.get(n)!;
+      b.b.quaternion.copy(b.inv).multiply(D).multiply(b.parent).multiply(b.rest);
+    });
+  }
+  /** Everything that hangs loose: tail or plumage, crest, crystals, cloth. */
+  protected trail(p: Moment) {
+    const { f, ticks, time } = p,
+      { aim, shown } = this,
+      make = this.look.body;
+    this.rotate('jaw', shown.jaw + p.breath * 1.2, 0, 0);
+    // Loose parts trail behind the motion.
+    const dx = (p.dx = (f.x - this.lastX) * MM * f.facing);
+    this.lastX = f.x;
+    if (ticks) this.speed += (dx / ticks - this.speed) * Math.min(1, ticks * 0.2);
+    this.sway += (Math.max(-1, Math.min(1, dx * 9)) + f.vy * 0.003 - this.sway) * Math.min(1, ticks * 0.16);
+    const w = (o: number, a: number) => Math.sin(time * 3.6 + o) * a,
+      s = this.sway,
+      power = f.surge > 0 ? 1 : 0,
+      lash = make.sweep === 'tail';
+    // On its back the tail curls towards the feet instead of through the floor.
+    this.curl +=
+      ((f.state === 'launched' ||
+      f.state === 'down' ||
+      f.state === 'ko' ||
+      f.state === 'thrown' ||
+      (lash && f.y > 0 && moveOf(f)?.id === 'dive')
+        ? 1
+        : 0) -
+        this.curl) *
+      Math.min(1, ticks * 0.3);
+    const c = aim.loose ? 1 : this.curl;
+    this.ball +=
+      ((lash && (aim.loose || (f.y > 0 && moveOf(f)?.id === 'dive')) ? 1 : 0) - this.ball) * Math.min(1, ticks * (aim.loose ? 0.5 : 0.3));
+    const wrap = this.ball * 46; // rolled up, the tail closes the wheel
+    // A heavy tail slides over the floor, never through it.
+    const tip = this.bones.get('tail3')!.b.getWorldPosition(this.tmp).y;
+    if (ticks) this.tailUp = Math.max(0, Math.min(40, this.tailUp + Math.max(-1.2, (0.3 - tip) * 26) * (c > 0.2 ? -1 : 1)));
+    const u = this.tailUp,
+      bend = (this.whip += (aim.tail * f.facing - this.whip) * Math.min(1, ticks * 0.55)),
+      whirl = ['sweep', 'tail'].includes(moveOf(f)?.id ?? '') && lash ? Math.min(1, Math.abs(bend) / 14) : 0;
+    for (const n of ['tail2', 'tail3']) {
+      const b = this.bones.get(n)!;
+      b.b.position.copy(b.pos).multiplyScalar(1 + 0.3 * whirl);
+    } // at full speed the tail draws out
+    if (make.plumed) this.wing(f, ticks, time, s, c, u);
+    else {
+      this.rotate('tail1', w(0, 6) - s * 10 + c * 62 - u, 0, w(1, 12) + bend * 0.7);
+      this.rotate('tail2', w(-0.8, 8) - s * 12 + c * 24 + wrap - u * 0.5, 0, w(0.2, 14) + bend);
+      this.rotate('tail3', w(-1.6, 10) - s * 14 + wrap - u * 0.3, 0, w(-0.6, 14) + bend);
+    }
+    this.rotate('crest', w(2, 3) + s * 12 - power * 16, 0, w(1.4, 3));
+    // Awakening: crystals burst out with a little overshoot, then hum.
+    this.wakeV += ((power - this.wake) * 0.16 - this.wakeV * 0.3) * Math.min(2, ticks);
+    this.wake = Math.max(0, this.wake + this.wakeV * Math.min(2, ticks));
+    const grow = Math.max(0.001, Math.min(this.wake, 1.2) * (1 + Math.sin(time * 9) * 0.015));
+    this.rotate('wake1', w(0.5, 2) + s * 6, 0, 0);
+    this.rotate('wake2', 0, 0, 0);
+    for (const n of ['wake1', 'wake2']) this.bones.get(n)?.b.scale.setScalar(grow);
+    const { cape } = make;
+    this.rotate('cloth1', cape ? -8 - s * 44 + w(0.4, 9) : -s * 26 + w(0.4, 4), 0, cape ? w(0, 12) : 0);
+    this.rotate('cloth2', cape ? -4 - s * 22 + w(-0.7, 14) : -s * 18 + w(-0.7, 6), 0, cape ? w(-1, 18) : 0);
+  }
+  /** Blinks when calm, squeezes shut when hurt. */
+  protected eyes(p: Moment) {
+    const { ticks, time } = p,
+      { shown } = this,
+      make = this.look.body;
+    const blink = p.calm && (time * 0.37 + make.blink) % 1 > 0.955 ? 1 : 0;
+    this.squint += (Math.max(shown.squint, blink) - this.squint) * Math.min(1, 0.5 * Math.max(1, ticks));
+    const eyes = this.bones.get('eyes');
+    if (eyes) {
+      const v = 1 - 0.84 * this.squint;
+      eyes.b.scale.set(1, v, 1);
+      if (eyes.b.name && Math.abs(eyes.rest.x) > 0.5) eyes.b.scale.set(1, 1, v);
+    }
+  }
+  protected whip = 0;
+  protected tailUp = 0;
+  protected curl = 0;
+  protected ball = 0;
+  protected wake = 0;
+  protected wakeV = 0;
+  protected crook = 0.5;
+  protected fan = 0;
+  protected fanV = 0;
+  protected wasQ = [new THREE.Quaternion(), new THREE.Quaternion()];
+  protected lag = [0, 0];
+  /** What belongs to the crane alone: how the neck is drawn, and how the long feathers of arms and tail open and trail. */
+  protected wing(f: Fighter, ticks: number, time: number, sway: number, lying: number, up: number) {
+    const m = moveOf(f),
+      st = m ? (f.t < m.startup ? 0 : f.t < m.startup + m.active ? 1 : 2) : -1,
+      k = m && !st ? f.t / m.startup : 0,
+      beak = !!m && ['rush', 'pierce'].includes(m.id),
+      hurt = f.state === 'hit' || f.state === 'launched' || f.state === 'down' || f.state === 'ko';
+    const want = hurt
+      ? 0.1
+      : beak
+        ? st === 0
+          ? 0.5 + k * 0.75
+          : st === 1
+            ? -0.12
+            : 0.35
+        : m
+          ? st === 1
+            ? 0.28
+            : 0.5
+          : f.state === 'crouch'
+            ? 0.85
+            : f.state === 'guard' || f.state === 'blockstun'
+              ? 0.95
+              : f.y > 0
+                ? 0.15
+                : f.state === 'win' || f.state === 'surging'
+                  ? 0.1
+                  : 0.55;
+    this.crook += (want - this.crook) * (1 - (beak && st === 1 ? 0.25 : 0.74) ** ticks);
+    const wide = hurt
+      ? 0.5
+      : m && (m.heavy || m.cost)
+        ? st === 0
+          ? 0.35 + k * 0.5
+          : st === 1
+            ? 1
+            : 0.45
+        : m
+          ? st === 1
+            ? 0.6
+            : 0.3
+          : f.y > 0
+            ? 0.95
+            : f.state === 'surging' || f.state === 'win' || f.state === 'taunt'
+              ? 1
+              : f.state === 'dash' || f.state === 'backdash'
+                ? 0.5
+                : f.state === 'guard' || f.state === 'blockstun'
+                  ? 0.12
+                  : 0.22 + 0.05 * Math.sin(time * 2.4);
+    for (let i = 0; i < Math.min(ticks, 5); i++) {
+      this.fanV += (wide - this.fan) * 0.14 - this.fanV * 0.42;
+      this.fan += this.fanV;
+    }
+    ['L', 'R'].forEach((s, i) => {
+      // Feathers drag behind the turn of the forearm and swing through when it stops.
+      const q = this.shown.q[JOINTS.indexOf(('fore' + s) as 'foreL')],
+        a = this.shown.q[JOINTS.indexOf(('arm' + s) as 'armL')],
+        now = this.nq.copy(a).multiply(q),
+        was = this.wasQ[i],
+        z = 2 * (now.z * was.w - now.w * was.z) * f.facing;
+      was.copy(now);
+      if (ticks) this.lag[i] += (Math.max(-0.8, Math.min(0.8, (z / ticks) * 5)) - this.lag[i]) * Math.min(1, 0.3 * ticks);
+      const d = f.facing,
+        l = this.lag[i] * -34,
+        o = this.fan;
+      this.local('vane' + s, (l + (o - 0.2) * 14 - sway * 8) * d, Math.sin(time * 2 + i) * 2);
+      this.local('fan' + s, (l * 1.5 + (o - 0.2) * 44 - sway * 12 + Math.sin(time * 2.6 + i * 2) * 3) * d, 0);
+    });
+    const w = (o: number, a: number) => Math.sin(time * 2.2 + o) * a,
+      open = this.fan * 7;
+    this.rotate('tail1', w(0, 3) - sway * 12 - open + lying * 34 - up * 0.6, 0, w(1, 4));
+    this.rotate('tail2', w(-0.8, 3) - sway * 10 - open, 0, w(0.2, 5));
+    this.rotate('tail3', w(-1.6, 4) - sway * 10 - open, 0, w(-0.6, 5));
+  }
+  /** Where the last blow landed: 0 head, 1 body, 2 legs; 3 = slammed flat by a throw. */
+  readonly blow: Blow = { zone: 1, hard: false, side: 1, turn: 0, landed: 99 };
+  hitFlash(v: number, power = 0) {
+    this.flash.value = v;
+    this.jerkV += power;
+  }
+}

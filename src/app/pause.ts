@@ -1,0 +1,56 @@
+import { QUALITY, fight, picture, show } from './match';
+import { $, coach, input, live, menu, opt, go } from './desk';
+import { soundLabel, toggleSound } from './parts';
+import { cfg, save } from './settings';
+import { groundOf } from '../lands';
+import { perilLabel, togglePeril } from './hazards';
+import { help } from './help';
+
+/** The pause. */
+
+export function pause() {
+  show('pause');
+  menu.className = 'panel full';
+  menu.innerHTML = `<h2>Пауза</h2><button class="btn go" id="on">Продовжити</button><div class="row"><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="shk">${cfg.shake ? 'Тряска: є' : 'Тряска: нема'}</button><button class="btn" id="gfx">${QUALITY[cfg.gfx]}</button>${groundOf(live.place) && cfg.mode !== 'train' ? `<button class="btn" id="haz">${perilLabel()}</button>` : ''}<button class="btn" id="re">Спочатку</button>${cfg.mode === 'train' ? '<button class="btn" id="teach">Уроки</button><button class="btn" id="rows">Серії</button>' : ''}<button class="btn" id="quit">До меню</button></div>`;
+  $('#re').onclick = async () => {
+    await fight();
+  };
+  if (cfg.mode === 'train')
+    $('#rows').onclick = () => {
+      cfg.taught = true;
+      save();
+      live.hint = 0;
+      coach.start(false);
+      input.clear();
+      show('play');
+    };
+  if (cfg.mode === 'train')
+    $('#teach').onclick = () => {
+      cfg.taught = false;
+      coach.start(true);
+      input.clear();
+      show('play');
+    };
+  $('#on').onclick = () => {
+    input.clear();
+    show('play');
+  };
+  $('#on').focus();
+  $('#how').onclick = () => help(pause);
+  $('#snd').onclick = toggleSound;
+  const hz = menu.querySelector<HTMLElement>('#haz');
+  if (hz) hz.onclick = togglePeril;
+  $('#shk').onclick = (e) => {
+    cfg.shake = opt.shake = opt.flash = input.shake = !cfg.shake;
+    (e.target as HTMLElement).textContent = cfg.shake ? 'Тряска: є' : 'Тряска: нема';
+    save();
+  };
+  $('#gfx').onclick = (e) => {
+    cfg.gfx = cfg.gfx === 'auto' ? 'high' : cfg.gfx === 'high' ? 'low' : 'auto';
+    if (cfg.gfx === 'auto') cfg.slow = 0;
+    picture();
+    save();
+    (e.target as HTMLElement).textContent = QUALITY[cfg.gfx];
+  };
+  $('#quit').onclick = go.menu;
+}

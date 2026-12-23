@@ -4,7 +4,7 @@ import { Orb, PALETTE, Pool, hot, type N } from './pool';
 import { mix, mx_noise_float, normalView, positionLocal, smoothstep, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Shot } from '../../sim/types';
-import { MM } from '../rig';
+import { MM } from '../units';
 
 /** Everything frozen: crystals that grow out of the floor, splinters, cold breath, the mirror of the sky. */
 export class Ice extends Marks {

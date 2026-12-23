@@ -4,7 +4,7 @@ import { BEASTS } from '../cast';
 import { bits, fuse, joined, lighter, shade, type Detail } from './light';
 import { lookOf } from './look';
 import { CAST, type CharId } from '../sim/types';
-import { load } from './rig';
+import { load } from './unpack';
 import { features, furry, plume, scaly } from './skin';
 
 /** Layers of fur above the skin, the ones a weak device keeps first. */

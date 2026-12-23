@@ -2,7 +2,7 @@ import { Blows } from './blows';
 import type { Shot } from '../../sim/types';
 import { Orb, PALETTE, hot, type Kind } from './pool';
 import * as THREE from 'three/webgpu';
-import { MM } from '../rig';
+import { MM } from '../units';
 
 /** All effects of the game. The upper layer looks after fire that travels: breath, the small sun, missiles; and lets time pass for the rest. */
 export class Fx extends Blows {

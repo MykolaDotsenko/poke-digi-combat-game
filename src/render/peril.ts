@@ -17,7 +17,7 @@ import {
 import { DANGER, STRIP, type Ground, type Hazard } from '../sim/hazard';
 import type { GameEvent } from '../sim/types';
 import { STAGE } from '../sim/constants';
-import { MM } from './rig';
+import { MM } from './units';
 import type { Fx } from './fx';
 
 type N = any;

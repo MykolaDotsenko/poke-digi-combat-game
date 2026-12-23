@@ -23,7 +23,7 @@ import type { Place } from '../lands';
 import { LANDS } from './lands';
 import { toView, type N } from './lands/kit';
 import { weld, weldable } from './light';
-import { load, unpack } from './rig';
+import { load, unpack } from './unpack';
 
 const image = async (name: string, srgb: boolean, repeat = false) => {
   const t = await fetched(`arena/${name}.webp`, (u) => new THREE.TextureLoader().loadAsync(u));

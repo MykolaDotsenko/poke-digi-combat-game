@@ -1,0 +1,137 @@
+import { coach, flash, input, live, opt, sound, tip, view } from './desk';
+import { rite } from '../sim/scene';
+import { BREAK, METER } from '../sim/constants';
+import { again, banner, note, say } from './calls';
+import { DEX, ECHO, VOW } from '../story';
+import { KIND, NAME } from './words';
+import { cfg, save } from './settings';
+import { warn } from './hazards';
+import { BEASTS } from '../cast';
+import { over } from './result';
+import { STRINGS } from '../sim/strings';
+import { LESSONS } from '../ui/coach';
+import { CHARS } from '../sim/chars';
+
+/** What the page does about the events of a fight. */
+
+export function react() {
+  // The bestiary holds the right-hand figures in their evolved stages.
+  if (live.screen === 'menu' && opt.dex) {
+    live.world.f[1].surge = 300;
+    live.world.f[1].form = 1;
+    live.world.f[1].facing = 1;
+  }
+  view.events(live.world);
+  if (live.screen !== 'play') return;
+  if (live.world.phase === 'fight') live.tally.ticks++;
+  sound.events(live.world);
+  if (rite(live.world) === BREAK) {
+    const by = live.world.freezeBy,
+      f = live.world.f[by];
+    banner(by, DEX[f.char].stages[3].name, `${KIND[3]} стадія`);
+    if (opt.flash) flash.animate([{ opacity: 0.6 }, { opacity: 0 }], 420);
+    if (cfg.mode !== 'duo' && !by) input.buzz(120, 1);
+  }
+  for (const e of live.world.events) {
+    if (e.type === 'round')
+      say(
+        live.world.wins > 1 && live.world.f.every((f) => f.rounds === live.world.wins - 1)
+          ? 'Вирішальний раунд'
+          : live.world.wins > 1
+            ? `Раунд ${live.world.round}`
+            : live.trip?.kind === 'waves'
+              ? `Хвиля ${live.trip.at + 1}`
+              : 'До бою',
+        true,
+      );
+    else if (e.type === 'fight') {
+      say('Бій!');
+      if (live.world.hazard?.ground === 'mere') warn('mere', 260);
+    } else if (e.type === 'omen') warn(e.ground, 100);
+    else if (e.type === 'scald') {
+      if (e.on) {
+        /* the foe's trouble */
+      } else {
+        live.tally.taken += e.damage;
+        if (cfg.mode !== 'duo') input.buzz(e.blocked ? 25 : 60, e.blocked ? 0.4 : 0.9);
+      }
+      if (!e.blocked) {
+        live.comboT[e.on] = 55;
+        note(1 - e.on, e.ground === 'forge' ? 'У лаву' : 'Під розряд', true);
+      }
+    } else if (e.type === 'ko') {
+      say(live.world.winner < 0 ? 'Нічия!' : 'Нокаут!', true);
+      live.slowmo = live.world.f.some((f) => f.rounds >= live.world.wins) ? 1.9 : 0.9;
+      if (opt.flash) flash.animate([{ opacity: 0.75 }, { opacity: 0 }], 260);
+    } else if (e.type === 'timeup') say('Час!', true);
+    else if (e.type === 'super') {
+      banner(e.by, BEASTS[live.world.f[e.by].char].great[e.move as 'super' | 'comet']);
+      if (cfg.mode !== 'duo' && !e.by) input.buzz(70, 0.8);
+    } else if (e.type === 'finale') {
+      const c = live.world.f[e.by].char;
+      banner(e.by, BEASTS[c].last);
+    } else if (e.type === 'beat') {
+      if (e.id === 'crash') {
+        if (opt.flash) flash.animate([{ opacity: 0.5 }, { opacity: 0 }], 300);
+        if (cfg.mode !== 'duo') input.buzz(130, 1);
+      }
+    } else if (e.type === 'surge' && live.world.f[e.by].form === 2) {
+      /* named when the new body breaks out, see below */
+    } else if (e.type === 'surge') {
+      const f = live.world.f[e.by],
+        n = f.form + 1;
+      banner(e.by, DEX[f.char].stages[n].name, `${KIND[n]} стадія`);
+    } else if (e.type === 'roar') {
+      const c = live.world.f[e.by].char;
+      banner(e.by, (e.by && live.guest) || NAME[c], live.world.f[0].char === live.world.f[1].char && e.by ? ECHO : VOW[c]);
+    } else if (e.type === 'matchEnd') over();
+    else if (e.type === 'hit') {
+      live.comboT[1 - e.by] = 55;
+      if (e.by) live.tally.taken += e.damage;
+      else {
+        live.tally.dealt += e.damage;
+        live.tally.best = Math.max(live.tally.best, live.world.f[1].combo);
+      }
+      if (cfg.mode === 'duo') {
+        /* one phone, two players: no trembling */
+      } else if (e.by) input.buzz(e.heavy ? 45 : 25, e.heavy ? 0.9 : 0.5);
+      else if (e.heavy) input.buzz(14, 0.35);
+      if (e.counter) note(e.by, 'Контрудар', true);
+    } else if (e.type === 'parry') {
+      note(e.by, 'Відбито');
+      if (!e.by) live.tally.parries++;
+    } else if (e.type === 'breath') note(e.by, 'Другий подих', true);
+    else if (e.type === 'break') note(e.by, 'Блок пробито', true);
+    else if (e.type === 'string') {
+      note(e.by, STRINGS[live.world.f[e.by].char][e.n].name, true, true);
+      if (cfg.mode !== 'duo') input.buzz(e.by ? 60 : 90, 1);
+    } else if (e.type === 'burst') note(e.by, 'Зрив');
+    else if (e.type === 'wall') note(1 - e.by, 'Об край', true);
+  }
+}
+/** Endless clock, refilled health and, for newcomers, the lessons. */
+export function train() {
+  if (live.screen === 'play' && cfg.mode === 'train' && live.world.phase === 'fight') {
+    live.world.clock = 3599;
+    if (!coach.lesson) live.world.f[0].meter = METER;
+    else if (coach.tick(live.world)) {
+      sound.ui(true);
+      again(tip, 'ok');
+      setTimeout(() => tip.classList.remove('ok'), 950);
+      if (coach.i === LESSONS.length - 1) finishLessons();
+    }
+    for (const f of live.world.f) if (f.state === 'idle' && f.t > 40) f.hp = CHARS[f.char].hp;
+    if (coach.drill(live.world)) {
+      sound.ui(true);
+      again(tip, 'ok');
+      setTimeout(() => tip.classList.remove('ok'), 1100);
+      if (coach.s === STRINGS[live.world.f[0].char].length - 1) live.hint = 60 * 7;
+    }
+    if (live.world.f[1].hp < 90 && !live.world.f[1].combo) live.world.f[1].hp = CHARS[live.world.f[1].char].hp;
+  }
+}
+export function finishLessons() {
+  cfg.taught = true;
+  live.hint = 60 * 6;
+  save();
+}
