@@ -101,7 +101,7 @@ export class View {
       else if (e.type === 'break') { fx.shatter(e.x * MM, e.y * MM, '#ff8a4a'); this.shake = .3; this.punch = .7; }
       else if (e.type === 'burst') { fx.shatter(e.x * MM, e.y * MM, PALETTE[CHARS[w.f[e.by].char].element].mid); this.shake = .24; this.punch = .6; }
       else if (e.type === 'wall') { const x = e.x * MM; fx.shatter(x, e.y * MM, '#8fd0ff'); fx.debris(x, 14); fx.dust(x, 10); this.shake = .36; this.rigs[e.by].hitFlash(.3, .12); }
-      else if (e.type === 'land') fx.dust(w.f[e.by].x * MM, 6);
+      else if (e.type === 'land') { const f = w.f[e.by], x = f.x * MM; if (f.state === 'attack' && f.move === 'dive') { const el = CHARS[f.char].element; fx.crater(x + (el === 'storm' ? f.facing * .4 : 0), el); this.shake = Math.max(this.shake, el === 'ember' ? .34 : .16); if (el === 'ember') this.punch = Math.max(this.punch, .35); } else fx.dust(x, 6); }
       else if (e.type === 'jump') fx.dust(w.f[e.by].x * MM, 5, .7);
       else if (e.type === 'dash') fx.dust(w.f[e.by].x * MM, 7, 1.3);
       else if (e.type === 'fall') { fx.dust(w.f[e.by].x * MM, 14, 1.6); fx.debris(w.f[e.by].x * MM, 6); this.shake = Math.max(this.shake, .16); }
@@ -122,7 +122,7 @@ export class View {
         const [dy, tilt] = m.id === 'sweep' ? [.3, -.3] : m.id === 'lift' ? [1.7, 1] : [1.4, 0];
         fx.arc(x + f.facing * .35 * big, y + dy * big, f.facing, 1.3 * big, tilt, el);
       }
-      if (st === 1 && ['rush', 'rise', 'dive'].includes(m.id)) { fx.trail(x, y + 1.2, el); fx.trail(x, y + .8, el); }
+      if (st === 1 && ['rush', 'rise'].includes(m.id)) { fx.trail(x, y + 1.2, el); fx.trail(x, y + .8, el); }
       if (m.id === 'rush' && f.char === 'kordrak') {
         // Claws tear the ground, every stride thumps, a missed charge ploughs to a stop.
         const back = x - f.facing * .7;
@@ -133,6 +133,15 @@ export class View {
       if (m.id === 'rise' && f.char === 'kordrak' && f.t === m.startup) {
         fx.stomp(x + f.facing * .75, f.facing); this.shake = .34; this.punch = Math.max(this.punch, .35);
       }
+      if (m.id === 'dive' && f.y > 0) {
+        if (f.char === 'kordrak') { if (f.t > 5) fx.wheel(x, y + 1.1, f.facing); }
+        else if (f.t === m.startup) { fx.shock(x, y + 1, PALETTE.storm.mid, 1.5, .24); fx.spray(x, y + 1, 12, PALETTE.storm.mid, 6, 0, .3); } else if (st === 1 && w.tick % 2 === 0) fx.heel(this.rigs[i].foot, f.facing);
+      }
+      if (m.id === 'shot' && f.char === 'kordrak') {
+        const r = this.rigs[i]; if (f.t > 3 && f.t < m.startup - 1) fx.inhale(r.mouth, r.core, f.facing, (f.t / m.startup) * .55);
+        else if (f.t === m.startup + 1) { fx.muzzle(r.mouth, f.facing); this.shake = Math.max(this.shake, .1); }
+      }
+      if (m.id === 'sweep' && f.char === 'zivra' && f.t >= m.startup - 2 && f.t < m.startup + 7) fx.scrape(this.rigs[i].foot, f.facing, 'storm');
       if (m.id === 'sweep' && f.char === 'kordrak' && f.t >= m.startup - 4 && f.t < m.startup + 9) { fx.scrape(this.tip, f.facing); if (f.t === m.startup) this.shake = Math.max(this.shake, .1); }
       if (m.id === 'finale' && !w.sceneOn) {
         const n = f.t - m.startup;

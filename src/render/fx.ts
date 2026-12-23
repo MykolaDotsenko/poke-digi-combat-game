@@ -217,7 +217,7 @@ export class Fx {
     const m = this.temp(this.disc, hot(c, 1.5), x, .035, z, life, (o, k) => { o.scale.set(long * Math.min(1, .3 + k * 9), wide, 1); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = (1 - k) ** 1.4; }, 'disc');
     m.rotation.set(-Math.PI / 2, 0, turn);
   }
-  private spray(x: number, y: number, n: number, c: string, v: number, up: number, life = .5) {
+  spray(x: number, y: number, n: number, c: string, v: number, up: number, life = .5) {
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = v * (.35 + Math.random() * .65); this.streak.add(hot(i % 3 ? c : '#ffffff', 1.5), { x: x + Math.cos(a) * .25, y: y + Math.abs(Math.sin(a)) * .2, z: .4 + Math.random() * .5, vx: Math.cos(a) * s, vy: Math.abs(Math.sin(a)) * s + up, g: 12, drag: .95, life: life * (.6 + Math.random() * .7), size: .03 + Math.random() * .05, long: .45 }); }
   }
   // ---- stone fangs that burst from the floor ----
@@ -252,9 +252,33 @@ export class Fx {
     [.5, .95, 1.42, 1.9].forEach((d, i) => this.spike(x + dir * d, dir, .8 + i * .2, i * .024));
   }
   /** Stone dust and sparks under a tail that rakes the floor. */
-  scrape(tip: THREE.Vector3, dir: number) {
-    const p = PALETTE.ember; this.puff.add(new THREE.Color('#8d7a80'), { x: tip.x, y: .12, z: tip.z + .1, vx: dir * (Math.random() - .3) * 3, vy: .5 + Math.random(), drag: .9, life: .35 + Math.random() * .25, size: .16 + Math.random() * .16 });
+  scrape(tip: THREE.Vector3, dir: number, el: Element = 'ember') {
+    const p = PALETTE[el]; this.puff.add(new THREE.Color('#8d7a80'), { x: tip.x, y: .12, z: tip.z + .1, vx: dir * (Math.random() - .3) * 3, vy: .5 + Math.random(), drag: .9, life: .35 + Math.random() * .25, size: .16 + Math.random() * .16 });
     for (let i = 0; i < 4; i++) this.streak.add(hot(i % 2 ? p.mid : p.core, 1.5), { x: tip.x, y: .06, z: tip.z, vx: (Math.random() - .3) * dir * 8, vy: 1 + Math.random() * 3.5, g: 10, life: .25 + Math.random() * .25, size: .025 + Math.random() * .03, long: .4 });
+  }
+  /** A body lands like a meteor or like a bolt. */
+  crater(x: number, el: Element) {
+    const p = PALETTE[el], ember = el === 'ember'; this.shock(x, .05, p.mid, ember ? 3.2 : 2.3, .42, true); this.shock(x, .06, p.core, ember ? 1.7 : 1.2, .26, true); this.dust(x, ember ? 20 : 10, ember ? 2.1 : 1.4); this.debris(x, ember ? 16 : 5); this.spray(x, .1, ember ? 24 : 16, p.mid, 8, 3, .45);
+    for (let i = 0; i < 5; i++) this.scar(x, .06, .8 + Math.random() * .7, .07, i % 2 ? p.mid : p.deep, 1.1, i * .63 + Math.random() * .3);
+    if (ember) this.pillar(x, 10, .6); else for (const s of [-1, 1]) this.bolt(new THREE.Vector3(x, .1, .5), new THREE.Vector3(x + s * (1 + Math.random()), .08, .5), .03, p.mid, .2, 3);
+  }
+  /** The burning wheel: fire leaves the rim along the direction it turns. */
+  wheel(x: number, y: number, dir: number) {
+    const p = PALETTE.ember;
+    for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28, c = Math.cos(a), s = Math.sin(a); this.flame.add(hot(i % 2 ? p.mid : p.deep, 1.25), { x: x + c * .72, y: y + s * .72, z: i % 2 ? .35 : -.35, vx: s * dir * 3.4, vy: -c * dir * 3.4 + 2.6, drag: .93, life: .22 + Math.random() * .2, size: .16 + Math.random() * .2, rot: (Math.random() - .5) * .8 }); }
+    this.streak.add(hot(p.core, 1.5), { x, y: y + .7, z: .5, vx: -dir * (2 + Math.random() * 3), vy: 4 + Math.random() * 3, g: 9, life: .35, size: .03, long: .35 });
+  }
+  /** Lightning hangs on her heel all the way down. */
+  heel(tip: THREE.Vector3, dir: number) {
+    const p = PALETTE.storm, back = new THREE.Vector3(tip.x - dir * (1.5 + Math.random() * .5), tip.y + 1.6 + Math.random() * .5, .1), at = new THREE.Vector3(tip.x, tip.y, .45);
+    this.bolt(back, at, .05, p.deep, .16, 2); this.bolt(back, at, .026, '#ffffff', .12, 1); this.spray(tip.x, tip.y, 3, p.mid, 4, 1, .25);
+  }
+  /** Fire leaves the jaws. */
+  muzzle(m: THREE.Vector3, dir: number) {
+    const p = PALETTE.ember, x = m.x + dir * .3;
+    this.temp(this.disc, hot(p.mid, 1.9), x, m.y, .6, .2, (o, k) => { o.scale.setScalar(.8 + k * .9); ((o as THREE.Mesh).material as THREE.Material).userData.o.value = .95 * (1 - k) ** 1.4; }, 'flare'); this.shock(x + dir * .1, m.y, p.mid, 1.1, .24);
+    for (let i = 0; i < 18; i++) { const a = (Math.random() - .5) * .9, v = 5 + Math.random() * 8; this.flame.add(hot(i % 3 ? p.mid : p.core, 1.3), { x, y: m.y, z: .3 + Math.random() * .2, vx: Math.cos(a) * v * dir, vy: Math.sin(a) * v + .6, drag: .86, life: .18 + Math.random() * .24, size: .1 + Math.random() * .2, rot: Math.random() - .5 }); }
+    for (let i = 0; i < 6; i++) this.puff.add(new THREE.Color('#5b4a50'), { x, y: m.y + .05, z: .3, vx: dir * (.6 + Math.random() * 1.6), vy: .7 + Math.random() * 1.1, drag: .93, life: .5 + Math.random() * .4, size: .12 + Math.random() * .16 });
   }
   /** Storm finale: one cut. Lightning marks the whole way she went, and the air stays split for a moment. */
   cut(x: number, dir: number, n: number, y: number) {

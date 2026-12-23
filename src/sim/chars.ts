@@ -39,7 +39,7 @@ export const CHARS: Record<string, CharDef> = {
       m('shot', { startup: 17, active: 2, recovery: 23, damage: 82, hitstun: 24, blockstun: 17, push: 64, level: 'mid', box: [0, 0, 0, 0], hitstop: 9, projectile: { speed: 96, y: 1450, r: 380, life: 120 } }),
       m('rush', { startup: 15, active: 14, recovery: 20, damage: 112, hitstun: 26, blockstun: 17, push: 110, level: 'mid', box: [0, 500, 1550, 2200], hitstop: 13, drive: [10, 176], brace: true, launch: [112, 148], heavy: true, armor: true, cancel: ['finale'] }),
       m('rise', { startup: 14, active: 6, recovery: 27, damage: 108, hitstun: 30, blockstun: 16, push: 30, level: 'low', box: [0, 0, 2900, 1100], hitstop: 13, launch: [34, 158], heavy: true, cancel: ['finale'] }),
-      m('dive', { startup: 12, active: 50, recovery: 18, damage: 98, hitstun: 26, blockstun: 16, push: 60, level: 'high', box: [-500, -100, 1150, 1100], hitstop: 12, drive: [0, 40], rise: -190, heavy: true }),
+      m('dive', { startup: 12, active: 50, recovery: 18, damage: 98, hitstun: 26, blockstun: 16, push: 60, level: 'high', box: [-500, -100, 1400, 1100], hitstop: 12, drive: [0, 40], rise: -190, heavy: true }),
       m('throw', { startup: 6, active: 2, recovery: 26, damage: 125, hitstun: 30, blockstun: 0, push: 100, level: 'mid', box: [0, 600, 1330, 1900], hitstop: 14, unblockable: true, launch: [100, 110] }),
       m('finale', { startup: 10, active: 20, recovery: 42, damage: 16, hitstun: 40, blockstun: 24, push: 60, level: 'mid', box: [200, 0, 1500, 1500], wave: 190, hitstop: 9, invuln: [0, 30], heavy: true }),
     ]),

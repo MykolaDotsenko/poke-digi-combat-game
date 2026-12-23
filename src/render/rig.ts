@@ -214,14 +214,14 @@ export class Rig {
     this.sway += ((Math.max(-1, Math.min(1, dx * 9)) + f.vy * .003) - this.sway) * Math.min(1, ticks * .16);
     const w = (o: number, a: number) => Math.sin(time * 3.6 + o) * a, s = this.sway, power = f.surge > 0 ? 1 : 0;
     // On its back the tail curls towards the feet instead of through the floor.
-    this.curl += ((f.state === 'launched' || f.state === 'down' || f.state === 'ko' || f.state === 'thrown' ? 1 : 0) - this.curl) * Math.min(1, ticks * .3);
-    const c = this.curl;
+    this.curl += ((f.state === 'launched' || f.state === 'down' || f.state === 'ko' || f.state === 'thrown' || (!cat && f.y > 0 && moveOf(f)?.id === 'dive') ? 1 : 0) - this.curl) * Math.min(1, ticks * .3);
+    const c = this.curl; this.ball += ((!cat && f.y > 0 && moveOf(f)?.id === 'dive' ? 1 : 0) - this.ball) * Math.min(1, ticks * .3); const wrap = this.ball * 46;   // rolled up, the tail closes the wheel
     // A heavy tail slides over the floor, never through it.
     const tip = this.bones.get('tail3')!.b.getWorldPosition(this.tmp).y;
     if (ticks) this.tailUp = Math.max(0, Math.min(40, this.tailUp + Math.max(-1.2, (.3 - tip) * 26) * (c > .2 ? -1 : 1)));
     const u = this.tailUp, bend = this.whip += (aim.tail * f.facing - this.whip) * Math.min(1, ticks * .55), whirl = moveOf(f)?.id === 'sweep' && !cat ? Math.min(1, Math.abs(bend) / 14) : 0;
     for (const n of ['tail2', 'tail3']) { const b = this.bones.get(n)!; b.b.position.copy(b.pos).multiplyScalar(1 + .3 * whirl); }   // at full speed the tail draws out
-    this.rotate('tail1', w(0, 6) - s * 10 + c * 62 - u, 0, w(1, 12) + bend * .7); this.rotate('tail2', w(-.8, 8) - s * 12 + c * 24 - u * .5, 0, w(.2, 14) + bend); this.rotate('tail3', w(-1.6, 10) - s * 14 - u * .3, 0, w(-.6, 14) + bend);
+    this.rotate('tail1', w(0, 6) - s * 10 + c * 62 - u, 0, w(1, 12) + bend * .7); this.rotate('tail2', w(-.8, 8) - s * 12 + c * 24 + wrap - u * .5, 0, w(.2, 14) + bend); this.rotate('tail3', w(-1.6, 10) - s * 14 + wrap - u * .3, 0, w(-.6, 14) + bend);
     this.rotate('crest', w(2, 3) + s * 12 - power * 16, 0, w(1.4, 3));
     // Awakening: crystals burst out with a little overshoot, then hum.
     this.wakeV += ((power - this.wake) * .16 - this.wakeV * .3) * Math.min(2, ticks); this.wake = Math.max(0, this.wake + this.wakeV * Math.min(2, ticks));
@@ -242,6 +242,8 @@ export class Rig {
     let force = 0;
     if (mv && which) force = f.t < hitT ? Math.max(0, (f.t - hitT * .35) / (hitT * .65)) ** 1.7 : 1 - Math.max(0, Math.min(1, (f.t - hitT - mv.active - mv.recovery * .3) / (mv.recovery * .5)));
     force = force * force * (3 - 2 * force);
+    if (cat && mv?.id === 'sweep') force = f.t < hitT ? Math.max(0, Math.min(1, (f.t - hitT + 2.5) / 2.5)) : 1 - Math.max(0, Math.min(1, (f.t - hitT - 3) / 4));   // the leg passes through, it does not stay
+    if (mv?.id === 'dive' && f.y <= 0) force = 0;
     if (which && which !== 'body') this.limb = f.facing > 0 ? which : (which.slice(0, 3) + (which.endsWith('L') ? 'R' : 'L')) as 'armL';
     const open = .42 - .3 * force;   // shoulders swing into line with the blow
     this.yaw += ((f.facing > 0 ? -open : Math.PI + open) - this.yaw) * (ticks > 0 ? Math.min(1, (scene ? .62 : force ? .5 : .3) * ticks) : 0);
@@ -262,12 +264,12 @@ export class Rig {
         // The horns, not the hips, arrive at the opponent; after the hit the body stays where it struck.
         if (!f.touched || f.t <= f.lastHit) this.ram = Math.max(-1.1, Math.min(.45, end - (this.bones.get('head')!.b.getWorldPosition(this.tmp).x - f.x * MM) * dir - .3));
         lunge = this.ram;
-      } else if (mv.id === 'sweep') {
+      } else if (mv.id === 'sweep' && !cat) {
         const at = (n: string) => this.bones.get(n)!.pos.length(); lunge = Math.max(-.5, Math.min(.75, end + .1 - (at('tail2') + at('tail3') * 2) * 1.3 - .2));
       } else if (which === 'body') lunge = mv.id === 'lift' ? Math.max(0, Math.min(.35, end - .75)) : Math.max(-.85, Math.min(.3, end - (mv.id === 'rise' ? 1.35 : 1.3)));
       else {
         const S = this.bones.get(this.limb)!.b.getWorldPosition(this.target), tip = this.bones.get((leg ? 'foot' : 'hand') + this.limb.slice(3))!.b.getWorldPosition(this.tmp), L = this.span(this.limb) * 1.0, y = tip.y - this.off * (f.y > 0 ? 0 : 1) + f.y * MM, dy = Math.min(L * .8, Math.abs(tip.y - S.y));
-        const tail = leg ? .1 : .15; lunge = end - tail - (S.x - f.x * MM) * dir - Math.sqrt(L * L - dy * dy); lunge = Math.max(leg ? -.32 : mv.id === 'low' ? -.85 : -.6, Math.min(leg ? .42 : .6, lunge));
+        const tail = leg ? .1 : .15; lunge = end - tail - (S.x - f.x * MM) * dir - Math.sqrt(L * L - dy * dy); lunge = Math.max(leg ? (mv.id === 'sweep' ? -.6 : -.32) : mv.id === 'low' ? -.85 : -.6, Math.min(leg ? .42 : .6, lunge));
         this.target.set(f.x * MM + (end - tail) * dir, Math.max(mv.box[1] * MM + f.y * MM + .12, Math.min(mv.box[3] * MM + f.y * MM - .1, y)), tip.z * .4 + .14);
       }
       lunge *= force; if (f.y > 0) lunge *= .4;
@@ -381,7 +383,7 @@ export class Rig {
     if (!this.live) return false;
     const s = this.limb.slice(3), arm = this.limb.startsWith('arm'); this.at((arm ? 'fore' : 'shin') + s, root); this.at((arm ? 'hand' : 'foot') + s, tip); this.p0.copy(tip).sub(root).normalize(); tip.addScaledVector(this.p0, arm ? .2 : .16); return true;
   }
-  private whip = 0; private lashing = false; private tailUp = 0; private off = 0; private curl = 0; private wake = 0; private wakeV = 0;
+  private whip = 0; private lashing = false; private tailUp = 0; private off = 0; private curl = 0; private ball = 0; private wake = 0; private wakeV = 0;
   /** 0 = whole, 1 = nothing left. */
   dissolve(k: number) { this.gone.value = k > 0 ? k * 3.9 : -1; this.halo.group.visible = k < .1; }
   /** Where the last blow landed: 0 head, 1 body, 2 legs; 3 = slammed flat by a throw. */

@@ -56,8 +56,8 @@ function set(heavy: boolean) {
     lift: mix(idle, { hips: [10, 0, -10], spine: [12], chest: [12, 0, -30], head: [30], jaw: [-34], armN: [158, 0], foreN: [16], armF: [-20, 30], foreF: [70], legN: [-22], shinN: [-6], legF: [16], shinF: [-14] }),
     airHeavyW: mix(air, { hips: [16], armN: [172, 14], foreN: [30], armF: [166, 14], foreF: [30] }),
     airHeavy: mix(air, { hips: [-46], spine: [-10], head: [40], jaw: [-28], armN: [66, -6], foreN: [10], armF: [74, -6], foreF: [10], legN: [-30], shinN: [-50], legF: [10], shinF: [-60] }),
-    shotW: mix(idle, { hips: [12], spine: [12], chest: [12], head: [22], armN: [-30, 40], armF: [-10, 40], jaw: [-4] }),
-    shot: mix(idle, { hips: [-18], spine: [-12], chest: [-8], head: [14], jaw: [-46], armN: [-46, 40], foreN: [50], armF: [-36, 40], foreF: [50], legN: [-46], shinN: [-8] }),
+    shotW: mix(idle, { hips: [15, 0, -8], spine: [10], chest: [16], head: [24], jaw: [-8], armN: [-58, 46], foreN: [64], armF: [-36, 52], foreF: [68], legN: [-34, 18], shinN: [-30], legF: [26, 14], shinF: [-58] }),
+    shot: mix(idle, { hips: [-22], spine: [-10], chest: [-6], head: [38], jaw: [-60], armN: [-74, 42], foreN: [22], armF: [-60, 48], foreF: [26], legN: [-38, 16], shinN: [-8], legF: [74, 12], shinF: [-66] }),
     /** coiled on the back leg, claws dragging */
     rushW: mix(idle, { hips: [-32, 0, 16], spine: [-16], chest: [-12], head: [-4], armN: [-26, 34], foreN: [46], armF: [-8, 34], foreF: [52], legN: [8, 14], shinN: [-62], legF: [98, 8], shinF: [-92] }),
     /** trunk and arms of the charge; the legs run */
@@ -68,8 +68,9 @@ function set(heavy: boolean) {
     riseW: mix(idle, { hips: [16, 0, -8], spine: [8], chest: [12], head: [2], jaw: [-28], armN: [-18, 64], foreN: [66], armF: [44, 60], foreF: [58], legN: [126, 20], shinN: [-84], footN: [-6], legF: [-14, 8], shinF: [-10] }, { up: 'N' }),
     /** and down: everything lands on the front foot, fists clenched low */
     rise2: mix(idle, { hips: [-34, 0, -4], spine: [-16], chest: [-12], head: [46], jaw: [-50], armN: [-6, 46], foreN: [48], armF: [18, 50], foreF: [46], legN: [86, 16], shinN: [-62], legF: [-10, 16], shinF: [-34] }),
-    diveW: mix(air, { hips: [20], legN: [80], legF: [90] }),
-    dive: mix(air, { hips: [-8], legN: [30, 16], shinN: [-30], legF: [40, 12], shinF: [-34], footN: [0], footF: [0], armN: [120, 50], foreN: [30], armF: [120, 50], foreF: [30], jaw: [-30] }),
+    /** a ball of plates and fire: it rolls through the air */
+    diveW: mix(air, { hips: [0], spine: [-30], chest: [-34], head: [-34], jaw: [-6], armN: [44, 22], foreN: [126], armF: [44, 22], foreF: [126], legN: [128, 14], shinN: [-136], footN: [20], legF: [122, 14], shinF: [-136], footF: [20] }, { free: true }),
+    dive: mix(air, { hips: [-34], spine: [-14], chest: [-10], head: [34], jaw: [-48], armN: [168, 10], foreN: [8], armF: [168, 10], foreF: [8], legN: [70, 14], shinN: [-96], legF: [50, 14], shinF: [-110] }, { free: true }),
     /** both fists high over a braced, arched body */
     finaleW: mix(idle, { hips: [10], spine: [14], chest: [16], head: [18], jaw: [-34], armN: [166, 22], foreN: [44], armF: [160, 22], foreF: [48], legN: [-34, 22], shinN: [-30], legF: [44, 16], shinF: [-52] }),
     /** both fists driven into the floor */
@@ -83,8 +84,9 @@ function set(heavy: boolean) {
     heavyW: mix(windup, { hips: [6, 0, 20], legN: [48], shinN: [-116], armN: [10, 30] }, { up: 'N', push: -.1 }),
     // side kick
     heavy: mix(idle, { hips: [30, 0, -26], spine: [8], chest: [2, 0, -10], head: [-14, 0, 24], jaw: [-16], armN: [-20, 40], foreN: [60], armF: [70, 20], foreF: [90], legN: [70, 4], shinN: [-4], footN: [-20], legF: [-34], shinF: [-4] }),
-    sweepW: mix(crouch, { hips: [-16, 0, 40], legN: [-10], shinN: [-60] }),
-    sweep: mix(crouch, { hips: [14, 0, -30], chest: [-10, 0, 10], head: [4, 0, 20], armN: [-30, 40], foreN: [10], legN: [72, 10], shinN: [-2], footN: [10], legF: [84, 20], shinF: [-128] }),
+    sweepW: mix(crouch, { hips: [-34, 0, 0], spine: [-14], chest: [-14], head: [44], armN: [40, 26], foreN: [44], armF: [70, 10], foreF: [16], legN: [66, 16], shinN: [-108], legF: [106, 10], shinF: [-122] }),
+    /** one paw and both hands on the floor, the other leg long behind her: the turn brings it round */
+    sweep: mix(crouch, { hips: [-58, 0, 0], spine: [-10], chest: [-8], head: [52], jaw: [-22], armN: [96, 22], foreN: [4], armF: [92, 14], foreF: [4], legN: [-18, 6], shinN: [-2], footN: [-30], legF: [130, 14], shinF: [-126] }),
     liftW: mix(crouch, { chest: [-10, 0, 30], armN: [-40, 20], foreN: [40] }),
     // rising backflip-style kick
     lift: mix(idle, { hips: [48, 0, -10], spine: [6], head: [-20], jaw: [-20], armN: [-40, 40], foreN: [20], armF: [-20, 40], foreF: [30], legN: [92, 2], shinN: [-2], footN: [-30], legF: [-48], shinF: [-4] }),
@@ -96,8 +98,9 @@ function set(heavy: boolean) {
     rush: mix(air, { hips: [-62, 0, -10], spine: [-6], head: [62], jaw: [-24], armN: [150, -8], foreN: [4], armF: [-60, 20], foreF: [20], legN: [-20], shinN: [-14], legF: [40], shinF: [-90] }, { lift: .25 }),
     riseW: mix(crouch, { hips: [-26, 0, 30], armN: [-30, 20], foreN: [50] }),
     rise2: mix(air, { hips: [6, 0, -30], spine: [8], chest: [8, 0, -40], head: [26, 0, 40], jaw: [-30], armN: [176, 0], foreN: [2], armF: [-20, 30], foreF: [60], legN: [-16], shinN: [-20], legF: [70], shinF: [-110] }),
-    diveW: mix(air, { hips: [20], legN: [80], shinN: [-130], legF: [80], shinF: [-130] }),
-    dive: mix(air, { hips: [34, 0, -10], head: [-24], legN: [20, 0], shinN: [-2], footN: [-36], legF: [60], shinF: [-120], armN: [-60, 30], foreN: [10], armF: [-40, 30], foreF: [10] }),
+    diveW: mix(air, { hips: [0], spine: [-26], chest: [-26], head: [-24], armN: [60, 14], foreN: [104], armF: [60, 14], foreF: [104], legN: [126, 6], shinN: [-138], legF: [120, 6], shinF: [-138] }, { free: true }),
+    /** the bolt: heel, hips and shoulders on one line */
+    dive: mix(air, { hips: [40, 0, -14], spine: [4], chest: [2], head: [-30], jaw: [-34], armN: [-52, 34], foreN: [8], armF: [-74, 20], foreF: [12], legN: [10, 0], shinN: [-2], footN: [-46], legF: [78, 4], shinF: [-134] }, { free: true }),
     /** all fours, haunches up, claws in the stone: a cat about to become lightning */
     finaleW: mix(crouch, { hips: [-52, 0, 14], spine: [-16], chest: [-8, 0, 8], head: [58, 0, -10], jaw: [-22], armN: [62, 26], foreN: [22], armF: [84, 20], foreF: [16], legN: [44, 18], shinN: [-108], legF: [96, 10], shinF: [-116] }, { squint: .3 }),
     /** stretched flat behind one claw */

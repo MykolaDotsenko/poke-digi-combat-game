@@ -83,7 +83,7 @@ function blend(a: Shape, b: Shape, t: number, out: Shape) {
 /** Captured strikes. `rate` speeds a clip up for quick animals; `sink` bends the knees. */
 /** The limb that lands each blow, on a body facing right. Moves that hit upwards or with the whole body only lunge. */
 export const LIMB: Record<CharId, Record<string, 'armL' | 'armR' | 'legL' | 'legR' | 'body'>> = {
-  zivra: { light: 'armL', light2: 'armR', heavy: 'legR', low: 'armR', sweep: 'legR', lift: 'body', shot: 'armR', rush: 'legR', airLight: 'armR', airHeavy: 'legL' },
+  zivra: { light: 'armL', light2: 'armR', heavy: 'legR', low: 'armR', sweep: 'legR', lift: 'body', shot: 'armR', rush: 'legR', airLight: 'armR', airHeavy: 'legL', dive: 'legR' },
   kordrak: { light: 'armL', light2: 'armR', heavy: 'armR', low: 'armR', lift: 'body', rush: 'body', rise: 'body', sweep: 'body', airLight: 'armR' },
 };
 interface Strike { clip: ClipName; from: number; to: number; rate?: number; jaw?: number; travel?: number }
@@ -142,6 +142,45 @@ function stomp(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void,
   const down = clamp((f.t - m.startup + 4) / 4) ** 2, after = f.t - m.startup, home = ease(clamp((after / (m.active + m.recovery) - .45) / .55));
   under.copy(grounded(p.riseW)); blend(under, grounded(p.rise2), down, out);
   if (after >= 0) out.root.y -= .09 * Math.exp(-after / 5) * Math.cos(after * .6);   // the legs take the shock
+  if (home > 0) { under.copy(out); stance(); layer.copy(out); blend(under, layer, home, out); }
+  out.captured = true; out.free = false; out.look = home;
+}
+
+/** Zivra's sweep: she drops onto her hands and one paw, and the long leg comes round at floor height. */
+function scythe(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, out: Shape) {
+  const coil = m.startup * .34, hit = m.startup + 1, turn = (t: number) => t < coil ? 34 * ease(clamp(t / coil)) : t < hit ? 34 - 224 * clamp((t - coil) / (hit - coil)) ** 1.5 : -190 - 170 * (1 - (1 - clamp((t - hit) / 12)) ** 2);
+  const yaw = turn(f.t), speed = Math.abs(yaw - turn(f.t - 1)), home = ease(clamp((f.t - hit - 7) / (m.active + m.recovery - 8)));
+  under.copy(grounded(p.sweepW)); blend(under, grounded(p.sweep), clamp((f.t - 1) / (coil + 1)), out);
+  if (home > 0) { under.copy(out); if (f.prev & D) out.copy(grounded(p.crouch)); else stance(); layer.copy(out); blend(under, layer, home, out); }
+  spun.setFromAxisAngle(ax.set(0, 1, 0), yaw * RAD); out.q[0].premultiply(spun);
+  out.root.x = out.root.z = 0; out.plant[0] = out.plant[1] = home > .5 ? 1 : 0;
+  out.captured = true; out.free = false; out.look = home; out.tail = Math.min(34, speed) * .4; out.jaw = -26 * (1 - home);
+}
+/** Blows out of the sky. Zivra turns over once and comes down heel first; Kordrak rolls up and falls as a burning wheel. */
+function plunge(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, time: number, out: Shape): Cue {
+  const heavy = f.char === 'kordrak', late = f.t - m.startup - m.active;
+  if (late >= 0 && f.y === 0) {
+    const home = ease(clamp((late / m.recovery - .4) / .6)); under.copy(grounded(heavy ? p.pound : p.land));
+    under.root.y -= .1 * Math.exp(-late / 3) * Math.cos(late * .7);
+    if (home > 0) { layer.copy(under); stance(); tmp.copy(out); under.copy(layer); blend(under, tmp, home, out); } else out.copy(under);
+    out.captured = true; out.free = false; out.look = home; return { key: 'dive:land', soft: 2.4 };
+  }
+  let roll: number;
+  if (heavy) {
+    blend(fromPose(p.air), fromPose(p.diveW), ease(clamp(f.t / 6)), out);
+    roll = f.t < m.startup ? -190 * clamp(f.t / m.startup) ** 2 : -190 - (f.t - m.startup) * 31;
+  } else {
+    blend(fromPose(p.diveW), fromPose(p.dive), clamp((f.t - m.startup * .62) / (m.startup * .38)) ** 2, out);
+    roll = -360 * ease(clamp(f.t / m.startup)); if (f.t > m.startup) roll = 1.6 * Math.sin(time * 70);
+  }
+  tilt.setFromAxisAngle(Z, roll * RAD); out.q[0].premultiply(tilt); out.free = true; out.captured = false; out.look = 0; out.plant[0] = out.plant[1] = 0;
+  return { key: 'dive', soft: 3 };
+}
+/** Kordrak's fireball: the furnace fills, head thrown back, then the whole body throws the fire out and is kicked back by it. */
+function spit(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, time: number, out: Shape) {
+  const after = f.t - m.startup, fill = ease(clamp(f.t / (m.startup * .7))), go = clamp((after + 3) / 3) ** 2, home = ease(clamp((after / (m.active + m.recovery) - .42) / .58));
+  if (after < -3) { stance(); under.copy(out); blend(under, grounded(p.shotW), fill * (1 + .05 * Math.sin(time * 60) * fill), out); }
+  else { under.copy(grounded(p.shotW)); blend(under, grounded(p.shot), go + (after > 0 ? -.3 * Math.sin(Math.min(after, 9) / 9 * Math.PI) * Math.exp(-after / 9) : 0), out); }
   if (home > 0) { under.copy(out); stance(); layer.copy(out); blend(under, layer, home, out); }
   out.captured = true; out.free = false; out.look = home;
 }
@@ -229,6 +268,9 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene =
     const st = stageOf(m, f.t), key = `${f.move}:${f.touched && f.move === 'throw' ? 1 : 0}`, back = clamp((f.t - m.startup - m.active) / m.recovery), s = STRIKES[f.char][f.move];
     if (f.move === 'finale') return opening(f, m, p, stance, time, out);
     if (heavy && f.move === 'sweep') { whirl(f, m, p, stance, out); return { key, soft: 4 }; }
+    if (!heavy && f.move === 'sweep') { scythe(f, m, p, stance, out); return { key, soft: 3 }; }
+    if (f.move === 'dive') return plunge(f, m, p, stance, time, out);
+    if (heavy && f.move === 'shot') { spit(f, m, p, stance, time, out); return { key, soft: 6 }; }
     if (heavy && f.move === 'rise') { stomp(f, m, p, stance, out); return { key, soft: 6 }; }
     if (heavy && f.move === 'rush') { charge(f, m, p, stance, out); return { key, soft: 5 }; }
     if (s) {
