@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import raw from '../assets/moves.json';
 import type { CharId, Fighter, Move } from '../sim/types';
 import { D } from '../sim/types';
+import { CHARS } from '../sim/chars';
 import { moveOf, stageOf } from '../sim/world';
 import { POSES, type Joint, type Pose } from './poses';
 
@@ -33,6 +34,8 @@ export class Shape {
   look = 1;
   /** Sideways bend of each tail joint, degrees. */
   tail = 0;
+  /** Turning over on the floor: the height comes from `lift` alone, not from the lowest foot. */
+  loose = false;
   /** Where the feet stand while the body moves over them: forward of the fighter, in leg lengths, and how firmly (0..1). */
   readonly base = [0, 0]; based = 0;
   /** Lifted heels, degrees; the toes stay down. */
@@ -135,7 +138,7 @@ function whirl(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void,
   const coil = m.startup * .5, hit = m.startup + 1, turn = (t: number) => t < coil ? -42 * ease(clamp(t / coil)) : t < hit ? -42 + 262 * clamp((t - coil) / (hit - coil)) ** 1.6 : 220 + 140 * (1 - (1 - clamp((t - hit) / 12)) ** 2);
   const yaw = turn(f.t), speed = yaw - turn(f.t - 1), open = clamp((f.t - coil) / 4), home = ease(clamp((f.t - hit - 9) / (m.active + m.recovery - 10)));
   under.copy(grounded(p.sweepW)); blend(under, grounded(p.sweep), open, out);
-  if (home > 0) { under.copy(out); if (f.prev & D) out.copy(grounded(p.crouch)); else stance(); layer.copy(out); blend(under, layer, home, out); }
+  if (home > 0) { under.copy(out); if (f.prev & D) out.copy(grounded(p.coilA)); else stance(); layer.copy(out); blend(under, layer, home, out); }
   spun.setFromAxisAngle(ax.set(0, 1, 0), yaw * RAD); out.q[0].premultiply(spun);
   out.root.x = out.root.z = 0; out.plant[0] = out.plant[1] = yaw > 300 || yaw < 20 ? 1 : 0;   // the feet let go of the floor while they pivot
   out.captured = true; out.free = false; out.look = home; out.tail = -Math.min(34, speed) * .62; out.jaw = -34 * (1 - home);
@@ -155,7 +158,7 @@ function scythe(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void
   const coil = m.startup * .34, hit = m.startup + 1, turn = (t: number) => t < coil ? 34 * ease(clamp(t / coil)) : t < hit ? 34 - 224 * clamp((t - coil) / (hit - coil)) ** 1.5 : -190 - 170 * (1 - (1 - clamp((t - hit) / 12)) ** 2);
   const yaw = turn(f.t), speed = Math.abs(yaw - turn(f.t - 1)), home = ease(clamp((f.t - hit - 7) / (m.active + m.recovery - 8)));
   under.copy(grounded(p.sweepW)); blend(under, grounded(p.sweep), clamp((f.t - 1) / (coil + 1)), out);
-  if (home > 0) { under.copy(out); if (f.prev & D) out.copy(grounded(p.crouch)); else stance(); layer.copy(out); blend(under, layer, home, out); }
+  if (home > 0) { under.copy(out); if (f.prev & D) out.copy(grounded(p.coilA)); else stance(); layer.copy(out); blend(under, layer, home, out); }
   spun.setFromAxisAngle(ax.set(0, 1, 0), yaw * RAD); out.q[0].premultiply(spun);
   out.root.x = out.root.z = 0; out.plant[0] = out.plant[1] = home > .5 ? 1 : 0;
   out.captured = true; out.free = false; out.look = home; out.tail = Math.min(34, speed) * .4; out.jaw = -26 * (1 - home);
@@ -191,7 +194,7 @@ function spit(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, 
 
 /** The way home shared by the moves below: settles into the stance, or into a crouch while down is held. */
 function rest(f: Fighter, p: Record<string, Pose>, stance: () => void, home: number, out: Shape) {
-  if (home > 0) { under.copy(out); if (f.prev & D) out.copy(grounded(p.crouch)); else stance(); layer.copy(out); blend(under, layer, home, out); }
+  if (home > 0) { under.copy(out); if (f.prev & D) out.copy(grounded(p.coilA)); else stance(); layer.copy(out); blend(under, layer, home, out); }
   out.captured = true; out.free = false; out.look = home;
 }
 /** The axe heel and the two-fisted hammer: slow up, a breath at the top, down at once. */
@@ -368,10 +371,54 @@ function stand(heavy: boolean, p: Record<string, Pose>, time: number, out: Shape
   out.captured = true; out.free = false; out.based = 1; out.look = 1; out.jaw = 0; out.squint = 0; out.push = out.lift = 0; out.foot[0] = out.foot[1] = 0; out.plant[0] = out.plant[1] = 1;
 }
 
+const FEET = { zivra: [.5, -.48, 18], kordrak: [.5, -.46, 0] } as const;
+/** The feet take their places in the stance while the body above them does something else. */
+function footed(f: Fighter, out: Shape) { const [a, b, h] = FEET[f.char]; out.captured = true; out.free = false; out.based = 1; out.base[0] = a; out.base[1] = b; out.heel[0] = 0; out.heel[1] = h; out.plant[0] = out.plant[1] = 1; }
+const roll = (deg: number, out: Shape) => { tilt.setFromAxisAngle(Z, deg * RAD); out.q[0].premultiply(tilt); };
+
+/** A leap follows the speed of the body, not the clock: stretched on the way up, folded at the top, reaching for the floor. */
+function leap(f: Fighter, p: Record<string, Pose>, time: number, out: Shape): Cue {
+  const top = CHARS[f.char].jump, u = clamp((top - f.vy) / (2 * top)), way = Math.sign(f.vx) * f.facing, flip = f.char === 'zivra' && way !== 0 && f.airActions > 0;
+  const fold = flip ? p.tuck : p.hang;
+  if (u < .5) blend(fromPose(p.soar), fromPose(fold), ease(clamp((u - (flip ? .1 : .13)) / (flip ? .16 : .2))), out);
+  else blend(fromPose(fold), fromPose(p.reach), ease(clamp((u - (flip ? .66 : .64)) / .2)), out);
+  if (flip) { roll(-way * 360 * ease(clamp((u - .14) / .66)), out); out.look = 0; }
+  else { const s = Math.sin(time * 9) * 5; bend(out, 4, 0, s); bend(out, 7, 0, -s); out.tail = 6 * Math.sin(time * 7); }
+  out.captured = false; out.free = true; out.plant[0] = out.plant[1] = 0; return { key: 'air', soft: 5 };
+}
+/** The legs catch the fall and give it back: she drops onto one paw, he sinks with the whole mountain. */
+function settle(f: Fighter, t: number, p: Record<string, Pose>, stance: () => void, out: Shape): Cue {
+  const heavy = f.char === 'kordrak', moving = f.state !== 'idle' ? 1.7 : 1, home = ease(clamp((t * moving - (heavy ? 5 : 3)) / (heavy ? 17 : 14)));
+  stance(); under.copy(out); blend(grounded(p.settle), under, home, out); footed(f, out);
+  out.root.y -= (heavy ? .1 : .07) * Math.exp(-t / 3.4) * Math.cos(t * .5); out.look = .4 + .6 * home; return { key: 'settle', soft: 3 };
+}
+/** Forward: her long low pounce with nothing on the ground, his drive with the shoulder ahead and the legs pumping. */
+function dash(f: Fighter, p: Record<string, Pose>, stance: () => void, out: Shape): Cue {
+  const t = f.t;
+  if (f.char === 'zivra') {
+    if (t < 3) { out.copy(grounded(p.gather)); out.captured = true; return { key: 'dash:0', soft: 2.6 }; }
+    if (t < 10) { out.copy(fromPose(p.bound)); out.lift += .07 * Math.sin(clamp((t - 3) / 7) * Math.PI); out.look = 0; return { key: 'dash:1', soft: 3 }; }
+    out.copy(grounded(p.brake)); footed(f, out); out.look = .6; return { key: 'dash:2', soft: 3 };
+  }
+  sample('run', (t * 2.1 + 10) % (CLIPS.run.n - 1), out); out.root.x = out.root.z = 0; under.copy(out); tmp.copy(grounded(p.drive));
+  blend(under, tmp, 1, out); for (const i of [10, 11, 12, 13, 14, 15]) out.q[i].slerp(under.q[i], .7);
+  out.root.y = Math.min(under.root.y, -.16); const slow = ease(clamp((t - 9) / 6));
+  if (slow > 0) { under.copy(out); stance(); layer.copy(out); blend(under, layer, slow * .7, out); }
+  out.captured = true; out.free = false; out.look = .5; out.tail = 5 * Math.sin(t * .8); return { key: 'dash', soft: 3.5 };
+}
+/** Back out of danger: she goes over her hands, he rolls over his shoulder. */
+function retreat(f: Fighter, p: Record<string, Pose>, out: Shape): Cue {
+  const t = f.t, heavy = f.char === 'kordrak', end = heavy ? 14 : 15;
+  if (t >= end) { out.copy(grounded(p.settle)); footed(f, out); out.look = .5; return { key: 'backdash:1', soft: 3 }; }
+  through(t, heavy ? [[0, p.sit], [4, p.ball], [11, p.ball], [15, p.sit]] : [[0, p.sit], [2, p.sit], [7, p.over], [9, p.over], [13, p.whip], [16, p.sit]], false, out);
+  roll(360 * ease(clamp((t - 1) / (end - 1))), out);
+  out.look = 0; out.free = true; out.captured = false; out.loose = true; out.plant[0] = out.plant[1] = 0; return { key: 'backdash', soft: 2.6 };
+}
+
 /** What the body should do right now. `key` changes when a new movement begins; `soft` = ticks the change takes to settle. */
 export interface Cue { key: string; soft: number }
-export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene = 0, hold?: Hold): Cue {
-  out.look = 1; out.tail = 0; out.based = 0; out.heel[0] = out.heel[1] = 0;
+export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene = 0, hold?: Hold, landed = 99): Cue {
+  out.loose = false; out.look = 1; out.tail = 0; out.based = 0; out.heel[0] = out.heel[1] = 0;
   if (hold) return grapple(hold, POSES[f.char], time, out);
   if (scene && f.state !== 'surging') return act(f.char, scene, POSES[f.char], time, out);
   const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => stand(heavy, p, time, out);
@@ -424,19 +471,28 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene =
     return { key, soft: Math.min(5, m.startup * .7) };
   }
   switch (f.state) {
-    case 'crouch': sample('low', 2 + 2 * Math.sin(time * 2.4), out); out.root.x = out.root.z = 0; return { key: 'crouch', soft: 6 };
+    case 'crouch': {
+      const w = .5 + .5 * Math.sin(time * (heavy ? 2.1 : 3.4)); under.copy(grounded(p.coilA)); blend(under, grounded(p.coilB), w, out); footed(f, out);
+      out.root.x = (heavy ? .05 : .06) * (w - .5); out.root.y -= .07 * Math.exp(-f.t / 4) * Math.cos(f.t * .5); out.look = .8; out.tail = heavy ? -6 * Math.cos(time * 2.1) : 0; return { key: 'crouch', soft: 5 };
+    }
     case 'guard': case 'blockstun': {
       // A blocked blow shoves the body back; otherwise the guard breathes.
       const held = f.crouching ? p.crouchGuard : p.guard, jolt = f.state === 'blockstun' ? .34 * Math.exp(-f.t / 5) : 0;
+      if (f.crouching) {
+        // As low as the crouch itself, only the arms come up.
+        const g = fromPose(p.coilG); out.copy(grounded(p.coilA)); for (let i = 4; i < 10; i++) out.q[i].copy(g.q[i]);
+        out.root.y -= .05 * jolt; out.squint = .5; footed(f, out); if (jolt > .02) { bend(out, 1, 26 * jolt); bend(out, 2, 20 * jolt); }
+        return { key: 'guardtrue', soft: 4 };
+      }
       if (jolt > .02) blend(fromPose(held), fromPose(f.crouching ? p.crouch : p.hurtLow), jolt, out); else blend(fromPose(held), fromPose(f.crouching ? p.crouch : p.standA), .07 + .06 * Math.sin(time * 3.1), out);
       // The feet stay where the stance left them.
       if (!f.crouching) { out.based = 1; out.base[0] = .5; out.base[1] = heavy ? -.46 : -.48; out.heel[1] = heavy ? 0 : 18; }
       return { key: 'guard' + f.crouching, soft: 4 };
     }
     case 'prejump': return pose(p.prejump, 3, 'prejump');
-    case 'air': blend(fromPose(p.air), fromPose(p.rise), ease(clamp((f.vy + 70) / 190)), out); return { key: 'air', soft: 6 };
-    case 'dash': return pose(p.dash, 5, 'dash');
-    case 'backdash': return pose(p.backdash, 5, 'backdash');
+    case 'air': return leap(f, p, time, out);
+    case 'dash': return dash(f, p, stance, out);
+    case 'backdash': return retreat(f, p, out);
     case 'hit': {
       // Snap into the blow, reel a little further, then gather.
       const u = clamp(f.t / Math.max(8, f.stun)), hurt = struck === 2 ? p.hurtLeg : struck === 0 ? p.hurt : p.hurtLow;
@@ -470,6 +526,7 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene =
       if (heavy) { sample('roar', 40 + 14 * Math.sin(Math.min(f.t, 50) * .03) + 3 * Math.sin(time * 3), out); out.root.x = 0; out.jaw = -30 - 8 * Math.sin(time * 5); return { key: 'win', soft: 16 }; }
       blend(fromPose(p.win), fromPose(p.surge), .10 + .10 * Math.sin(time * 2.7), out); return { key: 'win', soft: 14 };
   }
+  if (landed < (heavy ? 22 : 17)) return settle(f, landed, p, stance, out);
   stance();
   return { key: 'stance', soft: 9 };
 }

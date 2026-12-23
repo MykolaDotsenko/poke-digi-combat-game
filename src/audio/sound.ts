@@ -125,9 +125,9 @@ export class Sound {
       case 'super': this.dip(.6, .5); break;
       case 'shot': { const f = w.f[e.by], big = f.move === 'super'; if (big) this.dip(.45, .3); this.boom(`${f.char}:${big ? 'sun' : f.move === 'comet' ? 'bolt' : 'shot'}`, f.x); break; }
       case 'shotEnd': this.hiss('bandpass', 1800, 400, t, .2, .3); break;
-      case 'jump': this.tone('sine', 210, 520, t, .12, .22); break;
+      case 'jump': this.boom(`${w.f[e.by].char}:jump`, w.f[e.by].x); break;
       case 'land': { const f = w.f[e.by], dive = f.state === 'attack' && (f.move === 'dive' || f.move === 'crater'); if (dive) { this.quiet(e.by, .03); this.dip(.35, .1); } this.boom(`${f.char}:${dive ? f.move : 'land'}`, f.x); break; }
-      case 'dash': this.hiss('bandpass', 700, 2300, t, .16, .32, 1.2); break;
+      case 'dash': { const f = w.f[e.by]; this.boom(`${f.char}:${f.state === 'backdash' ? 'backdash' : 'dash'}`, f.x); break; }
       case 'fall': this.tone('sine', 120, 36, t, .26, .8); this.hiss('lowpass', 900, 100, t, .22, .6); break;
       case 'throw': this.boom(`${w.f[e.by].char}:throw`, w.f[e.by].x); break;
       case 'roar': this.voice(w.f[e.by].char, 1.15, .95); break;

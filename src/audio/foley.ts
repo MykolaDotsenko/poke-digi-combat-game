@@ -156,6 +156,13 @@ export const BOOMS: Record<string, (d: Desk) => void> = {
   'kordrak:crater': (d) => { d.tone('sine', 112, 20, 0, 1.3, 1.35); d.tone('triangle', 66, 24, .005, .7, .8); d.air('hiss', 'lowpass', [6200, 90], 0, .8, 1, .9, .01); d.air('stone', 'bandpass', [1600, 500], .02, 1.4, 1.5, .6, .04); d.air('fire', 'bandpass', [700, 1500, 280], .02, 1.2, 1.7, .6, .08); for (let i = 0; i < 4; i++) d.tone('triangle', 190 - i * 22, 66, .06 + i * .05, .1, .36); },
   /** one bolt of the hail */
   'zivra:bolt': (d) => { d.tone('sawtooth', 2700, 300, 0, .13, .15); d.air('spark', 'highpass', [2600, 5600], 0, .24, .85, .7, .03); d.air('hiss', 'bandpass', [4200, 1100], 0, .1, .5, 1.3, .1); },
+  /** up, over and away: fur and air for her, weight and stone for him */
+  'zivra:jump': (d) => { d.tone('sine', 190, 420, 0, .09, .16); d.air('hiss', 'bandpass', [600, 2400, 1100], 0, .2, .42, 1.6, .4); },
+  'kordrak:jump': (d) => { d.tone('sine', 110, 54, 0, .14, .42); d.air('stone', 'bandpass', [900, 1700], 0, .12, .24, .8, .1); d.air('hiss', 'bandpass', [260, 1100, 420], .02, .26, .5, 1.2, .4); },
+  'zivra:dash': (d) => { d.air('stone', 'highpass', [1800, 2600], 0, .06, .2, .7, .1); d.air('hiss', 'bandpass', [700, 3200, 900], .02, .22, .55, 1.5, .4); d.tone('sine', 120, 64, .17, .06, .2); },
+  'kordrak:dash': (d) => { d.tone('sine', 104, 46, 0, .13, .45); d.tone('sine', 96, 44, .13, .12, .36); d.air('hiss', 'bandpass', [240, 1300, 380], 0, .27, .6, 1.2, .4); d.air('stone', 'bandpass', [1200, 700], .13, .1, .2, .8, .1); },
+  'zivra:backdash': (d) => { d.air('hiss', 'bandpass', [900, 2600, 1000], 0, .26, .5, 1.7, .45); d.tone('sine', 150, 80, .11, .05, .16); d.tone('sine', 128, 60, .25, .06, .24); },
+  'kordrak:backdash': (d) => { d.tone('sine', 88, 40, .05, .16, .42); d.air('stone', 'bandpass', [700, 1500, 600], .04, .22, .42, .8, .4); d.tone('sine', 100, 42, .23, .14, .46); },
   /** she lands on all fours */
   'zivra:land': (d) => { d.tone('sine', 130, 62, 0, .06, .22); d.air('hiss', 'bandpass', [1300, 500], 0, .06, .24, 1, .05); },
   'kordrak:land': (d) => { d.tone('sine', 96, 36, 0, .16, .55); d.air('hiss', 'lowpass', [900, 160], 0, .12, .45, .9, .03); d.air('stone', 'bandpass', [1400, 900], .01, .18, .22, .8, .05); },

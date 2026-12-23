@@ -104,7 +104,7 @@ export class Rig {
   /** What is left of the previous movement: it melts away while the new one already plays. */
   private rest = JOINTS.map(() => new THREE.Quaternion()); private carry = { push: 0, lift: 0, jaw: 0, squint: 0 };
   private jerk = 0; private jerkV = 0; private bend = 0; private bendV = 0; private air = false; private leg = 1; private hip = 1;
-  private plant = { L: 1, R: 1 }; private gait = 0; private based = 0; private base = [0, 0]; private heel = [0, 0]; private stride = 0;
+  private plant = { L: 1, R: 1 }; private touch = 99; private gait = 0; private based = 0; private base = [0, 0]; private heel = [0, 0]; private stride = 0;
   private flash = uniform(0);
   private tint = uniform(new THREE.Color('#ffffff'));
   private glow = uniform(0);
@@ -185,7 +185,8 @@ export class Rig {
   update(f: Fighter, ticks: number, time: number, element: THREE.Color, stopped: boolean, foe?: Fighter, scene = 0, hold?: Hold, other?: Rig) {
     this.evolve(f.form, ticks, f.state === 'surging' ? scene : 0);
     const near = f.facing > 0 ? 'R' : 'L', cat = this.char === 'zivra', { aim, shown } = this;
-    const cue = direct(f, time, aim, this.struck, scene, hold), key = cue.key + f.facing;
+    this.touch = f.y > 0 ? 0 : f.state === 'attack' || f.state === 'down' || f.state === 'getup' || f.state === 'dash' || f.state === 'backdash' || hold || scene ? 99 : this.touch + ticks;
+    const cue = direct(f, time, aim, this.struck, scene, hold, this.touch), key = cue.key + f.facing;
     if (f.facing < 0) mirror(aim);
     if (aim.captured) { const { fit } = this.bodies[this.worn]; for (let i = 0; i < JOINTS.length; i++) { const p = PARENT[i]; aim.q[i].multiply(fit[i]); if (p >= 0) aim.q[i].premultiply(this.sq.copy(fit[p]).invert()); } }
     const calm = f.state === 'idle' || f.state === 'crouch' || f.state === 'guard' || f.state === 'win';
@@ -234,7 +235,7 @@ export class Rig {
     const w = (o: number, a: number) => Math.sin(time * 3.6 + o) * a, s = this.sway, power = f.surge > 0 ? 1 : 0;
     // On its back the tail curls towards the feet instead of through the floor.
     this.curl += ((f.state === 'launched' || f.state === 'down' || f.state === 'ko' || f.state === 'thrown' || (!cat && f.y > 0 && moveOf(f)?.id === 'dive') ? 1 : 0) - this.curl) * Math.min(1, ticks * .3);
-    const c = this.curl; this.ball += ((!cat && f.y > 0 && moveOf(f)?.id === 'dive' ? 1 : 0) - this.ball) * Math.min(1, ticks * .3); const wrap = this.ball * 46;   // rolled up, the tail closes the wheel
+    const c = aim.loose ? 1 : this.curl; this.ball += ((!cat && (aim.loose || (f.y > 0 && moveOf(f)?.id === 'dive')) ? 1 : 0) - this.ball) * Math.min(1, ticks * (aim.loose ? .5 : .3)); const wrap = this.ball * 46;   // rolled up, the tail closes the wheel
     // A heavy tail slides over the floor, never through it.
     const tip = this.bones.get('tail3')!.b.getWorldPosition(this.tmp).y;
     if (ticks) this.tailUp = Math.max(0, Math.min(40, this.tailUp + Math.max(-1.2, (.3 - tip) * 26) * (c > .2 ? -1 : 1)));
@@ -305,13 +306,13 @@ export class Rig {
     this.based += (aim.based - this.based) * (1 - .76 ** ticks); if (aim.based) for (const i of [0, 1]) this.base[i] = aim.base[i]; for (const i of [0, 1]) this.heel[i] += (aim.heel[i] - this.heel[i]) * (1 - .55 ** ticks);
     for (const s of ['L', 'R'] as const) {
       const w = f.y > 0 || lying || aim.free ? 0 : walking ? 1 : aim.plant[s === 'L' ? 0 : 1];
-      this.plant[s] += (w - this.plant[s]) * (1 - .5 ** ticks);
+      this.plant[s] += (w - this.plant[s]) * (1 - (w > this.plant[s] ? .16 : .5) ** ticks);   // paws take the floor at once and leave it softly
     }
     const both = Math.min(aim.plant[0], aim.plant[1]), bob = calm && !aim.captured ? Math.sin(time * (cat ? 5.4 : 3.2) + .6) * .014 : 0;
     const dip = this.stride * (.02 + .018 * Math.cos(this.gait * 2)) + this.bend + Math.max(0, lunge) * .3;
     const stand = both < .5 ? (aim.plant[0] > aim.plant[1] ? yL : yR) : low + (high - low) * .42;
     const drop = hold ? (hold.by ? this.y('hips') - hold.own * MM : Math.min(this.y('hips') - hold.y * MM, low - this.restFoot)) + f.y * MM : aim.captured ? this.hip - (this.restFoot + this.leg * (.86 + aim.root.y)) + dip
-      : aim.free ? (lying ? this.y('hips') - (cat ? .3 : .42) - (f.y > 0 ? .5 : 0) : f.y > 0 ? 0 : low - this.restFoot) : stand - this.restFoot + dip + bob;
+      : aim.free ? (lying ? this.y('hips') - (cat ? .3 : .42) - (f.y > 0 ? .5 : 0) : f.y > 0 || aim.loose ? 0 : low - this.restFoot) : stand - this.restFoot + dip + bob;
     this.off += (drop - this.off) * (ticks > 0 ? Math.min(1, (hold ? .3 + hold.t * .07 : this.since < 8 ? .4 : .75) * ticks) : 0);
     this.body.position.y = f.y * MM - this.off + shown.lift + this.hover(f, scene, time);
     this.group.updateMatrixWorld(true);

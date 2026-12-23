@@ -128,8 +128,8 @@ export class View {
       else if (e.type === 'break') { fx.shatter(e.x * MM, e.y * MM, '#ff8a4a'); this.shake = .3; this.punch = .7; }
       else if (e.type === 'burst') { fx.shatter(e.x * MM, e.y * MM, PALETTE[CHARS[w.f[e.by].char].element].mid); this.shake = .24; this.punch = .6; }
       else if (e.type === 'wall') { const x = e.x * MM; fx.shatter(x, e.y * MM, '#8fd0ff'); fx.debris(x, 14); fx.dust(x, 10); this.shake = .36; this.rigs[e.by].hitFlash(.3, .12); }
-      else if (e.type === 'land') { const f = w.f[e.by], x = f.x * MM; if (f.state === 'attack' && f.move === 'dive') { const el = CHARS[f.char].element; fx.crater(x + (el === 'storm' ? f.facing * .4 : 0), el); this.shake = Math.max(this.shake, el === 'ember' ? .34 : .16); if (el === 'ember') this.punch = Math.max(this.punch, .35); } else fx.dust(x, 6); }
-      else if (e.type === 'jump') fx.dust(w.f[e.by].x * MM, 5, .7);
+      else if (e.type === 'land') { const f = w.f[e.by], x = f.x * MM; if (f.state === 'attack' && f.move === 'dive') { const el = CHARS[f.char].element; fx.crater(x + (el === 'storm' ? f.facing * .4 : 0), el); this.shake = Math.max(this.shake, el === 'ember' ? .34 : .16); if (el === 'ember') this.punch = Math.max(this.punch, .35); } else if (f.char === 'kordrak') { fx.dust(x, 13, 1.5); fx.debris(x, 3); this.shake = Math.max(this.shake, .07); } else fx.dust(x, 6); }
+      else if (e.type === 'jump') fx.dust(w.f[e.by].x * MM, w.f[e.by].char === 'kordrak' ? 9 : 5, .8);
       else if (e.type === 'dash') fx.dust(w.f[e.by].x * MM, 7, 1.3);
       else if (e.type === 'fall') { fx.dust(w.f[e.by].x * MM, 14, 1.6); fx.debris(w.f[e.by].x * MM, 6); this.shake = Math.max(this.shake, .16); }
       else if (e.type === 'shotEnd') { fx.impact(e.x * MM, e.y * MM, CHARS[w.f[e.by].char].element, .3, 1); if (e.y < 120) { const c = PALETTE[CHARS[w.f[e.by].char].element].mid; fx.shock(e.x * MM, .05, c, 1.5, .3, true); fx.scar(e.x * MM, .1, .9, .2, c, .8); fx.debris(e.x * MM, 4); } }
