@@ -6,6 +6,7 @@ import ringColorUrl from '../assets/arena/ring-color.webp?inline';
 import ringReliefUrl from '../assets/arena/ring-relief.webp?inline';
 import rockUrl from '../assets/arena/rock-relief.webp?inline';
 import ruinsUrl from '../assets/arena/ruins.glb.gz?inline';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { load } from './rig';
 import type { Place } from '../journey';
 
@@ -145,6 +146,10 @@ export class Stage {
     this.place = p; this.temple.visible = p === 'temple'; this.meadow.visible = p === 'meadow';
   }
 
+  private grass?: THREE.InstancedMesh; private thick = 1;
+  /** Share of the grass that is drawn. */
+  lush(k: number) { this.thick = k; if (this.grass) this.grass.count = Math.round(this.grass.instanceMatrix.count * k); }
+
   private async grow() {
     const g = this.meadow, t: N = this.time, { rock, parts } = this, [ringC, ringR] = this.ring, back = await image(meadowUrl, false); this.backdrop.meadow = back;
     /** Gusts roll over the grass as bands of light. */
@@ -178,6 +183,7 @@ export class Stage {
     const put = (x: number, z: number, h: number, y = height(x, z)) => spots.push([x, y, z, h]);
     for (let i = 0; i < 11500; i++) { const a = Math.PI * (1.02 + rnd() * .96), r = 7.4 + rnd() ** 1.5 * 13; put(Math.cos(a) * r * 1.12, Math.sin(a) * r, .34 + rnd() * .5 + (r > 9 ? .2 : -.12)); }
     for (let i = 0; i < 260; i++) { const a = rnd() * 6.283, r = 2.6 + rnd() * 5.2, x = Math.cos(a) * r * 1.2, z = Math.sin(a) * r; if (z > -1.7 && z < 1.4) continue; for (let k = 0; k < 9; k++) put(x + (rnd() - .5) * .34, z + (rnd() - .5) * .34, .12 + rnd() * .24, 0); }
+    for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
     const grass = new THREE.InstancedMesh(blade, undefined, spots.length), o = new THREE.Object3D(), mm = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: .8 }); grass.material = mm;
     spots.forEach(([x, y, z, h], i) => { o.position.set(x, y, z); o.rotation.set(0, rnd() * 6.283, 0); o.scale.set(.022 + rnd() * .022 + (z < -11 ? .02 : 0), h, h); o.updateMatrix(); grass.setMatrixAt(i, o.matrix); });
     { // positions leave the instance matrix first, so the wind pushes them in world space
@@ -185,7 +191,8 @@ export class Stage {
       mm.positionNode = p.add(vec3(push, push.mul(-.28), push.mul(.12)));
       const dry: N = mx_noise_float(vec3(positionWorld.x.mul(.5), positionWorld.z.mul(.5), 4)).mul(.5).add(.5); mm.colorNode = mix(mix(vec3(.035, .06, .015), vec3(.07, .05, .015), dry), mix(vec3(.38, .42, .10), vec3(.86, .60, .19), dry), up.mul(up.mul(.4).add(.6))).mul(wind.mul(.6).add(.7)); mm.normalNode = toView(vec3(0, 1, .35).normalize()); mm.envMapIntensity = .6;
     }
-    grass.frustumCulled = false; grass.receiveShadow = true; g.add(grass);
+    // near and far blades are shuffled, so a shorter list only thins the field
+    this.grass = grass; this.lush(this.thick); grass.frustumCulled = false; grass.receiveShadow = true; g.add(grass);
     // ---- standing stones ----
     const wall = this.masonry('#a39f90', .5, true, 0), set = (n: string, x: number, y: number, z: number, turn = 0, s = 1) => { const q = new THREE.Mesh(parts.get(n)!.geometry, wall); q.position.set(x, y, z); q.rotation.y = turn; q.scale.setScalar(s); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
     set('pillarB', -7.9, -.2, -5.2, .4, 1.05); set('pillarC', 7.7, -.2, -5.6, 1.4, 1.1); set('pillarC', -4.1, -.25, -9.2, 2, .95); set('pillarB', 3.9, -.3, -9.6, .9, .9); const down = set('pillarC', -1.1, .3, -9.9, 0, .8); down.rotation.set(0, -.4, Math.PI / 2 - .04);
@@ -194,10 +201,10 @@ export class Stage {
     const iron = new THREE.MeshStandardNodeMaterial({ metalness: 1 }); { const n: N = mx_fractal_noise_float(positionWorld.mul(6), 4).mul(.5).add(.5), rust: N = smoothstep(.45, .68, n); iron.colorNode = mix(vec3(.30, .31, .34), vec3(.30, .11, .035), rust); iron.roughnessNode = mix(.34, .85, rust); iron.metalnessNode = rust.oneMinus().mul(.9); }
     const glass = new THREE.MeshStandardNodeMaterial({ roughness: .15 }); glass.colorNode = vec3(.05, .3, .26); glass.emissiveNode = vec3(.08, 1, .78).mul(sin(t.mul(13)).mul(sin(t.mul(7.3))).mul(.3).add(1)).mul(this.storm.mul(2.5).add(1.5));
     for (const [x, h, z] of RODS) {
-      const q = new THREE.Group(); q.position.set(x, -.05, z); const bar = (a: number[], b: number[], r: number) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, A.distanceTo(B), 6), iron); m.position.copy(A).add(B).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); m.castShadow = true; q.add(m); };
+      const q = new THREE.Group(), bars: THREE.BufferGeometry[] = []; q.position.set(x, -.05, z); const bar = (a: number[], b: number[], r: number) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), m = new THREE.CylinderGeometry(r, r, A.distanceTo(B), 5, 1, true), mid = A.clone().add(B).multiplyScalar(.5); bars.push(m.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize())).translate(mid.x, mid.y, mid.z)); };
       const N1 = 6, half = (i: number) => .42 - .31 * (i / N1), y = (i: number) => (h - .5) * (1 - (1 - i / N1) ** 1.25), c = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
       for (let i = 0; i < N1; i++) for (let k = 0; k < 4; k++) { const [a, b] = c[k], [d, e] = c[(k + 1) % 4], u = half(i), v = half(i + 1); bar([a * u, y(i), b * u], [a * v, y(i + 1), b * v], .028); bar([a * u, y(i), b * u], [d * v, y(i + 1), e * v], .014); bar([a * v, y(i + 1), b * v], [d * v, y(i + 1), e * v], .014); }
-      bar([0, h - .6, 0], [0, h + 1, 0], .022); for (let i = 0; i < 3; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(.17 - i * .035, 20, 10).scale(1, .42, 1), glass); d.position.y = h - .28 + i * .2; q.add(d); }
+      bar([0, h - .6, 0], [0, h + 1, 0], .022); const frame = new THREE.Mesh(mergeGeometries(bars), iron); frame.castShadow = true; q.add(frame); for (let i = 0; i < 3; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(.17 - i * .035, 20, 10).scale(1, .42, 1), glass); d.position.y = h - .28 + i * .2; q.add(d); }
       const l = new THREE.PointLight('#4dffd0', 16, 10, 1.7); l.position.set(0, h - .4, .6); q.add(l); this.lamps.push(l); g.add(q);
     }
     // ---- a thin curtain of rain in the evening light ----

@@ -30,6 +30,7 @@ function set(heavy: boolean) {
     dash: mix(idle, { hips: [-38], spine: [-6], head: [44], armN: [-60, 20], foreN: [30], armF: [-48, 20], foreF: [30], legN: [-46], shinN: [-30], legF: [70], shinF: [-60] }),
     backdash: mix(idle, { hips: [14], head: [2], armN: [70, 10], foreN: [40], armF: [84, 10], foreF: [30], legN: [-40], shinN: [-60], legF: [54], shinF: [-10] }, { free: true, lift: .18 }),
     hurtLow: mix(hurt, { hips: [-26], spine: [-24], chest: [-14], head: [-8], armN: [48, 10], foreN: [60], armF: [58, 6], foreF: [60] }),
+    hurtLeg: mix(hurt, { hips: [-20, 0, 24], spine: [-10], chest: [-8, 0, 20], head: [12, 0, -10], armN: [40, 34], foreN: [40], armF: [66, 26], foreF: [30], legN: [22, 16], shinN: [-74], legF: [40, 8], shinF: [-34] }),
     launched: P({ hips: [82], spine: [16], chest: [16], head: [26], jaw: [-28], armN: [150, 34], foreN: [20], armF: [130, 40], foreF: [24], legN: [44, 12], shinN: [-30], legF: [66, 6], shinF: [-52], footN: [-20], footF: [-20] }, { free: true, squint: 1 }),
     down: P({ hips: [90], spine: [2], chest: [0], head: [4], jaw: [-14], armN: [28, 60], foreN: [16], armF: [150, 50], foreF: [10], legN: [8, 16], shinN: [-6], legF: [36, 6], shinF: [-60], footN: [-20], footF: [-10] }, { free: true, squint: 1 }),
     getup: mix(crouch, { hips: [-44], head: [30], armN: [70, 20], foreN: [10], armF: [60, 20], foreF: [16] }),

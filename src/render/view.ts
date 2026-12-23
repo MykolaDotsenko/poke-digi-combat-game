@@ -67,15 +67,18 @@ export class View {
     wall('#58c8ff', 5, 5, 5, -7, 1.6, 7); wall('#ffd8b0', 4.5, -5, 7, 6, 5, 3); wall('#ff5a28', 3, -9, 1, 0, 3, 3); wall('#3a2c40', 1, 0, -7, 0, 20, 20);
     return pm.fromScene(s, .03).texture;
   }
+  /** 0 = everything, 4 = the plainest picture that still looks right. */
+  private level = 0; private auto = true; onslow = (_: number) => {};
+  quality(level: number, auto: boolean) { this.level = level; this.auto = auto; this.slow = 0; this.ratio = [1, .8, .64, .52, .45][level]; this.useBloom = level < 3; this.stage.lush(level < 2 ? 1 : level < 4 ? .55 : .25); this.resize(); }
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.6 : 2) * this.ratio); this.renderer.setSize(w, h, false);
     this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
   }
-  async fighters(a: CharId, b: CharId, alt = a === b) {
+  async fighters(a: CharId, b: CharId, alt = a === b, echo = false) {
     if (!this.cubs.length) { this.cubs = await Promise.all([Cub.create('zivra'), Cub.create('kordrak')]); for (const c of this.cubs) this.scene.add(c.group); }
     for (const r of this.rigs) this.scene.remove(r.group);
-    this.rigs = await Promise.all([Rig.create(a, false), Rig.create(b, alt)]);
+    this.rigs = await Promise.all([Rig.create(a, false), Rig.create(b, alt && !echo, echo)]);
     for (const r of this.rigs) this.scene.add(r.group);
     // The bestiary needs a third figure for the divine stage.
     if (this.crown) this.scene.remove(this.crown.group);
@@ -88,6 +91,7 @@ export class View {
     for (const e of w.events) {
       if (e.type === 'hit') {
         const pw = e.heavy ? Math.min(1.25, .55 + e.damage / 160) : .22;
+        const v = w.f[1 - e.by], up = (e.y - v.y) / CHARS[v.char].height; this.rigs[1 - e.by].struck = up > .68 ? 0 : up > .36 ? 1 : 2;
         fx.impact(e.x * MM, e.y * MM, e.element, pw, e.dir); this.rigs[1 - e.by].hitFlash(this.opt.flash ? .5 : .2, e.heavy ? .14 : .07);
         if (e.heavy) for (const c of this.cubs) c.hop();
         this.shake = Math.max(this.shake, pw * .24); if (e.heavy) { this.punch = Math.max(this.punch, pw * .5); if (e.damage > 90) fx.debris(e.x * MM, 9); }
@@ -140,6 +144,9 @@ export class View {
       this.rigs[i].update(f, own ? ticks : run, time, this.col.set(f.form === 2 ? '#ffd884' : PALETTE[CHARS[f.char].element].mid), w.hitstop > 0, w.f[1 - i]);
       if (i < 2) this.fx.swipe(i, this.rigs[i].blade(this.root, this.tip), this.root, this.tip, CHARS[f.char].element, ticks);
     });
+    // A beaten echo goes back to sparks, and the sparks go to the winner.
+    const lost = w.winner >= 0 && this.rigs[1 - w.winner].echo && w.f[w.winner].rounds >= w.wins ? 1 - w.winner : -1, fade = lost < 0 ? 0 : w.phase === 'end' ? 1 : w.phase === 'ko' ? Math.max(0, Math.min(1, (w.phaseT - 74) / 70)) : 0;
+    if (lost >= 0) { this.rigs[lost].dissolve(fade); if (fade > 0 && fade < 1 && ticks) this.fx.motes(w.f[lost].x * MM, w.f[1 - lost].x * MM, CHARS[w.f[lost].char].element); }
     this.crown?.update({ ...b, x: 4150, form: 2 }, run, time + 1.3, this.col.set('#ffd884'), false);
     this.fx.shots(w.shots); this.fx.update(w.hitstop > 0 ? dt * .35 : dt, time);
 
@@ -180,7 +187,7 @@ export class View {
     if (!draw) return;
     // Weak devices drop resolution first, then glow.
     this.slow = dt > .024 ? this.slow + 1 : Math.max(0, this.slow - 2);
-    if (this.slow > 80 && !navigator.webdriver) { this.slow = 0; if (this.ratio > .5) { this.ratio *= .78; this.resize(); } else this.useBloom = false; }
+    if (this.slow > 80 && this.auto && this.level < 4 && !navigator.webdriver) { this.slow = 0; this.quality(this.level + 1, true); this.onslow(this.level); }
     if (this.useBloom) this.post.render(); else this.renderer.render(this.scene, this.cam);
   }
 }

@@ -200,6 +200,8 @@ export class Fx {
     if (el === 'ember') this.flame.add(hot(Math.random() < .5 ? p.deep : p.mid, 1.15), { x, y: y + (Math.random() - .5) * .4, z: -.1, vx: 0, vy: 1 + Math.random(), drag: .96, life: .35, size: .16 + Math.random() * .16, rot: (Math.random() - .5) * .5 });
     else this.streak.add(hot(p.mid, 1.3), { x, y: y + (Math.random() - .5) * .5, z: .1, vx: (Math.random() - .5) * 3, vy: (Math.random() - .5) * 3, life: .22, size: .04, long: .3 });
   }
+  /** Sparks of a fallen echo, drawn to the one who beat it. */
+  motes(x: number, to: number, el: Element) { const p = PALETTE[el]; for (let i = 0; i < 5; i++) { const a = x + (Math.random() - .5) * 2.4, y = .1 + Math.random() * 1.1; this.streak.add(hot(i % 2 ? p.mid : p.core, 1.6), { x: a, y, z: (Math.random() - .5) * .9, vx: (to - a) * .85, vy: 1.6 + Math.random() * 1.6, g: 1.7, drag: .995, life: .9 + Math.random() * .5, size: .018 + Math.random() * .03, long: .1 }); } }
   /** A steady brazier flame, and embers on the wind. */
   brazier(x: number, y: number, z: number) {
     for (let i = 0; i < 2; i++) this.flame.add(hot(i ? '#ff5a1c' : '#ffb04a', 1), { x: x + (Math.random() - .5) * .3, y: y + .1, z: z + .12, vx: (Math.random() - .4) * .3, vy: 1.2 + Math.random() * 1.1, drag: .98, life: .4 + Math.random() * .3, size: .13 + Math.random() * .13, rot: (Math.random() - .5) * .25 });

@@ -23,7 +23,7 @@ const EMBLEM: Record<CharId, string> = {
 const KIND = ['Дитинча', 'Боєць', 'Нанотехнологічна', 'Божественна'];
 const FINALE: Record<CharId, string> = { zivra: 'Небо в іклах!', kordrak: 'Горно світанку!' };
 type Mode = 'road' | 'waves' | 'cpu' | 'duo' | 'train';
-const cfg = { me: 'zivra' as CharId, foe: 'kordrak' as CharId, mode: 'road' as Mode, place: 'temple' as Place | 'random', level: 1 as Level, music: true, sfx: true, shake: !matchMedia('(prefers-reduced-motion:reduce)').matches, keys: null as Keys | null, taught: false, fights: 0, record: 0, crowned: [] as CharId[], trip: null as null | { kind: 'road' | 'waves'; at: number; picks: string[]; hp?: number; me: CharId; level: Level } };
+const cfg = { me: 'zivra' as CharId, foe: 'kordrak' as CharId, mode: 'road' as Mode, place: 'temple' as Place | 'random', level: 1 as Level, music: true, sfx: true, shake: !matchMedia('(prefers-reduced-motion:reduce)').matches, keys: null as Keys | null, taught: false, fights: 0, record: 0, gfx: 'auto' as 'auto' | 'high' | 'low', slow: 0, crowned: [] as CharId[], trip: null as null | { kind: 'road' | 'waves'; at: number; picks: string[]; hp?: number; falls?: number; me: CharId; level: Level } };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('riftfang') ?? '{}')); } catch { /* storage may be blocked */ }
 const save = () => { try { localStorage.setItem('riftfang', JSON.stringify(cfg)); } catch { /* fine without it */ } };
 
@@ -32,6 +32,10 @@ const sound = new Sound(cfg.sfx, cfg.music), input = new Input(game), opt = { sh
 if (cfg.keys) input.keys = cfg.keys; input.shake = cfg.shake;
 const coach = new Coach(), tip = $('#coach'); let hint = 0;
 const view = new View($<HTMLCanvasElement>('#view'), opt);
+/** Automatic quality remembers what this device could manage. */
+const QUALITY = { auto: 'Графіка: авто', high: 'Графіка: висока', low: 'Графіка: економна' };
+const picture = () => view.quality(cfg.gfx === 'high' ? 0 : cfg.gfx === 'low' ? 3 : cfg.slow, cfg.gfx === 'auto');
+view.onslow = (l) => { cfg.slow = l; save(); };
 /** Behind the menu the chosen fighters simply stand ready. */
 const idle = { think: () => 0 };
 let world: World = createWorld(cfg.me, cfg.foe), ai: ({ think(w: World): number } | undefined)[] = [], screen: 'menu' | 'play' | 'pause' | 'over' = 'menu';
@@ -54,7 +58,7 @@ const last = () => trip?.kind === 'road' && trip.at === ROAD[cfg.me].length - 1;
 const score = () => sound.play(screen === 'play' && last() ? 'boss' : place, screen !== 'play' && screen !== 'pause');
 async function travel(p: Place) { await view.go(p); place = p; score(); }
 async function begin(demo: boolean, dex: CharId | null = null) {
-  loading = true; opt.dex = dex; const next = !demo && trip ? plan() : null, a = dex ?? cfg.me, b = dex ?? next?.foe ?? cfg.foe; guest = next?.name ?? '';
+  loading = true; opt.dex = dex; const next = !demo && trip ? plan() : null, a = dex ?? cfg.me, b = dex ?? next?.foe ?? cfg.foe; guest = next?.name ?? (!demo && a === b && cfg.mode !== 'duo' ? 'Відлуння' : '');
   tally = { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 };
   world = createWorld(a, b, next?.setup);
   if (demo) { world.phase = 'fight'; world.f[0].x = -1550; world.f[1].x = 1550; }
@@ -64,7 +68,7 @@ async function begin(demo: boolean, dex: CharId | null = null) {
   coach.start(!demo && cfg.mode === 'train' && !cfg.taught); hint = 0;
   if (!demo && (next || cfg.mode === 'cpu') && cfg.fights < 3) { cfg.fights++; hint = 60 * 14; save(); }
   input.solo = cfg.mode !== 'duo'; input.clear();
-  await Promise.all([view.fighters(a, b, !dex && a === b), travel(dex ? (dex === 'zivra' ? 'meadow' : 'temple') : next?.place ?? scene())]);
+  await Promise.all([view.fighters(a, b, !dex && a === b, !demo && a === b && cfg.mode !== 'duo'), travel(dex ? (dex === 'zivra' ? 'meadow' : 'temple') : next?.place ?? scene())]);
   acc = 0; lag = [1, 1]; loading = false;
   world.f[0].prev = 1023;   // the press that chose “fight” must not skip the entrance
   [a, b].forEach((c, i) => {
@@ -90,7 +94,7 @@ function home() {
   menu.dataset.mode = cfg.mode;
   $('#go').onclick = async () => {
     sound.unlock(); sound.ui(true); const old = saved();
-    if (cfg.mode === 'road' || cfg.mode === 'waves') { trip = old ? { kind: old.kind, at: old.at, picks: [...old.picks], hp: old.hp } : { kind: cfg.mode, at: 0, picks: [] }; return briefing(); }
+    if (cfg.mode === 'road' || cfg.mode === 'waves') { trip = old ? { kind: old.kind, at: old.at, picks: [...old.picks], hp: old.hp, falls: old.falls } : { kind: cfg.mode, at: 0, picks: [] }; return briefing(); }
     await begin(false); show('play');
   };
   $('#how').onclick = () => help(home); $('#tale').onclick = tale; $('#dex').onclick = () => { sound.ui(); beasts(cfg.me); };
@@ -162,12 +166,13 @@ function beasts(c: CharId) {
 }
 function pause() {
   show('pause'); menu.className = 'panel full';
-  menu.innerHTML = `<h2>Пауза</h2><button class="btn go" id="on">Продовжити</button><div class="row"><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="shk">${cfg.shake ? 'Тряска: є' : 'Тряска: нема'}</button><button class="btn" id="re">Спочатку</button>${cfg.mode === 'train' ? '<button class="btn" id="teach">Уроки</button>' : ''}<button class="btn" id="quit">До меню</button></div>`;
+  menu.innerHTML = `<h2>Пауза</h2><button class="btn go" id="on">Продовжити</button><div class="row"><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="shk">${cfg.shake ? 'Тряска: є' : 'Тряска: нема'}</button><button class="btn" id="gfx">${QUALITY[cfg.gfx]}</button><button class="btn" id="re">Спочатку</button>${cfg.mode === 'train' ? '<button class="btn" id="teach">Уроки</button>' : ''}<button class="btn" id="quit">До меню</button></div>`;
   $('#re').onclick = async () => { await begin(false); show('play'); };
   if (cfg.mode === 'train') $('#teach').onclick = () => { cfg.taught = false; coach.start(true); input.clear(); show('play'); };
   $('#on').onclick = () => { input.clear(); show('play'); }; $('#on').focus();
   $('#how').onclick = () => help(pause); $('#snd').onclick = toggleSound;
   $('#shk').onclick = (e) => { cfg.shake = opt.shake = opt.flash = input.shake = !cfg.shake; (e.target as HTMLElement).textContent = cfg.shake ? 'Тряска: є' : 'Тряска: нема'; save(); };
+  $('#gfx').onclick = (e) => { cfg.gfx = cfg.gfx === 'auto' ? 'high' : cfg.gfx === 'high' ? 'low' : 'auto'; if (cfg.gfx === 'auto') cfg.slow = 0; picture(); save(); (e.target as HTMLElement).textContent = QUALITY[cfg.gfx]; };
   $('#quit').onclick = toHome;
 }
 async function toHome() { trip = null; sound.pause(false); home(); await begin(true); }
@@ -182,14 +187,14 @@ function over() {
 }
 
 // ---- the road and survival: a chain of fights with a gift after each victory ----
-interface Trip { kind: 'road' | 'waves'; at: number; picks: string[]; hp?: number }
+interface Trip { kind: 'road' | 'waves'; at: number; picks: string[]; hp?: number; /** defeats in the current trial: each one makes the Core burn a little hotter */ falls?: number }
 let trip: Trip | null = null, tally: Tally = { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 };
 const store = () => { cfg.trip = trip ? { ...trip, me: cfg.me, level: cfg.level } : null; save(); };
 /** What the next fight of the journey looks like. */
 function plan() {
   const t = trip!, mine = gather(t.picks);
   if (t.kind === 'waves') { const v = wave(t.at, cfg.me, cfg.level); return { foe: v.foe, level: v.level, place: v.place, name: v.name, setup: { mods: [mine, sum({}, v.mods)] as [Mods, Mods], wins: 1, hp: t.hp } }; }
-  const r = ROAD[cfg.me][t.at]; return { foe: foeOf(cfg.me, r), level: Math.max(0, Math.min(2, r.level + cfg.level - 1)) as Level, place: r.place, name: r.name, setup: { mods: [sum(mine, r.both), sum(sum({}, r.mods), r.both)] as [Mods, Mods], wins: r.wins } };
+  const r = ROAD[cfg.me][t.at], k = Math.min(5, t.falls ?? 0); mine.hp += k * 7; mine.power += k * 5; return { foe: foeOf(cfg.me, r), level: Math.max(0, Math.min(2, r.level + cfg.level - 1)) as Level, place: r.place, name: r.name, setup: { mods: [sum(mine, r.both), sum(sum({}, r.mods), r.both)] as [Mods, Mods], wins: r.wins } };
 }
 const gifts = (picks: string[]) => { const n = new Map<string, number>(); for (const p of picks) n.set(p, (n.get(p) ?? 0) + 1); return n.size ? `<p class="gifts">${[...n].map(([id, k]) => `<span>${BOONS.find((b) => b.id === id)?.name ?? ''}${k > 1 ? ` ×${k}` : ''}</span>`).join('')}</p>` : ''; };
 function briefing() {
@@ -206,13 +211,14 @@ function afterTrial(won: boolean, g: string, sheet: string) {
     menu.innerHTML = `<h1>${best ? 'Новий рекорд!' : 'Кінець'}</h1><p>Подолано хвиль: ${t.at}.${best ? '' : ` Рекорд: ${cfg.record}.`}</p>${sheet}<button class="btn go" id="re">Ще раз</button><button class="btn" id="quit">До меню</button>`;
     $('#re').onclick = () => { trip = { kind: 'waves', at: 0, picks: [] }; briefing(); };
   } else if (!won) {
-    menu.innerHTML = `<h1>Ще не час</h1><p>${NAME[cfg.me]} підводиться й повертається на Коло. Дари лишаються з тобою.</p>${sheet}<button class="btn go" id="re">Спробувати ще</button><button class="btn" id="quit">До меню</button>`;
+    t.falls = (t.falls ?? 0) + 1; store();
+    menu.innerHTML = `<h1>Ще не час</h1><p>${NAME[cfg.me]} підводиться, і Ядро гріє сильніше: тепер у тебе більше здоров’я та сили. Дари лишаються з тобою.</p>${sheet}<button class="btn go" id="re">Спробувати ще</button><button class="btn" id="quit">До меню</button>`;
     $('#re').onclick = async () => { sound.ui(true); await begin(false); show('play'); };
   } else if (last) {
     trip = null; if (!cfg.crowned.includes(cfg.me)) cfg.crowned.push(cfg.me); store();
     menu.innerHTML = `<h1>Розлом закрито</h1><p>${ENDING[cfg.me]}</p><p>${cfg.crowned.length < 2 ? `Ця історія має другий бік: пройди шлях за ${cfg.me === 'zivra' ? 'Кордрака' : 'Зівру'}.` : 'Обидві половини історії пройдено.'}</p>${sheet}<button class="btn go" id="re">До меню</button>`; $('#re').onclick = toHome;
   } else {
-    const f = world.f[0]; t.at++; if (t.kind === 'waves') { if (t.at > cfg.record) cfg.record = t.at; t.hp = Math.min(maxHp(f), f.hp + Math.trunc(maxHp(f) / 3)); }
+    const f = world.f[0]; t.at++; t.falls = 0; if (t.kind === 'waves') { if (t.at > cfg.record) cfg.record = t.at; t.hp = Math.min(maxHp(f), f.hp + Math.trunc(maxHp(f) / 3)); }
     store(); const cards = offer(t.picks);
     menu.innerHTML = `<h1>Перемога!</h1><p>${MARK[g as keyof typeof MARK]}. Ядро дає один дар на вибір.</p>${sheet}<div class="cards">${cards.map((b) => `<button class="btn card" data-id="${b.id}"><b>${b.name}</b><span>${b.text}</span></button>`).join('')}</div>`;
     for (const b of menu.querySelectorAll<HTMLElement>('.card')) b.onclick = () => { sound.ui(true); t.picks.push(b.dataset.id!); if (t.hp && b.dataset.id === 'hide') t.hp += 120; briefing(); };
@@ -334,5 +340,5 @@ const run = (seq: [number, number, number?][], until?: (w: World) => boolean) =>
 };
 Object.assign(window, { riftfang: { view, run, draw: () => view.frame(world, 0, 0, clock), moves: (i: number) => CHARS[world.f[i].char].moves, auto: () => { manual = false; }, get world() { return world; }, set: (fn: (w: World) => void) => fn(world), get screen() { return screen; } } });
 
-view.ready.then(() => begin(true)).then(() => { home(); requestAnimationFrame(frame); $('#load').classList.add('off'); })
+view.ready.then(() => { picture(); return begin(true); }).then(() => { home(); requestAnimationFrame(frame); $('#load').classList.add('off'); })
   .catch((e) => { console.error(e); $('#load p').textContent = 'Не вдалося запустити 3D-графіку. Відкрий гру в свіжому Chrome, Edge, Firefox або Safari.'; });

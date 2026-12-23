@@ -8,7 +8,9 @@ import type { CharId } from '../sim/types';
 /* TSL node types are loose, so the shader code below works on `any`. */
 type N = any;
 
-export interface Power { flash: N; tint: N; glow: N; time: N; line: N; veil?: N; divine?: N }
+export interface Power { flash: N; tint: N; glow: N; time: N; line: N; veil?: N; divine?: N; /** 1 = an echo from the Rift */ ghost?: N; /** everything below this height has turned to sparks */ gone?: N }
+/** Echoes fall apart cell by cell from the ground up. */
+function scatter(m: THREE.MeshStandardNodeMaterial, p: N, pw: Power) { if (!pw.gone) return; const h: N = p.y.add(mx_worley_noise_float(p.mul(8)).mul(.55)); m.maskNode = h.greaterThan(pw.gone); m.emissiveNode = (m.emissiveNode as N).add(pw.tint.mul(smoothstep(.2, 0, h.sub(pw.gone)).mul(smoothstep(0, .05, pw.gone))).mul(2.2)); }
 
 /** Bends the surface normal by the slope of a height function, no textures needed. */
 export function bump(h: N, strength: number): N {
@@ -59,12 +61,19 @@ export function hide(char: CharId, src: THREE.MeshStandardMaterial, map: THREE.T
   m.emissiveNode = paint.mul(vec3(.055, .05, .085)).add(paint.mul(.9).add(vec3(.10, .07, .09)).mul(halo).mul(storm ? .85 : .7))
     .add(raw.mul(lit).mul(beat.mul(.35).add(.75).add(charge).add(pw.glow.mul(form ? 1.5 : 2.4))))
     .add(pw.tint.mul(pw.glow).mul(smoothstep(.45, .85, rim)).mul(form ? .3 : .6)).add(vec3(1, .97, .9).mul(pw.flash).mul(rim.mul(.6).add(.25)));
+  if (pw.ghost) {
+    // An echo is a memory of a body: drained of colour, lit from inside, with scan lines running over it.
+    const l: N = paint.dot(vec3(.3, .55, .15)), cold: N = mix(storm ? vec3(.03, .025, .09) : vec3(.022, .016, .02), storm ? vec3(.36, .46, .80) : vec3(.40, .31, .29), smoothstep(.02, .6, l)), glowing: N = storm ? vec3(.35, .55, 1) : vec3(1, .22, .16);
+    const scan: N = smoothstep(.82, 1, sin(p.y.mul(70).add(pw.time.mul(9)))).mul(.10).add(smoothstep(.985, 1, sin(p.y.mul(2.2).sub(pw.time.mul(1.7)))).mul(.55));
+    paint = mix(paint, cold.mul(shade), pw.ghost.mul(.86)); m.emissiveNode = mix(m.emissiveNode as N, paint.mul(.10).add(raw.mul(lit).mul(.5)), pw.ghost.mul(.6)).add(glowing.mul(rim.pow(1.8).mul(storm ? .8 : 1.1).add(scan)).mul(pw.ghost)); (m as any).colorNode = paint;
+  }
   if (pw.veil) {
     // Evolution: hexagon-sized cells flip to light and back as the front climbs the body.
     const h: N = p.y.add(mx_worley_noise_float(p.mul(9)).mul(.5)), on: N = smoothstep(0, .02, h.sub(pw.veil.x)).mul(smoothstep(0, .02, pw.veil.y.sub(h))), seam: N = smoothstep(.16, 0, h.sub(pw.veil.x).abs()).mul(smoothstep(0, .05, pw.veil.x));
     const light: N = mix(pw.tint, vec3(1, 1, 1), rim.oneMinus().mul(.35).add(.35)).mul(1.25);
     (m as any).colorNode = paint.mul(on.oneMinus()); m.emissiveNode = mix(m.emissiveNode as N, light, on).add(pw.tint.mul(seam).mul(1.4));
   }
+  scatter(m, p, pw);
   return m;
 }
 
@@ -109,6 +118,7 @@ export function surface(char: CharId, name: string, base: THREE.Color, pw: Power
   const edge: N = smoothstep(.58, .74, rim), top: N = smoothstep(-.1, .6, n.y);
   m.emissiveNode = emit.mul(name === 'white' ? .6 : 1).add(paint.mul(vec3(.05, .045, .08))).add(vec3(1, 1, 1).mul(spec).mul(.4)).add(paint.add(.06).mul(edge).mul(top).mul(.4))
     .add(pw.tint.mul(pw.glow).mul(smoothstep(.45, .7, rim)).mul(.8)).add(vec3(1, .97, .9).mul(pw.flash).mul(rim.mul(.6).add(.3)));
+  scatter(m, p, pw);
   return m;
 }
 

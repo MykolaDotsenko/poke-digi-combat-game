@@ -90,9 +90,9 @@ const STRETCH = ['foreL', 'handL', 'foreR', 'handR', 'shinL', 'footL', 'shinR', 
 export class Rig {
   readonly group = new THREE.Group();
   private body = new THREE.Group();
-  private bodies: Body[] = []; private bones = new Map<string, Bone>(); private halo: Halo; private worn = 0; private goal = 0; private morph = -1;
+  private bodies: Body[] = []; private bones = new Map<string, Bone>(); private halo: Halo; private worn = 0; private goal = 0; echo = false; private morph = -1;
   /** Band of pure light between these two heights hides the change of body. */
-  private veil = uniform(new THREE.Vector2(0, 0)); private divine = uniform(0);
+  private veil = uniform(new THREE.Vector2(0, 0)); private divine = uniform(0); private ghost = uniform(0); private gone = uniform(-1);
   private aim = new Shape(); private shown = new Shape(); private cue = ''; private soft = 1; private since = 99;
   /** What is left of the previous movement: it melts away while the new one already plays. */
   private rest = JOINTS.map(() => new THREE.Quaternion()); private carry = { push: 0, lift: 0, jaw: 0, squint: 0 };
@@ -109,8 +109,8 @@ export class Rig {
 
   private constructor(readonly char: CharId) { this.halo = new Halo(char); this.group.add(this.body, this.halo.group); }
 
-  static async create(char: CharId, alt: boolean) {
-    const r = new Rig(char); r.line.value = char === 'zivra' ? .0042 : .007;   // fur tufts need a finer pen
+  static async create(char: CharId, alt: boolean, echo = false) {
+    const r = new Rig(char); r.ghost.value = echo ? 1 : 0; r.echo = echo; r.line.value = char === 'zivra' ? .0042 : .007;   // fur tufts need a finer pen
     for (let form = 0; form < 3; form++) r.bodies.push(await r.dress(form, alt));
     r.wear(0);
     return r;
@@ -135,7 +135,7 @@ export class Rig {
     });
     const meshes: THREE.SkinnedMesh[] = [];
     model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
-    const pw = { flash: r.flash, tint: r.tint, glow: r.glow, time: r.clock, line: r.line, veil: r.veil, divine: r.divine };
+    const pw = { flash: r.flash, tint: r.tint, glow: r.glow, time: r.clock, line: r.line, veil: r.veil, divine: r.divine, ghost: r.ghost, gone: r.gone };
     for (const m of meshes) {
       const std = m.material as THREE.MeshStandardMaterial, n = std.name, c = std.color.clone();
       if (alt && /^(main|cloth|trim|accent)$/.test(n)) c.offsetHSL(char === 'zivra' ? .42 : .5, 0, .01);
@@ -166,7 +166,7 @@ export class Rig {
   update(f: Fighter, ticks: number, time: number, element: THREE.Color, stopped: boolean, foe?: Fighter) {
     this.evolve(f.form, ticks);
     const near = f.facing > 0 ? 'R' : 'L', cat = this.char === 'zivra', { aim, shown } = this;
-    const cue = direct(f, time, aim), key = cue.key + f.facing;
+    const cue = direct(f, time, aim, this.struck), key = cue.key + f.facing;
     if (f.facing < 0) mirror(aim);
     if (aim.captured) { const { fit } = this.bodies[this.worn]; for (let i = 0; i < JOINTS.length; i++) { const p = PARENT[i]; aim.q[i].multiply(fit[i]); if (p >= 0) aim.q[i].premultiply(this.sq.copy(fit[p]).invert()); } }
     const calm = f.state === 'idle' || f.state === 'crouch' || f.state === 'guard' || f.state === 'win';
@@ -257,7 +257,7 @@ export class Rig {
     let lunge = 0;
     if (force > 0 && mv && which) {
       const dir = f.facing, box = mv.id === 'shot' ? 1.5 : mv.box[2] * MM, gap = foe ? (foe.x - f.x) * dir * MM - CHARS[foe.char].width * MM * .42 : 9, end = gap > 0 && gap < box + .35 ? gap : box, leg = which.startsWith('leg');
-      if (which === 'body') lunge = Math.max(0, Math.min(.35, end - .75));
+      if (which === 'body') lunge = mv.id === 'lift' ? Math.max(0, Math.min(.35, end - .75)) : Math.max(-.85, Math.min(.3, end - (mv.id === 'rise' ? 1.35 : 1.3)));
       else {
         const S = this.bones.get(this.limb)!.b.getWorldPosition(this.target), tip = this.bones.get((leg ? 'foot' : 'hand') + this.limb.slice(3))!.b.getWorldPosition(this.tmp), L = this.span(this.limb) * 1.0, y = tip.y - this.off * (f.y > 0 ? 0 : 1) + f.y * MM, dy = Math.min(L * .8, Math.abs(tip.y - S.y));
         const tail = leg ? .1 : .15; lunge = end - tail - (S.x - f.x * MM) * dir - Math.sqrt(L * L - dy * dy); lunge = Math.max(-.32, Math.min(leg ? .42 : .55, lunge));
@@ -359,6 +359,10 @@ export class Rig {
     const s = this.limb.slice(3), arm = this.limb.startsWith('arm'); this.at((arm ? 'fore' : 'shin') + s, root); this.at((arm ? 'hand' : 'foot') + s, tip); this.p0.copy(tip).sub(root).normalize(); tip.addScaledVector(this.p0, arm ? .2 : .16); return true;
   }
   private tailUp = 0; private off = 0; private curl = 0; private wake = 0; private wakeV = 0;
+  /** 0 = whole, 1 = nothing left. */
+  dissolve(k: number) { this.gone.value = k > 0 ? k * 3.9 : -1; this.halo.group.visible = k < .1; }
+  /** Where the last blow landed: 0 head, 1 body, 2 legs. */
+  struck = 1;
   hitFlash(v: number, power = 0) { this.flash.value = v; this.jerkV += power; }
   private world = new THREE.Quaternion(); private tq = new THREE.Quaternion(); private te = new THREE.Euler();
   private turn(x: number, y: number, z: number) { return this.tq.setFromEuler(this.te.set(x, y, z)); }

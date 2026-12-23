@@ -79,7 +79,7 @@ function blend(a: Shape, b: Shape, t: number, out: Shape) {
 /** The limb that lands each blow, on a body facing right. Moves that hit upwards or with the whole body only lunge. */
 export const LIMB: Record<CharId, Record<string, 'armL' | 'armR' | 'legL' | 'legR' | 'body'>> = {
   zivra: { light: 'armL', light2: 'armR', heavy: 'legR', low: 'armR', sweep: 'legR', lift: 'body', shot: 'armR', rush: 'legR', airLight: 'armR', airHeavy: 'legL' },
-  kordrak: { light: 'armL', light2: 'armR', heavy: 'armR', low: 'armR', lift: 'body', rush: 'body', airLight: 'armR' },
+  kordrak: { light: 'armL', light2: 'armR', heavy: 'armR', low: 'armR', lift: 'body', rush: 'body', rise: 'body', airLight: 'armR' },
 };
 interface Strike { clip: ClipName; from: number; to: number; rate?: number; jaw?: number; travel?: number }
 const STRIKES: Record<CharId, Record<string, Strike>> = {
@@ -102,7 +102,7 @@ const tmp = new Shape();
 
 /** What the body should do right now. `key` changes when a new movement begins; `soft` = ticks the change takes to settle. */
 export interface Cue { key: string; soft: number }
-export function direct(f: Fighter, time: number, out: Shape): Cue {
+export function direct(f: Fighter, time: number, out: Shape, struck = 1): Cue {
   const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => sample(heavy ? 'stanceK' : 'stanceZ', (time * (heavy ? 34 : 60)) % ((heavy ? 49 : 57) - 1), out);
   const pose = (q: Pose, soft: number, key: string): Cue => { out.copy(fromPose(q)); return { key, soft }; };
   if (m) {
@@ -139,7 +139,7 @@ export function direct(f: Fighter, time: number, out: Shape): Cue {
     case 'backdash': return pose(p.backdash, 5, 'backdash');
     case 'hit': {
       // Snap into the blow, reel a little further, then gather.
-      const u = clamp(f.t / Math.max(8, f.stun)), hurt = f.combo % 2 ? p.hurt : p.hurtLow;
+      const u = clamp(f.t / Math.max(8, f.stun)), hurt = struck === 2 ? p.hurtLeg : struck === 0 ? p.hurt : p.hurtLow;
       blend(fromPose(p.idle), fromPose(hurt), u < .3 ? 1 + .22 * Math.sin((u / .3) * Math.PI) : 1 - ease((u - .3) / .7) * .85, out);
       return { key: `hit${f.combo}`, soft: 1.6 };
     }
