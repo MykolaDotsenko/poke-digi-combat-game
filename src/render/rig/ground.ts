@@ -1,5 +1,6 @@
 import { Poser } from './poser';
 import { near, type Moment } from './skeleton';
+import { Strand } from './strand';
 import { moveOf } from '../../sim/fighter';
 import { mannerOf } from '../manner';
 import { MM } from '../units';
@@ -9,6 +10,15 @@ import { ASCEND, BREAK } from '../../sim/constants';
 import * as THREE from 'three/webgpu';
 import type { Hold } from '../motion';
 
+/** The way of a paw through one stride: `g` 0..π on the floor, π..2π in the air; 1 = in front, -1 = behind. */
+const pace = (g: number) => {
+  const u = (((g / Math.PI) % 2) + 2) % 2;
+  if (u < 1) return 1 - 2 * u;
+  const s = u - 1;
+  return 2 * s * s * (3 - 2 * s) - 1 - 2 * s * (2 * s * s - 3 * s + 1);
+};
+/** Ticks of one step on the way back into the stance. */
+const STEP = 8;
 const STRETCH = ['foreL', 'handL', 'foreR', 'handR', 'shinL', 'footL', 'shinR', 'footR'];
 
 /** Where the body stands and what it touches: weight behind a blow, paws on the floor, limbs that reach their target. */
@@ -19,6 +29,13 @@ export class Ground extends Poser {
   protected base = [0, 0];
   protected heel = [0, 0];
   protected stride = 0;
+  /** Where each paw holds the floor, metres along the ring; `t` counts the ticks of a step, -1 = it stands. */
+  protected hold = { L: { at: 0, from: 0, high: 0, t: -1 }, R: { at: 0, from: 0, high: 0, t: -1 } };
+  private pacing = 0;
+  private homing = false;
+  /** Stretch of the whole body along its flight, squeeze when it lands: 0 = as it was built. */
+  protected give = 0;
+  protected giveV = 0;
   protected yaw = 0;
   protected jolt = 0;
   /** The blow: how far along it is and which limb carries it. */
@@ -49,6 +66,7 @@ export class Ground extends Poser {
     const { f, time, stopped } = p,
       { shown } = this;
     this.group.position.set(f.x * MM, 0, 0);
+    this.group.scale.setScalar(1);
     this.body.rotation.y = this.yaw;
     this.body.position.set(0, 0, 0);
     this.body.scale.setScalar(1 + Math.min(1.1, this.wake) * 0.08);
@@ -133,8 +151,12 @@ export class Ground extends Poser {
     for (const i of [0, 1]) this.heel[i] += (aim.heel[i] - this.heel[i]) * (1 - 0.55 ** ticks);
     for (const s of ['L', 'R'] as const) {
       const w = f.y > 0 || p.lying || aim.free ? 0 : walking ? 1 : aim.plant[s === 'L' ? 0 : 1];
-      this.plant[s] += (w - this.plant[s]) * (1 - (w > this.plant[s] ? 0.16 : 0.5) ** ticks); // paws take the floor at once and leave it softly
+      this.plant[s] +=
+        (w - this.plant[s]) * (1 - (w > this.plant[s] ? (f.state !== 'attack' && this.hold[s].high > 0.15 ? 0.66 : 0.16) : 0.5) ** ticks); // paws take the floor at once, unless they come from high above, and leave it softly
     }
+    // Standing paws keep their place; one that is far from home takes a step instead of sliding there.
+    this.homing = aim.based > 0 && !walking && f.state !== 'attack' && f.y <= 0 && !hold && !scene && this.stride < 0.3;
+    this.pacing = ticks;
     const both = Math.min(aim.plant[0], aim.plant[1]),
       bob = calm && !aim.captured ? Math.sin(time * make.breath + 0.6) * 0.014 : 0;
     const dip = this.stride * (0.02 + 0.018 * Math.cos(this.gait * 2)) + this.bend + Math.max(0, this.lunge) * 0.3;
@@ -161,9 +183,45 @@ export class Ground extends Poser {
       this.body.worldToLocal(this.bones.get('footR')!.b.getWorldPosition(this.k)).x
         ? 'L'
         : 'R';
-    for (const s of ['L', 'R'] as const) if (this.plant[s] > 0.02) this.stepOn(s, this.plant[s], s === near(f) ? 0 : Math.PI * 0.84);
+    for (const s of ['L', 'R'] as const)
+      if (this.plant[s] > 0.02) this.stepOn(s, this.homing ? 1 : this.plant[s], s === near(f) ? 0 : Math.PI * 0.84);
+    this.group.updateMatrixWorld(true);
+    // Whatever the paws do now, the next step begins where they really are.
+    if (!this.homing)
+      for (const s of ['L', 'R'] as const) {
+        const a = this.bones.get(`foot${s}`)!.b.getWorldPosition(this.a);
+        this.body.worldToLocal(this.h.copy(a));
+        this.hold[s].at = this.group.position.x + this.h.x * Math.cos(this.yaw) * this.body.scale.x;
+        this.hold[s].high = Math.max(0, a.y - this.restFoot - 0.02);
+      }
+  }
+  /** Flesh is not wood: it draws out in flight and gives when it meets the floor. The volume stays the same. */
+  protected flex(p: Moment) {
+    const { f, ticks } = p,
+      top = CHARS[f.char].jump,
+      air = f.y > 0 && !p.lying && !p.scene && !p.hold,
+      want = air ? 0.075 * Math.min(1, Math.abs(f.vy) / top) : 0;
+    if (this.flew && !air && f.y <= 0 && !p.scene) this.giveV -= 0.03;
+    this.flew = air;
+    for (let i = 0; i < Math.min(ticks, 4); i++) {
+      this.giveV += (want - this.give) * 0.2 - this.giveV * 0.34;
+      this.give = Math.max(-0.09, Math.min(0.09, this.give + this.giveV));
+    }
+    const k = 1 + this.give,
+      mid = f.y > 0 ? f.y * MM + 1 : 0;
+    this.group.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k));
+    this.group.position.y = mid * (1 - k);
     this.group.updateMatrixWorld(true);
   }
+  private flew = false;
+  /** Tail, scarf and crest hang on a body that has already taken its place. */
+  protected dangle(p: Moment) {
+    const strikes = this.lashing || Math.abs(this.whip) > 5 || this.ball > 0.3;
+    this.grip += ((strikes ? 0 : p.hold ? 0.4 : 1) - this.grip) * (strikes ? 1 : Math.min(1, 0.14 * p.ticks));
+    for (const s of this.strands) s.move(this.bones, p.ticks, s === this.strands[0] ? this.grip : 1);
+  }
+  private grip = 1;
+  protected strands = this.look.body.loose.map((l) => new Strand(l));
   /** The striking limb goes all the way to its target. */
   protected extend(p: Moment) {
     const { mv, which, force } = p;
@@ -192,17 +250,43 @@ export class Ground extends Poser {
       l2 = Math.hypot(A.x - K.x, A.y - K.y),
       w = this.stride,
       g = this.gait + phase;
-    const span = this.look.body.step,
+    // On the floor the paw goes back exactly as fast as the body goes on, so it stands still; then it swings forward.
+    const span = Math.PI / 2 / this.look.body.stride / Math.max(0.5, Math.abs(Math.cos(this.yaw))) / this.body.scale.x,
       side = s === 'L' ? 0 : 1,
       stood = (this.base[side] * this.leg - this.shown.push) / 0.92,
       heel = (this.heel[side] * (1 - w * 0.5) * Math.PI) / 180;
-    let tx = A.x + (stood - A.x) * this.based + Math.cos(g) * span * w;
+    let tx = A.x + (stood - A.x) * this.based + pace(g) * span * w;
     const step = this.aim.captured ? Math.max(0, this.aim.foot[s === 'L' ? 0 : 1] - 0.03) * this.leg * (1 - w) : 0,
       ty =
         (this.restFoot + step + Math.max(0, -Math.sin(g)) * 0.13 * w + Math.sin(heel) * this.leg * 0.2 - this.body.position.y) /
         this.body.scale.y;
+    const cos = Math.cos(this.yaw) * this.body.scale.x,
+      foot = this.hold[s],
+      other = this.hold[s === 'L' ? 'R' : 'L'],
+      goal = this.group.position.x + tx * cos;
+    let up = 0;
+    if (!this.homing || Math.abs(goal - foot.at) > 1.6) foot.t = -1;
+    else {
+      const off = Math.abs(goal - foot.at);
+      if (foot.t < 0 && (off > 0.09 || foot.high > 0.06) && (other.t < 0 || other.t > 3 || off > 0.4 || foot.high > 0.06)) {
+        foot.from = foot.at;
+        foot.t = 0;
+      }
+      if (foot.t >= 0) {
+        foot.t += this.pacing;
+        const u = Math.min(1, foot.t / STEP);
+        foot.at = foot.from + (goal - foot.from) * u * u * (3 - 2 * u);
+        // a paw that was still in the air comes down on its way
+        up = Math.max(Math.sin(u * Math.PI) * Math.min(0.13, Math.abs(goal - foot.from) * 0.32), foot.high * (1 - u) ** 2 * (1 + 2 * u));
+        if (u >= 1) {
+          foot.t = -1;
+          foot.high = 0;
+        }
+      }
+      tx = (foot.at - this.group.position.x) / cos;
+    }
     const max = (l1 + l2) * 0.995,
-      dy = ty - H.y,
+      dy = ty + up - H.y,
       reach = Math.sqrt(Math.max(0.01, max * max - dy * dy));
     if (this.lunge && this.aim.plant[s === 'L' ? 0 : 1] > 0.5) tx += s === this.back ? -this.lunge : this.lunge * 0.25; // the back foot holds the floor
     tx = Math.max(H.x - reach, Math.min(H.x + reach, tx));
@@ -212,7 +296,7 @@ export class Ground extends Poser {
       ky = H.y + Math.sin(thigh) * l1,
       turn = (v: number) => Math.atan2(Math.sin(v), Math.cos(v)) * weight;
     const a = turn(thigh - Math.atan2(K.y - H.y, K.x - H.x)),
-      b = turn(Math.atan2(ty - ky, tx - kx) - Math.atan2(A.y - K.y, A.x - K.x));
+      b = turn(Math.atan2(ty + up - ky, tx - kx) - Math.atan2(A.y - K.y, A.x - K.x));
     this.spin('leg' + s, a);
     this.spin('shin' + s, b - a);
     // The heel lifts as the leg swings through.

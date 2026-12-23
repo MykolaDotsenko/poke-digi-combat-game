@@ -1,6 +1,6 @@
 import type { CharId } from '../../sim/types';
 import * as THREE from 'three/webgpu';
-import { SUN, bump, drawn, rgb, scatter, vivid, type N, type Power } from './parts';
+import { SUN, bump, drawn, rgb, scatter, soften, vivid, type N, type Power } from './parts';
 import { lookOf } from '../look';
 import {
   attribute,
@@ -224,7 +224,7 @@ export function furry(face: THREE.Box3): THREE.Material {
   const strand: N = mx_noise_float(p.mul(vec3(78, 44, 78)))
     .mul(0.5)
     .add(0.5);
-  m.maskNode = strand.greaterThan(cut);
+  soften(m, strand.sub(cut));
   const spot: N = smoothstep(0.34, 0.27, mx_worley_noise_float(p.mul(vec3(7.2, 6.2, 7.2)))).mul(
     smoothstep(-0.35, 0.2, n.y.add(p.y.mul(0.6))),
   );

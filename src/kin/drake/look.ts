@@ -182,9 +182,9 @@ export const drake: Look = {
   ink: 0.007,
   twin: 0.5,
   body: {
+    loose: [{ bones: ['tail1', 'tail2', 'tail3'], pull: 0.13, keep: 0.82, weight: 0.0015, bend: 0.62, floor: true }],
     breath: 3.2,
-    stride: 4,
-    step: 0.24,
+    stride: 5.4,
     blink: 0.4,
     tumble: 40,
     land: 0.075,

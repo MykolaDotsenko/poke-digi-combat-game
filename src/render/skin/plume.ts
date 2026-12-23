@@ -1,4 +1,4 @@
-import { SUN, bump, drawn, quill, scatter, vivid, type N, type Power } from './parts';
+import { SUN, bump, drawn, quill, scatter, soften, vivid, type N, type Power } from './parts';
 import * as THREE from 'three/webgpu';
 import {
   attribute,
@@ -79,7 +79,7 @@ export function plume(pw: Power, alt: boolean, form = 0): THREE.MeshStandardNode
       .add(0.5)
       .mul(mix(float(0.2), float(0.09), great)),
     whole: N = tip.mul(gap.add(fray).oneMinus());
-  const inside: N = cut.oneMinus().max(step(across, whole.max(shaft.mul(step(along, 0.985)).mul(0.08))));
+  const inside: N = mix(float(1), whole.max(shaft.mul(step(along, 0.985)).mul(0.08)).sub(across), cut);
   // Loose down at the foot of every feather.
   const loose: N = smoothstep(0.34, 0.05, along).mul(cut);
   const root: N = mix(float(1), smoothstep(-0.12, 0.42, along).mul(0.52).add(0.48), vane);
@@ -232,8 +232,8 @@ export function plume(pw: Power, alt: boolean, form = 0): THREE.MeshStandardNode
   drawn(m, (m as any).colorNode, shine.max(ice));
   scatter(m, p, pw);
   if (!form) {
-    const there: N = inside.greaterThan(0.5);
-    m.maskNode = m.maskNode ? (m.maskNode as N).and(there) : there;
+    m.userData.inside = inside;
+    soften(m, inside);
   }
   return m;
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { fxaa } from 'three/examples/jsm/tsl/display/FXAANode.js';
 import {
   Break,
   Fn,
@@ -21,6 +22,7 @@ import {
   vec2,
   vec3,
   vec4,
+  renderOutput,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
@@ -183,7 +185,10 @@ export class Lens {
     });
     const fringe: N = uv().sub(0.5).mul(this.split),
       plain: N = vec3(color.sample(uv().add(fringe)).r, color.sample(uv()).g, color.sample(uv().sub(fringe)).b);
-    this.outputs = { rich: this.grade(inked(rich).add(glow)), plain: this.grade(inked(plain).add(glow)) };
+    // The contour is drawn on finished pixels, so the picture is smoothed once more as the eye will see it.
+    const smooth = (picture: N): N => fxaa(renderOutput(vec4(this.grade(picture.add(glow)), 1)));
+    this.post.outputColorTransform = false;
+    this.outputs = { rich: smooth(inked(rich)), plain: smooth(inked(plain)) };
     this.use(true);
   }
   /** Violet shadows, amber highlights, dark edges, a little grain against banding. */

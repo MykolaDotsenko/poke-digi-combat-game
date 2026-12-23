@@ -2,6 +2,7 @@ import { aspect } from '../cast/aspect';
 import { crane } from '../kin/crane/look';
 import { drake } from '../kin/drake/look';
 import { lynx } from '../kin/lynx/look';
+import type { Loose } from './rig/strand';
 import type { Smith } from './smith';
 
 export type RGB = readonly [number, number, number];
@@ -29,10 +30,9 @@ export interface Look {
   ink: number;
   twin: number;
   body: {
-    /** breaths per second × 2π; metres walked → turns of the stride; half a step in metres; phase of the blinking */
+    /** breaths per second × 2π; metres walked → turns of the stride; phase of the blinking */
     breath: number;
     stride: number;
-    step: number;
     blink: number;
     /** a flight longer than this turns the body over once more; how far a landing bends the spine */
     tumble: number;
@@ -50,6 +50,8 @@ export interface Look {
     sweep: 'leg' | 'tail' | 'still';
     /** A long neck that is drawn back and shot out, and feathers that open and trail. Needs the bones neck1, neck2, vane*, fan*. */
     plumed?: boolean;
+    /** What follows by its own weight. A tail that strikes is held by the pose for that moment. */
+    loose: readonly Loose[];
     /** Loose cloth hangs as a cape. */
     cape?: boolean;
     /** Between the shoulder blades, and the ears or crest from which ribbons of light trail (metres from chest and head). */

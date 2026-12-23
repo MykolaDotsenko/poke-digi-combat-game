@@ -15,7 +15,7 @@ import {
   uv,
   vec3,
 } from 'three/tsl';
-import { quill, type N, type Power } from './parts';
+import { quill, soften, type N, type Power } from './parts';
 
 /**
  * Real hair on a sculpted body: the same skin drawn again a little further out, layer after layer, and in every layer
@@ -55,7 +55,8 @@ export function pelt(m: THREE.MeshStandardNodeMaterial, map: THREE.Texture, pw: 
     lock: N = mx_noise_float(p.mul(vec3(38, 17, 38)))
       .mul(0.5)
       .add(0.5);
-  const there: N = hair.mul(0.6).add(lock.mul(0.4)).greaterThan(K.mul(0.27).add(0.36)).and(long.greaterThan(0.003));
+  const there: N = long.greaterThan(0.003);
+  soften(m, hair.mul(0.6).add(lock.mul(0.4)).sub(K.mul(0.27).add(0.36)));
   m.maskNode = m.maskNode ? (m.maskNode as N).and(there) : there;
   // Little light reaches the roots, the tips catch all of it.
   const depth: N = K.mul(mix(float(0.26), float(0.14), pale)).add(mix(float(0.8), float(0.92), pale));
@@ -88,7 +89,9 @@ export function down(m: THREE.MeshStandardNodeMaterial, pw: Power, chick = false
   const hair: N = mx_noise_float(p.mul(vec3(105, 46, 105)))
     .mul(0.5)
     .add(0.5);
-  const there: N = hair.greaterThan(K.mul(0.3).add(0.4)).and(long.greaterThan(0.002));
+  const there: N = long.greaterThan(0.002);
+  const strands: N = hair.sub(K.mul(0.3).add(0.4));
+  soften(m, m.userData.inside ? strands.min(m.userData.inside as N) : strands);
   m.maskNode = m.maskNode ? (m.maskNode as N).and(there) : there;
   const depth: N = K.mul(0.1).add(0.98);
   m.normalNode = normalViewGeometry; // hair this fine has no relief of its own

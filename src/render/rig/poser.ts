@@ -1,10 +1,19 @@
 import { Wardrobe } from './wardrobe';
 import { JOINTS, PARENT, Shape, direct, mirror, type Blow } from '../motion';
 import * as THREE from 'three/webgpu';
+import { Drag, spinOf, turnOf } from './strand';
 import { FORE, type Moment } from './skeleton';
 import { MM } from '../units';
 import { moveOf } from '../../sim/fighter';
 import type { Fighter } from '../../sim/types';
+
+/** A change of movement runs through the body as a wave: hips first, then the trunk, then the limbs from the root to the tip. */
+const WAVE = JOINTS.map(
+  (n) =>
+    ({ hips: 0.8, spine: 0.9, chest: 1, head: 1.35, arm: 1.05, fore: 1.3, hand: 1.65, leg: 0.9, shin: 1, foot: 1.1 })[
+      n.replace(/[LR]$/, '')
+    ] ?? 1,
+);
 
 /** The pose of the moment: which movement plays, how it melts into the next, and everything loose that trails behind. */
 export class Poser extends Wardrobe {
@@ -14,7 +23,13 @@ export class Poser extends Wardrobe {
   protected soft = 1;
   protected since = 99;
   /** What is left of the previous movement: it melts away while the new one already plays. */
-  protected rest = JOINTS.map(() => new THREE.Quaternion());
+  protected rest = JOINTS.map(() => new THREE.Vector3());
+  /** How fast every joint is turning, and how much of that the new movement took over. */
+  private pace = JOINTS.map(() => new THREE.Vector3());
+  protected swing0 = JOINTS.map(() => new THREE.Vector3());
+  private last = JOINTS.map(() => new THREE.Quaternion());
+  protected drags = { head: new Drag(0.9, 0.3), handL: new Drag(1.7, 0.55), handR: new Drag(1.7, 0.55) };
+  private limbQ = new THREE.Quaternion();
   protected carry = { push: 0, lift: 0, jaw: 0, squint: 0 };
   protected jerk = 0;
   protected jerkV = 0;
@@ -78,8 +93,12 @@ export class Poser extends Wardrobe {
     if (key !== this.cue) {
       if (this.cue) {
         this.rest.forEach((q, i) => {
-          q.copy(aim.q[i]).invert().premultiply(shown.q[i]);
-          if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+          spinOf(this.q.copy(aim.q[i]).invert().premultiply(shown.q[i]), q);
+          // A body in motion stays in motion: the old speed carries on and dies away. A blow taken stops most of it.
+          this.swing0[i]
+            .copy(this.pace[i])
+            .multiplyScalar(f.state === 'hit' || f.state === 'launched' ? 0.2 : 0.75)
+            .clampLength(0, 0.3);
         });
         this.carry = { push: shown.push - push, lift: shown.lift - aim.lift, jaw: shown.jaw - aim.jaw, squint: shown.squint - aim.squint };
         this.since = 0;
@@ -91,7 +110,22 @@ export class Poser extends Wardrobe {
     // The old movement fades like a damped spring, so nothing ever pops from pose to pose.
     const t3 = (3 * this.since) / this.soft,
       left = this.since > this.soft * 4 ? 0 : (1 + t3) * Math.exp(-t3);
-    for (let i = 0; i < JOINTS.length; i++) shown.q[i].copy(this.q.identity().slerp(this.rest[i], left)).multiply(aim.q[i]);
+    for (let i = 0; i < JOINTS.length; i++) {
+      const w = 3 / (this.soft * WAVE[i]),
+        t = this.since,
+        fade = t * w > 14 ? 0 : Math.exp(-t * w);
+      if (fade) {
+        this.tmp
+          .copy(this.rest[i])
+          .multiplyScalar(1 + w * t)
+          .addScaledVector(this.swing0[i], t);
+        shown.q[i].copy(turnOf(this.tmp.multiplyScalar(fade), this.q)).multiply(aim.q[i]);
+      } else shown.q[i].copy(aim.q[i]);
+      if (ticks) {
+        spinOf(this.q.copy(this.last[i]).invert().premultiply(shown.q[i]), this.pace[i]).divideScalar(ticks);
+        this.last[i].copy(shown.q[i]);
+      }
+    }
     shown.push = push + this.carry.push * left;
     shown.lift = aim.lift + this.carry.lift * left;
     shown.jaw = aim.jaw + this.carry.jaw * left;
@@ -148,6 +182,17 @@ export class Poser extends Wardrobe {
           D.premultiply(this.nq.multiply(part).invert());
           D.premultiply(this.q2.setFromAxisAngle(FORE, s * 0.33 * f.facing));
         }
+      }
+      // The head comes after the chest, the hands after the forearms.
+      if (n === 'chest') this.limbQ.copy(G);
+      if (n === 'head') D.premultiply(this.drags.head.follow(this.limbQ, ticks, this.sq));
+      if (n === 'handL' || n === 'handR') {
+        const s = n.slice(4) as 'L' | 'R',
+          fore = this.limbQ
+            .copy(G)
+            .multiply(shown.q[JOINTS.indexOf(`arm${s}`)])
+            .multiply(shown.q[JOINTS.indexOf(`fore${s}`)]);
+        D.premultiply(this.drags[n].follow(fore, ticks, this.sq));
       }
       const b = this.bones.get(n)!;
       b.b.quaternion.copy(b.inv).multiply(D).multiply(b.parent).multiply(b.rest);

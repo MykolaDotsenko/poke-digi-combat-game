@@ -125,9 +125,13 @@ export const crane: Look = {
   ink: 0.0042,
   twin: 0.5,
   body: {
+    loose: [
+      { bones: ['tail1', 'tail2', 'tail3'], pull: 0.24, keep: 0.74, weight: 0, bend: 0.4 },
+      { bones: ['cloth1', 'cloth2'], pull: 0.07, keep: 0.86, weight: 0.0035, bend: 1.1 },
+      { bones: ['crest'], pull: 0.2, keep: 0.8, weight: 0, bend: 0.5 },
+    ],
     breath: 2.4,
-    stride: 5,
-    step: 0.24,
+    stride: 5.2,
     blink: 0.7,
     tumble: 34,
     land: 0.055,

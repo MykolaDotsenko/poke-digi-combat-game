@@ -17,6 +17,7 @@ import {
   vec2,
   vec3,
   vec4,
+  fwidth,
 } from 'three/tsl';
 import type { Look, RGB } from '../look';
 
@@ -79,7 +80,26 @@ export function drawn(m: THREE.MeshStandardNodeMaterial, paint: N, real: N = flo
       .div(1.15)
       .exp2(),
     flat: N = out.rgb.mul(tone.div(light));
-  m.outputNode = vec4(mix(flat, out.rgb, real.mul(0.8).add(0.2)), out.a);
+  // Shadow is a colour, not the absence of one: it leans to violet, the light to amber.
+  const deep: N = smoothstep(1.5, 0.35, tone).mul(real.oneMinus()),
+    toned: N = flat.mul(mix(vec3(1.035, 1.0, 0.95), vec3(0.9, 0.9, 1.22), deep));
+  // A crisp line of sky along the upper edge lifts the beast off its background.
+  const n: N = normalViewGeometry,
+    edge: N = smoothstep(0.66, 0.78, n.z.abs().oneMinus())
+      .mul(smoothstep(0.05, 0.45, n.y.add(n.x.abs().mul(0.35))))
+      .mul(real.mul(-0.6).add(1));
+  m.outputNode = vec4(mix(toned, out.rgb, real.mul(0.8).add(0.2)).add(paint.add(0.05).mul(edge).mul(0.62)), out.a);
+}
+/**
+ * Edges of hair and feathers cover a part of a pixel instead of all or none of it, so they stay soft without being
+ * transparent. `inside` is above zero where the thing is, and grows inwards.
+ */
+export function soften(m: THREE.MeshStandardNodeMaterial, inside: N) {
+  m.alphaToCoverage = true;
+  const cover: N = inside.add(0.5).clamp(0, 1).toVar();
+  m.opacityNode = cover;
+  // three.js grows the edge inwards only; half a step back keeps every hair as thick as it was drawn
+  m.alphaTestNode = float(0.5).sub(fwidth(cover).mul(0.5));
 }
 /** Paint as clean as in a cartoon: fuller colour, no greys. */
 export const vivid = (c: N, by = 1.2): N => mix(vec3(c.dot(vec3(0.3, 0.55, 0.15))), c, by).max(0);

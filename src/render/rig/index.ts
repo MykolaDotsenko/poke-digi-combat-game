@@ -33,7 +33,12 @@ export class Rig extends Ground {
     this.cue = '';
     this.soft = 1;
     this.since = 99;
-    this.rest.forEach((q) => q.identity());
+    this.rest.forEach((v) => v.set(0, 0, 0));
+    this.swing0.forEach((v) => v.set(0, 0, 0));
+    Object.values(this.drags).forEach((d) => d.rest());
+    this.strands.forEach((s) => s.rest());
+    this.give = this.giveV = 0;
+    this.hold.L.t = this.hold.R.t = -1;
     this.carry = { push: 0, lift: 0, jaw: 0, squint: 0 };
     this.jerk = this.jerkV = this.bend = this.bendV = this.gait = this.based = this.stride = this.speed = this.sway = this.jolt = 0;
     this.air = false;
@@ -81,6 +86,8 @@ export class Rig extends Ground {
     this.stand(p);
     this.extend(p);
     if (hold?.by && other) this.clasp(hold, other);
+    this.dangle(p);
+    this.flex(p);
     this.shine(p, element);
   }
   /** Light on the body, the halo, the wings, and the points where effects are attached. */
