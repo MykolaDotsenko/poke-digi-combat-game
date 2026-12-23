@@ -1,3 +1,4 @@
+import { SWINGS } from '../src/audio/foley';
 import { describe, expect, it } from 'vitest';
 import { Ai } from '../src/sim/ai';
 import { CHARS } from '../src/sim/chars';
@@ -62,6 +63,15 @@ describe('combat rules', () => {
       expect(hp - w.f[1].hp).toBe(hits.reduce((s, d) => s + d, 0)); expect(far).toBeLessThanOrEqual(STAGE);
       expect(w.sceneOn).toBe(false); expect(Math.abs(w.f[0].x - w.f[1].x)).toBeGreaterThan(300);
     }
+  });
+  it('every move has a sound of its own', () => {
+    const heard = new Set<string>();
+    for (const c of ['zivra', 'kordrak'] as const) for (const id of Object.keys(CHARS[c].moves)) if (id !== 'finale') {
+      const log: string[] = [], put = (...a: unknown[]) => { log.push(JSON.stringify(a)); for (const v of a.flat()) if (typeof v === 'number') expect(Number.isFinite(v)).toBe(true); };
+      expect(SWINGS[c][id], `${c} ${id}`).toBeTypeOf('function'); SWINGS[c][id]({ tone: put, air: put, cry: put }, CHARS[c].moves[id].startup / 60);
+      expect(log.length).toBeGreaterThan(0); heard.add(log.join());
+    }
+    expect(heard.size).toBe(Object.keys(CHARS.zivra.moves).length * 2 - 2);
   });
   it('a throw can finish the round', () => {
     const w = ready('kordrak', 'zivra', 900); w.f[1].hp = 20;

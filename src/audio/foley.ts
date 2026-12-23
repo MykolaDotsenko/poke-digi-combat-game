@@ -1,0 +1,140 @@
+import type { CharId, GameEvent } from '../sim/types';
+
+/**
+ * Sounds of the bodies: how each move cuts the air, what it lands on and what the beast says about it.
+ * Everything is drawn from oscillators and four short textures built at start-up; no recordings are used.
+ */
+export type Grain = 'hiss' | 'spark' | 'fire' | 'stone';
+/** Loops of texture: plain noise, electric snaps, burning wood, falling rubble. */
+export function textures(c: BaseAudioContext): Record<Grain, AudioBuffer> {
+  const sr = c.sampleRate, make = (sec: number, fill: (d: Float32Array) => void) => { const b = c.createBuffer(1, Math.floor(sr * sec), sr), d = b.getChannelData(0); fill(d); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < d.length; i++) d[i] /= m || 1; return b; };
+  const rnd = () => Math.random() * 2 - 1;
+  return {
+    hiss: make(1, (d) => { for (let i = 0; i < d.length; i++) d[i] = rnd(); }),
+    spark: make(1.3, (d) => {
+      for (let n = 0; n < 150; n++) { const at = Math.floor(Math.random() * d.length), len = Math.floor(sr * (.0008 + Math.random() * .005)), a = .25 + Math.random() ** 3; for (let i = 0; i < len; i++) d[(at + i) % d.length] += rnd() * a * (1 - i / len) ** 2; }
+      for (let i = 0; i < d.length; i++) d[i] += rnd() * .05 * (Math.sin((i / sr) * 6.283 * 100) > .2 ? 1 : .1);   // mains hum between the snaps
+    }),
+    fire: make(1.7, (d) => {
+      let low = 0; for (let i = 0; i < d.length; i++) { low += (rnd() - low) * .06; d[i] = low * (1.6 + Math.sin((i / d.length) * 6.283 * 9) * .5 + Math.sin((i / d.length) * 6.283 * 23) * .4); }
+      for (let n = 0; n < 46; n++) { const at = Math.floor(Math.random() * d.length), len = Math.floor(sr * (.002 + Math.random() * .008)), a = .15 + Math.random() * .5; for (let i = 0; i < len; i++) d[(at + i) % d.length] += rnd() * a * (1 - i / len) ** 3; }
+    }),
+    stone: make(1.5, (d) => {
+      for (let n = 0; n < 60; n++) {
+        // Pebbles ring high and short, boulders low and long; most of them fall early.
+        const at = Math.floor(Math.random() ** 1.9 * d.length * .8), big = Math.random() ** 2, f = 380 + (1 - big) * 2300 * (.6 + Math.random() * .6), len = Math.floor(sr * (.012 + big * .06)), a = .25 + big * .75;
+        for (let i = 0; i < len && at + i < d.length; i++) d[at + i] += (Math.sin((i / sr) * 6.283 * f) * .6 + rnd() * .5) * a * Math.exp((-i / len) * 5);
+      }
+    }),
+  };
+}
+/** A short stone hall, or open air with one far echo. */
+export function room(c: BaseAudioContext, sec: number, dark: number): AudioBuffer {
+  const b = c.createBuffer(2, Math.floor(c.sampleRate * sec), c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let low = 0, e = 0; for (let i = 0; i < d.length; i++) { const u = i / d.length; low += (Math.random() * 2 - 1 - low) * (dark * (1 - u * .8)); d[i] = low * (1 - u) ** 2.6 * (i < c.sampleRate * .012 ? 0 : 1); e += d[i] * d[i]; } e = 1 / Math.sqrt(e || 1); for (let i = 0; i < d.length; i++) d[i] *= e; }
+  return b;
+}
+
+/** What the mixer offers to the tables below. Times are in seconds from now. */
+export interface Desk {
+  tone(type: OscillatorType, f0: number, f1: number, at: number, dur: number, vol: number, attack?: number): void;
+  /** Texture through a moving filter. `swell` = share of the time the sound takes to rise. */
+  air(g: Grain, kind: BiquadFilterType, f: [number, number, number?], at: number, dur: number, vol: number, q?: number, swell?: number): void;
+  /** Throat: pitch at the start, at the top and at the end, relative to the beast's own. */
+  cry(char: CharId, bend: [number, number, number], at: number, dur: number, vol: number): void;
+}
+type Swing = (d: Desk, hit: number) => void;
+const TICK = 1 / 60;
+
+/** `hit` = seconds from the start of the move to the moment it can land: every swing is loudest there. */
+export const SWINGS: Record<CharId, Record<string, Swing>> = {
+  zivra: {
+    light: (d, h) => { d.air('hiss', 'bandpass', [1500, 4600, 2600], 0, h + .07, .5, 2, .7); },
+    light2: (d, h) => { d.air('hiss', 'bandpass', [1200, 3900, 2100], 0, h + .08, .55, 1.8, .7); d.cry('zivra', [1.5, 1.7, 1.3], h * .5, .09, .2); },
+    low: (d, h) => { d.air('hiss', 'bandpass', [2400, 3400, 1500], 0, h + .08, .45, 2.2, .7); },
+    // A long leg: wide, dark at first, bright as it passes the ear.
+    heavy: (d, h) => { d.air('hiss', 'bandpass', [420, 2300, 700], 0, h + .13, 1, 1.5, h / (h + .13)); d.cry('zivra', [1.2, 1.7, 1.25], h * .4, .2, .42); },
+    // Backflip: two passes, the second one higher.
+    lift: (d, h) => { d.air('hiss', 'bandpass', [500, 1500, 900], 0, h * .9, .6, 1.8, .6); d.air('hiss', 'bandpass', [900, 3300, 1500], h * .6, h * .4 + .16, .9, 1.8, .45); d.cry('zivra', [1.1, 2.1, 1.7], h * .3, .2, .4); },
+    // One paw stays, the other draws a circle on the stone.
+    sweep: (d, h) => { d.air('hiss', 'bandpass', [380, 1700, 500], 0, h + .17, .95, 1.4, h / (h + .17)); d.air('stone', 'highpass', [1400, 2200], h * .35, .24, .26, .7, .5); d.air('spark', 'highpass', [2600, 4200], h - .02, .15, .4, .7, .1); },
+    rush: (d, h) => { d.air('spark', 'bandpass', [1500, 5200], 0, h + .1, .6, .9, .8); d.tone('sawtooth', 130, 780, 0, h + .05, .07, h); d.air('hiss', 'bandpass', [600, 2900, 900], h * .35, h * .65 + .15, .85, 1.5, .6); d.cry('zivra', [1.3, 2, 1.4], h * .5, .24, .45); },
+    rise: (d, h) => { d.air('hiss', 'bandpass', [350, 3800, 2600], 0, h + .3, .85, 1.6, h / (h + .3)); d.air('spark', 'highpass', [1800, 6000], h - .02, .34, .6, .7, .08); d.tone('sawtooth', 260, 1500, h - .02, .26, .07, .02); d.cry('zivra', [1.2, 2.3, 1.9], h * .5, .3, .48); },
+    shot: (d, h) => { d.air('spark', 'bandpass', [900, 4600], 0, h, .55, 1, .9); d.tone('sawtooth', 100, 420, 0, h, .08, h * .9); d.cry('zivra', [.9, 1.3, 1.6], h * .3, .26, .34); },
+    airLight: (d, h) => { d.air('hiss', 'bandpass', [1700, 4200, 2200], 0, h + .07, .5, 2, .7); },
+    airHeavy: (d, h) => { d.air('hiss', 'bandpass', [500, 2600, 900], 0, h + .12, .95, 1.5, h / (h + .12)); d.cry('zivra', [1.3, 1.8, 1.4], h * .4, .18, .36); },
+    // Over once, then straight down: the pitch falls with her.
+    dive: (d, h) => { d.air('hiss', 'bandpass', [900, 2500, 900], 0, .075, .6, 2, .5); d.air('hiss', 'bandpass', [1000, 3000, 1200], .07, .08, .7, 2, .5); d.tone('sawtooth', 2900, 420, h, .5, .1, .01); d.air('spark', 'highpass', [5200, 1600], h, .55, .75, .7, .05); d.air('hiss', 'bandpass', [3600, 700], h, .5, .6, 1.4, .1); d.cry('zivra', [2.2, 1.9, 1.4], h, .34, .45); },
+    throw: (d, h) => { d.air('hiss', 'bandpass', [900, 2200, 1400], 0, h + .06, .4, 2, .7); },
+  },
+  kordrak: {
+    light: (d, h) => { d.air('hiss', 'bandpass', [420, 1500, 800], 0, h + .09, .75, 1.5, .7); },
+    light2: (d, h) => { d.air('hiss', 'bandpass', [360, 1250, 600], 0, h + .1, .85, 1.4, .7); d.cry('kordrak', [1.3, 1.5, 1.1], h * .5, .12, .26); },
+    low: (d, h) => { d.air('hiss', 'bandpass', [600, 1200, 500], 0, h + .09, .75, 1.6, .7); },
+    heavy: (d, h) => { d.air('hiss', 'bandpass', [160, 1000, 300], 0, h + .16, 1.25, 1.1, h / (h + .16)); d.tone('sine', 70, 120, 0, h + .08, .3, h); d.cry('kordrak', [1, 1.6, 1.1], h * .25, .32, .55); },
+    lift: (d, h) => { d.air('hiss', 'bandpass', [200, 1500, 900], 0, h + .18, 1.15, 1.2, h / (h + .18)); d.cry('kordrak', [.9, 1.9, 1.6], h * .3, .32, .5); },
+    // The tail: slow, fast, and the crack at its very tip.
+    sweep: (d, h) => { d.air('hiss', 'bandpass', [140, 480, 300], 0, h * .75, .8, 1.3, .8); d.air('hiss', 'bandpass', [300, 2400, 500], h * .5, h * .5 + .14, 1.15, 1.2, h * .5 / (h * .5 + .14)); d.air('hiss', 'highpass', [5200, 2400], h, .035, .85, .8, .02); d.air('stone', 'highpass', [700, 1500], h * .7, .3, .45, .7, .35); d.cry('kordrak', [.9, 1.3, 1], h * .3, .28, .32); },
+    // Hooves on stone, each heavier than the last, and breath between them.
+    rush: (d, h) => { d.air('stone', 'bandpass', [900, 600], 0, .16, .7, .8, .1); for (let i = 0; i < 3; i++) { const t = h * .45 + i * .075; d.tone('sine', 120 + i * 8, 46, t, .11, .4 + i * .14); d.air('hiss', 'lowpass', [900, 240], t, .06, .35 + i * .1, 1, .05); } d.air('hiss', 'bandpass', [180, 900, 420], h * .4, h * .6 + .24, .9, 1.1, .6); d.cry('kordrak', [.8, 1.25, 1], h * .2, .5, .55); },
+    // Up without a sound but breath. The floor answers in `BOOMS`.
+    rise: (d, h) => { d.air('hiss', 'bandpass', [240, 700, 500], 0, h * .7, .4, 1.8, .8); d.cry('kordrak', [.7, 1.1, .8], h * .1, h, .4); },
+    // The furnace draws breath and begins to rumble.
+    shot: (d, h) => { d.air('hiss', 'bandpass', [240, 1900], 0, h, .7, 2.2, .92); d.air('fire', 'lowpass', [260, 1300], 0, h + .02, .9, .8, .9); d.tone('sine', 44, 96, 0, h, .45, h * .9); },
+    airLight: (d, h) => { d.air('hiss', 'bandpass', [500, 1600, 800], 0, h + .09, .7, 1.5, .7); },
+    airHeavy: (d, h) => { d.air('hiss', 'bandpass', [220, 1200, 400], 0, h + .15, 1.15, 1.2, h / (h + .15)); d.cry('kordrak', [1.1, 1.6, 1.2], h * .3, .3, .5); },
+    // One roar of flame for every turn of the wheel: 360 degrees at 31 a tick.
+    dive: (d, h) => { d.air('hiss', 'bandpass', [260, 800, 400], 0, h, .6, 1.4, .7); const turn = (360 / 31) * TICK; for (let i = 0; i < 4; i++) { d.air('fire', 'bandpass', [300, 1500, 420], h - .08 + i * turn, turn * 1.15, 1.5, .7, .45); d.air('hiss', 'bandpass', [260, 900, 300], h - .08 + i * turn, turn, .55, 1.2, .45); } d.cry('kordrak', [1.4, 1.2, .8], h - .05, .5, .45); },
+    throw: (d, h) => { d.air('hiss', 'bandpass', [400, 1100, 700], 0, h + .07, .55, 1.7, .7); },
+  },
+};
+
+/** The floor's answer, started with the tick the move touches it. */
+export const BOOMS: Record<string, (d: Desk) => void> = {
+  /** the stomp and the four fangs of stone that follow it */
+  'kordrak:rise': (d) => {
+    d.tone('sine', 120, 26, 0, .55, 1.1); d.tone('triangle', 74, 30, .004, .3, .6); d.air('hiss', 'lowpass', [2600, 130], 0, .26, .8, .9, .01); d.air('stone', 'bandpass', [1500, 700], .02, .85, 1.3, .6, .04);
+    for (let i = 0; i < 4; i++) { const t = .035 + i * .024 * 1.7; d.tone('triangle', 210 - i * 26, 70, t, .1, .42); d.air('stone', 'bandpass', [2200 - i * 330, 800], t, .13, .7, .9, .05); }
+  },
+  'zivra:dive': (d) => { d.tone('sine', 170, 42, 0, .22, .85); d.air('hiss', 'bandpass', [3800, 900], 0, .09, .8, 1, .02); d.air('spark', 'highpass', [2200, 4600], .01, .5, .85, .7, .04); d.tone('sawtooth', 1500, 110, 0, .2, .1); },
+  'kordrak:dive': (d) => { d.tone('sine', 105, 23, 0, .8, 1.25); d.tone('triangle', 66, 28, .006, .42, .7); d.air('hiss', 'lowpass', [3800, 100], 0, .42, .9, .9, .01); d.air('stone', 'bandpass', [1300, 600], .03, 1, 1.4, .6, .05); d.air('fire', 'lowpass', [2200, 260], .01, .8, 1.5, .7, .06); },
+  /** she lands on all fours */
+  'zivra:land': (d) => { d.tone('sine', 130, 62, 0, .06, .22); d.air('hiss', 'bandpass', [1300, 500], 0, .06, .24, 1, .05); },
+  'kordrak:land': (d) => { d.tone('sine', 96, 36, 0, .16, .55); d.air('hiss', 'lowpass', [900, 160], 0, .12, .45, .9, .03); d.air('stone', 'bandpass', [1400, 900], .01, .18, .22, .8, .05); },
+  'zivra:shot': (d) => { d.tone('sawtooth', 340, 2300, 0, .13, .16); d.tone('square', 1700, 240, .02, .2, .07); d.air('spark', 'highpass', [2200, 5600], 0, .42, .9, .7, .03); d.air('hiss', 'bandpass', [1200, 5200, 3200], 0, .22, .5, 1.3, .3); d.cry('zivra', [1.4, 2, 1.5], 0, .24, .4); },
+  'kordrak:shot': (d) => { d.tone('sine', 150, 36, 0, .5, .95); d.air('hiss', 'lowpass', [600, 2600, 300], 0, .5, .8, .9, .18); d.air('fire', 'bandpass', [500, 1500, 420], 0, .95, 1.7, .6, .1); d.cry('kordrak', [1.3, 1.7, .8], 0, .48, .7); },
+  /** grip, yank */
+  'zivra:throw': (d) => { d.air('hiss', 'bandpass', [3000, 900], 0, .05, .6, 2.2, .03); d.tone('triangle', 260, 120, 0, .09, .42); d.air('hiss', 'bandpass', [500, 1500, 700], .05, .22, .4, 1.4, .5); d.cry('zivra', [1.1, 1.5, 1.2], .04, .18, .34); },
+  'kordrak:throw': (d) => { d.air('hiss', 'bandpass', [1600, 500], 0, .07, .75, 1.8, .03); d.tone('triangle', 170, 70, 0, .13, .65); d.air('hiss', 'bandpass', [260, 800, 420], .06, .28, .5, 1.3, .5); d.cry('kordrak', [.8, 1.1, .9], .04, .26, .42); },
+};
+
+type Blow = 'claw' | 'kick' | 'fist' | 'horn' | 'tail' | 'body';
+const BLOW: Record<CharId, Record<string, Blow>> = {
+  zivra: { light: 'claw', light2: 'claw', low: 'claw', airLight: 'claw', throw: 'body', finale: 'claw' },
+  kordrak: { sweep: 'tail', rush: 'horn', lift: 'horn', rise: 'body', dive: 'body', throw: 'body', finale: 'body' },
+};
+/** Contact. Three layers: the snap of the surface, the weight behind it, and the element that burns or stings after. */
+export function impact(desk: Desk, e: Extract<GameEvent, { type: 'hit' }>, by: CharId, move: string, bolt: boolean) {
+  const kind: Blow = bolt ? 'body' : BLOW[by][move] ?? (by === 'zivra' ? 'kick' : 'fist'), big = e.heavy ? 1 : .55, v = .94 + Math.random() * .12, storm = e.element === 'storm', gain = by === 'zivra' ? (e.heavy ? 1.5 : 1.75) : 1.3;
+  const d: Desk = { tone: (y, a, b, t, l, g, k) => desk.tone(y, a, b, t, l, g * gain, k), air: (n, k, f, t, l, g, q, s) => desk.air(n, k, f, t, l, g * gain, q, s), cry: desk.cry };
+  d.air('hiss', 'highpass', [3200, 1800], 0, .012 + big * .008, .55 + big * .3, .7, .02);
+  if (kind === 'claw') { for (let i = 0; i < (e.heavy ? 4 : 3); i++) d.air('hiss', 'bandpass', [(4200 - i * 700) * v, 1300], i * .013, .045, .62, 1.8, .05); d.tone('sine', 230 * v, 74, 0, .1, .5 + big * .4); }
+  else if (kind === 'kick') { d.air('hiss', 'bandpass', [2100 * v, 620], 0, .075, 1, 1.1, .02); d.tone('sine', 200 * v, 48, 0, .2, .55 + big * .45); d.tone('triangle', 420 * v, 130, 0, .05, .3); }
+  else if (kind === 'fist') { d.air('hiss', 'lowpass', [2600 * v, 240], 0, .1 + big * .06, .85, 1.1, .01); d.tone('sine', 150 * v, 38, 0, .2 + big * .12, .6 + big * .5); d.tone('square', 210 * v, 60, 0, .045, .16); }
+  else if (kind === 'horn') { d.tone('triangle', 540 * v, 250, 0, .09, .6); d.tone('triangle', 810 * v, 430, .004, .06, .3); d.tone('sine', 160 * v, 34, 0, .36, 1); d.air('hiss', 'lowpass', [1900, 180], 0, .18, .7, 1, .01); }
+  else if (kind === 'tail') { d.air('hiss', 'bandpass', [3000 * v, 700], 0, .06, 1.15, .8, .01); d.air('hiss', 'bandpass', [1500, 500], .02, .07, .6, 1, .05); d.tone('sine', 175 * v, 42, 0, .24, .9); }
+  else { d.air('hiss', 'lowpass', [3200, 170], 0, .24, .85, 1, .01); d.tone('sine', 135 * v, 30, 0, .4, 1); d.tone('triangle', 82, 30, .005, .24, .5); }
+  if (storm && (e.special || e.heavy)) { d.air('spark', 'highpass', [2400, 5000], .005, e.special ? .42 : .24, e.special ? .85 : .5, .7, .03); d.tone('sawtooth', 1900 * v, 170, 0, .16, .08); }
+  if (!storm && (e.special || e.heavy)) { d.air('fire', 'bandpass', [900, 300], .01, e.special ? .6 : .34, e.special ? 1.4 : .8, .6, .06); }
+  if (e.counter) { d.tone('triangle', 1760, 1700, .005, .34, .16); d.tone('triangle', 2637, 2560, .012, .26, .1); }
+}
+/** Fur and bracers muffle a blow; plates ring. */
+export function guarded(d: Desk, who: CharId, heavy: boolean) {
+  const k = heavy ? 1 : .7;
+  if (who === 'zivra') { d.air('hiss', 'bandpass', [1500, 500], 0, .08, .7 * k, 1.2, .02); d.tone('triangle', 330, 150, 0, .08, .5 * k); d.tone('sine', 140, 60, 0, .12, .5 * k); }
+  else { d.tone('triangle', 640, 520, 0, .16, .42 * k); d.tone('triangle', 1010, 900, .003, .1, .22 * k); d.air('stone', 'bandpass', [2000, 1200], 0, .07, .6 * k, 1, .02); d.tone('sine', 120, 48, 0, .14, .6 * k); }
+}
+/** Pain is not one cry: it depends on how much of it there was. */
+export function pain(d: Desk, who: CharId, damage: number) {
+  const k = Math.min(1, damage / 120), z = who === 'zivra'; d.cry(who, z ? [1.9 + k * .3, 1.6, .9] : [1.5, 1.2 + k * .2, .7], .02, (z ? .17 : .26) + k * .16, .22 + k * .26);
+}
