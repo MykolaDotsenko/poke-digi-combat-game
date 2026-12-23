@@ -4,6 +4,7 @@ import { fetched } from '../depot';
 import type { Place } from '../lands';
 import { LANDS } from './lands';
 import { toView, type N } from './lands/kit';
+import { weld, weldable } from './light';
 import { load } from './rig';
 
 const image = async (name: string, srgb: boolean, repeat = false) => {
@@ -51,12 +52,12 @@ export class Stage {
 
   /** Sculpted rock for anything built of stone: triplanar relief, baked shadow, worn edges, optional bronze; `top` = what settles on it: moss, ash or snow. */
   private masonry(tint: string, scale: number, baked: boolean, inlay = 1, top: N = vec3(.035, .075, .05)) {
-    const m = new THREE.MeshStandardNodeMaterial(), rock = this.rock, p: N = positionWorld.mul(scale), n: N = normalWorldGeometry.normalize();
+    const m = weldable(new THREE.MeshStandardNodeMaterial()), rock = this.rock, p: N = positionWorld.mul(uniform(scale)), n: N = normalWorldGeometry.normalize();
     const w0: N = n.abs().pow(vec3(5, 5, 5)), w: N = w0.div(w0.x.add(w0.y).add(w0.z)), a: N = texture(rock, p.zy), b: N = texture(rock, p.xz), c: N = texture(rock, p.xy);
     const d: N = vec3(0, a.y.sub(.5), a.x.sub(.5)).mul(w.x).add(vec3(b.x.sub(.5), 0, b.y.sub(.5)).mul(w.y)).add(vec3(c.x.sub(.5), c.y.sub(.5), 0).mul(w.z));
     m.normalNode = toView(n.sub(d.mul(vec3(1, -1, 1)).mul(baked ? 1.5 : .8)).normalize());
     const h: N = a.z.mul(w.x).add(b.z.mul(w.y)).add(c.z.mul(w.z)), v: N = baked ? attribute('color', 'vec4') : vec4(1, 0, 0, 1), broad: N = mx_noise_float(positionWorld.mul(.55)).mul(.5).add(.5);
-    let col: N = color(tint).mul(h.mul(1.5).add(.28)).mul(broad.mul(.5).add(.72)); col = col.add(vec3(.16, .13, .12).mul(v.y).mul(h));
+    let col: N = (uniform(new THREE.Color(tint)) as N).mul(h.mul(1.5).add(.28)).mul(broad.mul(.5).add(.72)); col = col.add(vec3(.16, .13, .12).mul(v.y).mul(h));
     const moss: N = smoothstep(.35, .8, n.y.add(broad.mul(.5)).sub(.3)).mul(smoothstep(.3, .7, h)).mul(.55); col = mix(col, top, moss);
     const br: N = smoothstep(.35, .65, v.z).mul(inlay).mul(smoothstep(.12, .3, h)), pat: N = smoothstep(.45, .7, broad.mul(.5).add(h.mul(.5)));
     m.colorNode = mix(col, mix(vec3(.62, .33, .13), vec3(.10, .25, .20), pat), br).mul(v.x.mul(v.x).mul(.85).add(.15)); m.metalnessNode = br; m.roughnessNode = mix(h.mul(-.25).add(.98), mix(float(.3), float(.7), pat), br); m.envMapIntensity = .75; return m;
@@ -80,7 +81,7 @@ export class Stage {
   }
   private async settle(p: Place): Promise<Grown> {
     await (this.base ??= this.common().catch((e) => { this.base = undefined; throw e; })); const g = new THREE.Group(), lamps: THREE.PointLight[] = [], far: THREE.Mesh[] = [], live: Grown['live'] = [], lush: Grown['lush'] = []; g.visible = false;
-    const back = await LANDS[p].grow({ g, t: this.time, storm: this.storm, rock: this.rock, ring: this.ring, parts: this.parts, lamps, paint: (n) => image(n, false), masonry: (...a) => this.masonry(...a), horizon: (m, o) => this.horizon(m, o, far), live, lush });
+    const back = await LANDS[p].grow({ g, t: this.time, storm: this.storm, rock: this.rock, ring: this.ring, parts: this.parts, lamps, paint: (n) => image(n, false), masonry: (...a) => this.masonry(...a), horizon: (m, o) => this.horizon(m, o, far), live, lush }); weld(g);
     // Stone answers only to the key light and the lamps of its own place; the rim lights belong to the fighters.
     const set = lights([...this.keys, ...lamps]); g.traverse((o) => { const m = (o as THREE.Mesh).material as any; if (m?.isMeshStandardNodeMaterial) m.lightsNode = set; });
     for (const f of lush) f(this.share); this.group.add(g); return { group: g, lamps, far, live, lush, back };

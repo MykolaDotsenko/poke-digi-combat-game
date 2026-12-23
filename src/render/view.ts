@@ -11,6 +11,7 @@ import { MM, Rig, forget } from './rig';
 import { ASCEND, BREAK, rite } from '../sim/world';
 import type { Place } from '../lands';
 import { LANDS } from './lands';
+import { reveal } from './light';
 import { Peril } from './peril';
 import { showOf, type Beat, type Desk } from './show';
 import { inStrip, type Ground } from '../sim/hazard';
@@ -37,7 +38,7 @@ export class View implements Desk {
     this.renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: !new URLSearchParams(location.search).has('webgpu') });
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.NeutralToneMapping; this.renderer.toneMappingExposure = 1.05;
-    this.sun = new THREE.DirectionalLight('#ffe4c8', 4.2); this.sun.position.set(-3.5, 8, 7); this.sun.castShadow = true;
+    this.sun = new THREE.DirectionalLight('#ffe4c8', 4.2); this.sun.position.set(-3.5, 8, 7); this.sun.castShadow = true; reveal(this.sun);
     this.sun.shadow.mapSize.set(1536, 1536); this.sun.shadow.bias = -.0012; this.sun.shadow.normalBias = .035;
     Object.assign(this.sun.shadow.camera, { left: -8, right: 8, top: 7, bottom: -5, near: 1, far: 26 });
     // Cold light from the rift and a hot kicker carve the fighters out of the dark.
@@ -78,7 +79,10 @@ export class View implements Desk {
   }
   /** 0 = everything, 4 = the plainest picture that still looks right. */
   private level = 0; private auto = true; onslow = (_: number) => {};
-  quality(level: number, auto: boolean) { this.level = level; this.auto = auto; this.slow = 0; this.ratio = [1, .8, .64, .52, .45][level]; this.useBloom = level < 3; for (const c of this.cubs) c.fluff(level < 2); this.stage.lush(level < 2 ? 1 : level < 4 ? .55 : .25); this.resize(); }
+  quality(level: number, auto: boolean) { this.level = level; this.auto = auto; this.slow = 0; this.ratio = [1, .8, .64, .52, .45][level]; this.useBloom = level < 3; this.trim(); this.stage.lush(level < 2 ? 1 : level < 4 ? .55 : .25); this.resize(); }
+  private dex = false;
+  /** The bestiary shows everything there is; in a fight the young sit far away and need less. */
+  private trim() { const weak = this.level > 1; for (const c of this.cubs) c.detail(this.dex && !weak ? 0 : weak ? 2 : 1); for (const r of [...this.rigs, this.crown]) r?.thin(weak); }
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.6 : 2) * this.ratio); this.renderer.setSize(w, h, false);
@@ -99,7 +103,7 @@ export class View implements Desk {
     if (o.full || o.dex) await Promise.all([one, two, three].map((r) => r?.full()));
     return () => {
       for (const r of [...this.rigs, this.crown, ...this.cubs]) r?.group.removeFromParent();
-      this.rigs = [one, two]; this.crown = three; this.cubs = cubs; for (const c of cubs) c.fluff(this.level < 2);
+      this.rigs = [one, two]; this.crown = three; this.cubs = cubs; this.dex = o.dex; this.trim();
       for (const r of [one, two, three]) r?.reset(); for (const r of [one, two, three, ...cubs]) if (r) this.scene.add(r.group);
       if (o.dex) { two.show(1); three!.show(2); }   // the bestiary shows one figure for each stage
       this.sweep();

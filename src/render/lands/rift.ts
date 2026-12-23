@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, exp, floor, length, mix, mx_noise_float, positionWorld, sin, smoothstep, uv, vec2, vec3 } from 'three/tsl';
 import { toView, dice, far, sheet, floorOf, lay, setter, lamp, type Land, type N } from './kit';
+import { loose as free } from '../light';
 
 const grow: Land['grow'] = async (k) => {
   const { g, t, storm } = k, back = await k.paint('rift'), rnd = dice(77);
@@ -21,7 +22,7 @@ const grow: Land['grow'] = async (k) => {
   const glow = (m: THREE.MeshStandardNodeMaterial) => { const p: N = positionWorld; m.emissiveNode = light.mul(smoothstep(.028, 0, mx_noise_float(p.mul(.75)).abs())).mul(smoothstep(-.1, .5, mx_noise_float(p.mul(.3).add(4)))).mul(sin(t.mul(1.6).add(p.y.mul(1.5))).mul(.35).add(.75)).mul(1.1); return m; }, dust: N = vec3(.10, .24, .24);
   const stone = glow(k.masonry('#756a92', .5, true, .8, dust)), put = setter(k, stone), crag = put('crag', 0, 0, 0, 0, 1, glow(k.masonry('#574c78', .16, true, 1, dust))); crag.geometry = crag.geometry.clone(); { const p = crag.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.min(p.getY(i), Math.hypot(p.getX(i), p.getZ(i)) < 9.2 ? -.35 : .02)); }
   // ---- broken pillars whose upper halves never fell ----
-  const loose: { o: THREE.Object3D; y: number; a: number; s: number }[] = [], hang = (o: THREE.Object3D, s = 1) => { loose.push({ o, y: o.position.y, a: rnd() * 6.283, s }); return o; };
+  const loose: { o: THREE.Object3D; y: number; a: number; s: number }[] = [], hang = (o: THREE.Object3D, s = 1) => { free(o); loose.push({ o, y: o.position.y, a: rnd() * 6.283, s }); return o; };
   put('pillarC', -7.9, -.05, -4.2, .4, 1.05); put('pillarC', 7.9, -.05, -4.2, 2.1, 1.05); put('pillarC', -3.7, -.05, -8.2, 1.2, .95); put('pillarB', 4.0, -.05, -8, 2.8, .9);
   for (const [x, y, z, r, s, tilt] of [[-7.8, 2.8, -4.3, 1, .62, .22], [-7.5, 4.7, -4.6, 3, .42, -.38], [8, 2.9, -4.2, 2, .62, -.2], [7.6, 4.9, -4.5, .5, .40, .45], [-3.6, 2.6, -8.3, 0, .52, -.28], [-11.5, 3.2, -11, 1, 1.1, .3], [12, 4.4, -12, 4, 1.0, -.5]]) { const q = put('pillarC', x, y, z, r, s); q.rotation.set(tilt, r, tilt * .7 + (y > 4 ? 2.6 : 0)); hang(q); }
   for (let i = 0; i < 26; i++) { const an = Math.PI * (1.05 + rnd() * .9), r = 7.9 + rnd() * 1.2, q = put(`rock${i % 3}`, Math.cos(an) * r, .03, Math.sin(an) * r, rnd() * 6, .2 + rnd() ** 2 * .8); q.rotation.x = rnd() * 3; }

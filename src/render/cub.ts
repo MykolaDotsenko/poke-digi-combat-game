@@ -1,41 +1,57 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { BEASTS } from '../cast';
+import { bits, fuse, joined, lighter, shade, type Detail } from './light';
 import { lookOf } from './look';
 import { CAST, type CharId } from '../sim/types';
 import { load } from './rig';
-import { contour, plume, pup, surface } from './skin';
+import { features, furry, plume, scaly } from './skin';
 
-/** Layers of fur around the kitten. */
-const SHELLS = 7;
+/** Layers of fur above the skin, the ones a weak device keeps first. */
+const LAYERS = [0, 1 / 7, 3 / 7, 5 / 7, 1, 2 / 7, 4 / 7, 6 / 7];
+
+/** A mesh with its lighter versions; a coat of fur is drawn once for every layer. */
+class Part {
+  private g: THREE.BufferGeometry[];
+  constructor(private m: THREE.SkinnedMesh, fur = false) {
+    this.g = ([0, 1, 2] as const).map((d) => {
+      const q = lighter(m.geometry, d); if (!fur) return q;
+      const f = new THREE.InstancedBufferGeometry(); for (const k of Object.keys(q.attributes)) f.setAttribute(k, q.attributes[k]); f.setIndex(q.index); f.setAttribute('layer', new THREE.InstancedBufferAttribute(new Float32Array(LAYERS), 1)); f.instanceCount = d < 2 ? 8 : 5; return f;
+    });
+  }
+  show(d: Detail) { this.m.geometry = this.g[d]; }
+  free() { for (const g of this.g) g.dispose(); }
+}
 
 /** First-stage young: they watch the fight and hop at every heavy blow. */
 export class Cub {
   readonly group = new THREE.Group();
   private bones = new Map<string, { b: THREE.Object3D; q: THREE.Quaternion }>(); private clock = uniform(0); private y = 0; private vy = 0; private e = new THREE.Euler(); private q = new THREE.Quaternion();
-  private fur: THREE.Object3D[] = [];
+  private parts: Part[] = [];
   private constructor(readonly char: CharId) {}
   static async create(char: CharId) {
     const c = new Cub(char), model = (await load(`models/${BEASTS[char].sculpt.cub}.glb.gz`)).scene, meshes: THREE.SkinnedMesh[] = [];
     const pw = { flash: uniform(0), tint: uniform(new THREE.Color()), glow: uniform(0), time: c.clock, line: uniform(.003) };
     model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); else if ((o as THREE.Bone).isBone) c.bones.set(o.name, { b: o, q: o.quaternion.clone() }); });
     const face = new THREE.Box3(); for (const m of meshes) if (/^(white|iris)$/.test((m.material as THREE.Material).name)) { m.geometry.computeBoundingBox(); face.union(m.geometry.boundingBox!); }
+    joined(meshes); const coat: THREE.SkinnedMesh[] = [], small: THREE.SkinnedMesh[] = [], name = (m: THREE.SkinnedMesh) => (m.material as THREE.MeshStandardMaterial).name, hue = (m: THREE.SkinnedMesh) => (m.material as THREE.MeshStandardMaterial).color.toArray();
     for (const m of meshes) {
-      const { name, color } = m.material as THREE.MeshStandardMaterial; m.geometry.computeBoundingBox();
-      m.material = name === 'skin' ? plume(pw, false) : surface(char, name, color.clone(), pw, m.geometry.boundingBox!); m.castShadow = true; m.frustumCulled = false; if (name === 'skin') { m.receiveShadow = true; continue; }
-      if (/^(white|iris|mouth|tongue|dark|line|nose)$/.test(name)) continue;
-      if (/^(main|light|accent|claw)$/.test(name)) {
-        m.material = pup(char, name, color.clone(), 0, face); m.receiveShadow = true;
-        if (lookOf(char).coat === 'fur') for (let i = 1; i <= SHELLS; i++) { const f = new THREE.SkinnedMesh(m.geometry, pup(char, name, color.clone(), i / SHELLS, face)); f.bind(m.skeleton, m.bindMatrix); f.frustumCulled = false; f.position.copy(m.position); f.quaternion.copy(m.quaternion); f.scale.copy(m.scale); m.parent!.add(f); c.fur.push(f); }
-        continue;
-      }
-      const line = new THREE.SkinnedMesh(m.geometry, contour(color, pw)); line.bind(m.skeleton, m.bindMatrix); line.frustumCulled = false; m.parent!.add(line);
+      m.castShadow = true; m.frustumCulled = false; if (name(m) !== 'skin') { (/^(main|light|accent|claw)$/.test(name(m)) ? coat : small).push(m); continue; }
+      m.material = plume(pw, false); m.receiveShadow = true; c.parts.push(new Part(m));
     }
+    const add = (list: THREE.SkinnedMesh[], g: () => THREE.BufferGeometry, mat: THREE.Material, fur = false) => {
+      if (!list.length) return; const o = new THREE.SkinnedMesh(g(), mat); o.bind(list[0].skeleton, new THREE.Matrix4()); o.frustumCulled = false; o.receiveShadow = list === coat; list[0].parent!.add(o); c.parts.push(new Part(o, fur));
+    };
+    shade(meshes, {}); add(small, () => bits(small, hue), features(pw));
+    // The whole coat is one mesh, and fur draws it once for every layer of hair; the parts differ only in the numbers their points carry.
+    const fur = lookOf(char).coat === 'fur', is = (m: THREE.SkinnedMesh, n: string) => (name(m) === n ? 1 : 0);
+    add(coat, () => fuse(coat, ['position', 'normal', 'skinIndex', 'skinWeight'], { dye: hue, kind: (m) => (fur ? [is(m, 'light') ? .034 : is(m, 'accent') ? .02 : .026, is(m, 'main'), is(m, 'accent')] : [is(m, 'main'), is(m, 'accent'), is(m, 'claw')]) }), fur ? furry(face) : scaly(), fur);
+    for (const m of [...coat, ...small]) { m.removeFromParent(); m.geometry.dispose(); }
     c.group.add(model); return c;
   }
-  dispose() { this.group.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isMesh) return; m.geometry.dispose(); (m.material as THREE.Material).dispose(); m.skeleton?.dispose(); }); this.group.removeFromParent(); }
-  /** Weak devices keep only the inner half of the coat. */
-  fluff(on: boolean) { this.fur.forEach((f, i) => { f.visible = on || i % 2 === 0; }); }
+  dispose() { for (const p of this.parts) p.free(); this.group.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isMesh) return; m.geometry.dispose(); (m.material as THREE.Material).dispose(); m.skeleton?.dispose(); }); this.group.removeFromParent(); }
+  /** 0 = every triangle and hair, 1 = as seen from across the ring, 2 = for weak devices, with every second layer of fur. */
+  detail(d: Detail) { for (const p of this.parts) p.show(d); }
   hop(v = 2.6) { if (this.y <= 0) this.vy = v * (.85 + Math.random() * .3); }
   /** `look` is the world x the cub follows with its head. */
   update(dt: number, time: number, look: number) {

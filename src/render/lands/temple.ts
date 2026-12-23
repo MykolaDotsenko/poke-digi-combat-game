@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { color, exp, float, floor, length, mix, mx_fractal_noise_float, mx_noise_float, positionLocal, positionWorld, sin, smoothstep, step, texture, uv, vec2, vec3 } from 'three/tsl';
 import { HALF, toView, flame, type Land, type N } from './kit';
-import { statue } from '../rig';
+import { load } from '../rig';
+import { lighter, weldable } from '../light';
 
 /** Lamp positions. */
 const FIRES: [number, number, number][] = [[-5.1, 1.75, -3.4], [5.1, 1.75, -3.4]];
@@ -14,7 +15,7 @@ const grow: Land['grow'] = async (k) => {
     m.material.colorNode = mix(color('#3a2136'), color('#e08a5a'), smoothstep(.35, .8, n).mul(u.y)); m.material.opacityNode = smoothstep(.36, .8, n).mul(smoothstep(0, .45, u.y)).mul(smoothstep(1, .5, u.y)).mul(k);
     m.position.set(0, y, z); g.add(m);
   }
-  const bronze = new THREE.MeshStandardNodeMaterial({ metalness: 1 });
+  const bronze = weldable(new THREE.MeshStandardNodeMaterial({ metalness: 1 }));
   { const n: N = mx_fractal_noise_float(positionWorld.mul(5), 4).mul(.5).add(.5), pat: N = smoothstep(.5, .72, n); bronze.colorNode = mix(vec3(.62, .33, .13), vec3(.10, .25, .20), pat.mul(.8)).mul(n.mul(.6).add(.6)); bronze.roughnessNode = mix(.24, .72, pat); }
   for (const [x, y, z] of FIRES) {
     const o = new THREE.Group(); o.position.set(x, 0, z);
@@ -63,7 +64,7 @@ const grow: Land['grow'] = async (k) => {
 
   // ---- fragments of the other side drifting out of the rift ----
   const sm = new THREE.MeshStandardNodeMaterial({ color: '#5b4a66', roughness: .85, flatShading: true }); sm.emissiveNode = vec3(.1, .8, .68).mul(smoothstep(.05, .0, mx_noise_float(positionLocal.mul(4)).abs())).mul(1.2);
-  const shards = new THREE.InstancedMesh(parts.get('rock1')!.geometry, sm, 60); shards.frustumCulled = false; g.add(shards);
+  const shards = new THREE.InstancedMesh(lighter(parts.get('rock1')!.geometry, 2), sm, 60); shards.frustumCulled = false; g.add(shards);
 
   // ---- war cloth on the tall pillars ----
   for (const x of [-8.15, 8.15]) {
@@ -82,12 +83,14 @@ const grow: Land['grow'] = async (k) => {
     });
     shards.instanceMatrix.needsUpdate = true;
   });
-  // ---- giant stone guardians: the last form of the first two beasts, carved by those who built the ring ----
-  const [one, two] = await Promise.all([statue('zivra'), statue('kordrak')]);
-  const m = k.masonry('#90808c', 1.1, false), wing = k.masonry('#90808c', 1.1, false), gold = new THREE.MeshStandardNodeMaterial({ metalness: 1 }); wing.side = THREE.DoubleSide;
+  // ---- giant stone guardians: the last form of the first two beasts, carved by those who built the ring; see tools/carve.mjs ----
+  const { scene: carved } = await load('arena/guardians.glb.gz'), stone = k.masonry('#90808c', 1.1, false), wing = k.masonry('#90808c', 1.1, false), gold = weldable(new THREE.MeshStandardNodeMaterial({ metalness: 1, side: THREE.DoubleSide })); wing.side = THREE.DoubleSide;
   // Old gilding: worn to bronze, green where the rain collects.
-  { const n: N = mx_fractal_noise_float(positionWorld.mul(4), 4).mul(.5).add(.5), pat: N = smoothstep(.46, .7, n); gold.colorNode = mix(vec3(.72, .42, .15), vec3(.12, .24, .19), pat.mul(.8)).mul(n.mul(.6).add(.6)); gold.roughnessNode = mix(.34, .8, pat); gold.side = THREE.DoubleSide; }
-  [one, two].forEach((parts, i) => { const o = new THREE.Group(), s = i ? 1 : -1; o.position.set(s * 5.9, .94, -7.3); o.rotation.y = -Math.PI / 2 - s * .75; o.scale.setScalar(i ? 1.42 : 1.62); for (const p of parts) { const q = new THREE.Mesh(p.geometry, p.part === 'body' ? m : p.part === 'wing' ? wing : gold); q.matrixAutoUpdate = false; q.matrix.copy(p.matrix); q.castShadow = false; q.receiveShadow = true; o.add(q); } k.g.add(o); });
+  { const n: N = mx_fractal_noise_float(positionWorld.mul(4), 4).mul(.5).add(.5), pat: N = smoothstep(.46, .7, n); gold.colorNode = mix(vec3(.72, .42, .15), vec3(.12, .24, .19), pat.mul(.8)).mul(n.mul(.6).add(.6)); gold.roughnessNode = mix(.34, .8, pat); }
+  for (const [name, s, tall] of [['zivra', -1, 1.62], ['kordrak', 1, 1.42]] as const) {
+    const o = new THREE.Group(); o.position.set(s * 5.9, .94, -7.3); o.rotation.y = -Math.PI / 2 - s * .75; o.scale.setScalar(tall); g.add(o);
+    for (const [part, m] of [['body', stone], ['wing', wing], ['gold', gold]] as const) { const q = carved.getObjectByName(`${name}-${part}`) as THREE.Mesh; q.material = m; q.castShadow = false; o.add(q); }
+  }
   return back;
 };
 

@@ -15,13 +15,12 @@ export interface Power { flash: N; tint: N; glow: N; time: N; line: N; veil?: N;
 function scatter(m: THREE.MeshStandardNodeMaterial, p: N, pw: Power) { if (!pw.gone) return; const h: N = p.y.add(mx_worley_noise_float(p.mul(8)).mul(.55)); m.maskNode = h.greaterThan(pw.gone); m.emissiveNode = (m.emissiveNode as N).add(pw.tint.mul(smoothstep(.2, 0, h.sub(pw.gone)).mul(smoothstep(0, .05, pw.gone))).mul(2.2)); }
 
 /** Bends the surface normal by the slope of a height function, no textures needed. */
-export function bump(h: N, strength: number): N {
+export function bump(h: N, strength: number | N): N {
   const px: N = dFdx(positionView), py: N = dFdy(positionView), n: N = normalViewGeometry;
   const r1: N = cross(py, n), r2: N = cross(n, px), det: N = dot(px, r1);
   const g: N = r1.mul(dFdx(h)).add(r2.mul(dFdy(h))).mul(det.sign()).mul(strength);
   return n.mul(det.abs()).sub(g).normalize();
 }
-const col = (c: THREE.Color): N => uniform(c);
 /** Colours of a beast are numbers handed to the shader, not part of it: beasts of one make share one program. */
 const rgb = (c: RGB): N => uniform(new THREE.Vector3(...c));
 
@@ -159,81 +158,61 @@ export function jewel(char: CharId, pw: Power): THREE.Material {
   m.envMapIntensity = 1.6; worn(m, c.mul(.55), c.mul(beat.mul(.3).add(.55)).add(high.mul(rim.pow(2.5)).mul(.7)).add(c.mul(pw.glow).mul(.5)), pw, echo); return m;
 }
 
-/** Hand-painted look: clean colour, drawn markings, crisp highlights and a rim from the sky. */
-export function surface(char: CharId, name: string, base: THREE.Color, pw: Power, box: THREE.Box3): THREE.Material {
-  const m = new THREE.MeshStandardNodeMaterial({ color: base, roughness: /^(iris|gem|nose|teeth|claw|tongue|mouth)$/.test(name) ? .22 : .78 }), p: N = positionGeometry, c = col(base), storm = lookOf(char).coat === 'fur';
-  const n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1);
-  const shine = (tight: number, k: number): N => smoothstep(tight, tight + .025, dot(n, vec3(-.32, .62, .72).normalize())).mul(k);
-  // Lit from above, richer towards the ground.
-  let paint: N = c.mul(mix(.84, 1.1, smoothstep(.1, 2.3, p.y))), emit: N = vec3(0, 0, 0), spec: N = float(0);
-  if (name === 'main' && storm) {
-    // a lynx coat: dark rosettes on back and limbs, plain towards the belly
-    const back: N = smoothstep(.05, -.03, p.x.sub(p.z.abs().mul(.75))), w: N = mx_worley_noise_float(p.mul(vec3(6.4, 5.2, 6.4)));
-    const mark: N = smoothstep(.36, .31, w).mul(back);
-    paint = mix(paint, col(new THREE.Color('#4a2bb0')), mark); emit = pw.tint.mul(mark).mul(pw.glow).mul(1.5); spec = shine(.965, .16);
-  } else if (name === 'main') {
-    const w: N = mx_worley_noise_float(p.mul(vec3(6.5, 8, 6.5))), back: N = smoothstep(.14, -.12, p.x.sub(p.z.abs().mul(.12)));
-    const scale: N = smoothstep(.5, .57, w).mul(back), lightSpot: N = smoothstep(.2, .14, w).mul(back);
-    paint = mix(mix(paint, col(new THREE.Color('#0b6f78')), scale.mul(.85)), col(new THREE.Color('#4fe0c2')), lightSpot.mul(.6));
-    emit = vec3(1, .26, .02).mul(scale).mul(pw.glow).mul(.95); spec = shine(.955, .26);
-  } else if (name === 'accent') {
-    // tips burn brighter than roots
-    const f: N = sin(p.y.mul(storm ? 17 : 12).sub(pw.time.mul(storm ? 6 : 4)).add(p.x.mul(6))).mul(.5).add(.5);
-    paint = mix(c, storm ? vec3(.75, 1, .85) : vec3(1, .78, .16), smoothstep(-.2, -.75, p.x).mul(storm ? .55 : .75)); emit = paint.mul(f.mul(.22).add(.3)).mul(pw.glow.mul(1.4).add(1)); spec = shine(.94, .3);
-  } else if (name === 'trim') {
-    // horn plates: pale worn edge, growth rings
-    paint = c.mul(mix(.72, 1.12, smoothstep(-.4, .5, n.y))).mul(sin(p.y.mul(95)).mul(.05).add(1)); spec = shine(.94, .3);
-  } else if (name === 'claw' || name === 'teeth') { paint = c.mul(mix(.82, 1, smoothstep(-.6, .5, n.y))); spec = shine(.93, .3); }
-  else if (name === 'cloth') paint = c.mul(sin(p.x.mul(34).add(p.y.mul(8))).mul(.06).add(.98));
-  else if (name === 'iris') {
-    const k: N = smoothstep(box.min.y, box.max.y, p.y); paint = c.mul(.25); emit = c.mul(mix(1.5, .22, k)).add(vec3(1, 1, .8).mul(smoothstep(.3, .05, k)).mul(.25)).mul(pw.glow.mul(.8).add(.85));
-  } else if (name === 'white') { paint = vec3(.4, .4, .4); emit = vec3(.72, .74, .8); }
-  else if (name === 'gem') {
-    // Facets catch light in turn; the stone beats like a heart and burns when awake.
-    const f: N = n.x.mul(3).add(n.y.mul(4)).add(p.y.mul(5)), beat: N = sin(pw.time.mul(3)).mul(.5).add(.5).pow(4);
-    paint = c.mul(mix(.35, .8, smoothstep(-.5, .8, sin(f)))); emit = c.mul(smoothstep(.2, .95, sin(f.mul(1.3))).mul(.7).add(.3)).mul(beat.mul(.25).add(.6).add(pw.glow.mul(.5))); spec = shine(.9, .8);
-  } else if (name === 'light' && !storm) emit = vec3(1, .32, .04).mul(smoothstep(-.15, -.6, n.y)).mul(pw.glow.mul(1.6).add(.25));
-  else if (name === 'nose' || name === 'dark') spec = shine(.9, .5);
-  else if (name === 'tongue' || name === 'mouth') spec = shine(.93, .2);
-  if (/^(main|belly|light|accent)$/.test(name)) { const st: N = mx_noise_float(p.mul(storm ? vec3(120, 34, 120) : vec3(46, 46, 46))); paint = paint.mul(st.mul(.26).add(1)); m.normalNode = n.add(vec3(st.mul(.22), st.mul(.1), 0)).normalize(); }
-  (m as any).colorNode = paint.mul(.82);
-  const edge: N = smoothstep(.58, .74, rim), top: N = smoothstep(-.1, .6, n.y);
-  m.emissiveNode = emit.mul(name === 'white' ? .6 : 1).add(paint.mul(vec3(.05, .045, .08))).add(vec3(1, 1, 1).mul(spec).mul(.4)).add(paint.add(.06).mul(edge).mul(top).mul(.4))
-    .add(pw.tint.mul(pw.glow).mul(smoothstep(.45, .7, rim)).mul(.8)).add(vec3(1, .97, .9).mul(pw.flash).mul(rim.mul(.6).add(.3)));
-  scatter(m, p, pw);
-  return m;
+/** What the small parts of a body are made of. */
+const FEATURES = ['line', 'dark', 'nose', 'mouth', 'tongue', 'teeth', 'cloth', 'iris', 'white', 'gem'];
+export const isFeature = (name: string) => FEATURES.includes(name);
+/** The numbers that tell one small part from another; `fuse` writes them into its points. */
+export function featured(name: string, box: THREE.Box3) {
+  const wet = /^(iris|gem|nose|teeth|tongue|mouth)$/.test(name), [tight, k] = name === 'nose' || name === 'dark' ? [.9, .5] : name === 'tongue' || name === 'mouth' ? [.93, .2] : name === 'teeth' ? [.93, .3] : name === 'gem' ? [.9, .8] : [.9, 0];
+  return { kind: [Math.max(0, FEATURES.indexOf(name) - 4), wet ? .22 : .78, tight, k], span: [box.min.y, box.max.y] };
 }
+/** Eyes, mouth, claws of cloth and stones of every beast: one mesh and one program, whatever they are. */
+export function features(pw: Power): THREE.Material {
+  const m = new THREE.MeshStandardNodeMaterial(), p: N = positionGeometry, c: N = attribute('dye', 'vec3'), kind: N = attribute('kind', 'vec4'), span: N = attribute('span', 'vec2'), n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1);
+  const is = (name: string): N => step(.5, kind.x.sub(FEATURES.indexOf(name) - 4).abs()).oneMinus(), teeth = is('teeth'), cloth = is('cloth'), iris = is('iris'), white = is('white'), gem = is('gem');
+  // Lit from above, richer towards the ground.
+  const body: N = c.mul(mix(.84, 1.1, smoothstep(.1, 2.3, p.y))), k: N = smoothstep(span.x, span.y, p.y);
+  // Facets catch light in turn; the stone beats like a heart and burns when awake.
+  const f: N = n.x.mul(3).add(n.y.mul(4)).add(p.y.mul(5)), beat: N = sin(pw.time.mul(3)).mul(.5).add(.5).pow(4);
+  let paint: N = mix(body, c.mul(mix(.82, 1, smoothstep(-.6, .5, n.y))), teeth); paint = mix(paint, c.mul(sin(p.x.mul(34).add(p.y.mul(8))).mul(.06).add(.98)), cloth);
+  paint = mix(paint, c.mul(.25), iris); paint = mix(paint, vec3(.4, .4, .4), white); paint = mix(paint, c.mul(mix(.35, .8, smoothstep(-.5, .8, sin(f)))), gem);
+  const emit: N = c.mul(mix(1.5, .22, k)).add(vec3(1, 1, .8).mul(smoothstep(.3, .05, k)).mul(.25)).mul(pw.glow.mul(.8).add(.85)).mul(iris).add(vec3(.432, .444, .48).mul(white))
+    .add(c.mul(smoothstep(.2, .95, sin(f.mul(1.3))).mul(.7).add(.3)).mul(beat.mul(.25).add(.6).add(pw.glow.mul(.5))).mul(gem));
+  const spec: N = smoothstep(kind.z, kind.z.add(.025), dot(n, vec3(-.32, .62, .72).normalize())).mul(kind.w);
+  m.colorNode = paint.mul(.82); m.roughnessNode = kind.y; m.emissiveNode = emit.add(painted(paint, spec, n, rim, pw)); scatter(m, p, pw); return m;
+}
+/** What every hand-painted part shares: a crisp highlight, a rim from the sky, the glow of power and the flash of a blow. */
+const painted = (paint: N, spec: N, n: N, rim: N, pw: Power): N => paint.mul(vec3(.05, .045, .08)).add(vec3(1, 1, 1).mul(spec).mul(.4)).add(paint.add(.06).mul(smoothstep(.58, .74, rim)).mul(smoothstep(-.1, .6, n.y)).mul(.4))
+  .add(pw.tint.mul(pw.glow).mul(smoothstep(.45, .7, rim)).mul(.8)).add(vec3(1, .97, .9).mul(pw.flash).mul(rim.mul(.6).add(.3)));
 
 /** Coloured contour: a darker version of the part it surrounds. */
-export function contour(base: THREE.Color, pw: Power): THREE.Material {
-  const m = new THREE.MeshBasicNodeMaterial({ color: base.clone().multiplyScalar(.1).lerp(new THREE.Color('#0e0620'), .5), side: THREE.BackSide });
+export function contour(pw: Power): THREE.Material {
+  const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide }); m.colorNode = mix((attribute('dye', 'vec3') as N).mul(.1), uniform(new THREE.Color('#0e0620')) as N, .5);
   m.positionNode = positionLocal.add((normalLocal as N).mul(pw.line)); return m;
 }
 
-/** Coat of the young. For the kitten `k` (0..1) is the height of a fur shell, 0 being the skin; the hatchling wears wet little scales. */
-export function pup(char: CharId, name: string, base: THREE.Color, k: number, face?: THREE.Box3): THREE.Material {
-  const m = new THREE.MeshStandardNodeMaterial(), p: N = positionGeometry, c = col(base), n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1), top: N = smoothstep(-.5, .7, n.y), main = name === 'main';
-  let paint: N = c;
-  if (lookOf(char).coat === 'fur') {
-    // Every layer and every part runs the same program and differs only in these numbers: compiling one per layer made the first frame half as slow again.
-    const K: N = uniform(k), len: N = uniform(name === 'light' ? .034 : name === 'accent' ? .02 : .026), cut: N = uniform(k ? .30 + k * .32 : -1), spots: N = uniform(main ? 1 : 0), lamp: N = uniform(name === 'accent' ? 1 : 0);
-    // short velvet around the eyes and muzzle, so the face stays readable
-    const mid = face?.getCenter(new THREE.Vector3()), size = face?.getSize(new THREE.Vector3());
-    const open: N = mid && size ? smoothstep(.55, 1.15, p.sub(vec3(mid.x, mid.y - size.y * .35, mid.z)).div(vec3(size.x + .14, size.y * 1.1, size.z * .62)).length()) : float(1);
-    const tuft: N = mx_noise_float(p.mul(13)).mul(.35).add(.85).mul(open.mul(.88).add(.12));
-    m.positionNode = positionLocal.add((normalLocal as N).mul(tuft.mul(len).mul(K))).add(vec3(0, -.45, 0).mul(len).mul(K).mul(K));
-    const strand: N = mx_noise_float(p.mul(vec3(150, 95, 150))).mul(.5).add(.5);
-    m.maskNode = strand.greaterThan(cut);
-    const spot: N = smoothstep(.34, .27, mx_worley_noise_float(p.mul(vec3(7.2, 6.2, 7.2)))).mul(smoothstep(-.35, .2, n.y.add(p.y.mul(.6))));
-    paint = mix(mix(c, vec3(.36, .20, .78), smoothstep(.62, .15, p.y).mul(.35).mul(spots)), vec3(.075, .03, .22), spot.mul(.85).mul(spots));
-    m.colorNode = paint.mul(K.mul(.55).add(.5)).mul(strand.mul(.35).add(.82)); m.roughness = .82;
-    m.emissiveNode = paint.mul(rim.pow(2.2).mul(top).mul(K.mul(.55).add(.05))).add(mix(paint.mul(.05), c.mul(K.mul(.5).add(.3)), lamp));
-  } else {
-    const w: N = mx_worley_noise_float(p.mul(main ? 15 : 11)), back: N = main ? smoothstep(-.5, .35, n.y) : float(.4), broad: N = mx_noise_float(p.mul(4.5)).mul(.5).add(.5);
-    m.normalNode = bump(w.mul(-1), name === 'claw' ? .004 : .016 * (main ? 1 : .6));
-    if (main) { paint = mix(mix(c, vec3(.02, .16, .17), smoothstep(.45, .7, broad).mul(.75)), c.mul(1.5), smoothstep(.28, .05, w).mul(.5)); const crack: N = smoothstep(.5, .66, w).mul(smoothstep(.58, .74, broad)).mul(back); m.emissiveNode = vec3(1, .25, .02).mul(crack).mul(1.1).add(paint.mul(rim.pow(3).mul(top).mul(.5).add(.05))); }
-    else m.emissiveNode = name === 'accent' ? c.mul(.55) : paint.mul(rim.pow(3).mul(.4).add(.05));
-    m.colorNode = paint.mul(smoothstep(.75, .3, w).mul(.35).add(.72)); m.roughness = name === 'claw' ? .4 : .38;
-  }
+/** Fur of the young. `layer` (0..1) is the height of a layer of hair, 0 being the skin; `dye` = colour, `kind` = length of the hair, spots, inner light. */
+export function furry(face: THREE.Box3): THREE.Material {
+  const m = new THREE.MeshStandardNodeMaterial(), p: N = positionGeometry, n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1), top: N = smoothstep(-.5, .7, n.y);
+  const c: N = attribute('dye', 'vec3'), kind: N = attribute('kind', 'vec3'), K: N = attribute('layer', 'float'), len: N = kind.x, spots: N = kind.y, lamp: N = kind.z, cut: N = mix(float(-1), K.mul(.32).add(.30), step(.01, K));
+  // short velvet around the eyes and muzzle, so the face stays readable
+  const mid = face.getCenter(new THREE.Vector3()), size = face.getSize(new THREE.Vector3());
+  const open: N = smoothstep(.55, 1.15, p.sub(vec3(mid.x, mid.y - size.y * .35, mid.z)).div(vec3(size.x + .14, size.y * 1.1, size.z * .62)).length());
+  const tuft: N = mx_noise_float(p.mul(13)).mul(.35).add(.85).mul(open.mul(.88).add(.12));
+  m.positionNode = positionLocal.add((normalLocal as N).mul(tuft.mul(len).mul(K))).add(vec3(0, -.45, 0).mul(len).mul(K).mul(K));
+  const strand: N = mx_noise_float(p.mul(vec3(150, 95, 150))).mul(.5).add(.5);
+  m.maskNode = strand.greaterThan(cut);
+  const spot: N = smoothstep(.34, .27, mx_worley_noise_float(p.mul(vec3(7.2, 6.2, 7.2)))).mul(smoothstep(-.35, .2, n.y.add(p.y.mul(.6))));
+  const paint: N = mix(mix(c, vec3(.36, .20, .78), smoothstep(.62, .15, p.y).mul(.35).mul(spots)), vec3(.075, .03, .22), spot.mul(.85).mul(spots));
+  m.colorNode = paint.mul(K.mul(.55).add(.5)).mul(strand.mul(.35).add(.82)); m.roughness = .82;
+  m.emissiveNode = paint.mul(rim.pow(2.2).mul(top).mul(K.mul(.55).add(.05))).add(mix(paint.mul(.05), c.mul(K.mul(.5).add(.3)), lamp));
   m.envMapIntensity = .9; return m;
+}
+/** The hatchling wears wet little scales. `kind` = back, glowing crest, claw. */
+export function scaly(): THREE.Material {
+  const m = new THREE.MeshStandardNodeMaterial(), p: N = positionGeometry, c: N = attribute('dye', 'vec3'), kind: N = attribute('kind', 'vec3'), main: N = kind.x, crest: N = kind.y, claw: N = kind.z, n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1), top: N = smoothstep(-.5, .7, n.y);
+  const w: N = mx_worley_noise_float(p.mul(mix(11, 15, main))), broad: N = mx_noise_float(p.mul(4.5)).mul(.5).add(.5); m.normalNode = bump(w.mul(-1), mix(mix(float(.0096), float(.016), main), float(.004), claw));
+  const paint: N = mix(c, mix(mix(c, vec3(.02, .16, .17), smoothstep(.45, .7, broad).mul(.75)), c.mul(1.5), smoothstep(.28, .05, w).mul(.5)), main), crack: N = smoothstep(.5, .66, w).mul(smoothstep(.58, .74, broad)).mul(smoothstep(-.5, .35, n.y));
+  m.emissiveNode = mix(mix(paint.mul(rim.pow(3).mul(.4).add(.05)), vec3(1, .25, .02).mul(crack).mul(1.1).add(paint.mul(rim.pow(3).mul(top).mul(.5).add(.05))), main), c.mul(.55), crest);
+  m.colorNode = paint.mul(smoothstep(.75, .3, w).mul(.35).add(.72)); m.roughnessNode = mix(float(.38), float(.4), claw); m.envMapIntensity = .9; return m;
 }

@@ -6,10 +6,11 @@ import { bytes, fetched, has } from '../depot';
 import type { CharId, Fighter } from '../sim/types';
 import { Halo } from './halo';
 import { Wings } from './wings';
-import { contour, gilded, hide, jewel, plume, surface } from './skin';
+import { contour, features, gilded, hide, jewel, plume } from './skin';
 import { forge, melt } from './regalia';
 import { CHARS } from '../sim/chars';
 import { ASCEND, BREAK, moveOf } from '../sim/world';
+import { bits, joined, lighter, shade, type Detail } from './light';
 import { lookOf, type Look } from './look';
 import { mannerOf } from './manner';
 import { JOINTS, PARENT, Shape, direct, mirror, type Blow, type Hold } from './motion';
@@ -24,7 +25,9 @@ export async function load(path: string) {
   const loader = new GLTFLoader();
   // Decode textures through <img>: hosts with a strict security policy refuse fetch(), even for blobs.
   loader.register((parser) => { (parser as unknown as { textureLoader: THREE.Loader }).textureLoader = new THREE.TextureLoader(loader.manager); return { name: 'img-textures' }; });
-  return loader.parseAsync(buf.buffer as ArrayBuffer, '');
+  const gltf = await loader.parseAsync(buf.buffer as ArrayBuffer, ''), jobs: Promise<void>[] = [];
+  gltf.scene.traverse((o) => { const u = (o as THREE.Mesh).geometry?.userData; if (u?.lods && !u.lists) jobs.push(Promise.all((u.lods as number[]).map((i) => gltf.parser.getDependency('accessor', i))).then((l) => { u.lists = l; })); });
+  await Promise.all(jobs); return gltf;
 }
 /** Sculpts by evolution form: the fighter itself, nanotech, divine. The last one is the living beast again, in regalia. */
 const sculpt = (c: CharId, form: number) => (form === 1 ? BEASTS[c].sculpt.nano : BEASTS[c].sculpt.body);
@@ -75,7 +78,7 @@ const source = (char: CharId, form: number) => keep(cache, sculpt(char, form), (
 export function forget(char: CharId) {
   for (const form of [0, 1]) {
     const name = sculpt(char, form);
-    void cache.get(name)?.then(({ scene }) => scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); const q = m.material as THREE.MeshStandardMaterial; q.map?.dispose(); q.normalMap?.dispose(); q.dispose(); })); cache.delete(name);
+    void cache.get(name)?.then(({ scene }) => { for (const g of Object.values((scene.userData.made ?? {}) as Record<string, THREE.BufferGeometry>)) g.dispose(); scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); const q = m.material as THREE.MeshStandardMaterial; q.map?.dispose(); q.normalMap?.dispose(); q.dispose(); }); }); cache.delete(name);
     void maps.get(name)?.then((t) => t.dispose()); maps.delete(name);
   }
   melt(char);
@@ -93,7 +96,7 @@ export async function statue(char: CharId) {
 /** Ticks until the old body has turned to light, and until the new one has fully formed. */
 const MELT = 20, FORM = 52;
 
-interface Body { model: THREE.Group; bones: Map<string, Bone>; restFoot: number; /** thigh plus shin */ leg: number; /** height of the hip joint at rest */ hip: number; /** turns every resting limb straight down, so captured motion fits any build */ fit: THREE.Quaternion[] }
+interface Body { model: THREE.Group; /** big parts with their lighter versions */ parts: { m: THREE.SkinnedMesh; g: THREE.BufferGeometry[] }[]; bones: Map<string, Bone>; restFoot: number; /** thigh plus shin */ leg: number; /** height of the hip joint at rest */ hip: number; /** turns every resting limb straight down, so captured motion fits any build */ fit: THREE.Quaternion[] }
 interface Bone { /** resting place, for limbs that stretch at full reach */ pos: THREE.Vector3; b: THREE.Bone; rest: THREE.Quaternion; parent: THREE.Quaternion; inv: THREE.Quaternion }
 
 const FORE = new THREE.Vector3(0, 0, 1);
@@ -142,6 +145,9 @@ export class Rig {
   dispose() {
     this.group.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isMesh) return; (m.material as THREE.Material).dispose(); m.skeleton?.dispose(); }); this.group.removeFromParent(); this.halo.free(); this.wings.free();
   }
+  private detail: Detail & (0 | 1) = 0;
+  /** Weak devices draw half of the triangles. */
+  thin(on: boolean) { this.detail = on ? 1 : 0; for (const b of new Set(this.bodies)) for (const { m, g } of b.parts) m.geometry = g[this.detail]; }
   private wear(form: number) {
     const b = this.bodies[form]; this.worn = form; this.bones = b.bones; this.restFoot = b.restFoot; this.leg = b.leg; this.hip = b.hip; this.divine.value = form === 2 ? 1 : 0;
     for (const o of this.bodies) o.model.visible = o.model === b.model;
@@ -161,18 +167,19 @@ export class Rig {
     });
     const meshes: THREE.SkinnedMesh[] = [];
     model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
+    joined(meshes);
     const pw = { flash: r.flash, tint: r.tint, glow: r.glow, time: r.clock, line: r.line, veil: r.veil, divine: r.divine, ...(r.echo ? { ghost: r.ghost, gone: r.gone } : {}) };   // only echoes pay for these effects
+    const made = (src.userData.made ??= {}) as Record<string, THREE.BufferGeometry>, small: THREE.SkinnedMesh[] = [], hue = (m: THREE.SkinnedMesh) => { const { name, color } = m.material as THREE.MeshStandardMaterial, c = color.clone(); return (alt && name === 'cloth' ? c.offsetHSL(r.look.twin, 0, .01) : c).toArray(); };
     for (const m of meshes) {
-      const std = m.material as THREE.MeshStandardMaterial, n = std.name, c = std.color.clone();
-      if (alt && /^(main|cloth|trim|accent)$/.test(n)) c.offsetHSL(r.look.twin, 0, .01);
-      m.geometry.computeBoundingBox();
-      const coat = n === 'skin';
-      m.material = coat ? map ? hide(char, std, map, pw, alt, form) : plume(pw, alt, form) : surface(char, n, c, pw, m.geometry.boundingBox!); m.castShadow = n !== 'white'; m.frustumCulled = false; if (coat && !map) m.receiveShadow = true;
-      if (coat || /^(white|iris|mouth|tongue|teeth|dark|line|nose|gem)$/.test(n)) continue;   // sculpted hide needs no drawn outline
-      const line = new THREE.SkinnedMesh(m.geometry, contour(c, pw));
-      line.bind(m.skeleton, m.bindMatrix); line.frustumCulled = false; m.parent!.add(line);
-      line.position.copy(m.position); line.quaternion.copy(m.quaternion); line.scale.copy(m.scale);
+      const std = m.material as THREE.MeshStandardMaterial; m.castShadow = std.name !== 'white'; m.frustumCulled = false; if (std.name !== 'skin') { small.push(m); continue; }
+      m.material = map ? hide(char, std, map, pw, alt, form) : plume(pw, alt, form); if (!map) m.receiveShadow = true;
     }
+    shade(meshes, made, pw.gone);
+    // Sculpted hide needs no drawn outline, cloth does.
+    for (const [key, list, mat] of [['small', small, () => features(pw)], ['line', small.filter((m) => (m.material as THREE.Material).name === 'cloth'), () => contour(pw)]] as const) {
+      if (list.length) { const o = new THREE.SkinnedMesh(made[key + alt] ??= bits(list, hue), mat()); o.bind(list[0].skeleton, new THREE.Matrix4()); o.frustumCulled = false; list[0].parent!.add(o); }
+    }
+    for (const m of small) m.removeFromParent();
     if (!form) {
       const coat = meshes.find((m) => m.geometry.attributes.position.count > 9000)!;
       if (!coat.geometry.attributes.paw) {
@@ -182,10 +189,11 @@ export class Rig {
         coat.geometry.setAttribute('paw', new THREE.BufferAttribute(paw, 1));
       }
       const set = forge(char, model);
-      for (const [g, mat] of [[set.gold, gilded(char, pw)], [set.stone, jewel(char, pw)]] as const) { const o = new THREE.SkinnedMesh(g, mat); o.bind(coat.skeleton, coat.bindMatrix); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.visible = false; coat.parent!.add(o); o.position.copy(coat.position); o.quaternion.copy(coat.quaternion); o.scale.copy(coat.scale); r.regalia.push(o); }
+      for (const [g, mat] of [[set.gold, gilded(char, pw)], [set.stone, jewel(char, pw)]] as const) { const o = new THREE.SkinnedMesh(g, mat); o.bind(coat.skeleton, coat.bindMatrix); o.frustumCulled = false; o.receiveShadow = true; o.visible = false; coat.parent!.add(o); o.position.copy(coat.position); o.quaternion.copy(coat.quaternion); o.scale.copy(coat.scale); r.regalia.push(o); }
     }
+    const parts = meshes.filter((m) => m.geometry.userData.lists).map((m) => ({ m, g: [m.geometry, lighter(m.geometry, 1)] })); for (const { m, g } of parts) m.geometry = g[r.detail];
     const at = (n: string) => bones.get(n)!.b.getWorldPosition(new THREE.Vector3()), [a, b, c] = [at('legL'), at('shinL'), at('footL')];
-    return { model, bones, restFoot: c.y, leg: a.distanceTo(b) + b.distanceTo(c), hip: a.y, fit: JOINTS.map((n) => {
+    return { model, parts, bones, restFoot: c.y, leg: a.distanceTo(b) + b.distanceTo(c), hip: a.y, fit: JOINTS.map((n) => {
       const next = ({ arm: 'fore', fore: 'hand', hand: 'hand', leg: 'shin', shin: 'foot' } as Record<string, string>)[n.slice(0, -1)], q = new THREE.Quaternion(), s = n.slice(-1); if (!next) return q;
       const from = n.startsWith('hand') ? 'fore' : n.slice(0, -1); return q.setFromUnitVectors(at(next + s).sub(at(from + s)).normalize(), new THREE.Vector3(0, -1, 0));
     }) };

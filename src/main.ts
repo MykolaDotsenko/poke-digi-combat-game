@@ -1,4 +1,5 @@
 import { Sound } from './audio/sound';
+import { statue } from './render/rig';
 import { View } from './render/view';
 import { Ai, type Level } from './sim/ai';
 import { BEASTS, each } from './cast';
@@ -397,7 +398,7 @@ const run = (seq: [number, number, number?][], until?: (w: World) => boolean) =>
   }
   return !until;
 };
-Object.assign(window, { riftfang: { view, run, draw: () => view.frame(world, 0, 0, clock), moves: (i: number) => CHARS[world.f[i].char].moves, auto: () => { manual = false; }, get world() { return world; }, set: (fn: (w: World) => void) => fn(world), get screen() { return screen; } } });
+Object.assign(window, { riftfang: { view, statue, run, draw: () => view.frame(world, 0, 0, clock), moves: (i: number) => CHARS[world.f[i].char].moves, auto: () => { manual = false; }, get world() { return world; }, set: (fn: (w: World) => void) => fn(world), get screen() { return screen; } } });
 
 /** The first picture. Without the network the loading screen stays and offers to try again. */
 async function start() {
