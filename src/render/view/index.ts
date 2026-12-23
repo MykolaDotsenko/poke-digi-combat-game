@@ -1,0 +1,121 @@
+import { Report } from './report';
+import * as THREE from 'three/webgpu';
+import type { World } from '../../sim/types';
+import { BREAK } from '../../sim/constants';
+import { LANDS } from '../lands';
+import type { Instant } from './camera';
+import { grip } from '../../sim/grip';
+import { rite } from '../../sim/scene';
+import { PALETTE } from '../fx/pool';
+import { CHARS } from '../../sim/chars';
+import { MM } from '../units';
+
+/** The whole picture, frame by frame. */
+export class View extends Report {
+  protected low = 0;
+  protected drama = 0;
+  protected cool = 0;
+  protected col = new THREE.Color();
+  frame(w: World, ticks: number, dt: number, time: number, draw = true) {
+    const m = this.moment(w);
+    this.stage.rays.value +=
+      ((w.freeze > 0 ? 1 : m.cinema || m.after ? 0 : this.stage.rays.value) - this.stage.rays.value) * Math.min(1, dt * 12);
+    if (m.holy) this.stage.rays.value *= m.holy < BREAK ? 0.15 : 0.55; // still air first, then the light breaks out
+    this.drama += ((w.freeze > 0 ? 1 : m.cinema ? 0.86 : m.after ? 0.7 : 0) - this.drama) * Math.min(1, dt * 14);
+    this.stage.drama.value = this.drama;
+    this.figures(w, m, ticks, dt, time);
+    this.watch(dt, time);
+    this.follow(this.shot(w, m), dt, time);
+    this.lamps(w, m, dt);
+    this.stage.update(time, dt, this.look.x, this.orbit);
+    this.split.value = this.opt.shake ? this.punch * 0.022 : 0;
+    this.cool -= dt;
+    if (this.cool < 0) {
+      this.cool = 0.045;
+      LANDS[this.stage.place!].weather(this.fx, this.look.x);
+    }
+
+    if (!draw) return;
+    this.pace(dt);
+    this.paint();
+  }
+  /** What kind of moment this is; the figures, the camera and the lamps all ask. */
+  protected moment(w: World): Instant {
+    return {
+      after: w.f.some((f) => f.state === 'attack' && f.move === 'finale' && (!f.touched || f.t < 56)),
+      cinema: w.sceneOn && w.sceneMove === 'finale',
+      hold: w.sceneOn && w.sceneMove === 'throw' && w.freeze === 0 ? grip(w.f[w.sceneBy].char, w.scene, w.sceneFrom) : undefined,
+      holy: rite(w),
+    };
+  }
+  /** Moves both fighters, whatever flies between them, and all effects. */
+  protected figures(w: World, { cinema, hold, holy }: Instant, ticks: number, dt: number, time: number) {
+    const b = w.f[1], // Poses keep snapping to the contact frame during hitstop; that is what sells the blow.
+      run = w.freeze > 0 ? 0 : ticks;
+    // The held body moves first, so that the hands can find it.
+    for (const i of (hold && w.sceneBy === 0 ? [1, 0] : [0, 1]) as (0 | 1)[]) {
+      const f = w.f[i];
+      // In the finale freeze only the attacker keeps moving, into its charge pose.
+      const own = w.freeze > 0 && w.freezeBy === i;
+      this.rigs[i].update(
+        f,
+        own || holy ? ticks : run,
+        time,
+        this.col.set(f.form === 2 ? '#ffd884' : PALETTE[CHARS[f.char].element].mid),
+        w.hitstop > 0,
+        w.f[1 - i],
+        own && holy ? holy : cinema && w.sceneBy === i ? w.scene : 0,
+        hold && { ...hold, t: w.scene, by: w.sceneBy === i, char: w.f[w.sceneBy].char },
+        this.rigs[1 - i],
+      );
+      this.fx.swipe(i, this.rigs[i].blade(this.root, this.tip), this.root, this.tip, CHARS[f.char].element, ticks);
+    }
+    // A beaten echo goes back to sparks, and the sparks go to the winner.
+    const lost = w.winner >= 0 && this.rigs[1 - w.winner].echo && w.f[w.winner].rounds >= w.wins ? 1 - w.winner : -1,
+      fade = lost < 0 ? 0 : w.phase === 'end' ? 1 : w.phase === 'ko' ? Math.max(0, Math.min(1, (w.phaseT - 74) / 70)) : 0;
+    if (lost >= 0) {
+      this.rigs[lost].dissolve(fade);
+      if (fade > 0 && fade < 1 && ticks) this.fx.motes(w.f[lost].x * MM, w.f[1 - lost].x * MM, CHARS[w.f[lost].char].element);
+    }
+    this.crown?.update({ ...b, x: 4150, form: 2 }, run, time + 1.3, this.col.set('#ffd884'), false);
+    this.shake = Math.max(this.shake, this.peril.frame(w.hazard, w.freeze || w.sceneOn ? 0 : ticks, w.freeze ? 0 : dt, time, this.fx));
+    this.fx.shots(w.shots);
+    this.fx.update(w.hitstop > 0 ? dt * 0.35 : dt, time);
+  }
+  /** The young at the edge of the ring. */
+  protected watch(dt: number, time: number) {
+    this.cubs.forEach((c, i) => {
+      // The two who are not fighting watch from the back; the third place is by the left edge.
+      const show = this.opt.dex === c.char,
+        side = i === 1 ? 1 : -1,
+        x = [-3.05, 3.05, -4.75][i];
+      c.group.position.x = show ? -4.3 : x;
+      c.group.position.z = show ? 0.3 : i === 2 ? -3.5 : -2.9;
+      c.group.rotation.y = show ? -0.5 : i === 1 ? -2.2 : -0.95;
+      c.update(dt, time, show ? 2 : this.look.x * side * -1);
+    });
+  }
+  protected lamps(w: World, { cinema }: Instant, dt: number) {
+    this.sun.position.x = this.look.x - 3.5;
+    this.sun.target.position.set(this.look.x, 0, 0);
+    this.sun.target.updateMatrixWorld();
+    // Lightning and furnace light the fighters through the rim lamps, which costs nothing extra.
+    this.bolt *= Math.exp(-dt * 7);
+    this.low += ((cinema ? 1 : 0) - this.low) * Math.min(1, dt * 8);
+    const air = LANDS[this.stage.place!].air,
+      fire = CHARS[w.f[w.sceneBy].char].element === 'ember',
+      blaze = this.opt.flash ? this.bolt : this.bolt * 0.35;
+    this.sun.intensity = air.sun[1] * (1 - this.low * 0.5) + blaze * (fire ? 2 : 1.4);
+    this.rims[0].intensity = air.rift[1] + this.low * 2.2 + (fire ? 0 : blaze * 9);
+    this.rims[1].intensity = air.kick[1] + (fire ? blaze * 9 + this.low * 2 : 0);
+  }
+  /** Weak devices drop resolution first, then glow. */
+  protected pace(dt: number) {
+    this.slow = dt > 0.024 ? this.slow + 1 : Math.max(0, this.slow - 2);
+    if (this.slow > 80 && this.auto && this.level < 4 && !navigator.webdriver) {
+      this.slow = 0;
+      this.quality(this.level + 1, true);
+      this.onslow(this.level);
+    }
+  }
+}

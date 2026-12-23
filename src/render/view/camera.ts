@@ -1,0 +1,192 @@
+import { grip } from '../../sim/grip';
+import { Troupe } from './troupe';
+import * as THREE from 'three/webgpu';
+import type { World } from '../../sim/types';
+import { MM } from '../units';
+import { BREAK, ENTRANCE } from '../../sim/constants';
+import { showOf } from '../show';
+
+/** What kind of moment is on the screen. */
+export interface Instant {
+  /** a finale has been thrown and has not landed yet */ after: boolean;
+  /** the scene of a finale */ cinema: boolean;
+  /** the marks of a throw */ hold?: ReturnType<typeof grip>;
+  /** tick of the ascension, 0 = none */ holy: number;
+}
+/** Where the camera looks, from how far, turned and raised by how much, and how quickly it gets there. */
+interface Aim {
+  x: number;
+  y: number;
+  z: number;
+  turn: number;
+  up: number;
+  rate: number;
+}
+
+/** Where the camera stands and how it moves. */
+export class Camera extends Troupe {
+  protected look = new THREE.Vector3(0, 1.6, 0);
+  protected pos = new THREE.Vector3(0, 2, 11);
+  shake = 0;
+  punch = 0;
+  protected rise = 0.42;
+  protected orbit = 0;
+  /** Where the camera would like to be. */
+  protected shot(w: World, { after, cinema, hold, holy }: Instant): Aim {
+    const [a, b] = w.f;
+    const mid = ((a.x + b.x) / 2) * MM,
+      gap = Math.abs(a.x - b.x) * MM,
+      top = Math.max(a.y, b.y) * MM;
+    let tx = Math.max(-4.2, Math.min(4.2, mid)),
+      ty = 1.86 + Math.max(0, top - 0.5) * 0.3,
+      tz = Math.max(10.4, 10.4 + (top - 1.6) * 0.5);
+    // Classic framing: fighters under half the screen height, camera distance almost constant.
+    tz = Math.max(tz, (gap + 2.3) / (0.536 * this.cam.aspect));
+    let rate = 6,
+      turn = this.look.x * 0.018;
+    let up = 0.42;
+    if (holy) {
+      // Low and close while the beast gathers, back and up with it, then a slow half turn around the open wings.
+      const f = w.f[w.freezeBy],
+        d = f.facing,
+        far = Math.max(1, 1.45 / this.cam.aspect);
+      tx = f.x * MM;
+      rate = 7;
+      if (holy < 28) {
+        tx += d * 0.3;
+        ty = 1.15;
+        tz = 5.4 * far;
+        turn = d * -0.45;
+        up = -0.6;
+      } else if (holy < BREAK) {
+        ty = 2.0;
+        tz = 7 * far;
+        turn = d * -0.2;
+        up = -1.3;
+      } else if (holy < 98) {
+        ty = 2.45;
+        tz = 7.6 * far;
+        turn = d * (0.1 + (holy - BREAK) * 0.009);
+        up = -1.2;
+        rate = 10;
+      } else {
+        ty = 1.7;
+        tz = 8.8 * far;
+        turn = d * 0.2;
+        up = 0;
+        rate = 9;
+      }
+    } else if (w.freeze > 0) {
+      const f = w.f[w.freezeBy];
+      const { pause } = showOf(f.char),
+        hits = f.state === 'attack',
+        [ahead, high, near] = hits ? pause.attack : pause.form;
+      tx = f.x * MM + f.facing * ahead;
+      ty = high + f.y * MM;
+      tz = near * (this.cam.aspect < 1 && hits ? 1.75 : 1);
+      rate = 13;
+      turn = f.facing * -0.34;
+      if (f.y > 0) {
+        ty += pause.air;
+        tz *= 1.3;
+      }
+      if (f.move === 'super' && pause.super) {
+        ty = pause.super[0];
+        tz *= pause.super[1];
+      }
+    } else if (w.phase === 'ko' && w.winner >= 0 && w.phaseT > 80) {
+      tx = w.f[w.winner].x * MM;
+      ty = 1.5;
+      tz = 7;
+      rate = 3;
+      turn = Math.sin((w.phaseT - 80) * 0.012) * 0.3;
+    }
+    if (hold) {
+      tx = ((a.x + b.x) / 2) * MM;
+      ty = 1.6 + Math.max(0, hold.y - 1400) * MM * 0.22;
+      tz = 8.4 * Math.max(1, 1.35 / this.cam.aspect);
+      turn = w.sceneDir * -0.16;
+      rate = 7;
+    } else if (cinema && w.freeze === 0) {
+      // Each part of a finale has its own place for the camera; tall screens keep both beasts in the frame.
+      const f = w.f[w.sceneBy],
+        v = w.f[1 - w.sceneBy];
+      ({
+        x: tx,
+        y: ty,
+        z: tz,
+        turn,
+        up,
+        rate,
+      } = showOf(f.char).film({
+        t: w.scene,
+        a: f,
+        v,
+        ax: f.x * MM,
+        ay: f.y * MM,
+        vx: v.x * MM,
+        d: w.sceneDir,
+        far: Math.max(1, 1.5 / this.cam.aspect),
+      }));
+    } else if (after && w.f[w.sceneBy].touched && w.phase === 'fight') {
+      ty = 1.7;
+      tz = Math.max(tz, 9.4);
+      rate = 5;
+    }
+    if (this.cam.aspect < 1) up = Math.max(up, w.f[0].y + w.f[1].y > 3000 ? -0.4 : 0.6); // a tall screen sees too much rock from below
+    if (this.opt.menu) {
+      const wide = this.cam.aspect > 1;
+      tz = wide ? 10.4 : 19;
+      ty = wide ? 0.62 : 1;
+      tx = 0;
+    } else if (w.phase === 'intro' && w.round === 1 && w.phaseT < ENTRANCE) {
+      // Entrances: low, close, one fighter at a time.
+      const f = w.f[w.phaseT < 76 ? 0 : 1],
+        k = (w.phaseT % 70) / 70;
+      tx = f.x * MM + f.facing * (0.5 - k * 0.3);
+      ty = 1.45;
+      tz = (this.cam.aspect < 1 ? 10 : 5.6) - k * 0.6;
+      rate = 11;
+      turn = f.facing * (-0.42 + k * 0.3);
+    } else if (w.phase === 'ko' && w.phaseT < 34 && w.winner >= 0) {
+      const v = w.f[1 - w.winner];
+      tx = v.x * MM;
+      ty = 1.4 + v.y * MM * 0.5;
+      tz = this.cam.aspect < 1 ? 11 : 6.4;
+      rate = 12;
+      turn = v.facing * 0.4;
+    }
+    if (this.opt.dex) {
+      const wide = this.cam.aspect > 1;
+      tz = wide ? Math.max(12.6, 22 / this.cam.aspect) : 17;
+      ty = wide ? 0.62 : 1.6;
+      tx = wide ? 0.35 : [-4.4, -2.1, 0.95, 4.1][this.opt.focus];
+    }
+    if (this.opt.menu || this.opt.dex) turn = 0;
+    return { x: tx, y: ty, z: tz, turn, up, rate };
+  }
+  /** Brings the camera there, softly, and shakes it. */
+  protected follow({ x: tx, y: ty, z: tz, turn, up, rate }: Aim, dt: number, time: number) {
+    this.rise += (up - this.rise) * (1 - Math.exp(-8 * dt));
+    const k = 1 - Math.exp(-rate * dt);
+    this.orbit += (turn - this.orbit) * Math.min(1, k * 0.7);
+    this.look.x += (tx - this.look.x) * k;
+    this.look.y += (ty - this.look.y) * k;
+    this.pos.z += (tz - this.pos.z) * k;
+    this.pos.x = this.look.x;
+    this.pos.y += (Math.max(0.22, ty + this.rise) - this.pos.y) * k;
+    this.shake *= Math.exp(-dt * 9);
+    this.punch *= Math.exp(-dt * 8);
+    const s = this.opt.shake ? this.shake : 0,
+      sx = Math.sin(time * 91) * s,
+      sy = Math.cos(time * 77) * s;
+    const far = this.pos.z - (this.opt.shake ? this.punch : 0);
+    this.cam.position.set(this.pos.x + Math.sin(this.orbit) * far + sx, this.pos.y + sy, Math.cos(this.orbit) * far);
+    this.cam.lookAt(this.look.x + sx * 0.6, this.look.y + sy * 0.6, 0);
+    // Tall screens: slide the picture up, clear of the menu, without sinking the camera.
+    const tall = this.opt.menu && this.cam.aspect <= 1,
+      asp = this.cam.aspect;
+    if (tall) this.cam.setViewOffset(asp, 1, 0, 0.27, asp, 1);
+    else if (this.cam.view?.enabled) this.cam.clearViewOffset();
+  }
+}

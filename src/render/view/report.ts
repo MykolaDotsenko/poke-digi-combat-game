@@ -1,0 +1,274 @@
+import { Camera } from './camera';
+import * as THREE from 'three/webgpu';
+import type { World } from '../../sim/types';
+import { rite } from '../../sim/scene';
+import { inStrip } from '../../sim/hazard';
+import { ASCEND, BOUND, BREAK, HUSH, STAGE } from '../../sim/constants';
+import { MM } from '../units';
+import { showOf, type Beat } from '../show';
+import { PALETTE } from '../fx/pool';
+import { CHARS } from '../../sim/chars';
+import { moveOf, stageOf } from '../../sim/fighter';
+
+/** Height and tilt of the light that a heavy blow leaves in the air. */
+const ARCS: Record<string, readonly [number, number]> = {
+  heavy: [1.4, 0],
+  airHeavy: [1.4, 0],
+  wing: [1.4, 0],
+  whirl: [1.4, 0],
+  reply: [1.4, 0],
+  sweep: [0.3, -0.3],
+  lift: [1.7, 1],
+  crown: [1.6, -1.1],
+  butt: [1.6, -1.1],
+  tail: [0.95, -0.12],
+  hook: [1.5, 0.25],
+};
+
+/** Turns what the rules report into effects, sounds of the camera and small dances of the young. */
+export class Report extends Camera {
+  protected root = new THREE.Vector3();
+  protected tip = new THREE.Vector3();
+  bolt = 0;
+  protected memo = [{ x: 0 }, { x: 0 }];
+  protected acted = 0;
+  /** Called once for every tick of the simulation, so that a slow screen misses no effect. */
+  events(w: World) {
+    this.happen(w);
+    this.play(w);
+    const holy = rite(w);
+    if (holy) this.ascend(w, holy);
+  }
+  /** Turns this tick's simulation events into pictures. */
+  protected happen(w: World) {
+    const { fx } = this;
+    this.peril.show(w.hazard?.ground);
+    if (w.hazard?.ground === 'mere' && w.tick % 3 === 0)
+      for (const f of w.f)
+        if (
+          f.y === 0 &&
+          Math.abs(f.vx) > 9 &&
+          ['idle', 'crouch', 'guard', 'hit', 'blockstun', 'down', 'attack', 'back'].includes(f.state) &&
+          inStrip(w.hazard, f.x, STAGE)
+        )
+          fx.skid(f.x * MM, f.vx);
+    for (const e of w.events) {
+      if (e.type === 'hit' && w.f[e.by].move === 'super' && w.f[e.by].state === 'attack')
+        showOf(w.f[e.by].char).chain?.(this, e, w.f[e.by]);
+      else if (e.type === 'rimed') {
+        fx.shock(e.x * MM, e.y * MM, PALETTE.frost.core, 1.5, 0.3);
+        fx.splinters(e.x * MM, e.y * MM, 10, 0, 4);
+      } else if (e.type === 'bind') {
+        const v = w.f[1 - e.by];
+        fx.shackle(v.x * MM, v.y * MM, (BOUND + 8) / 60);
+        this.punch = Math.max(this.punch, 0.7);
+        this.shake = Math.max(this.shake, 0.18);
+      } else if (e.type === 'mirror') {
+        fx.pane(e.x * MM, e.y * MM, w.f[e.by].facing);
+        this.punch = Math.max(this.punch, 1);
+        this.bolt = Math.max(this.bolt, 0.6);
+        this.shake = Math.max(this.shake, 0.12);
+      }
+      if (e.type === 'hit') {
+        const pw = e.heavy ? Math.min(1.25, 0.55 + e.damage / 160) : 0.22;
+        const v = w.f[1 - e.by],
+          up = (e.y - v.y) / CHARS[v.char].height;
+        const b = this.rigs[1 - e.by].blow;
+        b.zone = w.f[e.by].move === 'throw' ? 3 : up > 0.54 ? 0 : up > 0.34 ? 1 : 2;
+        b.hard = e.heavy;
+        b.side = -b.side;
+        fx.impact(e.x * MM, e.y * MM, e.element, pw, e.dir);
+        this.rigs[1 - e.by].hitFlash(this.opt.flash ? 0.5 : 0.2, e.heavy ? 0.14 : 0.07);
+        if (e.heavy) this.hop();
+        this.shake = Math.max(this.shake, pw * 0.24);
+        if (e.heavy) {
+          this.punch = Math.max(this.punch, pw * 0.5);
+          if (e.damage > 90) {
+            if (e.element === 'frost') fx.splinters(e.x * MM, e.y * MM, 14, e.dir, 7);
+            else fx.debris(e.x * MM, 9);
+          }
+        }
+      } else if (e.type === 'block' || e.type === 'armor') {
+        fx.block(e.x * MM, e.y * MM);
+        this.shake = Math.max(this.shake, 0.05);
+      } else if (e.type === 'parry') {
+        fx.parry(e.x * MM, e.y * MM);
+        this.punch = Math.max(this.punch, 0.9);
+        this.shake = Math.max(this.shake, 0.08);
+      } else if (e.type === 'break') {
+        fx.shatter(e.x * MM, e.y * MM, '#ff8a4a');
+        this.shake = 0.3;
+        this.punch = 0.7;
+      } else if (e.type === 'string') {
+        const q = PALETTE[CHARS[w.f[e.by].char].element];
+        fx.shatter(e.x * MM, e.y * MM, q.mid);
+        fx.shock(e.x * MM, e.y * MM, q.core, 3.1, 0.42);
+        fx.shock(e.x * MM, 0.05, q.mid, 3, 0.5, true);
+        this.punch = Math.max(this.punch, 1);
+        this.shake = Math.max(this.shake, 0.26);
+        showOf(w.f[e.by].char).cues.string?.(this, e.x * MM, e.y * MM, w, { ...e, type: 'beat', id: 'string' });
+        this.hop(2.4);
+      } else if (e.type === 'burst') {
+        fx.shatter(e.x * MM, e.y * MM, PALETTE[CHARS[w.f[e.by].char].element].mid);
+        this.shake = 0.24;
+        this.punch = 0.6;
+      } else if (e.type === 'wall') {
+        const x = e.x * MM;
+        fx.shatter(x, e.y * MM, '#8fd0ff');
+        fx.debris(x, 14);
+        fx.dust(x, 10);
+        this.shake = 0.36;
+        this.rigs[e.by].hitFlash(0.3, 0.12);
+      } else if (e.type === 'land') {
+        const f = w.f[e.by],
+          x = f.x * MM;
+        if (f.state === 'attack' && f.move === 'dive') {
+          const el = CHARS[f.char].element;
+          fx.crater(x + (el !== 'ember' ? f.facing * 0.4 : 0), el);
+          this.shake = Math.max(this.shake, el === 'ember' ? 0.34 : 0.16);
+          if (el === 'ember') this.punch = Math.max(this.punch, 0.35);
+        } else showOf(f.char).land(this, x);
+      } else if (e.type === 'jump') fx.dust(w.f[e.by].x * MM, showOf(w.f[e.by].char).jump, 0.8);
+      else if (e.type === 'dash') fx.dust(w.f[e.by].x * MM, 7, 1.3);
+      else if (e.type === 'fall') showOf(w.f[e.by].char).fall(this, w.f[e.by].x * MM);
+      else if (e.type === 'shotEnd') {
+        fx.impact(e.x * MM, e.y * MM, CHARS[w.f[e.by].char].element, 0.3, 1);
+        if (e.y < 120) {
+          const c = PALETTE[CHARS[w.f[e.by].char].element].mid;
+          fx.shock(e.x * MM, 0.05, c, 1.5, 0.3, true);
+          fx.scar(e.x * MM, 0.1, 0.9, 0.2, c, 0.8);
+          fx.debris(e.x * MM, 4);
+        }
+      } else if (e.type === 'surge' && w.f[e.by].form === 2) {
+        this.stage.dramaColor.value.set('#ffd98a');
+        this.shake = 0.12;
+        this.told = 0;
+        fx.dust(w.f[e.by].x * MM, 10, 1.4);
+      } else if (e.type === 'surge') {
+        this.stage.dramaColor.value.set(w.f[e.by].form === 2 ? '#ffd98a' : PALETTE[CHARS[w.f[e.by].char].element].deep);
+        const f = w.f[e.by],
+          p = PALETTE[CHARS[f.char].element];
+        this.shake = 0.2;
+        fx.shock(f.x * MM, 0.05, p.mid, 4.5, 0.6, true);
+        fx.shock(f.x * MM, 1.4, p.core, 3, 0.4);
+        fx.debris(f.x * MM, 16);
+        fx.dust(f.x * MM, 16, 2);
+      } else if (e.type === 'roar') {
+        const f = w.f[e.by],
+          p = PALETTE[CHARS[f.char].element];
+        this.shake = 0.1;
+        fx.shock(f.x * MM, 0.06, p.mid, 3.2, 0.7, true);
+        fx.dust(f.x * MM, 12, 1.6);
+      } else if (e.type === 'beat') this.beat(w, e);
+      else if (e.type === 'omen' || e.type === 'erupt' || e.type === 'scald') {
+        const q = this.peril.event(e, fx);
+        this.shake = Math.max(this.shake, q.shake);
+        this.punch = Math.max(this.punch, q.punch);
+        this.bolt = Math.max(this.bolt, q.bolt);
+        if (e.type === 'scald' && !e.blocked) this.rigs[e.on].hitFlash(this.opt.flash ? 0.5 : 0.2, 0.12);
+        if (e.type === 'erupt') this.hop(2.6);
+      } else if (e.type === 'super') {
+        const f = w.f[e.by],
+          q = PALETTE[CHARS[f.char].element];
+        this.stage.dramaColor.value.set(q.deep);
+        this.shake = Math.max(this.shake, 0.12);
+        this.punch = Math.max(this.punch, 0.4);
+        fx.shock(f.x * MM, f.y * MM + 1.2, q.mid, 2.6, 0.45);
+        if (!f.y) {
+          fx.shock(f.x * MM, 0.05, q.mid, 3.6, 0.5, true);
+          fx.dust(f.x * MM, 10, 1.4);
+        }
+      } else if (e.type === 'finale') this.stage.dramaColor.value.set(PALETTE[CHARS[w.f[e.by].char].element].deep);
+      else if (e.type === 'ko') {
+        this.hop(3.6);
+        this.punch = 1;
+        this.shake = 0.4;
+      }
+    }
+    for (const i of [0, 1] as const) {
+      const f = w.f[i],
+        m = moveOf(f),
+        el = CHARS[f.char].element,
+        x = f.x * MM,
+        y = f.y * MM,
+        d = f.facing,
+        show = showOf(f.char),
+        big = show.size;
+      if (f.state === 'taunt' && f.t > 12 && w.tick % 2 === 0) fx.aura(x, y, 2 * big, el, false);
+      if (f.surge > 0 && w.tick % 2 === 0) fx.aura(x, y, 2.2 * big, el, f.state === 'surging');
+      if (f.rime && !w.sceneOn && w.tick % (22 - f.rime * 6) === 0) fx.aura(x, y, 1.9, 'frost', f.rime > 2);
+      const still = { k: this, w, f, x, y, d, rig: this.rigs[i], tip: this.tip, memo: this.memo[i] };
+      show.always?.(still);
+      if (!m) continue;
+      const act = { ...still, m, st: stageOf(m, f.t), n: f.t - m.startup };
+      // The world is still before a super strike; only the element moves.
+      if (m.cost && w.freeze && w.freezeBy === i) show.hush(act, (HUSH - w.freeze) / HUSH);
+      if (w.hitstop || w.freeze) continue;
+      const arc = m.heavy && f.t === m.startup && ARCS[m.id];
+      if (arc) fx.arc(x + d * 0.35 * big, y + arc[0] * big, d, 1.3 * big, arc[1], el);
+      if (m.id !== 'finale' || !w.sceneOn) show.moves[m.id]?.(act);
+    }
+  }
+  hop(v?: number) {
+    for (const c of this.cubs) c.hop(v);
+  }
+  /** Pictures for the cues of a throw or a finale. */
+  protected beat(w: World, e: Beat) {
+    const x = e.x * MM,
+      { char } = w.f[e.by];
+    showOf(char).cues[e.id]?.(this, x, e.y * MM, w, e);
+    if (e.id === 'crash') {
+      this.fx.crash(x, CHARS[char].element);
+      this.shake = 0.62;
+      this.punch = 1.2;
+      this.bolt = 1;
+      this.hop(3.4);
+    }
+  }
+  /** Steady effects of a finale, once per tick of its score. */
+  protected play(w: World) {
+    const t = w.sceneOn && w.sceneMove === 'finale' ? w.scene : 0;
+    if (!t || t === this.acted) {
+      if (!t) this.acted = 0;
+      return;
+    }
+    this.acted = t;
+    const a = w.f[w.sceneBy],
+      v = w.f[1 - w.sceneBy];
+    showOf(a.char).finale({ k: this, t, a, v, ax: a.x * MM, ay: a.y * MM, vx: v.x * MM, rig: this.rigs[w.sceneBy] });
+  }
+  protected told = 0;
+  /** The ascension, moment by moment. */
+  protected ascend(w: World, t: number) {
+    const { fx } = this,
+      f = w.f[w.freezeBy],
+      rig = this.rigs[w.freezeBy],
+      el = CHARS[f.char].element,
+      { rite } = showOf(f.char),
+      x = f.x * MM;
+    if (t < this.told) this.told = 0;
+    for (let i = this.told + 1; i <= t; i++) {
+      if (i === 24) fx.beam(x, (BREAK - 24) / 60, ((ASCEND - BREAK) / 60) * 0.7, rite.light);
+      if (i > 4 && i < BREAK - 4) fx.gather(rig.core, el, i / BREAK);
+      if (i === 16 || i === 32 || i === 46 || i === 55) {
+        const s = i === 32 ? 1 : i === 46 ? -1.5 : i === 16 ? -1 : 1.4;
+        rite.sign(this, x + s * 1.1, i);
+        this.bolt = Math.max(this.bolt, 0.6);
+        this.shake = Math.max(this.shake, 0.1);
+      }
+      if (i === BREAK) {
+        fx.unfold(x, rig.core.y, el);
+        this.bolt = 1;
+        this.punch = 1.1;
+        this.shake = 0.4;
+        this.hop(3.8);
+      }
+      if (i > BREAK && i < ASCEND - 8 && i % 2) fx.plume(x, rig.core.y, el);
+      if (i === ASCEND - 3) {
+        fx.shock(x, 0.05, '#ffd98a', 3.4, 0.45, true);
+        rite.down(this, x);
+      }
+    }
+    this.told = t;
+  }
+}

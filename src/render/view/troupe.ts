@@ -1,0 +1,126 @@
+import { Scenery } from './scenery';
+import { Rig } from '../rig';
+import { Cub } from '../cub';
+import { CAST, type CharId } from '../../sim/types';
+import { forget } from '../sculpt';
+import type { Ground } from '../../sim/hazard';
+
+/** Who is on the set: the fighters, the young, those who wait for a rematch. */
+export class Troupe extends Scenery {
+  protected rigs: Rig[] = [];
+  protected cubs: Cub[] = [];
+  protected crown: Rig | null = null;
+  protected slow = 0;
+  /** 0 = everything, 4 = the plainest picture that still looks right. */
+  protected level = 0;
+  protected auto = true;
+  onslow = (_: number) => {};
+  quality(level: number, auto: boolean) {
+    this.level = level;
+    this.auto = auto;
+    this.slow = 0;
+    this.ratio = [1, 0.8, 0.64, 0.52, 0.45][level];
+    this.useBloom = level < 3;
+    this.trim();
+    this.stage.lush(level < 2 ? 1 : level < 4 ? 0.55 : 0.25);
+    this.resize();
+  }
+  protected dex = false;
+  /** The bestiary shows everything there is; in a fight the young sit far away and need less. */
+  protected trim() {
+    const weak = this.level > 1;
+    for (const c of this.cubs) c.detail(this.dex && !weak ? 0 : weak ? 2 : 1);
+    for (const r of [...this.rigs, this.crown]) r?.thin(weak);
+  }
+  /** Beasts that have been on screen wait here for a rematch; only the last few, so that a long evening with dozens of them does not fill the memory. */
+  protected rested = new Map<string, Promise<Rig>>();
+  protected young = new Map<CharId, Promise<Cub>>();
+  protected rig(c: CharId, alt: boolean, echo: boolean, copy = '') {
+    const k = `${c}${alt ? ' alt' : ''}${echo ? ' echo' : ''}${copy}`;
+    let r = this.rested.get(k);
+    if (!r) {
+      r = Rig.create(c, alt, echo);
+      r.catch(() => this.rested.delete(k));
+    }
+    this.rested.delete(k);
+    this.rested.set(k, r);
+    return r;
+  }
+  protected cub(c: CharId) {
+    let r = this.young.get(c);
+    if (!r) {
+      r = Cub.create(c);
+      r.catch(() => this.young.delete(c));
+    }
+    this.young.delete(c);
+    this.young.set(c, r);
+    return r;
+  }
+  /** Fetches everything for a pair of beasts and answers with the act of placing them, so that nothing on screen changes before all of it is here. */
+  async fighters(a: CharId, b: CharId, o: { alt: boolean; echo: boolean; dex: boolean; full: boolean }) {
+    // Three cubs watch: those of both fighters first, then the next ones in line.
+    const seats = o.dex ? [a] : [...new Set([a, b, ...CAST])].slice(0, 3).sort((x, y) => CAST.indexOf(x) - CAST.indexOf(y));
+    const [cubs, one, two, three] = await Promise.all([
+      Promise.all(seats.map((c) => this.cub(c))),
+      this.rig(a, false, false),
+      this.rig(b, o.alt && !o.echo, o.echo, a === b && !o.alt ? ' second' : ''),
+      o.dex ? this.rig(a, false, false, ' third') : null,
+    ]);
+    if (o.full || o.dex) await Promise.all([one, two, three].map((r) => r?.full()));
+    return () => {
+      for (const r of [...this.rigs, this.crown, ...this.cubs]) r?.group.removeFromParent();
+      this.rigs = [one, two];
+      this.crown = three;
+      this.cubs = cubs;
+      this.dex = o.dex;
+      this.trim();
+      for (const r of [one, two, three]) r?.reset();
+      for (const r of [one, two, three, ...cubs]) if (r) this.scene.add(r.group);
+      if (o.dex) {
+        two.show(1);
+        three!.show(2);
+      } // the bestiary shows one figure for each stage
+      this.sweep();
+    };
+  }
+  /** Nanotech bodies of those in the menu are fetched while the player is still choosing. */
+  ahead() {
+    for (const r of this.rigs) r.full().catch(() => {});
+  }
+  protected sweep() {
+    const spare = <K, T extends { char: CharId; dispose(): void }>(m: Map<K, Promise<T>>, most: number, used: (T | null)[]) => {
+      for (const [k, q] of [...m]) {
+        if (m.size <= most) return;
+        void q.then(
+          (r) => {
+            if (used.includes(r) || !m.has(k) || m.size <= most) return;
+            m.delete(k);
+            r.dispose();
+            if (r instanceof Rig && ![...m.keys()].some((x) => String(x).split(' ')[0] === r.char)) forget(r.char);
+          },
+          () => {},
+        );
+      }
+    };
+    spare(this.rested, 6, [...this.rigs, this.crown]);
+    spare(this.young, 6, this.cubs);
+  }
+  /** Later stages are prepared before the fight, so that the first evolution does not stutter. */
+  async warm(ground?: Ground) {
+    const { rigs } = this,
+      all = (on: boolean) => {
+        this.peril.warm(on);
+        for (const r of rigs) r.reveal(on);
+      };
+    this.peril.show(ground);
+    all(true);
+    // The driver compiles on its own threads while the page stays alive; what is left takes one quick picture.
+    const job = this.useBloom ? this.pass.compileAsync(this.renderer) : this.renderer.compileAsync(this.scene, this.cam);
+    all(false);
+    await job.catch(() => {});
+    if (rigs !== this.rigs) return;
+    all(true);
+    this.paint();
+    all(false);
+  }
+}
