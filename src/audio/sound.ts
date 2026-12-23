@@ -141,7 +141,7 @@ export class Sound {
       case 'land': this.hiss('lowpass', 700, 140, t, .1, .4); break;
       case 'dash': this.hiss('bandpass', 700, 2300, t, .16, .32, 1.2); break;
       case 'fall': this.tone('sine', 120, 36, t, .26, .8); this.hiss('lowpass', 900, 100, t, .22, .6); break;
-      case 'throw': this.hiss('bandpass', 400, 1900, t, .24, .4); break;
+      case 'throw': this.hiss('bandpass', 2600, 700, t, .08, .5, 2.4); this.tone('triangle', 240, 110, t, .1, .5); this.hiss('bandpass', 400, 1500, t + .06, .26, .35); break;
       case 'roar': this.voice(w.f[e.by].char, 1.15, .95); break;
       case 'surge': this.voice(w.f[e.by].char, .9, .8); for (let i = 0; i < 6; i++) this.tone('sawtooth', hz(50 + i * 5), hz(62 + i * 5), t + i * .045, .4, .13); this.hiss('bandpass', 300, 5200, t, .6, .5, 1.5); this.tone('sine', 60, 40, t + .28, .6, .8); break;
       case 'finale': this.voice(w.f[e.by].char, 1, .9); this.tone('sawtooth', 70, 640, t, .74, .22); this.hiss('bandpass', 260, 6200, t, .74, .45, 2); this.tone('square', 1200, 2400, t, .1, .14); break;
@@ -152,6 +152,9 @@ export class Sound {
         else if (e.id === 'bolt') { this.voice(c, .8, .95); this.hiss('highpass', 5200, 1200, t, .5, .75); this.tone('sawtooth', 1500, 90, t, .4, .26); this.tone('sine', 70, 34, t + .05, .8, .9); }
         else if (e.id === 'dive') { this.tone('sawtooth', 3200, 160, t, .22, .24); this.hiss('bandpass', 5200, 500, t, .24, .6, 1.4); }
         else if (e.id === 'quake') { this.tone('sine', 62, 30, t, .7, 1); this.hiss('lowpass', 900, 90, t, .7, .9); }
+        else if (e.id === 'roll') { this.hiss('bandpass', 320, 1500, t, .26, .5, 1.3); this.tone('sine', 120, 260, t, .2, .3); }
+        else if (e.id === 'hoist') { this.voice(c, .55, .75); this.tone('sine', 70, 130, t, .3, .5); }
+        else if (e.id === 'slam') { this.tone('sine', 130, 28, t, .5, 1.1); this.hiss('lowpass', 3200, 110, t, .45, .9); this.tone('triangle', 80, 30, t + .01, .4, .7); }
         else if (e.id === 'inhale') { this.hiss('bandpass', 260, 2300, t, .3, .6, 2.2); this.tone('sine', 48, 110, t, .3, .5); }
         else if (e.id === 'breath') { this.voice(c, .7, .9); this.hiss('lowpass', 3400, 700, t, .62, 1); this.hiss('bandpass', 700, 380, t, .6, .7, .8); this.tone('sawtooth', 74, 58, t, .6, .3); }
         else { this.tone('sine', 150, 24, t, 1.3, 1.2); this.tone('triangle', 70, 26, t + .02, .9, .9); this.hiss('lowpass', 7500, 80, t, 1.3, 1); if (c === 'zivra') { this.hiss('highpass', 6000, 2200, t, .5, .5); this.tone('sawtooth', 2200, 70, t, .5, .22); } else this.hiss('bandpass', 500, 160, t + .08, 1.1, .8, .8); }

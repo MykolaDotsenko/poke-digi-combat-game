@@ -1,5 +1,6 @@
 import { CHARS } from './chars';
 import { SCORE, place } from './finale';
+import { GRAB, carry } from './grip';
 import {
   DASH, D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U,
   type CharDef, type CharId, type Fighter, type Mods, type Move, type Shot, type State, type World,
@@ -41,7 +42,7 @@ export function createWorld(a: CharId, b: CharId, o: Setup = {}): World {
   const m = (i: 0 | 1): Mods => ({ ...PLAIN, ...o.mods?.[i] }), p = fighter(a, 0, m(0)), q = fighter(b, 1, m(1));
   if (o.hp) p.hp = Math.min(p.hp, o.hp);
   return {
-    tick: 0, phase: 'intro', phaseT: 0, round: 1, clock: ROUND_TICKS, hitstop: 0, freeze: 0, freezeBy: 0, sceneOn: false, scene: 0, sceneBy: 0, sceneDir: 1, sceneFrom: 0, scenePower: 100, winner: -1, wins: o.wins ?? WINS,
+    tick: 0, phase: 'intro', phaseT: 0, round: 1, clock: ROUND_TICKS, hitstop: 0, freeze: 0, freezeBy: 0, sceneOn: false, sceneMove: 'finale', scene: 0, sceneBy: 0, sceneDir: 1, sceneFrom: 0, scenePower: 100, winner: -1, wins: o.wins ?? WINS,
     f: [p, q], shots: [], events: [],
   };
 }
@@ -297,20 +298,22 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     w.events.push({ type: 'armor', x, y, by });
     return;
   }
-  // The first touch of a finale only opens the scene; it never ends the round by itself.
-  const opens = m.id === 'finale'; if (opens) dmg = Math.min(dmg, v.hp - 1);
+  // The first touch of a finale or a throw only opens the scene; it never ends the round by itself.
+  const grabs = m.id === 'throw', opens = grabs || m.id === 'finale'; if (opens) dmg = grabs ? 0 : Math.min(dmg, v.hp - 1);
   v.hp = Math.max(0, v.hp - dmg);
   if (a.mods.leech) a.hp = Math.min(maxHp(a), a.hp + Math.trunc((dmg * a.mods.leech) / 100));
   if (v.hp === 0 && v.mods.breath > 0) { v.mods.breath--; v.hp = Math.trunc(maxHp(v) / 4); w.events.push({ type: 'breath', by: (1 - by) as 0 | 1 }); }
-  v.combo++; v.comboDamage += dmg;
-  if (m.id !== 'finale') charge(a, (22 + Math.trunc(dmg / 2)) * (a.form === 1 && !a.mods.fixed ? 2 : 1));
+  if (!grabs) v.combo++;
+  v.comboDamage += dmg;
+  if (!opens) charge(a, (22 + Math.trunc(dmg / 2)) * (a.form === 1 && !a.mods.fixed ? 2 : 1));
   charge(v, Math.trunc((dmg * 2) / 3));
   v.facing = dir > 0 ? -1 : 1;
   v.armor = 0;
   const airborne = v.y > 0 || v.state === 'launched';
   if (opens) {
-    w.scene = 0; w.sceneOn = true; w.sceneBy = by; w.sceneDir = dir as 1 | -1; w.sceneFrom = Math.abs(v.x - a.x); w.scenePower = Math.max(60, 100 - 5 * (v.combo - 1));
+    w.scene = 0; w.sceneOn = true; w.sceneMove = grabs ? 'throw' : 'finale'; w.sceneBy = by; w.sceneDir = dir as 1 | -1; w.sceneFrom = Math.abs(v.x - a.x); w.scenePower = Math.max(60, 100 - 5 * (v.combo - 1));
     a.facing = w.sceneDir; a.vx = 0; w.shots = []; v.vx = 0; v.vy = 0; set(v, 'hit'); v.stun = 99;
+    if (grabs) { v.y = 0; set(v, 'thrown'); w.hitstop = 5; return; }
     if (a.char === 'kordrak') { set(v, 'launched'); v.vy = 165; v.y = Math.max(1, v.y); } else if (v.y > 0) set(v, 'launched');
     w.hitstop = Math.max(w.hitstop, m.hitstop);
     w.events.push({ type: 'hit', x, y, by, heavy: true, damage: dmg, element: el, special: true, dir, counter: false });
@@ -329,30 +332,31 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     if (!isShot && Math.abs(v.x) > STAGE - 400) a.vx = -dir * m.push;
   }
   w.hitstop = Math.max(w.hitstop, m.hitstop + (counter ? 3 : 0));
-  if (m.id === 'throw') w.events.push({ type: 'throw', by });
   w.events.push({ type: 'hit', x, y, by, heavy: !!m.heavy || isShot, damage: dmg, element: el, special: isShot || ['rush', 'rise', 'dive', 'finale'].includes(m.id), dir, counter });
 }
 
 /** One tick of a finale that has landed. The last blow hands both fighters back to the ordinary rules. */
 function scene(w: World) {
-  const by = w.sceneBy, a = w.f[by], v = w.f[1 - by], dir = w.sceneDir, s = SCORE[a.char];
+  const by = w.sceneBy, a = w.f[by], v = w.f[1 - by], dir = w.sceneDir, thrown = w.sceneMove === 'throw', s = (thrown ? GRAB : SCORE)[a.char];
   // Nothing may happen beyond the edge: the victim is eased far enough inside for both.
-  const room = STAGE - 1500; if (Math.abs(v.x) > room) v.x -= Math.sign(v.x) * Math.min(90, Math.abs(v.x) - room);
+  const room = STAGE - 1500; if (!thrown && Math.abs(v.x) > room) v.x -= Math.sign(v.x) * Math.min(90, Math.abs(v.x) - room);
   w.scene++; v.t++;
-  place(w, a, v, w.scene, dir, w.sceneFrom, (f) => { set(f, 'down'); w.events.push({ type: 'fall', by: (1 - by) as 0 | 1 }); });
+  if (thrown) carry(w, a, v, w.scene, dir, w.sceneFrom, STAGE);
+  else place(w, a, v, w.scene, dir, w.sceneFrom, (f) => { set(f, 'down'); w.events.push({ type: 'fall', by: (1 - by) as 0 | 1 }); });
   a.x = Math.max(-STAGE, Math.min(STAGE, a.x));
   const b = s.blows.find((o) => o.t === w.scene); if (!b) return;
   const last = w.scene === s.end;
   let dmg = Math.trunc((b.damage * w.scenePower * a.mods.power) / 10000); if (a.form === 2) dmg = Math.trunc((dmg * FORM_POWER[2]) / 100);
   v.hp = Math.max(last ? 0 : 1, v.hp - dmg); v.combo++; v.comboDamage += dmg; charge(v, Math.trunc((dmg * 2) / 3));
   if (a.mods.leech) a.hp = Math.min(maxHp(a), a.hp + Math.trunc((dmg * a.mods.leech) / 100));
-  w.events.push({ type: 'hit', x: v.x, y: v.y + b.at, by, heavy: !!b.heavy, damage: dmg, element: def(a).element, special: true, dir: a.facing, counter: false });
-  w.hitstop = last ? 20 : b.heavy ? 9 : a.char === 'zivra' ? 3 : 1;
+  w.events.push({ type: 'hit', x: v.x, y: v.y + b.at, by, heavy: !!b.heavy, damage: dmg, element: def(a).element, special: !thrown, dir: a.facing, counter: false });
+  if (thrown) charge(a, 22 + Math.trunc(dmg / 2));
+  w.hitstop = last ? (thrown ? 12 : 20) : b.heavy ? 9 : a.char === 'zivra' ? 3 : 1;
   if (last) {
     if (v.hp === 0 && v.mods.breath > 0) { v.mods.breath--; v.hp = Math.trunc(maxHp(v) / 4); w.events.push({ type: 'breath', by: (1 - by) as 0 | 1 }); }
-    w.events.push({ type: 'beat', by, id: 'crash', x: v.x, y: 0 });
-    const m = def(a).moves.finale, out = a.char === 'zivra' ? -dir : dir;
-    set(v, v.hp ? 'launched' : 'ko'); v.vx = out * (a.char === 'zivra' ? 96 : 62); v.vy = a.char === 'zivra' ? 120 : 185; v.y = Math.max(1, v.y);
+    w.events.push({ type: 'beat', by, id: thrown ? 'slam' : 'crash', x: v.x, y: 0 });
+    const m = def(a).moves[w.sceneMove], out = a.char === 'zivra' ? -dir : dir;
+    set(v, v.hp ? 'launched' : 'ko'); v.vx = out * (thrown ? 44 : a.char === 'zivra' ? 96 : 62); v.vy = thrown ? 62 : a.char === 'zivra' ? 120 : 185; v.y = Math.max(1, v.y);
     a.y = 0; a.vx = 0; a.t = m.startup + m.active; a.touched = true; w.scene = 0; w.sceneOn = false;
     return;
   }

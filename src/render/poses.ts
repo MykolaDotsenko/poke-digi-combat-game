@@ -113,6 +113,18 @@ function set(heavy: boolean) {
     finale: mix(idle, { hips: [4], spine: [8], chest: [10], head: [22], jaw: [-34], armN: [140, 34], foreN: [10], armF: [150, 34], foreF: [10], legN: [-30, 20], shinN: [-12], legF: [40, 14], shinF: [-34] }),
   });
   for (const [n, p] of Object.entries(all)) if (n.endsWith('W') && p.push === undefined) p.push = -.09;
+  // Throws: what the thrower does (`g…`) and how a held body hangs (`held…`). Hands and feet are led to the hold in rig.ts.
+  Object.assign(all, {
+    gYank: mix(all.idle, { hips: [20], spine: [6], chest: [4], head: [-14], armN: [78, 14], foreN: [14], armF: [84, 14], foreF: [14], legN: [26, 8], shinN: [-46], legF: [-16, 8], shinF: [-34], jaw: [-14] }),
+    gRoll: mix(all.idle, { hips: [94], spine: [-14], chest: [-16], head: [-30], armN: [96, 12], foreN: [10], armF: [96, 12], foreF: [10], legN: [84, 8], shinN: [-52], footN: [10], legF: [84, 8], shinF: [-52], footF: [10], jaw: [-20] }, { free: true }),
+    gKick: mix(all.idle, { hips: [108], spine: [-18], chest: [-18], head: [-26], armN: [150, 30], foreN: [8], armF: [150, 30], foreF: [8], legN: [104, 6], shinN: [-4], footN: [-20], legF: [98, 6], shinF: [-6], footF: [-20], jaw: [-32] }, { free: true }),
+    gScoop: mix(all.idle, { hips: [-22], spine: [-14], chest: [-10], head: [24], armN: [62, 10], foreN: [22], armF: [62, 10], foreF: [22], legN: [44, 14], shinN: [-66], legF: [-10, 14], shinF: [-48], jaw: [-10] }),
+    gPress: mix(all.idle, { hips: [4], spine: [5], chest: [8], head: [16], armN: [160, 8], foreN: [8], armF: [168, 8], foreF: [8], legN: [20, 16], shinN: [-26], legF: [-14, 16], shinF: [-18], jaw: [-40] }),
+    gSlam: mix(all.idle, { hips: [-40], spine: [-20], chest: [-16], head: [44], armN: [84, 10], foreN: [6], armF: [84, 10], foreF: [6], legN: [66, 16], shinN: [-70], legF: [-4, 16], shinF: [-56], jaw: [-36] }),
+    heldG: mix(all.idle, { hips: [0], spine: [4], chest: [10], head: [18], armN: [34, 34], foreN: [50], armF: [26, 40], foreF: [44], legN: [16, 6], shinN: [-24], legF: [-14, 6], shinF: [-26], jaw: [-20] }, { free: true, squint: .7 }),
+    heldB: mix(all.idle, { hips: [0], spine: [10], chest: [14], head: [36], armN: [-50, 40], foreN: [16], armF: [-30, 56], foreF: [28], legN: [-14, 8], shinN: [-52], legF: [-34, 10], shinF: [-34], jaw: [-30] }, { free: true, squint: 1 }),
+    heldT: mix(all.idle, { hips: [0], spine: [-14], chest: [-12], head: [-10], armN: [128, 34], foreN: [24], armF: [104, 48], foreF: [30], legN: [34, 14], shinN: [-46], legF: [-6, 16], shinF: [-70], jaw: [-30] }, { free: true, squint: 1 }),
+  });
   for (const [n, v] of [['light', .06], ['light2', .12], ['heavy', .16], ['lift', .1], ['low', .06], ['shot', -.06], ['throw', .08], ['hurt', -.14], ['hurtLow', -.3], ['hurtLeg', -.28], ['guard', -.05]] as const) all[n].push ??= v;
   return all;
 }

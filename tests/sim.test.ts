@@ -49,6 +49,25 @@ describe('combat rules', () => {
     const ev = run(w, [[GUARD, 3], [GUARD | LIGHT, 2], [0, 40]], GUARD);
     expect(ev.some((e) => e.type === 'throw')).toBe(true);
   });
+  it('a throw carries the victim, hurts once and stays inside the ring', () => {
+    for (const me of ['zivra', 'kordrak'] as const) for (const x of [-STAGE + 460, 0, STAGE - 460]) {
+      const w = ready(me, me === 'zivra' ? 'kordrak' : 'zivra', 900); w.f[0].x = x - 450; w.f[1].x = x + 450; for (let i = 0; i < 3; i++) step(w, 0, 0);
+      const hp = w.f[1].hp, hits: number[] = []; let held = 0, far = 0;
+      for (const [b, n] of [[GUARD, 3], [GUARD | LIGHT, 2], [0, 110]] as const) for (let i = 0; i < n; i++) {
+        step(w, b, GUARD); if (w.f[1].state === 'thrown') held++;
+        for (const e of w.events) if (e.type === 'hit') hits.push(e.damage);
+        far = Math.max(far, Math.abs(w.f[0].x), Math.abs(w.f[1].x));
+      }
+      expect(held).toBeGreaterThan(30); expect(hits.filter((d) => d > 0)).toHaveLength(1);
+      expect(hp - w.f[1].hp).toBe(hits.reduce((s, d) => s + d, 0)); expect(far).toBeLessThanOrEqual(STAGE);
+      expect(w.sceneOn).toBe(false); expect(Math.abs(w.f[0].x - w.f[1].x)).toBeGreaterThan(300);
+    }
+  });
+  it('a throw can finish the round', () => {
+    const w = ready('kordrak', 'zivra', 900); w.f[1].hp = 20;
+    const ev = run(w, [[GUARD, 3], [GUARD | LIGHT, 2], [0, 90]], GUARD);
+    expect(ev.filter((e) => e.type === 'ko')).toHaveLength(1); expect(w.winner).toBe(0);
+  });
   it('strings chain into a launcher and an air follow-up', () => {
     const w = ready();
     let best = 0;

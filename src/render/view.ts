@@ -1,3 +1,4 @@
+import { grip } from '../sim/grip';
 import * as THREE from 'three/webgpu';
 import { float, fract, length, mix, pass, sin, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -91,7 +92,7 @@ export class View {
     for (const e of w.events) {
       if (e.type === 'hit') {
         const pw = e.heavy ? Math.min(1.25, .55 + e.damage / 160) : .22;
-        const v = w.f[1 - e.by], up = (e.y - v.y) / CHARS[v.char].height; this.rigs[1 - e.by].struck = up > .54 ? 0 : up > .34 ? 1 : 2;
+        const v = w.f[1 - e.by], up = (e.y - v.y) / CHARS[v.char].height; this.rigs[1 - e.by].struck = w.f[e.by].move === 'throw' ? 3 : up > .54 ? 0 : up > .34 ? 1 : 2;
         fx.impact(e.x * MM, e.y * MM, e.element, pw, e.dir); this.rigs[1 - e.by].hitFlash(this.opt.flash ? .5 : .2, e.heavy ? .14 : .07);
         if (e.heavy) for (const c of this.cubs) c.hop();
         this.shake = Math.max(this.shake, pw * .24); if (e.heavy) { this.punch = Math.max(this.punch, pw * .5); if (e.damage > 90) fx.debris(e.x * MM, 9); }
@@ -149,11 +150,14 @@ export class View {
     else if (e.id === 'bolt') { fx.charge(x, y + 1.2, true); this.bolt = 1; this.shake = .2; }
     else if (e.id === 'dive') { this.punch = .5; this.bolt = 1; }
     else if (e.id === 'quake') { fx.pillar(x, 34, .8); for (const s of [-.75, -.4, .4, .8]) fx.spike(x + s, s < 0 ? -1 : 1, .75, 0, .5); fx.debris(x, 16); fx.shock(x, .05, PALETTE.ember.mid, 3, .45, true); this.shake = .24; }
+    else if (e.id === 'roll') { fx.dust(x, 9, 1.1); this.shake = Math.max(this.shake, .07); }
+    else if (e.id === 'hoist') { fx.dust(x, 8, 1); fx.debris(x, 4); this.shake = Math.max(this.shake, .08); }
+    else if (e.id === 'slam') { fx.dust(x, 20, 1.9); fx.debris(x, a.char === 'kordrak' ? 18 : 9); fx.shock(x, .05, PALETTE[el].mid, a.char === 'kordrak' ? 3.4 : 2.6, .45, true); this.shake = a.char === 'kordrak' ? .42 : .3; this.punch = Math.max(this.punch, .6); }
     else if (e.id === 'crash') { fx.crash(x, el); this.shake = .62; this.punch = 1.2; this.bolt = 1; for (const c of this.cubs) c.hop(3.4); }
   }
   /** Steady effects of a finale, once per tick of its score. */
   private play(w: World) {
-    const t = w.sceneOn ? w.scene : 0; if (!t || t === this.acted) { if (!t) this.acted = 0; return; }
+    const t = w.sceneOn && w.sceneMove === 'finale' ? w.scene : 0; if (!t || t === this.acted) { if (!t) this.acted = 0; return; }
     this.acted = t; const { fx } = this, a = w.f[w.sceneBy], v = w.f[1 - w.sceneBy], ax = a.x * MM, ay = a.y * MM, vx = v.x * MM, rig = this.rigs[w.sceneBy];
     if (a.char === 'zivra') {
       const k = [7, 18, 27, 35, 42].indexOf(t); if (k >= 0) { fx.cut(vx, a.facing, k, 1 + (k % 2) * .25); this.bolt = .7; this.punch = Math.max(this.punch, .25); }
@@ -173,15 +177,18 @@ export class View {
   frame(w: World, ticks: number, dt: number, time: number, draw = true) {
     const [a, b] = w.f, // Poses keep snapping to the contact frame during hitstop; that is what sells the blow.
       run = w.freeze > 0 ? 0 : ticks;
-    const after = w.f.some((f) => f.state === 'attack' && f.move === 'finale' && (!f.touched || f.t < 56)), cine = w.freeze > 0 ? 1 : w.sceneOn ? .86 : after ? .7 : 0;
-    this.stage.rays.value += ((w.freeze > 0 ? 1 : w.sceneOn || after ? 0 : this.stage.rays.value) - this.stage.rays.value) * Math.min(1, dt * 12);
+    const after = w.f.some((f) => f.state === 'attack' && f.move === 'finale' && (!f.touched || f.t < 56)), cinema = w.sceneOn && w.sceneMove === 'finale', cine = w.freeze > 0 ? 1 : cinema ? .86 : after ? .7 : 0;
+    this.stage.rays.value += ((w.freeze > 0 ? 1 : cinema || after ? 0 : this.stage.rays.value) - this.stage.rays.value) * Math.min(1, dt * 12);
+    const hold = w.sceneOn && w.sceneMove === 'throw' && w.freeze === 0 ? grip(w.f[w.sceneBy].char, w.scene, w.sceneFrom) : undefined;
     this.drama += (cine - this.drama) * Math.min(1, dt * 14); this.stage.drama.value = this.drama;
-    [a, b].forEach((f, i) => {
+    // The held body moves first, so that the hands can find it.
+    for (const i of (hold && w.sceneBy === 0 ? [1, 0] : [0, 1]) as (0 | 1)[]) {
+      const f = w.f[i];
       // In the finale freeze only the attacker keeps moving, into its charge pose.
       const own = w.freeze > 0 && w.freezeBy === i;
-      this.rigs[i].update(f, own ? ticks : run, time, this.col.set(f.form === 2 ? '#ffd884' : PALETTE[CHARS[f.char].element].mid), w.hitstop > 0, w.f[1 - i], w.sceneOn && w.sceneBy === i ? w.scene : 0);
-      if (i < 2) this.fx.swipe(i, this.rigs[i].blade(this.root, this.tip), this.root, this.tip, CHARS[f.char].element, ticks);
-    });
+      this.rigs[i].update(f, own ? ticks : run, time, this.col.set(f.form === 2 ? '#ffd884' : PALETTE[CHARS[f.char].element].mid), w.hitstop > 0, w.f[1 - i], cinema && w.sceneBy === i ? w.scene : 0, hold && { ...hold, t: w.scene, by: w.sceneBy === i, char: w.f[w.sceneBy].char }, this.rigs[1 - i]);
+      this.fx.swipe(i, this.rigs[i].blade(this.root, this.tip), this.root, this.tip, CHARS[f.char].element, ticks);
+    }
     // A beaten echo goes back to sparks, and the sparks go to the winner.
     const lost = w.winner >= 0 && this.rigs[1 - w.winner].echo && w.f[w.winner].rounds >= w.wins ? 1 - w.winner : -1, fade = lost < 0 ? 0 : w.phase === 'end' ? 1 : w.phase === 'ko' ? Math.max(0, Math.min(1, (w.phaseT - 74) / 70)) : 0;
     if (lost >= 0) { this.rigs[lost].dissolve(fade); if (fade > 0 && fade < 1 && ticks) this.fx.motes(w.f[lost].x * MM, w.f[1 - lost].x * MM, CHARS[w.f[lost].char].element); }
@@ -197,7 +204,8 @@ export class View {
     if (w.freeze > 0) { const f = w.f[w.freezeBy]; const cat = f.char === 'zivra' && f.state === 'attack'; tx = f.x * MM + f.facing * (cat ? .7 : .35); ty = cat ? 1.05 : 1.6; tz = (cat ? 5.6 : 6.4) * (this.cam.aspect < 1 && f.state === 'attack' ? 1.75 : 1); rate = 13; turn = f.facing * -.34; }
     else if (w.phase === 'ko' && w.winner >= 0 && w.phaseT > 80) { tx = w.f[w.winner].x * MM; ty = 1.5; tz = 7; rate = 3; turn = Math.sin((w.phaseT - 80) * .012) * .3; }
     let up = .42;
-    if (w.sceneOn && w.freeze === 0) {
+    if (hold) { tx = (a.x + b.x) / 2 * MM; ty = 1.6 + Math.max(0, hold.y - 1400) * MM * .22; tz = 8.4 * Math.max(1, 1.35 / this.cam.aspect); turn = w.sceneDir * -.16; rate = 7; }
+    else if (cinema && w.freeze === 0) {
       // Each part of a finale has its own place for the camera; tall screens keep both beasts in the frame.
       const t = w.scene, f = w.f[w.sceneBy], v = w.f[1 - w.sceneBy], d = w.sceneDir, far = Math.max(1, 1.5 / this.cam.aspect), vx = v.x * MM, ax = f.x * MM; rate = 9;
       if (f.char === 'zivra') {
@@ -236,7 +244,7 @@ export class View {
     if (tall) this.cam.setViewOffset(asp, 1, 0, .27, asp, 1); else if (this.cam.view?.enabled) this.cam.clearViewOffset();
     this.sun.position.x = this.look.x - 3.5; this.sun.target.position.set(this.look.x, 0, 0); this.sun.target.updateMatrixWorld();
     // Lightning and furnace light the fighters through the rim lamps, which costs nothing extra.
-    this.bolt *= Math.exp(-dt * 7); this.low += ((w.sceneOn ? 1 : 0) - this.low) * Math.min(1, dt * 8);
+    this.bolt *= Math.exp(-dt * 7); this.low += ((cinema ? 1 : 0) - this.low) * Math.min(1, dt * 8);
     const m = this.stage.place === 'meadow', fire = CHARS[w.f[w.sceneBy].char].element === 'ember', blaze = this.opt.flash ? this.bolt : this.bolt * .35;
     this.sun.intensity = (m ? 4.6 : 4.2) * (1 - this.low * .5) + blaze * (fire ? 2 : 1.4);
     this.rims[0].intensity = (m ? 2.8 : 2.6) + this.low * 2.2 + (fire ? 0 : blaze * 9); this.rims[1].intensity = (m ? 3.6 : 4.4) + (fire ? blaze * 9 + this.low * 2 : 0);

@@ -165,6 +165,27 @@ function opening(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => voi
   if (home > 0) { stance(); layer.copy(out); blend(under, layer, home, out); } else out.copy(under);
   out.captured = true; out.free = false; out.look = home; return { key: 'finale:2', soft: 4 };
 }
+/** A throw as the picture needs it: the shared path of both bodies and whose part this is. */
+export interface Hold { t: number; d: number; y: number; a: number; own: number; by: boolean; char: CharId }
+/** Steps through poses keyed by tick, easing between neighbours. */
+function through(t: number, keys: readonly (readonly [number, Pose])[], solid: boolean, out: Shape) {
+  let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+  const [t0, a] = keys[i], [t1, b] = keys[i + 1], u = ease(clamp((t - t0) / (t1 - t0)));
+  under.copy(solid ? grounded(a) : fromPose(a)); blend(under, solid ? grounded(b) : fromPose(b), u, out);
+}
+function grapple(h: Hold, p: Record<string, Pose>, time: number, out: Shape): Cue {
+  const cat = h.char === 'zivra'; out.look = 0;
+  if (h.by) {
+    through(h.t, cat ? [[0, p.grab], [8, p.gYank], [17, p.gRoll], [25, p.gRoll], [31, p.gKick], [40, p.gKick]] : [[0, p.grab], [9, p.gScoop], [21, p.gPress], [38, p.gPress], [45, p.gSlam]], false, out);
+    if (!cat && h.t > 20 && h.t < 39) { tilt.setFromAxisAngle(Z, .022 * Math.sin(time * 52)); out.q[1].premultiply(tilt); }   // the weight makes him tremble
+    out.look = 0; return { key: 'hold:by', soft: 4 };
+  }
+  through(h.t, cat ? [[0, p.heldG], [12, p.heldG], [24, p.heldT], [40, p.heldB]] : [[0, p.heldG], [9, p.heldG], [22, p.heldB], [45, p.heldB]], false, out);
+  tilt.setFromAxisAngle(Z, h.a * RAD); out.q[0].premultiply(tilt); out.free = true; out.plant[0] = out.plant[1] = 0;
+  // Loose limbs lag behind the swing.
+  const lag = Math.sin(h.t * .42) * 9 * RAD; for (const i of [4, 7, 10, 13]) { tilt.setFromAxisAngle(Z, i > 9 ? -lag : lag); out.q[i].multiply(tilt); }
+  out.look = 0; return { key: 'hold:held', soft: 4 };
+}
 /** The attacker's part in a finale scene, tick by tick with src/sim/finale.ts. */
 function act(char: CharId, t: number, p: Record<string, Pose>, time: number, out: Shape): Cue {
   const pose = (q: Pose, key: string, soft: number): Cue => { out.copy(fromPose(q)); out.look = 0; return { key: `act:${key}`, soft }; };
@@ -194,8 +215,9 @@ const tmp = new Shape();
 
 /** What the body should do right now. `key` changes when a new movement begins; `soft` = ticks the change takes to settle. */
 export interface Cue { key: string; soft: number }
-export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene = 0): Cue {
+export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene = 0, hold?: Hold): Cue {
   out.look = 1; out.tail = 0;
+  if (hold) return grapple(hold, POSES[f.char], time, out);
   if (scene) return act(f.char, scene, POSES[f.char], time, out);
   const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => {
     sample(heavy ? 'stanceK' : 'stanceZ', (time * (heavy ? 34 : 60)) % ((heavy ? 49 : 57) - 1), out);
@@ -224,14 +246,15 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene =
       return { key, soft: Math.min(4, m.startup * .6) };
     }
     if (f.move === 'throw' && f.touched) {
-      // Heave overhead, then hurl with both arms.
-      const u = clamp((f.t - m.startup) / 14), end = clamp((f.t - m.startup - 14) / 12); sample('slam', 26 + 56 * u ** 1.3 + 10 * end, out); out.root.x = .1 * u; out.root.z = 0; out.root.y -= .1;
-      const wide = fromPose(p.throw); for (let i = 10; i < 16; i++) out.q[i].slerp(wide.q[i], .6);   // braced legs
-      out.jaw = -26 * (1 - end);
-      if (end) { tmp.copy(out); stance(); const s = new Shape().copy(out); blend(tmp, s, ease(end), out); out.captured = true; }
-      return { key, soft: 5 };
+      // Letting go: the heavy one straightens up from the slam, the cat springs from its back to its feet.
+      const u = clamp((f.t - m.startup - m.active) / m.recovery);
+      if (heavy) { under.copy(grounded(p.gSlam)); out.copy(under); }
+      else { sample('getup', 26 + 98 * ease(clamp(u * 1.5)), out); out.root.x = out.root.z = 0; out.jaw = -20 * (1 - u); under.copy(out); }
+      const home = ease(clamp((u - (heavy ? .22 : .6)) / (heavy ? .78 : .4)));
+      if (home > 0) { stance(); layer.copy(out); blend(under, layer, home, out); }
+      out.captured = true; out.free = false; out.look = home; return { key, soft: 5 };
     }
-    const id = f.move === 'rise' ? 'rise2' : f.move, hit = f.move === 'throw' ? (f.touched ? p.throw : p.grab) : p[id], wind = p[f.move + 'W'] ?? p.windup;
+    const id = f.move === 'rise' ? 'rise2' : f.move, hit = f.move === 'throw' ? p.grab : p[id], wind = p[f.move + 'W'] ?? p.windup;
     const rest = f.y > 0 ? p.air : f.move === 'sweep' ? p.crouch : p.idle;
     if (st === 0) blend(fromPose(wind), fromPose(hit), clamp((f.t - m.startup * .5) / (m.startup * .5)) ** 2.4 * .92, out);
     else if (st === 1) { const u = f.t - m.startup; blend(fromPose(wind), fromPose(hit), .92 + .16 * Math.sin(clamp((u + 1) / 6) * Math.PI) + .08 * clamp(u / 4), out); }
@@ -258,6 +281,7 @@ export function direct(f: Fighter, time: number, out: Shape, struck = 1, scene =
     }
     case 'launched': case 'ko': {
       if (f.state === 'ko' && f.y === 0) { sample('fall', 26 + Math.min(34, f.t * .5), out); out.free = true; out.squint = 1; return { key: 'lie', soft: 5 }; }
+      if (struck === 3) { sample('fall', 24 + Math.min(8, f.t * .4), out); out.root.x = 0; out.free = true; out.plant[0] = out.plant[1] = 0; out.squint = 1; out.jaw = -26; return { key: 'flat', soft: 3 }; }
       const left = (f.vy + Math.sqrt(Math.max(0, f.vy * f.vy + 20 * f.y))) / 10, u = clamp(f.t / (f.t + left + 1));
       sample('slip', 6 + u * 40, out); out.root.x = 0; out.root.z = 0; out.plant[0] = out.plant[1] = 0; out.free = true; out.jaw = -26; out.squint = 1;
       return { key: `air${f.combo}`, soft: 3 };
