@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import raw from '../assets/moves.json';
 import type { CharId, Fighter, Move } from '../sim/types';
 import { D } from '../sim/types';
+import { STILL } from '../sim/finale';
 import { CHARS } from '../sim/chars';
 import { moveOf, stageOf } from '../sim/world';
 import { POSES, type Joint, type Pose } from './poses';
@@ -94,6 +95,7 @@ function blend(a: Shape, b: Shape, t: number, out: Shape) {
 export const LIMB: Record<CharId, Record<string, 'armL' | 'armR' | 'legL' | 'legR' | 'body'>> = {
   zivra: { light: 'armL', light2: 'armR', heavy: 'legR', low: 'armR', sweep: 'legR', lift: 'body', shot: 'armR', rush: 'legR', airLight: 'armR', airHeavy: 'legL', dive: 'legR', crown: 'legR', lunge: 'legR', knee: 'body', flick: 'legR', hook: 'legR', fang: 'armR' },
   kordrak: { light: 'armL', light2: 'armR', heavy: 'armR', low: 'armR', lift: 'body', rush: 'body', rise: 'body', sweep: 'body', airLight: 'armR', crown: 'body', lunge: 'body', elbow: 'body', butt: 'body', stamp: 'legR', tail: 'body', blast: 'armR' },
+  tykhovii: { light: 'armL', light2: 'armR', heavy: 'legR', low: 'legR', sweep: 'legR', lift: 'body', shot: 'armR', rush: 'body', airLight: 'armR', airHeavy: 'legR', dive: 'legR', crown: 'body', lunge: 'legR', reply: 'armR', wing: 'armR', step: 'legR', scrape: 'legR', whirl: 'body', pierce: 'body', super: 'armR' },
 };
 interface Strike { clip: ClipName; from: number; to: number; rate?: number; jaw?: number; travel?: number }
 const STRIKES: Record<CharId, Record<string, Strike>> = {
@@ -109,6 +111,8 @@ const STRIKES: Record<CharId, Record<string, Strike>> = {
     heavy: { clip: 'overhand', from: 6, to: 58, jaw: -26, travel: .8 }, lift: { clip: 'uppercut', from: 4, to: 52, jaw: -30, travel: .5 },
     low: { clip: 'low', from: 4, to: 44, travel: .3 }, airLight: { clip: 'crossK', from: 2, to: 32, travel: 0 }, airHeavy: { clip: 'slam', from: 34, to: 104, jaw: -28, travel: 0 },
   },
+  // The crane moves by hand-made poses alone: `quiet` below.
+  tykhovii: {},
 };
 
 const tilt = new THREE.Quaternion(), un = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), under = new Shape(), layer = new Shape();
@@ -283,6 +287,53 @@ function dawn(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, 
   if (after < 0) { tilt.setFromAxisAngle(Z, .025 * Math.sin(time * 48)); out.q[1].premultiply(tilt); }   // it is heavy
   rest(f, p, stance, ease(clamp((after / (m.active + m.recovery) - .5) / .5)), out); return { key: 'super', soft: 8 };
 }
+/** The crane's blows: a short coil, one straight line, a moment held at the end of it, and the slow way back to one leg. */
+const KICKS = ['heavy', 'low', 'lift', 'step', 'scrape', 'lunge'];
+function quiet(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => void, time: number, out: Shape): Cue {
+  const id = m.id, after = f.t - m.startup, all = m.active + m.recovery, home = ease(clamp((after / all - .5) / .5)), kick = KICKS.includes(id), hit = id === 'rise' ? p.rise2 : p[id], wind = p[id + 'W'] ?? p.windup;
+  if (id === 'trick') {
+    // Not a feather moves. Whoever breaks the silence pays for it.
+    out.copy(grounded(p.still)); out.captured = true; out.plant[0] = 1; out.plant[1] = 0; out.based = 1; out.base[0] = .02; out.look = 1;
+    rest(f, p, stance, ease(clamp((after - m.active - 6) / (m.recovery - 6))), out); return { key: id, soft: 4 };
+  }
+  if (id === 'whirl') {
+    const u = clamp((f.t - 2) / (m.startup - 1)), turn = f.t < m.startup ? -360 * u * u * (1.6 - .6 * u) : -360 - 300 * (1 - Math.exp(-after / 5));
+    under.copy(grounded(p.whirlW)); blend(under, grounded(p.whirl), clamp((u - .3) / .4), out); rest(f, p, stance, home, out);
+    spun.setFromAxisAngle(ax.set(0, 1, 0), (after > 0 ? -720 + (turn + 720) * (1 - home) : turn) * RAD); out.q[0].premultiply(spun); out.root.x = out.root.z = 0; out.plant[0] = 1; out.plant[1] = home > .5 ? 1 : 0; return { key: id, soft: 3 };
+  }
+  if (id === 'super') {
+    const n = after, total = m.multi![0], gap = m.multi![1], late = n - m.active;
+    if (n < 0) { out.copy(grounded(p.superW)); out.captured = true; out.look = .6; return { key: 'super:0', soft: 6 }; }
+    const k = f.nth ? f.nth - 1 : Math.floor(n / gap), done = f.nth >= total;
+    if (done || late > 0) { out.copy(grounded(done ? p.superE : p.stop)); rest(f, p, stance, ease(clamp((late / m.recovery - .45) / .55)), out); if (done && late < 0) { out.look = 0; out.plant[1] = 0; } return { key: 'super:end', soft: 2 }; }
+    // Out, and half way back, and out again: always the same line.
+    const since = f.nth ? f.t - f.lastHit : n % gap, odd = (k + (since > gap * .5 ? 1 : 0)) % 2; out.copy(grounded(odd ? p.stabB : p.stabA)); out.captured = true; out.look = .4; return { key: `super:${k}:${odd}`, soft: 2.2 };
+  }
+  const slide = id === 'rush' || id === 'lunge', snap = clamp((after + (m.heavy ? 4 : 3)) / (m.heavy ? 4 : 3)) ** 2, held = after > 0 && !slide ? .07 * Math.sin(clamp(after / 7) * Math.PI) : 0;
+  if (after < -4 && m.startup > 9) { stance(); under.copy(out); blend(under, grounded(wind), ease(clamp(f.t / (m.startup - 4))), out); }
+  else { under.copy(grounded(wind)); blend(under, grounded(hit), snap + held, out); }
+  if (id === 'rise' && after < 0 && f.t > 8) { tilt.setFromAxisAngle(Z, .018 * Math.sin(time * 58)); out.q[1].premultiply(tilt); }
+  if (after >= 0 && !kick) out.root.y -= .04 * Math.exp(-after / 4) * Math.cos(after * .5);
+  // The leg folds before it comes down.
+  if (kick && after > m.active) { under.copy(out); blend(under, grounded(p.stepW), .6 * ease(clamp((after - m.active) / 8)), out); }
+  rest(f, p, stance, home, out);
+  if (kick || id === 'rush') { out.plant[1] = after < m.active + 6 ? 0 : 1; if (id === 'lift') out.root.y += .04 * snap * (1 - home); }
+  if (id === 'crown' || id === 'rise') out.plant[1] = after < -1 && f.t > 4 ? 0 : 1;
+  if (slide) out.look = after < m.active ? 0 : home;
+  if (!home && m.heavy && after >= 0) out.jaw = Math.min(out.jaw, -10);
+  return { key: id, soft: Math.min(5, m.startup * .55) };
+}
+/** One breath on one leg: the crane's stance. He puts the foot down as soon as anything has to be done. */
+function wait(f: Fighter, p: Record<string, Pose>, time: number, out: Shape) {
+  const up = f.state === 'idle' ? ease(clamp((f.t - 8) / 26)) : 0, a = time * 1.5, s = Math.sin(a), c = time % 9.4, nod = c < 1.3 ? Math.sin((c / 1.3) * Math.PI) ** 2 : 0;
+  tmp.copy(grounded(p.standA)); blend(tmp, grounded(p.standB), up, out);
+  // Wings balance the body: when one tip sinks the other rises.
+  bend(out, 4, 4 * s, 5 * Math.cos(a)); bend(out, 7, -5 * s, 5 * Math.cos(a - .5)); bend(out, 6, 7 * Math.sin(a - .8)); bend(out, 9, -7 * Math.sin(a - .8)); bend(out, 1, 0, 1.6 * s);
+  bend(out, 13, 4 * Math.sin(a * .7)); bend(out, 14, 5 * Math.sin(a * .7 - .6)); if (nod) { bend(out, 3, -9 * nod); bend(out, 4, 10 * nod); }
+  out.root.x = .02 * s; out.root.z = 0; out.root.y += -.03 - .012 * Math.cos(a * 2);
+  out.captured = true; out.free = false; out.based = 1; out.look = 1; out.jaw = out.squint = out.push = out.lift = 0; out.foot[0] = out.foot[1] = 0;
+  out.base[0] = .34 - .30 * up; out.base[1] = -.36; out.heel[0] = out.heel[1] = 0; out.plant[0] = 1; out.plant[1] = up > .02 ? 0 : 1;
+}
 /** From the sky: her lightning thrown claw after claw, his whole body as a meteor. */
 function sky(f: Fighter, m: Move, p: Record<string, Pose>, time: number, out: Shape): Cue {
   if (m.volley) {
@@ -308,11 +359,13 @@ function opening(f: Fighter, m: Move, p: Record<string, Pose>, stance: () => voi
     // Gathering: the whole body trembles with it.
     const shake = f.t ? 0 : .035 * Math.sin(time * 74), go = clamp((f.t - m.startup * .4) / (m.startup * .6));
     if (heavy) { under.copy(grounded(p.finaleW)); tmp.copy(grounded(p.pound)); blend(under, tmp, go ** 2, out); out.captured = true; out.jaw = -30; }
+    else if (f.char === 'tykhovii') { under.copy(grounded(p.finaleW)); blend(under, grounded(p.rise2), go ** 2, out); out.captured = true; out.plant[1] = go > .6 ? 1 : 0; out.look = 0; return { key: 'finale:0', soft: 9 }; }
     else blend(fromPose(p.finaleW), fromPose(p.cut), go ** 2, out);
     tilt.setFromAxisAngle(Z, shake); out.q[1].premultiply(tilt); out.look = 0; return { key: 'finale:0', soft: 7 };
   }
   if (st === 1 && !f.touched) {
     if (heavy) { out.copy(grounded(p.pound)); out.captured = true; out.look = 0; return { key: 'finale:1', soft: 2 }; }
+    if (f.char === 'tykhovii') { out.copy(grounded(p.rise2)); out.captured = true; out.look = 0; return { key: 'finale:1', soft: 2 }; }
     out.copy(fromPose(p.cut)); return { key: 'finale:1', soft: 2 };
   }
   under.copy(grounded(f.touched && f.lastHit < f.t ? (heavy ? p.roar : p.land) : heavy ? p.skid : p.stop));
@@ -329,7 +382,13 @@ function through(t: number, keys: readonly (readonly [number, Pose])[], solid: b
   under.copy(solid ? grounded(a) : fromPose(a)); blend(under, solid ? grounded(b) : fromPose(b), u, out);
 }
 function grapple(h: Hold, p: Record<string, Pose>, time: number, out: Shape): Cue {
-  const cat = h.char === 'zivra'; out.look = 0;
+  const cat = h.char !== 'kordrak'; out.look = 0;
+  if (h.by && h.char === 'tykhovii') {
+    // Every beat of the wings is one step higher; at the top he turns them both over.
+    const beat = h.t > 8 && h.t < 30 ? .5 + .5 * Math.cos(((h.t - 10) / 8) * Math.PI * 2) : 0;
+    through(h.t, [[0, p.grab], [8, p.gYank], [13, p.gBeatA], [29, p.gBeatA], [36, p.gTurn], [43, p.gTurn]], false, out); if (beat) { under.copy(out); blend(under, fromPose(p.gBeatB), beat, out); }
+    out.free = true; out.look = 0; return { key: 'hold:by', soft: 4 };
+  }
   if (h.by) {
     through(h.t, cat ? [[0, p.grab], [8, p.gYank], [17, p.gRoll], [25, p.gRoll], [31, p.gKick], [40, p.gKick]] : [[0, p.grab], [9, p.gScoop], [21, p.gPress], [38, p.gPress], [45, p.gSlam]], false, out);
     if (!cat && h.t > 20 && h.t < 39) { tilt.setFromAxisAngle(Z, .022 * Math.sin(time * 52)); out.q[1].premultiply(tilt); }   // the weight makes him tremble
@@ -355,6 +414,14 @@ function act(char: CharId, t: number, p: Record<string, Pose>, time: number, out
     if (t < 86) return pose(p.rise, 'up', 4);
     if (t < 103) { blend(fromPose(p.air), fromPose(p.sky), 1 + .05 * Math.sin(time * 60), out); out.look = 0; return { key: 'act:sky', soft: 5 }; }
     return pose(p.fall, 'fall', 3);
+  }
+  if (char === 'tykhovii') {
+    if (t < 6) return pose(p.rise2, 'touch', 4);
+    if (t <= STILL[0]) return pose(p.skate, 'skate', 7);
+    if (t < STILL[1]) { out.copy(fromPose(p.still)); out.look = 1; out.squint = .8; return { key: 'act:still', soft: 6 }; }
+    if (t < 84) return pose(p.draw, 'pass', 1.4);
+    if (t < 118) { const c = pose(p.still, 'after', 12); out.look = 0; out.squint = 1; return c; }
+    return pose(p.finaleW, 'open', 7);
   }
   if (t <= 25) { const n = CLIPS.run.n - 1; return { ...clip('run', (t * 1.9) % n, 'run', 4, -20) }; }
   if (t <= 46) { const c = clip('slam', 80 - Math.max(0, 40 - t) * 2.4, 'hammer', 4, -36); out.look = 0; if (t > 38) { under.copy(out); blend(under, grounded(p.pound), clamp((t - 38) / 5), out); out.captured = true; } return c; }
@@ -395,7 +462,7 @@ function stand(heavy: boolean, p: Record<string, Pose>, time: number, out: Shape
   out.captured = true; out.free = false; out.based = 1; out.look = 1; out.jaw = 0; out.squint = 0; out.push = out.lift = 0; out.foot[0] = out.foot[1] = 0; out.plant[0] = out.plant[1] = 1;
 }
 
-const FEET = { zivra: [.5, -.48, 18], kordrak: [.5, -.46, 0] } as const;
+const FEET = { zivra: [.5, -.48, 18], kordrak: [.5, -.46, 0], tykhovii: [.34, -.36, 0] } as const;
 /** The feet take their places in the stance while the body above them does something else. */
 function footed(f: Fighter, out: Shape) { const [a, b, h] = FEET[f.char]; out.captured = true; out.free = false; out.based = 1; out.base[0] = a; out.base[1] = b; out.heel[0] = 0; out.heel[1] = h; out.plant[0] = out.plant[1] = 1; }
 const roll = (deg: number, out: Shape) => { tilt.setFromAxisAngle(Z, deg * RAD); out.q[0].premultiply(tilt); };
@@ -419,7 +486,7 @@ function settle(f: Fighter, t: number, p: Record<string, Pose>, stance: () => vo
 /** Forward: her long low pounce with nothing on the ground, his drive with the shoulder ahead and the legs pumping. */
 function dash(f: Fighter, p: Record<string, Pose>, stance: () => void, out: Shape): Cue {
   const t = f.t;
-  if (f.char === 'zivra') {
+  if (f.char !== 'kordrak') {
     if (t < 3) { out.copy(grounded(p.gather)); out.captured = true; return { key: 'dash:0', soft: 2.6 }; }
     if (t < 10) { out.copy(fromPose(p.bound)); out.lift += .07 * Math.sin(clamp((t - 3) / 7) * Math.PI); out.look = 0; return { key: 'dash:1', soft: 3 }; }
     out.copy(grounded(p.brake)); footed(f, out); out.look = .6; return { key: 'dash:2', soft: 3 };
@@ -434,6 +501,10 @@ function dash(f: Fighter, p: Record<string, Pose>, stance: () => void, out: Shap
 function retreat(f: Fighter, p: Record<string, Pose>, out: Shape): Cue {
   const t = f.t, heavy = f.char === 'kordrak', end = heavy ? 14 : 15;
   if (t >= end) { out.copy(grounded(p.settle)); footed(f, out); out.look = .5; return { key: 'backdash:1', soft: 3 }; }
+  if (f.char === 'tykhovii') {
+    // One beat of both wings carries him back.
+    through(t, [[0, p.sit], [3, p.over], [9, p.over], [15, p.whip]], false, out); out.look = .6; out.free = true; out.captured = false; out.plant[0] = out.plant[1] = 0; return { key: 'backdash', soft: 2.6 };
+  }
   through(t, heavy ? [[0, p.sit], [4, p.ball], [11, p.ball], [15, p.sit]] : [[0, p.sit], [2, p.sit], [7, p.over], [9, p.over], [13, p.whip], [16, p.sit]], false, out);
   roll(360 * ease(clamp((t - 1) / (end - 1))), out);
   out.look = 0; out.free = true; out.captured = false; out.loose = true; out.plant[0] = out.plant[1] = 0; return { key: 'backdash', soft: 2.6 };
@@ -496,11 +567,12 @@ export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, 
   out.loose = false; out.flat = 0; out.look = 1; out.tail = 0; out.based = 0; out.heel[0] = out.heel[1] = 0;
   if (hold) return grapple(hold, POSES[f.char], time, out);
   if (scene && f.state !== 'surging') return act(f.char, scene, POSES[f.char], time, out);
-  const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => stand(heavy, p, time, out);
+  const p = POSES[f.char], heavy = f.char === 'kordrak', m = moveOf(f), stance = (): void => (f.char === 'tykhovii' ? wait(f, p, time, out) : stand(heavy, p, time, out));
   const pose = (q: Pose, soft: number, key: string): Cue => { out.copy(fromPose(q)); return { key, soft }; };
   if (m) {
     const st = stageOf(m, f.t), key = `${f.move}:${f.touched && f.move === 'throw' ? 1 : 0}`, back = clamp((f.t - m.startup - m.active) / m.recovery), s = STRIKES[f.char][f.move];
     if (f.move === 'finale') return opening(f, m, p, stance, time, out);
+    if (f.char === 'tykhovii' && f.y === 0 && !['sweep', 'dive', 'throw', 'comet'].includes(f.move!)) return quiet(f, m, p, stance, time, out);
     switch (f.move) {
       case 'crown': return crown(f, m, p, stance, time, out);
       case 'knee': case 'flick': case 'fang': case 'elbow': case 'butt': case 'stamp': case 'blast': return link(f, m, p, stance, out);
@@ -589,6 +661,7 @@ export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, 
       if (heavy) { sample('roar', f.t * 1.75, out); out.root.x = 0; out.jaw = -40 * ease(clamp((f.t - 14) / 12)); return { key: 'taunt', soft: 9 }; }
       return pose(f.t < 12 ? p.crouch : p.surge, 9, f.t < 12 ? 'gather' : 'burst');
     case 'win':
+      if (f.char === 'tykhovii') { blend(fromPose(p.idle), fromPose(p.win), ease(clamp(f.t / 40)), out); out.squint = f.t > 60 ? 1 : 0; bend(out, 3, -12 * ease(clamp((f.t - 50) / 40))); return { key: 'win', soft: 16 }; }   // and he is asleep
       if (heavy) { sample('roar', 40 + 14 * Math.sin(Math.min(f.t, 50) * .03) + 3 * Math.sin(time * 3), out); out.root.x = 0; out.jaw = -30 - 8 * Math.sin(time * 5); return { key: 'win', soft: 16 }; }
       blend(fromPose(p.win), fromPose(p.surge), .10 + .10 * Math.sin(time * 2.7), out); return { key: 'win', soft: 14 };
   }

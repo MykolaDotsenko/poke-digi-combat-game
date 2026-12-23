@@ -5,14 +5,16 @@ import zivraUrl from '../assets/models/zivra.glb.gz?inline';
 import kordrakUrl from '../assets/models/kordrak.glb.gz?inline';
 import zivra3Url from '../assets/models/zivra3.glb.gz?inline';
 import kordrak3Url from '../assets/models/kordrak3.glb.gz?inline';
+import tykhoviiUrl from '../assets/models/tykhovii.glb.gz?inline';
+import tykhovii3Url from '../assets/models/tykhovii3.glb.gz?inline';
 import zivraMap from '../assets/models/zivra-surface.webp?inline';
 import kordrakMap from '../assets/models/kordrak-surface.webp?inline';
 import zivra3Map from '../assets/models/zivra3-surface.webp?inline';
 import kordrak3Map from '../assets/models/kordrak3-surface.webp?inline';
-import type { CharId, Fighter } from '../sim/types';
+import { CAST, type CharId, type Fighter } from '../sim/types';
 import { Halo } from './halo';
 import { Wings } from './wings';
-import { contour, gilded, hide, jewel, surface } from './skin';
+import { contour, gilded, hide, jewel, plume, surface } from './skin';
 import { forge } from './regalia';
 import { CHARS } from '../sim/chars';
 import { ASCEND, BREAK, moveOf } from '../sim/world';
@@ -32,11 +34,11 @@ export async function load(url: string) {
   return loader.parseAsync(buf.buffer, '');
 }
 /** Sculpts by evolution form: the fighter itself, nanotech, divine. The last one is the living beast again, in regalia. */
-const SCULPT: Record<CharId, string[]> = { zivra: [zivraUrl, zivra3Url, zivraUrl], kordrak: [kordrakUrl, kordrak3Url, kordrakUrl] };
+const SCULPT: Record<CharId, string[]> = { zivra: [zivraUrl, zivra3Url, zivraUrl], kordrak: [kordrakUrl, kordrak3Url, kordrakUrl], tykhovii: [tykhoviiUrl, tykhovii3Url, tykhoviiUrl] };
 const SURFACE = new Map([[zivraUrl, zivraMap], [zivra3Url, zivra3Map], [kordrakUrl, kordrakMap], [kordrak3Url, kordrak3Map]]), maps = new Map<string, Promise<THREE.Texture>>();
-const surfaceMap = (url: string) => { if (!maps.has(url)) maps.set(url, new THREE.TextureLoader().loadAsync(SURFACE.get(url)!).then((t) => { t.flipY = false; return t; })); return maps.get(url)!; };
+const surfaceMap = (url: string): Promise<THREE.Texture | undefined> => { if (!SURFACE.has(url)) return Promise.resolve(undefined); if (!maps.has(url)) maps.set(url, new THREE.TextureLoader().loadAsync(SURFACE.get(url)!).then((t) => { t.flipY = false; return t; })); return maps.get(url)!; };
 /** The sculpts came out short-limbed. These factors give arms and legs a fighter's reach. */
-const LENGTH: Record<CharId, { arm: number; leg: number }> = { zivra: { arm: 1.46, leg: 1.2 }, kordrak: { arm: 1.42, leg: 1.16 } };
+const LENGTH: Record<CharId, { arm: number; leg: number }> = { zivra: { arm: 1.46, leg: 1.2 }, kordrak: { arm: 1.42, leg: 1.16 }, tykhovii: { arm: 1.12, leg: 1.04 } };
 /** Stretches limbs along their bones in the resting pose, skin and skeleton together, and lifts the body so the soles stay on the ground. */
 function lengthen(scene: THREE.Group, by: { arm: number; leg: number }) {
   scene.updateMatrixWorld(true);
@@ -72,7 +74,7 @@ function lengthen(scene: THREE.Group, by: { arm: number; leg: number }) {
 }
 const cache = new Map<string, Promise<{ scene: THREE.Group }>>();
 const source = (url: string) => {
-  if (!cache.has(url)) cache.set(url, load(url).then((m) => { const char = SCULPT.zivra.includes(url) ? 'zivra' : 'kordrak'; lengthen(m.scene, LENGTH[char]); return m; }));
+  if (!cache.has(url)) cache.set(url, load(url).then((m) => { const char = CAST.find((c) => SCULPT[c].includes(url))!; lengthen(m.scene, LENGTH[char]); return m; }));
   return cache.get(url)!;
 };
 /** The last form of a beast in its resting pose, regalia and wings included, for the stone guardians of the arena. */
@@ -82,7 +84,7 @@ export async function statue(char: CharId) {
   scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !/^(white|iris|mouth|tongue|line)$/.test((m.material as THREE.Material).name)) { const geometry = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) geometry.setAttribute(k, m.geometry.getAttribute(k)); geometry.setIndex(m.geometry.index); out.push({ geometry, matrix: m.matrixWorld.clone(), part: 'body' }); } });
   const set = forge(char, scene), at = scene.getObjectByName('chest')!.getWorldPosition(new THREE.Vector3()), id = new THREE.Matrix4();
   for (const g of [set.gold, set.stone]) { const geometry = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) geometry.setAttribute(k, g.getAttribute(k)); out.push({ geometry, matrix: id, part: 'gold' }); }
-  out.push({ geometry: Wings.still(char, at.add(new THREE.Vector3(char === 'zivra' ? -.12 : -.2, .18, 0))), matrix: id, part: 'wing' });
+  out.push({ geometry: Wings.still(char, at.add(new THREE.Vector3(char === 'kordrak' ? -.2 : -.12, .18, 0))), matrix: id, part: 'wing' });
   return out;
 }
 /** Ticks until the old body has turned to light, and until the new one has fully formed. */
@@ -91,6 +93,7 @@ const MELT = 20, FORM = 52;
 interface Body { model: THREE.Group; bones: Map<string, Bone>; restFoot: number; /** thigh plus shin */ leg: number; /** height of the hip joint at rest */ hip: number; /** turns every resting limb straight down, so captured motion fits any build */ fit: THREE.Quaternion[] }
 interface Bone { /** resting place, for limbs that stretch at full reach */ pos: THREE.Vector3; b: THREE.Bone; rest: THREE.Quaternion; parent: THREE.Quaternion; inv: THREE.Quaternion }
 
+const FORE = new THREE.Vector3(0, 0, 1);
 const STRETCH = ['foreL', 'handL', 'foreR', 'handR', 'shinL', 'footL', 'shinR', 'footR'];
 
 export class Rig {
@@ -117,7 +120,7 @@ export class Rig {
   private constructor(readonly char: CharId) { this.halo = new Halo(char); this.group.add(this.body, this.halo.group); }
 
   static async create(char: CharId, alt: boolean, echo = false) {
-    const r = new Rig(char); r.ghost.value = echo ? 1 : 0; r.echo = echo; r.wings = new Wings(char, echo); r.group.add(r.wings.group); r.line.value = char === 'zivra' ? .0042 : .007;   // fur tufts need a finer pen
+    const r = new Rig(char); r.ghost.value = echo ? 1 : 0; r.echo = echo; r.wings = new Wings(char, echo); r.group.add(r.wings.group); r.line.value = char === 'kordrak' ? .007 : .0042;   // fur tufts need a finer pen
     for (let form = 0; form < 3; form++) r.bodies.push(await r.dress(form, alt));
     r.wear(0);
     return r;
@@ -149,7 +152,7 @@ export class Rig {
       if (alt && /^(main|cloth|trim|accent)$/.test(n)) c.offsetHSL(char === 'zivra' ? .42 : .5, 0, .01);
       m.geometry.computeBoundingBox();
       const coat = n === 'skin';
-      m.material = coat ? hide(char, std, map, pw, alt, form) : surface(char, n, c, pw, m.geometry.boundingBox!); m.castShadow = n !== 'white'; m.frustumCulled = false;
+      m.material = coat ? map ? hide(char, std, map, pw, alt, form) : plume(pw, alt, form) : surface(char, n, c, pw, m.geometry.boundingBox!); m.castShadow = n !== 'white'; m.frustumCulled = false; if (coat && !map) m.receiveShadow = true;
       if (coat || /^(white|iris|mouth|tongue|teeth|dark|line|nose|gem)$/.test(n)) continue;   // sculpted hide needs no drawn outline
       const line = new THREE.SkinnedMesh(m.geometry, contour(c, pw));
       line.bind(m.skeleton, m.bindMatrix); line.frustumCulled = false; m.parent!.add(line);
@@ -184,7 +187,7 @@ export class Rig {
   /** `ticks` = simulation steps since the last call; poses move only when the fight does. */
   update(f: Fighter, ticks: number, time: number, element: THREE.Color, stopped: boolean, foe?: Fighter, scene = 0, hold?: Hold, other?: Rig) {
     this.evolve(f.form, ticks, f.state === 'surging' ? scene : 0);
-    const near = f.facing > 0 ? 'R' : 'L', cat = this.char === 'zivra', { aim, shown } = this;
+    const near = f.facing > 0 ? 'R' : 'L', crane = this.char === 'tykhovii', cat = this.char !== 'kordrak', pace = crane ? 2.4 : cat ? 5.4 : 3.2, { aim, shown } = this;
     this.touch = f.y > 0 ? 0 : f.state === 'attack' || f.state === 'down' || f.state === 'getup' || f.state === 'dash' || f.state === 'backdash' || hold || scene ? 99 : this.touch + ticks;
     const flying = f.state === 'launched' || (f.state === 'ko' && f.y > 0), b = this.blow;
     if (flying) {
@@ -217,7 +220,7 @@ export class Rig {
     for (let i = 0; i < Math.min(ticks, 5); i++) {
       this.jerkV += -this.jerk * .16 - this.jerkV * .24; this.jerk += this.jerkV; this.bendV += -this.bend * .09 - this.bendV * .3; this.bend += this.bendV;
     }
-    const breath = calm ? Math.sin(time * (cat ? 5.4 : 3.2)) : 0, lean = Math.max(-1, Math.min(1, this.speed * 9)), G = this.world.identity();
+    const breath = calm ? Math.sin(time * pace) : 0, lean = Math.max(-1, Math.min(1, this.speed * 9)), G = this.world.identity();
     const spread = aim.captured && !aim.free ? (cat ? .1 : .3) : 0;
     JOINTS.forEach((n, i) => {
       const D = this.q.copy(shown.q[i]);
@@ -233,6 +236,11 @@ export class Rig {
         const upright = Math.max(0, Math.min(1, (this.tmp.set(0, 1, 0).applyQuaternion(G).y - .45) * 3)), gaze = aim.captured && !aim.free && f.state !== 'taunt' && f.state !== 'win' ? .72 * upright * aim.look : 0;
         if (gaze) D.slerp(this.sq.copy(G).invert(), gaze);
         D.multiply(this.turn(0, 0, this.jerk * 1.3 - breath * .02));
+        if (crane) {
+          // A long neck shares the turn of the head among its joints and keeps its S: drawn back in rest, shot out straight behind the beak.
+          const s = this.crook + breath * .05, part = this.nq.identity().slerp(D, .38), set = (n: string, q: THREE.Quaternion, z: number) => { const b = this.bones.get(n)!; b.b.quaternion.copy(b.inv).multiply(this.q2.setFromAxisAngle(FORE, z * f.facing).premultiply(q)).multiply(b.parent).multiply(b.rest); };
+          set('neck1', part, s * .62); set('neck2', part, -s * .95); D.premultiply(this.nq.multiply(part).invert()); D.premultiply(this.q2.setFromAxisAngle(FORE, s * .33 * f.facing));
+        }
       }
       const b = this.bones.get(n)!; b.b.quaternion.copy(b.inv).multiply(D).multiply(b.parent).multiply(b.rest);
     });
@@ -249,18 +257,20 @@ export class Rig {
     if (ticks) this.tailUp = Math.max(0, Math.min(40, this.tailUp + Math.max(-1.2, (.3 - tip) * 26) * (c > .2 ? -1 : 1)));
     const u = this.tailUp, bend = this.whip += (aim.tail * f.facing - this.whip) * Math.min(1, ticks * .55), whirl = ['sweep', 'tail'].includes(moveOf(f)?.id ?? '') && !cat ? Math.min(1, Math.abs(bend) / 14) : 0;
     for (const n of ['tail2', 'tail3']) { const b = this.bones.get(n)!; b.b.position.copy(b.pos).multiplyScalar(1 + .3 * whirl); }   // at full speed the tail draws out
+    if (crane) this.wing(f, ticks, time, s, c, u); else {
     this.rotate('tail1', w(0, 6) - s * 10 + c * 62 - u, 0, w(1, 12) + bend * .7); this.rotate('tail2', w(-.8, 8) - s * 12 + c * 24 + wrap - u * .5, 0, w(.2, 14) + bend); this.rotate('tail3', w(-1.6, 10) - s * 14 + wrap - u * .3, 0, w(-.6, 14) + bend);
+    }
     this.rotate('crest', w(2, 3) + s * 12 - power * 16, 0, w(1.4, 3));
     // Awakening: crystals burst out with a little overshoot, then hum.
     this.wakeV += ((power - this.wake) * .16 - this.wakeV * .3) * Math.min(2, ticks); this.wake = Math.max(0, this.wake + this.wakeV * Math.min(2, ticks));
     const grow = Math.max(.001, Math.min(this.wake, 1.2) * (1 + Math.sin(time * 9) * .015));
     this.rotate('wake1', w(.5, 2) + s * 6, 0, 0); this.rotate('wake2', 0, 0, 0);
     for (const n of ['wake1', 'wake2']) this.bones.get(n)?.b.scale.setScalar(grow);
-    const cape = this.char === 'zivra';
+    const cape = cat;
     this.rotate('cloth1', cape ? -8 - s * 44 + w(.4, 9) : -s * 26 + w(.4, 4), 0, cape ? w(0, 12) : 0);
     this.rotate('cloth2', cape ? -4 - s * 22 + w(-.7, 14) : -s * 18 + w(-.7, 6), 0, cape ? w(-1, 18) : 0);
     // Eyes: blink when calm, squeeze shut when hurt.
-    const blink = calm && (time * .37 + (this.char === 'zivra' ? 0 : .4)) % 1 > .955 ? 1 : 0;
+    const blink = calm && (time * .37 + { zivra: 0, kordrak: .4, tykhovii: .7 }[this.char]) % 1 > .955 ? 1 : 0;
     this.squint += (Math.max(shown.squint, blink) - this.squint) * Math.min(1, .5 * Math.max(1, ticks));
     const eyes = this.bones.get('eyes');
     if (eyes) { const v = 1 - .84 * this.squint; eyes.b.scale.set(1, v, 1); if (eyes.b.name && Math.abs(eyes.rest.x) > .5) eyes.b.scale.set(1, 1, v); }
@@ -270,7 +280,7 @@ export class Rig {
     let force = 0;
     if (mv && which) force = f.t < hitT ? Math.max(0, (f.t - hitT * .35) / (hitT * .65)) ** 1.7 : 1 - Math.max(0, Math.min(1, (f.t - hitT - mv.active - mv.recovery * .3) / (mv.recovery * .5)));
     force = force * force * (3 - 2 * force);
-    if (cat && mv?.id === 'sweep') force = f.t < hitT ? Math.max(0, Math.min(1, (f.t - hitT + 2.5) / 2.5)) : 1 - Math.max(0, Math.min(1, (f.t - hitT - 3) / 4));   // the leg passes through, it does not stay
+    if (cat && !crane && mv?.id === 'sweep') force = f.t < hitT ? Math.max(0, Math.min(1, (f.t - hitT + 2.5) / 2.5)) : 1 - Math.max(0, Math.min(1, (f.t - hitT - 3) / 4));   // the leg passes through, it does not stay
     if (mv?.id === 'dive' && f.y <= 0) force = 0;
     if (which && which !== 'body') this.limb = f.facing > 0 ? which : (which.slice(0, 3) + (which.endsWith('L') ? 'R' : 'L')) as 'armL';
     const open = .42 - .3 * force;   // shoulders swing into line with the blow
@@ -316,7 +326,7 @@ export class Rig {
       const w = f.y > 0 || lying || aim.free ? 0 : walking ? 1 : aim.plant[s === 'L' ? 0 : 1];
       this.plant[s] += (w - this.plant[s]) * (1 - (w > this.plant[s] ? .16 : .5) ** ticks);   // paws take the floor at once and leave it softly
     }
-    const both = Math.min(aim.plant[0], aim.plant[1]), bob = calm && !aim.captured ? Math.sin(time * (cat ? 5.4 : 3.2) + .6) * .014 : 0;
+    const both = Math.min(aim.plant[0], aim.plant[1]), bob = calm && !aim.captured ? Math.sin(time * pace + .6) * .014 : 0;
     const dip = this.stride * (.02 + .018 * Math.cos(this.gait * 2)) + this.bend + Math.max(0, lunge) * .3;
     const stand = both < .5 ? (aim.plant[0] > aim.plant[1] ? yL : yR) : low + (high - low) * .42;
     const drop = hold ? (hold.by ? this.y('hips') - hold.own * MM : Math.min(this.y('hips') - hold.y * MM, low - this.restFoot)) + f.y * MM : aim.captured ? this.hip - (this.restFoot + this.leg * (.86 + aim.root.y)) + dip
@@ -344,12 +354,12 @@ export class Rig {
   private nape = new THREE.Vector3(); private faces = new THREE.Quaternion(); private ahead = new THREE.Vector3(); private ears = [new THREE.Vector3(), new THREE.Vector3()]; private wasMove = '';
   /** What the wings do about it all: rest half folded, open for a blow, beat in the air, fold when struck. */
   private fly(f: Fighter, born: number, ticks: number, time: number, lying: boolean, heavy: boolean, scene: number, held: boolean) {
-    const c = this.bones.get('chest')!, cat = this.char === 'zivra', s = f.state, dive = s === 'attack' && f.move === 'dive';
+    const c = this.bones.get('chest')!, cat = this.char !== 'kordrak', crane = this.char === 'tykhovii', s = f.state, dive = s === 'attack' && f.move === 'dive';
     c.b.getWorldQuaternion(this.faces).multiply(this.sq.copy(c.parent).multiply(c.rest).invert());
     // The chest twists hard with every blow; the wings follow it only in part.
     this.faces.slerp(this.pq.setFromAxisAngle(this.ahead.set(0, 1, 0), f.facing > 0 ? -.34 : Math.PI + .34), lying || held ? .1 : .5);
     c.b.getWorldPosition(this.nape).sub(this.group.position); this.nape.add(this.ahead.set(cat ? -.12 : -.2, cat ? .16 : .2, 0).applyQuaternion(this.faces));
-    const h = this.bones.get('head')!; h.b.getWorldQuaternion(this.pq).multiply(this.sq.copy(h.parent).multiply(h.rest).invert()); for (const i of [0, 1]) h.b.getWorldPosition(this.ears[i]).sub(this.group.position).add(this.ahead.set(.05, .56, i ? .15 : -.15).multiplyScalar(this.body.scale.x).applyQuaternion(this.pq));
+    const h = this.bones.get('head')!; h.b.getWorldQuaternion(this.pq).multiply(this.sq.copy(h.parent).multiply(h.rest).invert()); for (const i of [0, 1]) h.b.getWorldPosition(this.ears[i]).sub(this.group.position).add(this.ahead.set(crane ? -.16 : .05, crane ? .24 : .56, (i ? 1 : -1) * (crane ? .06 : .15)).multiplyScalar(this.body.scale.x).applyQuaternion(this.pq));
     const want = lying ? .04 : held ? .3 : scene || s === 'win' || s === 'taunt' ? 1.12 : dive ? .22 : f.y > 0 ? 1 : s === 'hit' || s === 'blockstun' ? .3 : s === 'guard' || s === 'crouch' ? .42 : s === 'attack' ? (heavy ? .98 : .74) : .62 + Math.sin(time * 1.7) * .05;
     const key = s === 'attack' ? f.move : s; if (key !== this.wasMove && s === 'attack' && heavy) this.wings.burst(.05); this.wasMove = key;
     this.wings.update(born, want, f.y > 0 && !lying && !dive ? 1 : scene && !lying ? .5 : 0, this.nape, this.faces, this.ears, this.ahead.set(f.facing, 0, .25), ticks, time);
@@ -359,7 +369,7 @@ export class Rig {
   private hover(f: Fighter, scene: number, time: number) {
     if (f.state !== 'surging' || !scene) return 0;
     const e = (a: number, b: number) => { const u = Math.max(0, Math.min(1, (scene - a) / (b - a))); return u * u * (3 - 2 * u); }, up = e(26, 60), down = Math.max(0, Math.min(1, (scene - 98) / (ASCEND - 99))) ** 2;
-    return (up * (this.char === 'zivra' ? 1.0 : .8) + e(BREAK, BREAK + 8) * .12 + Math.sin(time * 4) * .03 * up) * (1 - down);
+    return (up * (this.char === 'kordrak' ? .8 : 1.0) + e(BREAK, BREAK + 8) * .12 + Math.sin(time * 4) * .03 * up) * (1 - down);
   }
   /** The body melts into light from the ground up, and the next one is built the same way. */
   private evolve(form: number, ticks: number, rite: number) {
@@ -422,12 +432,13 @@ export class Rig {
     this.swing(A.b, p1.sub(p0), elbow, w); B.b.getWorldPosition(p1); C.b.getWorldPosition(p2); this.swing(B.b, p2.sub(p1), v.copy(p0).addScaledVector(u, d).sub(p1), w);
   }
   private clasp(h: Hold, foe: Rig) {
-    const cat = this.char === 'zivra', on = (a: number, b: number, c: number, d: number) => { const k = Math.min((h.t - a) / (b - a), (d - h.t) / (d - c)), u = Math.max(0, Math.min(1, k)); return u * u * (3 - 2 * u); };
+    const cat = this.char === 'zivra', crane = this.char === 'tykhovii', on = (a: number, b: number, c: number, d: number) => { const k = Math.min((h.t - a) / (b - a), (d - h.t) / (d - c)), u = Math.max(0, Math.min(1, k)); return u * u * (3 - 2 * u); };
     const lead = (limb: string, bone: string, w: number, skin: number) => {
       if (w <= 0) return;
       const T = foe.bones.get(bone)!.b.getWorldPosition(this.target), S = this.bones.get(limb)!.b.getWorldPosition(this.h); T.addScaledVector(S.sub(T).normalize(), skin); this.reachFor(limb, T, w);
     };
-    const [near, far] = this.body.rotation.y < 1.2 ? ['R', 'L'] : ['L', 'R'], skin = foe.char === 'zivra' ? .15 : .22;
+    const [near, far] = this.body.rotation.y < 1.2 ? ['R', 'L'] : ['L', 'R'], skin = foe.char === 'kordrak' ? .22 : .15;
+    if (crane) { const w = on(-2, 4, 40, 43.5); lead('arm' + near, 'arm' + far, w, .08); lead('arm' + far, 'arm' + near, w, .08); return; }
     if (cat) {
       const w = on(-2, 4, 28, 33); lead('arm' + near, 'arm' + far, w, .1); lead('arm' + far, 'arm' + near, w, .1);
       const k = on(9, 16, 30, 34); lead('leg' + near, 'spine', k, skin); lead('leg' + far, 'hips', k, skin);
@@ -437,9 +448,30 @@ export class Rig {
   blade(root: THREE.Vector3, tip: THREE.Vector3) {
     if (this.lashing) { this.at('tail2', root); this.at('tail3', tip); this.p0.copy(tip).sub(root); tip.addScaledVector(this.p0, .9); root.copy(tip).addScaledVector(this.p0.normalize(), -.2); return true; }
     if (!this.live) return false;
-    const s = this.limb.slice(3), arm = this.limb.startsWith('arm'); this.at((arm ? 'fore' : 'shin') + s, root); this.at((arm ? 'hand' : 'foot') + s, tip); this.p0.copy(tip).sub(root).normalize(); tip.addScaledVector(this.p0, arm ? .2 : .16); return true;
+    const s = this.limb.slice(3), arm = this.limb.startsWith('arm'); this.at((arm ? 'fore' : 'shin') + s, root); this.at((arm ? 'hand' : 'foot') + s, tip); this.p0.copy(tip).sub(root).normalize(); tip.addScaledVector(this.p0, arm ? (this.char === 'tykhovii' ? .42 : .2) : .16); return true;
   }
   private whip = 0; private lashing = false; private tailUp = 0; private off = 0; private curl = 0; private ball = 0; private wake = 0; private wakeV = 0;
+  private crook = .5; private nq = new THREE.Quaternion(); private q2 = new THREE.Quaternion();
+  private fan = 0; private fanV = 0; private wasQ = [new THREE.Quaternion(), new THREE.Quaternion()]; private lag = [0, 0];
+  /** What belongs to the crane alone: how the neck is drawn, and how the long feathers of arms and tail open and trail. */
+  private wing(f: Fighter, ticks: number, time: number, sway: number, lying: number, up: number) {
+    const m = moveOf(f), st = m ? (f.t < m.startup ? 0 : f.t < m.startup + m.active ? 1 : 2) : -1, k = m && !st ? f.t / m.startup : 0, beak = !!m && ['rush', 'pierce'].includes(m.id), hurt = f.state === 'hit' || f.state === 'launched' || f.state === 'down' || f.state === 'ko';
+    const want = hurt ? .1 : beak ? (st === 0 ? .5 + k * .75 : st === 1 ? -.12 : .35) : m ? (st === 1 ? .28 : .5) : f.state === 'crouch' ? .85 : f.state === 'guard' || f.state === 'blockstun' ? .95 : f.y > 0 ? .15 : f.state === 'win' || f.state === 'surging' ? .1 : .55;
+    this.crook += (want - this.crook) * (1 - (beak && st === 1 ? .25 : .74) ** ticks);
+    const wide = hurt ? .5 : m && (m.heavy || m.cost) ? (st === 0 ? .35 + k * .5 : st === 1 ? 1 : .45) : m ? (st === 1 ? .6 : .3) : f.y > 0 ? .95 : f.state === 'surging' || f.state === 'win' || f.state === 'taunt' ? 1 : f.state === 'dash' || f.state === 'backdash' ? .5 : f.state === 'guard' || f.state === 'blockstun' ? .12 : .22 + .05 * Math.sin(time * 2.4);
+    for (let i = 0; i < Math.min(ticks, 5); i++) { this.fanV += (wide - this.fan) * .14 - this.fanV * .42; this.fan += this.fanV; }
+    ['L', 'R'].forEach((s, i) => {
+      // Feathers drag behind the turn of the forearm and swing through when it stops.
+      const q = this.shown.q[JOINTS.indexOf(('fore' + s) as 'foreL')], a = this.shown.q[JOINTS.indexOf(('arm' + s) as 'armL')], now = this.nq.copy(a).multiply(q), was = this.wasQ[i], z = 2 * (now.z * was.w - now.w * was.z) * f.facing; was.copy(now);
+      if (ticks) this.lag[i] += (Math.max(-.8, Math.min(.8, (z / ticks) * 5)) - this.lag[i]) * Math.min(1, .3 * ticks);
+      const d = f.facing, l = this.lag[i] * -34, o = this.fan;
+      this.local('vane' + s, (l + (o - .2) * 14 - sway * 8) * d, Math.sin(time * 2 + i) * 2); this.local('fan' + s, (l * 1.5 + (o - .2) * 44 - sway * 12 + Math.sin(time * 2.6 + i * 2) * 3) * d, 0);
+    });
+    const w = (o: number, a: number) => Math.sin(time * 2.2 + o) * a, open = this.fan * 7;
+    this.rotate('tail1', w(0, 3) - sway * 12 - open + lying * 34 - up * .6, 0, w(1, 4)); this.rotate('tail2', w(-.8, 3) - sway * 10 - open, 0, w(.2, 5)); this.rotate('tail3', w(-1.6, 4) - sway * 10 - open, 0, w(-.6, 5));
+  }
+  /** Turns a bone in its own resting frame, about the axis that points across the body. */
+  private local(name: string, z: number, y: number) { const b = this.bones.get(name); if (b) b.b.quaternion.copy(b.inv).multiply(this.q.setFromEuler(this.e.set(0, y * RAD, z * RAD))).multiply(b.parent).multiply(b.rest); }
   /** 0 = whole, 1 = nothing left. */
   dissolve(k: number) { this.gone.value = k > 0 ? k * 3.9 : -1; this.halo.group.visible = this.wings.group.visible = k < .1; }
   /** Where the last blow landed: 0 head, 1 body, 2 legs; 3 = slammed flat by a throw. */

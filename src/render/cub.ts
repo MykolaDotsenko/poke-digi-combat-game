@@ -2,9 +2,10 @@ import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import ivrykUrl from '../assets/models/ivryk.glb?inline';
 import zharykUrl from '../assets/models/zharyk.glb?inline';
+import viikoUrl from '../assets/models/viiko.glb.gz?inline';
 import type { CharId } from '../sim/types';
 import { load } from './rig';
-import { contour, pup, surface } from './skin';
+import { contour, plume, pup, surface } from './skin';
 
 /** Layers of fur around the kitten. */
 const SHELLS = 7;
@@ -16,13 +17,13 @@ export class Cub {
   private fur: THREE.Object3D[] = [];
   private constructor(readonly char: CharId) {}
   static async create(char: CharId) {
-    const c = new Cub(char), model = (await load(char === 'zivra' ? ivrykUrl : zharykUrl)).scene, meshes: THREE.SkinnedMesh[] = [];
+    const c = new Cub(char), model = (await load({ zivra: ivrykUrl, kordrak: zharykUrl, tykhovii: viikoUrl }[char])).scene, meshes: THREE.SkinnedMesh[] = [];
     const pw = { flash: uniform(0), tint: uniform(new THREE.Color()), glow: uniform(0), time: c.clock, line: uniform(.003) };
     model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); else if ((o as THREE.Bone).isBone) c.bones.set(o.name, { b: o, q: o.quaternion.clone() }); });
     const face = new THREE.Box3(); for (const m of meshes) if (/^(white|iris)$/.test((m.material as THREE.Material).name)) { m.geometry.computeBoundingBox(); face.union(m.geometry.boundingBox!); }
     for (const m of meshes) {
       const { name, color } = m.material as THREE.MeshStandardMaterial; m.geometry.computeBoundingBox();
-      m.material = surface(char, name, color.clone(), pw, m.geometry.boundingBox!); m.castShadow = true; m.frustumCulled = false;
+      m.material = name === 'skin' ? plume(pw, false) : surface(char, name, color.clone(), pw, m.geometry.boundingBox!); m.castShadow = true; m.frustumCulled = false; if (name === 'skin') { m.receiveShadow = true; continue; }
       if (/^(white|iris|mouth|tongue|dark|line|nose)$/.test(name)) continue;
       if (/^(main|light|accent|claw)$/.test(name)) {
         m.material = pup(char, name, color.clone(), 0, face); m.receiveShadow = true;
@@ -39,7 +40,7 @@ export class Cub {
   /** `look` is the world x the cub follows with its head. */
   update(dt: number, time: number, look: number) {
     this.vy -= 11 * dt; this.y = Math.max(0, this.y + this.vy * dt); if (!this.y) this.vy = 0;
-    const o = this.char === 'zivra' ? 0 : 2, sq = this.y ? 1.05 : 1 + Math.sin(time * 4 + o) * .012; this.clock.value = time;
+    const o = { zivra: 0, kordrak: 2, tykhovii: 3.7 }[this.char], sq = this.y ? 1.05 : 1 + Math.sin(time * 4 + o) * .012; this.clock.value = time;
     this.group.position.y = this.y; this.group.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
     const turn = (n: string, x: number, y: number, z: number) => { const t = this.bones.get(n); if (t) t.b.quaternion.copy(t.q).multiply(this.q.setFromEuler(this.e.set(x, y, z))); };
     turn('head', Math.sin(time * .9 + o) * .1, Math.max(-.35, Math.min(.35, look * .06)), 0); turn('tail1', 0, 0, Math.sin(time * 7 + o) * .3);

@@ -3,9 +3,11 @@ export const L = 1, R = 2, U = 4, D = 8, LIGHT = 16, HEAVY = 32, SPECIAL = 64, G
 
 import type { Hazard } from './hazard';
 
-export type CharId = 'zivra' | 'kordrak';
+export type CharId = 'zivra' | 'kordrak' | 'tykhovii';
+/** Everyone who can be chosen, in the order of the menu. */
+export const CAST: readonly CharId[] = ['zivra', 'kordrak', 'tykhovii'];
 export type Level = 'mid' | 'low' | 'high';
-export type Element = 'storm' | 'ember';
+export type Element = 'storm' | 'ember' | 'frost';
 
 /** [left, bottom, right, top] in millimetres, relative to the feet, facing right. */
 export type Box = readonly [number, number, number, number];
@@ -54,6 +56,10 @@ export interface Move {
   flat?: boolean;
   /** Bolts thrown while the body hangs in the air: tick, speed along, speed down. */
   volley?: readonly (readonly [number, number, number])[];
+  /** Waits for a blow instead of striking: whoever hits it is answered with this move. */
+  mirror?: string;
+  /** Strikes the spot where the opponent stood this many ticks before the blow, between these two distances. */
+  seek?: readonly [number, number, number];
   /** What the landing turns into. */
   then?: string;
   heavy?: boolean;
@@ -69,6 +75,8 @@ export interface CharDef {
   jump: number;
   jumpX: number;
   gravity: number;
+  /** Holding up on the way down slows the fall to this speed. */
+  glide?: number;
   width: number;
   height: number;
   moves: Record<string, Move>;
@@ -125,6 +133,10 @@ export interface Fighter {
   guard: number;
   /** Ticks since the guard went up, and ticks until a raised guard can parry again. */
   raised: number; parryWait: number;
+  /** Layers of hoarfrost on the body, and the ticks until they melt; below zero no new frost holds. */
+  rime: number; rimeT: number;
+  /** Place marked by a move that seeks its target. */
+  mark: number;
   /** One bounce off the edge of the ring per combo. */
   bounced: boolean;
 }
@@ -138,6 +150,8 @@ export type GameEvent =
   | { type: 'block'; x: number; y: number; by: 0 | 1 }
   | { type: 'parry' | 'break' | 'wall' | 'burst'; x: number; y: number; by: 0 | 1 }
   | { type: 'breath'; by: 0 | 1 }
+  /** Frost: the third layer closes, a heavy blow binds the frosted one, a mirror gives a blow back, the ice will rise here. */
+  | { type: 'rimed' | 'bind' | 'mirror' | 'mark'; by: 0 | 1; x: number; y: number }
   | { type: 'armor'; x: number; y: number; by: 0 | 1 }
   | { type: 'swing'; by: 0 | 1; heavy: boolean; move: string }
   /** A whole string has landed without a gap. */
@@ -145,7 +159,7 @@ export type GameEvent =
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }
   | { type: 'jump' | 'land' | 'dash' | 'fall' | 'surge' | 'finale' | 'throw' | 'surgeEnd' | 'roar'; by: 0 | 1 }
   /** Cues of a finale or a throw. */
-  | { type: 'beat'; by: 0 | 1; id: 'cut' | 'leap' | 'bolt' | 'dive' | 'crash' | 'quake' | 'inhale' | 'breath' | 'roll' | 'hoist' | 'slam'; x: number; y: number }
+  | { type: 'beat'; by: 0 | 1; id: 'cut' | 'leap' | 'bolt' | 'dive' | 'crash' | 'quake' | 'hush' | 'pass' | 'crack' | 'lift' | 'inhale' | 'breath' | 'roll' | 'hoist' | 'slam'; x: number; y: number }
   /** An arena shows its teeth: the warning, the outbreak, and a fighter caught in it. `side` 0 means both edges. */
   | { type: 'omen' | 'erupt'; ground: 'forge' | 'rift'; side: -1 | 0 | 1 }
   | { type: 'scald'; ground: 'forge' | 'rift'; on: 0 | 1; x: number; y: number; damage: number; blocked: boolean }

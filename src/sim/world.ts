@@ -13,6 +13,8 @@ export const STAGE = 5600, METER = 1000, SURGE_TICKS = 600, ROUND_TICKS = 60 * 6
 export const PARRY = 8, GUARD_MAX = 100, BURST = 600;
 /** A super strike costs half the meter, and the world holds its breath for this long. */
 export const SUPER = 500, HUSH = 30;
+/** Hoarfrost lasts this long after the last touch; a bound body stands still for so many ticks. */
+export const RIME = 420, BOUND = 46;
 /** Damage in per cent for each form. */
 export const FORM_POWER = [100, 115, 130] as const;
 /** Fighters stand at arm's length, so a blow has room to straighten. */
@@ -41,7 +43,7 @@ function fighter(char: CharId, side: 0 | 1, mods: Mods, rounds = 0, meter = 0): 
   return {
     char, mods, x: side ? 1700 : -1700, y: 0, vx: 0, vy: 0, facing: side ? -1 : 1, hp: maxHp({ char, mods }), meter, surge: mods.fixed ? SURGE_TICKS : 0, form: mods.fixed,
     state: 'idle', t: 0, move: '', touched: false, lastHit: 0, armor: 0, nth: 0, stun: 0, crouching: false, airActions: 1,
-    combo: 0, comboDamage: 0, prev: 0, buf: 0, bufT: 0, bufDir: 0, dir: 0, dirT: 0, btn: 0, path: '', queue: [], tapDir: 0, tapT: 0, rounds, shotCooldown: 0, guard: GUARD_MAX, raised: 0, parryWait: 0, bounced: false,
+    combo: 0, comboDamage: 0, prev: 0, buf: 0, bufT: 0, bufDir: 0, dir: 0, dirT: 0, btn: 0, path: '', queue: [], tapDir: 0, tapT: 0, rounds, shotCooldown: 0, guard: GUARD_MAX, raised: 0, parryWait: 0, rime: 0, rimeT: 0, mark: 0, bounced: false,
   };
 }
 
@@ -220,6 +222,7 @@ function advance(w: World, i: 0 | 1) {
   if (f.shotCooldown) f.shotCooldown--;
   if (f.parryWait) f.parryWait--;
   if (f.raised < 99) f.raised++;
+  if (f.rimeT > 0) { if (--f.rimeT === 0) f.rime = 0; } else if (f.rimeT < 0) f.rimeT++;
   if (f.state !== 'guard' && f.state !== 'blockstun' && w.tick % 6 === 0) f.guard = Math.min(GUARD_MAX, f.guard + 2);
   // The woken Core keeps charging on its own.
   if (f.form === 1 && f.state !== 'surging' && f.move !== 'finale') f.meter = Math.min(METER, f.meter + 1);
@@ -247,6 +250,10 @@ function advance(w: World, i: 0 | 1) {
         f.vx = 0; f.vy = st === 2 ? f.vy : 9;
         for (const [t, vx, vy] of m.volley) if (f.t === t) { const x = f.x + f.facing * 420, y = f.y + 900; w.shots.push({ owner: i, x, y, vx: f.facing * vx, vy, r: 230, life: 90, damage: m.damage, element: d.element, move: f.move, hits: 1, wait: 0 }); w.events.push({ type: 'shot', by: i, x, y }); }
       }
+      if (m.seek && f.t === m.startup - m.seek[0]) {
+        const foe = w.f[1 - i]; f.mark = Math.max(-STAGE, Math.min(STAGE, f.x + f.facing * Math.max(m.seek[1], Math.min(m.seek[2], (foe.x - f.x) * f.facing))));
+        w.events.push({ type: 'mark', by: i, x: f.mark, y: 0 });
+      }
       if (f.t === m.startup) {
         if (m.rise) { f.vy = m.rise; if (f.y === 0 && m.rise > 0) f.y = 1; }
         if (m.projectile) {
@@ -272,6 +279,7 @@ function advance(w: World, i: 0 | 1) {
   if (f.y > 0) {
     // Long juggles fall faster and faster, which caps every combo.
     f.vy -= d.gravity + (f.state === 'launched' ? Math.min(Math.max(0, f.combo - 3), 14) - 1 : 0);
+    if (d.glide && f.state === 'air' && f.prev & U) f.vy = Math.max(-d.glide, f.vy);
     f.y += f.vy;
     if (f.y <= 0) {
       f.y = 0; f.vy = 0;
@@ -305,9 +313,23 @@ function hurtbox(f: Fighter): [number, number, number, number] {
 
 const overlap = (a: readonly number[], b: readonly number[]) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
+/** One more layer of hoarfrost. It melts if no other follows in time. */
+function frost(w: World, v: Fighter, by: 0 | 1, x: number, y: number) {
+  if (v.rimeT < 0) return;
+  if (v.rime < 3 && ++v.rime === 3) w.events.push({ type: 'rimed', by, x, y });
+  v.rimeT = RIME;
+}
+
 function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: number, dir: number, isShot: boolean) {
   const a = w.f[by], v = w.f[1 - by], el = def(a).element;
   if (!isShot) a.nth++;
+  const glass = moveOf(v);
+  if (glass?.mirror && stageOf(glass, v.t) === 1 && !m.unblockable && m.id !== 'finale') {
+    // Still water gives the blow back; whatever flies simply goes under.
+    w.events.push({ type: 'mirror', by: (1 - by) as 0 | 1, x, y }); w.hitstop = Math.max(w.hitstop, isShot ? 8 : 15); charge(v, 60);
+    if (!isShot) { if (a.y > 0) { set(a, 'launched'); a.vx = 0; a.vy = 24; } else { set(a, 'hit'); a.stun = 30; a.vx = 0; } a.armor = 0; frost(w, a, by, x, y); v.facing = a.x >= v.x ? 1 : -1; v.bufT = 0; start(w, (1 - by) as 0 | 1, glass.mirror, ''); }
+    return;
+  }
   const guarding = defends(v);
   const blocked = guarding && !m.unblockable && !(m.level === 'low' && !v.crouching) && !(m.level === 'high' && v.crouching);
   if (!isShot) a.touched = true;
@@ -357,17 +379,21 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   v.facing = dir > 0 ? -1 : 1;
   v.armor = 0;
   const airborne = v.y > 0 || v.state === 'launched';
+  const bound = el === 'frost' && !opens && v.rime >= 3 && !!(m.heavy || m.cost) && v.hp > 0;
   if (opens) {
     w.scene = 0; w.sceneOn = true; w.sceneMove = grabs ? 'throw' : 'finale'; w.sceneBy = by; w.sceneDir = dir as 1 | -1; w.sceneFrom = Math.abs(v.x - a.x); w.scenePower = Math.max(60, 100 - 5 * (v.combo - 1));
-    a.facing = w.sceneDir; a.vx = 0; w.shots = []; v.vx = 0; v.vy = 0; set(v, 'hit'); v.stun = 99;
+    v.rime = 0; v.rimeT = 0; a.facing = w.sceneDir; a.vx = 0; w.shots = []; v.vx = 0; v.vy = 0; set(v, 'hit'); v.stun = 99;
     if (grabs) { v.y = 0; set(v, 'thrown'); w.hitstop = 5; return; }
-    if (a.char === 'kordrak') { set(v, 'launched'); v.vy = 165; v.y = Math.max(1, v.y); } else if (v.y > 0) set(v, 'launched');
+    if (a.char === 'kordrak') { set(v, 'launched'); v.vy = 165; v.y = Math.max(1, v.y); } else if (a.char === 'tykhovii') v.y = 0; else if (v.y > 0) set(v, 'launched');
     w.hitstop = Math.max(w.hitstop, m.hitstop);
     w.events.push({ type: 'hit', x, y, by, heavy: true, damage: dmg, element: el, special: true, dir, counter: false });
     return;
   }
   if (v.hp === 0) {
     set(v, 'ko'); v.vx = dir * 70; v.vy = 120; v.y = Math.max(1, v.y);
+  } else if (bound && !airborne) {
+    // Three layers of frost and one heavy blow: the ice closes for a moment.
+    set(v, 'hit'); v.vx = dir * 12; v.stun = BOUND;
   } else if (m.launch) {
     set(v, 'launched'); v.vx = dir * m.launch[0]; v.vy = m.launch[1]; v.y = Math.max(1, v.y);
   } else if (airborne || m.knockdown) {
@@ -378,8 +404,9 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     v.stun = Math.max(6, m.hitstun + (counter ? 4 : 0) - Math.max(0, v.combo - 4) * 2);
     if (!isShot && Math.abs(v.x) > STAGE - 400) a.vx = -dir * m.push;
   }
-  w.hitstop = Math.max(w.hitstop, m.hitstop + (counter ? 3 : 0));
-  w.events.push({ type: 'hit', x, y, by, heavy: !!m.heavy || isShot, damage: dmg, element: el, special: isShot || !!m.cost || ['rush', 'rise', 'dive', 'finale', 'trick', 'crater'].includes(m.id), dir, counter });
+  if (bound) { v.rime = 0; v.rimeT = -360; w.events.push({ type: 'bind', by, x: v.x, y: v.y + 1100 }); } else if (el === 'frost' && v.hp > 0) frost(w, v, by, x, y);
+  w.hitstop = Math.max(w.hitstop, m.hitstop + (counter ? 3 : 0) + (bound ? 6 : 0));
+  w.events.push({ type: 'hit', x, y, by, heavy: !!m.heavy || isShot, damage: dmg, element: el, special: isShot || !!m.cost || ['rush', 'rise', 'dive', 'finale', 'trick', 'crater', 'reply'].includes(m.id), dir, counter });
   const knot = isShot ? undefined : KNOTS[a.char][a.path], long = depth(a.path);
   if (knot && knot.ends >= 0 && knot.move === m.id && v.combo >= long) { charge(a, 40); w.events.push({ type: 'string', by, n: knot.ends, x, y }); }
 }
@@ -400,11 +427,11 @@ function scene(w: World) {
   if (a.mods.leech) a.hp = Math.min(maxHp(a), a.hp + Math.trunc((dmg * a.mods.leech) / 100));
   w.events.push({ type: 'hit', x: v.x, y: v.y + b.at, by, heavy: !!b.heavy, damage: dmg, element: def(a).element, special: !thrown, dir: a.facing, counter: false });
   if (thrown) charge(a, 22 + Math.trunc(dmg / 2));
-  w.hitstop = last ? (thrown ? 12 : 20) : b.heavy ? 9 : a.char === 'zivra' ? 3 : 1;
+  w.hitstop = last ? (thrown ? 12 : 20) : b.heavy ? 9 : a.char === 'zivra' ? 3 : a.char === 'tykhovii' ? 2 : 1;
   if (last) {
     if (v.hp === 0 && v.mods.breath > 0) { v.mods.breath--; v.hp = Math.trunc(maxHp(v) / 4); w.events.push({ type: 'breath', by: (1 - by) as 0 | 1 }); }
     w.events.push({ type: 'beat', by, id: thrown ? 'slam' : 'crash', x: v.x, y: 0 });
-    const m = def(a).moves[w.sceneMove], out = a.char === 'zivra' ? -dir : dir;
+    const m = def(a).moves[w.sceneMove], out = a.char === 'zivra' || (a.char === 'tykhovii' && !thrown) ? -dir : dir;
     set(v, v.hp ? 'launched' : 'ko'); v.vx = out * (thrown ? 44 : a.char === 'zivra' ? 96 : 62); v.vy = thrown ? 62 : a.char === 'zivra' ? 120 : 185; v.y = Math.max(1, v.y);
     a.y = 0; a.vx = 0; a.t = m.startup + m.active; a.touched = true; w.scene = 0; w.sceneOn = false;
     return;
@@ -413,7 +440,8 @@ function scene(w: World) {
     if (b.t < 58) { set(v, v.y > 0 ? 'launched' : 'hit'); v.stun = 99; if (v.y > 0) v.vy = 30; }
     else if (b.t === 58) { set(v, 'launched'); v.y = Math.max(1, v.y); v.vy = 180; v.vx = 0; }
     else set(v, 'launched');
-  } else if (b.t === 40) { set(v, 'launched'); v.vy = -330; }
+  } else if (a.char === 'tykhovii') { set(v, 'hit'); v.stun = 99; }
+  else if (b.t === 40) { set(v, 'launched'); v.vy = -330; }
   else if (b.t === 58) { set(v, 'launched'); v.y = 1; v.vy = 34; }
   else { set(v, 'hit'); v.stun = 99; v.vx = dir * 34; }
 }
@@ -423,13 +451,13 @@ function attacks(w: World) {
   const pending: (() => void)[] = [];
   for (const i of [0, 1] as const) {
     const a = w.f[i], v = w.f[1 - i], m = moveOf(a);
-    if (!m || m.projectile || stageOf(m, a.t) !== 1) continue;
+    if (!m || m.projectile || m.mirror || stageOf(m, a.t) !== 1) continue;
     if (a.touched && !(m.multi && a.nth < m.multi[0] && a.t - a.lastHit >= m.multi[1])) continue;
     if (invulnerable(v)) continue;
     if (m.id === 'throw' && (v.y > 0 || v.state === 'hit' || v.state === 'blockstun')) continue;
-    const b = m.wave ? [m.box[0], m.box[1], m.box[2] + m.wave * (a.t - m.startup), m.box[3]] : m.box, box = a.facing > 0
-      ? [a.x + b[0], a.y + b[1], a.x + b[2], a.y + b[3]]
-      : [a.x - b[2], a.y + b[1], a.x - b[0], a.y + b[3]];
+    const b = m.wave ? [m.box[0], m.box[1], m.box[2] + m.wave * (a.t - m.startup), m.box[3]] : m.box, at = m.seek ? a.mark : a.x, box = a.facing > 0
+      ? [at + b[0], a.y + b[1], at + b[2], a.y + b[3]]
+      : [at - b[2], a.y + b[1], at - b[0], a.y + b[3]];
     const h = hurtbox(v);
     if (!overlap(box, h)) continue;
     const x = Math.trunc((Math.max(box[0], h[0]) + Math.min(box[2], h[2])) / 2);

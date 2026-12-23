@@ -18,9 +18,9 @@ export class Wings {
   private vanes: Vane[] = []; private mesh: THREE.Mesh; private pos: THREE.BufferAttribute; private on = uniform(0); private clock = uniform(0); private ghost = uniform(0);
   private open = 0; private openV = 0; private beat = 0; private flap = 0; private q = new THREE.Quaternion(); private born = false;
   private tails?: { mesh: THREE.Mesh; pos: THREE.BufferAttribute; pts: THREE.Vector3[][] };
-  private readonly storm: boolean;
+  private readonly storm: boolean; private readonly dawn: boolean;
   constructor(char: CharId, echo: boolean) {
-    const storm = this.storm = char === 'zivra'; this.ghost.value = echo ? 1 : 0;
+    const storm = this.storm = char !== 'kordrak'; this.dawn = char === 'tykhovii'; this.ghost.value = echo ? 1 : 0;
     const row = (n: number, r: number, len: (i: number) => number, w: number, gap = 0) => { for (let k = 0; k < n; k++) { const i = k / (n - 1); this.vanes.push({ i, len: len(i), w, row: r, gap }); } };
     if (storm) { row(11, 0, (i) => .78 + .72 * i ** .8, .092); row(10, 1, (i) => .46 + .34 * i, .078); row(9, 2, (i) => .24 + .14 * i, .062); }
     else { row(8, 0, (i) => .78 + .74 * Math.sin((.18 + i * .62) * Math.PI) ** 1.2, .112, .14); row(7, 1, (i) => .42 + .26 * i, .082, .03); }
@@ -42,8 +42,9 @@ export class Wings {
     const spine: N = smoothstep(.16, .02, x).mul(smoothstep(1, .55, v)), edge: N = smoothstep(.62, .98, x);
     if (storm) {
       const barb: N = sin(v.mul(ribbon ? 9 : 52).sub(x.mul(9)).add(seed.mul(3))).mul(.5).add(.5), wear: N = mx_noise_float(vec3(U.x.mul(3), v.mul(7).sub(t.mul(1.1)), seed.mul(4))), spark: N = smoothstep(.93, 1, sin(v.mul(5).sub(t.mul(4.2)).add(seed.mul(2.7))));
-      let c: N = mix(vec3(1, .97, .9), vec3(.36, 1, .8), smoothstep(.05, .62, v)); c = mix(c, vec3(.52, .40, 1), smoothstep(.62, 1.05, v.add(wear.mul(.12))));
-      c = c.mul(barb.mul(.2).add(.72)).add(vec3(.9, 1, .95).mul(spine.mul(.5).add(edge.mul(.28)).add(spark.mul(.5)))); c = c.mul(mix(float(.86), float(1.06), smoothstep(0, 1, k.y)));
+      const sky = this.dawn ? [vec3(1, .95, .90), vec3(1, .60, .50), vec3(.42, .80, 1)] : [vec3(1, .97, .9), vec3(.36, 1, .8), vec3(.52, .40, 1)];   // the dawn wears its colours from the horizon up
+      let c: N = mix(sky[0], sky[1], smoothstep(.05, .62, v)); c = mix(c, sky[2], smoothstep(.62, 1.05, v.add(wear.mul(.12))));
+      c = c.mul(barb.mul(.2).add(.72)).add((this.dawn ? vec3(1, .94, .92) : vec3(.9, 1, .95)).mul(spine.mul(.5).add(edge.mul(.28)).add(spark.mul(.5)))); c = c.mul(mix(float(.86), float(1.06), smoothstep(0, 1, k.y)));
       m.colorNode = mix(c, vec3(.4, .55, 1).mul(c.y), this.ghost.mul(.8));
       m.opacityNode = (ribbon ? smoothstep(1, .3, v).mul(.85) : smoothstep(1.02, .7, v.add(wear.mul(.16))).mul(.60).add(.28).mul(smoothstep(1.02, .93, v))).mul(smoothstep(1, .8, x).mul(.45).add(.55)).mul(this.on);
     } else {

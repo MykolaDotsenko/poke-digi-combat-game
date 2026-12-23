@@ -20,6 +20,13 @@ export const STRINGS: Readonly<Record<CharId, readonly Str[]>> = {
     { name: 'Обвал', keys: ['H', 'L', 'H'], moves: ['heavy', 'stamp', 'crown'] },
     { name: 'Корінь гори', keys: ['dL', 'L', 'H'], moves: ['low', 'stamp', 'tail'] },
   ],
+  tykhovii: [
+    { name: 'Перший лід', keys: ['H', 'H', 'H'], moves: ['heavy', 'wing', 'pierce'] },
+    { name: 'Злет', keys: ['L', 'H', 'H'], moves: ['light', 'step', 'lift'] },
+    { name: 'Метелиця', keys: ['L', 'L', 'H', 'H'], moves: ['light', 'light2', 'step', 'whirl'] },
+    { name: 'Тонка крига', keys: ['H', 'L', 'H'], moves: ['heavy', 'scrape', 'crown'] },
+    { name: 'Коло на воді', keys: ['dL', 'L', 'H'], moves: ['low', 'scrape', 'whirl'] },
+  ],
 };
 
 export interface Knot { move: string; /** index of the string that ends here, or -1 */ ends: number }
@@ -32,5 +39,5 @@ const tree = (all: readonly Str[]) => {
   return map;
 };
 /** Every beginning of every string: the path of keys leads to the blow. */
-export const KNOTS: Readonly<Record<CharId, Record<string, Knot>>> = { zivra: tree(STRINGS.zivra), kordrak: tree(STRINGS.kordrak) };
+export const KNOTS: Readonly<Record<CharId, Record<string, Knot>>> = { zivra: tree(STRINGS.zivra), kordrak: tree(STRINGS.kordrak), tykhovii: tree(STRINGS.tykhovii) };
 export const depth = (path: string) => (path ? path.split(' ').length : 0);

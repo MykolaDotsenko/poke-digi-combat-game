@@ -66,7 +66,18 @@ export class Sound {
     for (const [f0, f1, q, g] of [[base * 3.2, base * 6, 3, 1.3], [base * 9, base * 13, 5, .8], [base * 22, base * 17, 4, .35]]) { const f = c.createBiquadFilter(), fg = c.createGain(); f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0 * b0 / .8, t); f.frequency.linearRampToValueAtTime(f1 * b1 / 1.35, t + dur * .35); f.frequency.linearRampToValueAtTime(f0 * .8, end); fg.gain.value = g; rough.connect(f).connect(fg).connect(out); }
     lfo.start(t); lfo.stop(end);
   }
-  private voice(char: string, dur: number, vol: number, bend?: number[], at = 0, to?: AudioNode) { const z = char === 'zivra'; this.roar((z ? 168 : 62) * (.94 + Math.random() * .12), this.ctx!.currentTime + at, dur * (z ? .8 : 1), vol, z ? 1.3 : .9, bend, to); }
+  private voice(char: string, dur: number, vol: number, bend?: number[], at = 0, to?: AudioNode) { const z = char !== 'kordrak'; if (char === 'tykhovii') { this.call(this.ctx!.currentTime + at, dur * .9, vol, bend as [number, number, number] | undefined, to); return; } this.roar((z ? 168 : 62) * (.94 + Math.random() * .12), this.ctx!.currentTime + at, dur * (z ? .8 : 1), vol, z ? 1.3 : .9, bend, to); }
+
+  /** A crane's call: a reed and a long windpipe, with the rattle that such a throat gives every note. */
+  private call(t: number, dur: number, vol: number, [b0, b1, b2] = [.9, 1.35, 1], to: AudioNode = this.out) {
+    const c = this.ctx!, out = c.createGain(), src = c.createGain(), beat = c.createGain(), lfo = c.createOscillator(), depth = c.createGain(), base = 262 * (.96 + Math.random() * .08), end = t + dur;
+    out.gain.setValueAtTime(.0001, t); out.gain.exponentialRampToValueAtTime(vol * .8, t + Math.min(.035, dur * .2)); out.gain.setValueAtTime(vol * .8, t + dur * .55); out.gain.exponentialRampToValueAtTime(.0001, end); out.connect(to);
+    lfo.type = 'triangle'; lfo.frequency.setValueAtTime(27, t); lfo.frequency.linearRampToValueAtTime(21, end); depth.gain.value = .38; beat.gain.value = .6; lfo.connect(depth).connect(beat.gain); src.connect(beat);
+    for (const [k, type, g] of [[1, 'sawtooth', .5], [1.006, 'square', .22], [2.003, 'sawtooth', .2]] as const) { const o = c.createOscillator(), v = c.createGain(); o.type = type; v.gain.value = g; o.frequency.setValueAtTime(base * k * b0, t); o.frequency.exponentialRampToValueAtTime(base * k * b1, t + dur * .28); o.frequency.exponentialRampToValueAtTime(base * k * b2, end); o.connect(v).connect(src); o.start(t); o.stop(end); }
+    const n = c.createBufferSource(), ng = c.createGain(); n.buffer = this.noise; n.loop = true; ng.gain.value = .22; n.connect(ng).connect(src); n.start(t, Math.random() * .5); n.stop(end);
+    for (const [f0, q, g] of [[820, 4, 1.5], [1650, 6, 1.1], [3100, 5, .45]]) { const f = c.createBiquadFilter(), v = c.createGain(); f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0 * .85, t); f.frequency.linearRampToValueAtTime(f0 * 1.12, t + dur * .3); f.frequency.linearRampToValueAtTime(f0 * .8, end); v.gain.value = g; beat.connect(f).connect(v).connect(out); }
+    lfo.start(t); lfo.stop(end);
+  }
 
   /** Texture through a moving filter, with its own rise and fall. */
   private air(g: Grain, kind: BiquadFilterType, [f0, f1, f2]: [number, number, number?], t: number, dur: number, vol: number, q = 1, swell = .02, out: AudioNode = this.out) {
@@ -88,13 +99,13 @@ export class Sound {
   private quiet(i: number, soft = .018) { const g = this.lines[i]; if (g) { const t = this.ctx!.currentTime; g.gain.setTargetAtTime(0, t, soft); this.lines[i] = undefined; } }
   private swing(i: 0 | 1, w: World, move: string) {
     const f = w.f[i], m = moveOf(f), play = SWINGS[f.char][move]; if (!m || !play) return;
-    this.quiet(i); const g = this.ctx!.createGain(); g.gain.value = f.char === 'zivra' ? 1.5 : 1.15; g.connect(this.seat(f.x)); this.lines[i] = g; play(this.desk(g), (m.startup + (m.cost ? HUSH : 0)) / 60);   // a super strike sounds through the pause before it
+    this.quiet(i); const g = this.ctx!.createGain(); g.gain.value = f.char === 'kordrak' ? 1.15 : 1.5; g.connect(this.seat(f.x)); this.lines[i] = g; play(this.desk(g), (m.startup + (m.cost ? HUSH : 0)) / 60);   // a super strike sounds through the pause before it
   }
   private boom(key: string, x: number) { BOOMS[key]?.(this.desk(this.seat(x))); }
   /** The stomp lands at a known tick, without an event of its own. */
   private stomped = [false, false];
   private floor(w: World) {
-    for (const i of [0, 1] as const) { const f = w.f[i], on = f.state === 'attack' && f.move === 'rise' && f.char === 'kordrak' && f.t >= CHARS.kordrak.moves.rise.startup; if (on && !this.stomped[i]) { this.boom('kordrak:rise', f.x + f.facing * 900); this.dip(.4, .16); } this.stomped[i] = on; }
+    for (const i of [0, 1] as const) { const f = w.f[i], ice = f.char === 'tykhovii', on = f.state === 'attack' && f.move === 'rise' && f.char !== 'zivra' && f.t >= CHARS[f.char].moves.rise.startup; if (on && !this.stomped[i]) { this.boom(`${f.char}:rise`, ice ? f.mark : f.x + f.facing * 900); this.dip(.4, .16); } this.stomped[i] = on; }
   }
 
   private schedule() { if (this.ctx?.state === 'running' && this.score) { this.score.intense = this.intense; this.score.schedule(); } }
@@ -111,7 +122,7 @@ export class Sound {
     switch (e.type) {
       case 'swing': this.swing(e.by, w, e.move); break;
       case 'hit': {
-        const a = w.f[e.by], v = w.f[1 - e.by], bolt = a.state !== 'attack' || a.move === 'shot' || !!moveOf(a)?.volley || !!moveOf(a)?.projectile, d = this.desk(this.out);
+        const a = w.f[e.by], v = w.f[1 - e.by], bolt = e.element === 'frost' && a.state === 'attack' && !moveOf(a)?.projectile ? false : a.state !== 'attack' || a.move === 'shot' || !!moveOf(a)?.volley || !!moveOf(a)?.projectile, d = this.desk(this.out);
         this.quiet(1 - e.by, .012); impact(d, e, a.char, a.move, bolt); if (e.heavy || e.damage > 60) pain(d, v.char, e.damage); this.dip(e.heavy ? .45 : .2, e.heavy ? .12 : .05);
         break;
       }
@@ -122,15 +133,18 @@ export class Sound {
       case 'wall': this.tone('sine', 110, 28, t, .5, 1); this.hiss('lowpass', 2400, 120, t, .4, .9); this.hiss('bandpass', 3000, 900, t + .03, .2, .4, 3); break;
       case 'breath': [62, 69, 74, 81].forEach((n, k) => this.tone('triangle', hz(n), hz(n), t + k * .06, .7, .3)); this.hiss('bandpass', 500, 3800, t, .5, .4, 2); break;
       case 'armor': this.tone('square', 240, 150, t, .16, .3); this.tone('triangle', 1300, 900, t, .22, .3); break;
+      case 'rimed': this.boom('tykhovii:rimed', e.x); break;
+      case 'bind': this.boom('tykhovii:bind', e.x); this.dip(.5, .2); break;
+      case 'mirror': this.boom('tykhovii:mirror', e.x); this.dip(.65, .3); break;
       case 'super': this.dip(.6, .5); break;
       case 'string': {
-        // The whole row has landed: a struck plate and three steps up, bright for the storm, dark for the ember.
-        const root = w.f[e.by].char === 'zivra' ? 62 : 50; this.dip(.55, .22);
+        // The whole row has landed: a struck plate and three steps up, each beast from its own root.
+        const who = w.f[e.by].char, root = who === 'zivra' ? 62 : who === 'tykhovii' ? 57 : 50; this.dip(.55, .22);
         [0, 7, 12].forEach((n, k) => { this.tone('sawtooth', hz(root + n), hz(root + n), t + k * .055, .34, .1); this.tone('triangle', hz(root + n + 12), hz(root + n + 12), t + k * .055, .5, .26); });
         this.tone('sine', 128, 30, t, .5, .8); this.hiss('highpass', 6400, 2600, t, .3, .34); break;
       }
       case 'shot': { const f = w.f[e.by], big = f.move === 'super'; if (big) this.dip(.45, .3); this.boom(`${f.char}:${big ? 'sun' : f.move === 'comet' ? 'bolt' : 'shot'}`, f.x); break; }
-      case 'shotEnd': this.hiss('bandpass', 1800, 400, t, .2, .3); break;
+      case 'shotEnd': if (w.f[e.by].char === 'tykhovii') { this.boom('tykhovii:shatter', e.x); break; } this.hiss('bandpass', 1800, 400, t, .2, .3); break;
       case 'jump': this.boom(`${w.f[e.by].char}:jump`, w.f[e.by].x); break;
       case 'land': { const f = w.f[e.by], dive = f.state === 'attack' && (f.move === 'dive' || f.move === 'crater'); if (dive) { this.quiet(e.by, .03); this.dip(.35, .1); } this.boom(`${f.char}:${dive ? f.move : 'land'}`, f.x); break; }
       case 'dash': { const f = w.f[e.by]; this.boom(`${f.char}:${f.state === 'backdash' ? 'backdash' : 'dash'}`, f.x); break; }
@@ -141,6 +155,7 @@ export class Sound {
       case 'finale': this.voice(w.f[e.by].char, 1, .9); this.tone('sawtooth', 70, 640, t, .74, .22); this.hiss('bandpass', 260, 6200, t, .74, .45, 2); this.tone('square', 1200, 2400, t, .1, .14); break;
       case 'beat': {
         const c = w.f[e.by].char;
+        if (c === 'tykhovii' && BOOMS[`tykhovii:${e.id}`]) { this.boom(`tykhovii:${e.id}`, w.f[1 - e.by].x); if (e.id === 'pass' || e.id === 'hush') this.dip(.8, e.id === 'hush' ? 1.2 : .7); break; }
         if (e.id === 'cut') { this.tone('sawtooth', 2600, 300, t, .13, .2); this.hiss('highpass', 7000, 2400, t, .14, .4); this.hiss('bandpass', 900, 3600, t, .1, .35, 2); }
         else if (e.id === 'leap') { this.hiss('bandpass', 300, 2600, t, .4, .5, 1.3); this.tone('sine', 90, 420, t, .36, .4); }
         else if (e.id === 'bolt') { this.voice(c, .8, .95); this.hiss('highpass', 5200, 1200, t, .5, .75); this.tone('sawtooth', 1500, 90, t, .4, .26); this.tone('sine', 70, 34, t + .05, .8, .9); }

@@ -11,11 +11,15 @@ export const SCORE: Record<CharId, Score> = {
   zivra: { end: 118, blows: [{ t: 7, damage: 13, at: 1500 }, { t: 18, damage: 13, at: 900 }, { t: 27, damage: 13, at: 1500 }, { t: 35, damage: 13, at: 900 }, { t: 42, damage: 13, at: 1500 }, { t: 58, damage: 24, heavy: true, at: 1300 }, { t: 111, damage: 18, heavy: true, at: 700 }, { t: 118, damage: 82, heavy: true, at: 300 }] },
   // Hammered out of the air, pounded into the stone, then the furnace opens.
   kordrak: { end: 134, blows: [{ t: 40, damage: 34, heavy: true, at: 900 }, { t: 58, damage: 20, heavy: true, at: 300 }, { t: 104, damage: 9, at: 1100 }, { t: 109, damage: 9, at: 1100 }, { t: 114, damage: 9, at: 1100 }, { t: 119, damage: 9, at: 1100 }, { t: 124, damage: 9, at: 1100 }, { t: 134, damage: 88, heavy: true, at: 400 }] },
+  // The lake freezes and nothing moves. One pass, one crack after another, and the ice lets go.
+  tykhovii: { end: 124, blows: [{ t: 66, damage: 44, heavy: true, at: 1400 }, { t: 88, damage: 9, at: 1500 }, { t: 98, damage: 9, at: 900 }, { t: 106, damage: 9, at: 1300 }, { t: 112, damage: 9, at: 600 }, { t: 124, damage: 108, heavy: true, at: 1100 }] },
 };
 /** Side of the victim Zivra stands on before each cut; she starts where she struck. */
 const CUTS = [7, 18, 27, 35, 42], REST = 1750;
 const lerp = (a: number, b: number, n: number, d: number) => Math.trunc(a + ((b - a) * Math.max(0, Math.min(n, d))) / d);
 
+/** Ticks of the silence: he has arrived, he moves, he has passed. */
+export const STILL = [34, 62, 68] as const;
 /** Moves both bodies to their marks for tick `t`. `dir` is the way the attacker faced at the first touch, `from` its distance then. */
 export function place(w: World, a: Fighter, v: Fighter, t: number, dir: 1 | -1, from: number, floor: (f: Fighter) => void) {
   // The victim falls slowly enough for the scene to be read.
@@ -40,6 +44,15 @@ export function place(w: World, a: Fighter, v: Fighter, t: number, dir: 1 | -1, 
       if (t < 111) { a.y = lerp(5000, v.y + 700, t - 104, 7); a.x = v.x + dir * lerp(420, 200, t - 104, 7); }
       else { v.y = Math.max(1, lerp(v.y, 0, t - 110, 118 - 110)); v.vy = 0; a.y = t >= 117 ? 0 : v.y + 500; a.x = v.x + dir * 200; }
     }
+    return;
+  }
+  if (a.char === 'tykhovii') {
+    // He skates up on one leg, waits a breath longer than is bearable, and is suddenly on the other side.
+    if (t === 1) w.events.push({ type: 'beat', by: w.sceneBy, id: 'hush', x: v.x, y: 0 });
+    a.y = 0; v.vx = 0;
+    const [here, go, past] = STILL; a.x = v.x - dir * (t <= here ? lerp(from, 1700, t - 6, here - 6) : t < go ? 1700 : lerp(1700, -1650, t - go, past - go));
+    if (t === go) w.events.push({ type: 'beat', by: w.sceneBy, id: 'pass', x: a.x, y: 1300 });
+    if (t === 80 || t === 88 || t === 98 || t === 106 || t === 112) w.events.push({ type: 'beat', by: w.sceneBy, id: 'crack', x: v.x, y: 1100 });
     return;
   }
   if (t === 1) w.events.push({ type: 'beat', by: w.sceneBy, id: 'quake', x: v.x, y: 0 });

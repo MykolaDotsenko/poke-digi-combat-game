@@ -5,27 +5,28 @@ import { BOONS, PLACES, ROAD, foeOf, gather, grade, offer, sum, wave, type Place
 import { CHARS } from './sim/chars';
 import { hazard, isGround, type Ground } from './sim/hazard';
 import { STRINGS, type Str } from './sim/strings';
-import type { CharId, Mods, World } from './sim/types';
+import { CAST, type CharId, type Mods, type World } from './sim/types';
 import { SUPER, BREAK, BURST, METER, SURGE_TICKS, createWorld, maxHp, rite, step, GUARD_MAX } from './sim/world';
 import { DASH, D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U } from './sim/types';
 import { Coach, LESSONS } from './ui/coach';
-import { DEX, ECHO, ENDING, TALE, VOW } from './story';
+import { DEX, ECHO, ENDING, TALE, VOW, WHOLE } from './story';
 import { DEFAULTS, Input, keyName, type Keys } from './ui/input';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s)!;
-const NAME: Record<CharId, string> = { zivra: 'Зівра', kordrak: 'Кордрак' };
-const COLOR: Record<CharId, string> = { zivra: '#3fe8b8', kordrak: '#ff7a22' };
-const TITLE: Record<CharId, string> = { zivra: 'Грозова рись', kordrak: 'Жаровий ящер' };
+const NAME: Record<CharId, string> = { zivra: 'Зівра', kordrak: 'Кордрак', tykhovii: 'Тиховій' };
+const COLOR: Record<CharId, string> = { zivra: '#3fe8b8', kordrak: '#ff7a22', tykhovii: '#8fd8ff' };
+const TITLE: Record<CharId, string> = { zivra: 'Грозова рись', kordrak: 'Жаровий ящер', tykhovii: 'Крижаний журавель' };
 /** Speed, strength, toughness out of ten. */
-const STATS: Record<CharId, number[]> = { zivra: [9, 6, 6], kordrak: [5, 9, 8] };
+const STATS: Record<CharId, number[]> = { zivra: [9, 6, 6], kordrak: [5, 9, 8], tykhovii: [7, 7, 6] };
 const EMBLEM: Record<CharId, string> = {
   zivra: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M5 4l12 11h14L43 4l-3 21-9 7 3 3-10 11-10-11 3-3-9-7zM15 21l2 5 6 1zM33 21l-2 5-6 1z" fill-rule="evenodd"/></svg>',
   kordrak: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M3 8c1 9 6 12 12 12l4-12 5 7 5-7 4 12c6 0 11-3 12-12 2 12-2 18-9 20l-4 12-8 6-8-6-4-12C5 26 1 20 3 8zM15 25l3 5 5 0zM33 25l-3 5-5 0z" fill-rule="evenodd"/></svg>',
+  tykhovii: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M8 2c5 1 9 4 11 8 6-3 13 0 15 6l12 6-13 1c-1 5-5 8-8 11-3 4-3 8 0 12H11c-3-7-1-13 4-18 3-3 4-6 3-9C12 19 7 16 4 11l9 2C10 10 8 6 8 2zM26 13a2.600 2.600 0 1 0 .01 0z" fill-rule="evenodd"/></svg>',
 };
 const KIND = ['Дитинча', 'Боєць', 'Нанотехнологічна', 'Божественна'];
 /** Super strikes: on the ground and in the air. */
-const GREAT: Record<CharId, Record<string, string>> = { zivra: { super: 'Сім іскор!', comet: 'Грозовий град!' }, kordrak: { super: 'Мале сонце!', comet: 'Камінь із неба!' } };
-const FINALE: Record<CharId, string> = { zivra: 'Небо в іклах!', kordrak: 'Горно світанку!' };
+const GREAT: Record<CharId, Record<string, string>> = { zivra: { super: 'Сім іскор!', comet: 'Грозовий град!' }, kordrak: { super: 'Мале сонце!', comet: 'Камінь із неба!' }, tykhovii: { super: 'Сім подихів!', comet: 'Білий дощ!' } };
+const FINALE: Record<CharId, string> = { zivra: 'Небо в іклах!', kordrak: 'Горно світанку!', tykhovii: 'Тиша' };
 type Mode = 'road' | 'waves' | 'cpu' | 'duo' | 'train';
 const cfg = { me: 'zivra' as CharId, foe: 'kordrak' as CharId, mode: 'road' as Mode, place: 'temple' as Place | 'random', level: 1 as Level, music: true, sfx: true, shake: !matchMedia('(prefers-reduced-motion:reduce)').matches, keys: null as Keys | null, hazards: true, met: {} as Partial<Record<Ground, number>>, taught: false, fights: 0, record: 0, gfx: 'auto' as 'auto' | 'high' | 'low', slow: 0, crowned: [] as CharId[], trip: null as null | { kind: 'road' | 'waves'; at: number; picks: string[]; hp?: number; falls?: number; me: CharId; level: Level } };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('riftfang') ?? '{}')); } catch { /* storage may be blocked */ }
@@ -76,10 +77,11 @@ const warn = (g: Ground, ticks: number) => { const n = cfg.met[g] ?? 0; if (n >=
 const last = () => trip?.kind === 'road' && trip.at === ROAD[cfg.me].length - 1;
 const score = () => sound.play(screen === 'play' && last() ? 'boss' : place, screen !== 'play' && screen !== 'pause');
 async function travel(p: Place) { await view.go(p); place = p; score(); }
+const HOME: Record<CharId, Place> = { zivra: 'meadow', kordrak: 'forge', tykhovii: 'mere' };
 async function begin(demo: boolean, dex: CharId | null = null) {
   loading = true; opt.dex = dex; const next = !demo && trip ? plan() : null, a = dex ?? cfg.me, b = dex ?? next?.foe ?? cfg.foe; guest = next?.name ?? (!demo && a === b && cfg.mode !== 'duo' ? 'Відлуння' : '');
   tally = { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 };
-  const where = dex ? (dex === 'zivra' ? 'meadow' : 'forge') : next?.place ?? scene(), seed = Math.floor(Math.random() * 1e9);
+  const where = dex ? HOME[dex] : next?.place ?? scene(), seed = Math.floor(Math.random() * 1e9);
   world = createWorld(a, b, { ...next?.setup, ground: demo ? undefined : ground(where), seed }); sign = 0;
   if (demo) { world.phase = 'fight'; world.f[0].x = -1550; world.f[1].x = 1550; }
   if (dex) { world.f[0].x = -2050; world.f[1].x = 1000; }
@@ -104,7 +106,7 @@ const LAND: Record<Place, string> = { temple: 'Храм', meadow: 'Луки', fo
 const radio = (name: keyof typeof cfg, legend: string, o: [string, string][]) =>
   `<fieldset><legend>${legend}</legend>${o.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}" ${String(cfg[name]) === v ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
 
-const fighterCard = (side: 'me' | 'foe', legend: string) => `<div class="${side === 'me' ? 'a ' : ''}sel" style="--c:${COLOR[cfg[side]]}"><fieldset><legend>${legend}</legend>${(['zivra', 'kordrak'] as const).map((c) =>
+const fighterCard = (side: 'me' | 'foe', legend: string) => `<div class="${side === 'me' ? 'a ' : ''}sel" style="--c:${COLOR[cfg[side]]}"><fieldset><legend>${legend}</legend>${CAST.map((c) =>
   `<label class="tile" style="--c:${COLOR[c]}"><input type="radio" name="${side}" id="${side}-${c}" value="${c}" ${cfg[side] === c ? 'checked' : ''}>${EMBLEM[c]}${NAME[c]}${side === 'me' && cfg.crowned.includes(c) ? '<small>шлях пройдено</small>' : ''}</label>`).join('')}</fieldset>
   <div class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${STATS[cfg[side]][i] * 10}%"></i></u>`).join('')}</div></div>`;
 function home() {
@@ -146,8 +148,9 @@ function help(back: () => void) {
   <div class="keys"><h3>Найпростіше</h3>${r('Серія', 'Удар кілька разів')}${r('Блок', 'назад або Блок')}${r('Кидок того, хто в блоці', 'вперед + Удар')}${r('Встати швидше', 'будь-яка кнопка')}</div>
   ${touchOnly ? '' : `<div class="binds"><h3></h3><h3>Гравець 1</h3><h3>Гравець 2</h3>${ACTIONS.map(([b, t]) => `<span>${t}</span>${[0, 1].map((p) => `<button class="btn" data-p="${p}" data-k="${b}" aria-label="${t}, гравець ${p + 1}"></button>`).join('')}`).join('')}</div><button class="btn" id="reset">Повернути звичні клавіші</button>`}
   <div class="keys"><h3>Прийоми</h3>${r('Підкид, далі бий у повітрі', 'вперед + Сильний')}${r('Підсічка', 'вниз + Сильний')}${r('Снаряд', 'Стихія')}${r('Таран', 'вперед + Стихія')}${r('Удар угору / розлом', 'вниз + Стихія')}${r('Піке', 'Стихія в повітрі')}${r('Удар згори, пробиває присід', 'назад + Сильний')}${r('Крок крізь суперника / подих', 'назад + Стихія')}${r('Ковзання / удар плечем', 'Ривок, тоді Сильний')}${r('Ривок', 'двічі вбік або Ривок')}${r('Кидок будь-коли', 'Блок + Удар')}${r('Відбиття, повертає снаряд', 'Блок у мить удару')}${r('Зрив чужого комбо, 60% шкали', 'Сплеск, поки б’ють')}${r('Супер-удар, 50% шкали', 'вниз + Сплеск')}${r('Супер-удар із неба, 50% шкали', 'Сплеск у повітрі')}${r('Еволюція', 'Сплеск із повною шкалою')}${r('Фінал', 'Сплеск під час еволюції')}</div>
-  ${(cfg.me === 'kordrak' ? ['kordrak', 'zivra'] as const : ['zivra', 'kordrak'] as const).map((c) => `<div class="keys rows"><h3>Серії: ${NAME[c]}</h3>${STRINGS[c].map((s) => `<div><span>${s.name}</span>${keysOf(s)}</div>`).join('')}</div>`).join('')}
-  <p>Кнопки серії тисни підряд, не чекаючи на удар: звір запам’ятає їх і проведе сам. Після «${STRINGS.zivra[1].name}» і «${STRINGS.kordrak[1].name}» суперник у повітрі: стрибай і бий далі.</p>
+  ${[cfg.me, ...CAST.filter((c) => c !== cfg.me)].map((c) => `<div class="keys rows"><h3>Серії: ${NAME[c]}</h3>${STRINGS[c].map((s) => `<div><span>${s.name}</span>${keysOf(s)}</div>`).join('')}</div>`).join('')}
+  <p>Кнопки серії тисни підряд, не чекаючи на удар: звір запам’ятає їх і проведе сам. Після «${STRINGS.zivra[1].name}», «${STRINGS.kordrak[1].name}» і «${STRINGS.tykhovii[1].name}» суперник у повітрі: стрибай і бий далі.</p>
+  <p>Тиховій б’ється інакше: його удари вкривають суперника інеєм, і після третього важкий удар приморожує до підлоги. Таємним прийомом він завмирає і карає того, хто вдарить. А якщо тримати стрибок, він планерує.</p>
   <p>Низькі удари блокуй у присіді, стрибкові стоячи. Блок не вічний: смужка під здоров’ям тане, і порожній блок пробивають. Повна шкала внизу піднімає звіра до нанотехнологічної стадії на десять секунд. Набереш шкалу ще раз, поки вона триває, і Сплеск відкриє божественну.</p>
   <p>Три арени мають пастки біля країв. На Терасах край тріщить і вивергається: відійди або тримай блок. У Розломі краями біжить розряд: підстрибни або відійди. На Плесі біля країв слизько. Пастки однакові для обох, не добивають і вимикаються в меню.</p>
   <button class="btn go" id="back">Зрозуміло</button>`;
@@ -179,14 +182,14 @@ function padMenu() {
 }
 function tale() {
   menu.className = 'panel full';
-  menu.innerHTML = `<h2>Дві половини</h2>${TALE.map((t) => `<p>${t}</p>`).join('')}<button class="btn go" id="back">Назад</button>`;
+  menu.innerHTML = `<h2>Три уламки</h2>${TALE.map((t) => `<p>${t}</p>`).join('')}<button class="btn go" id="back">Назад</button>`;
   $('#back').onclick = home; $('#back').focus({ preventScroll: true }); menu.scrollTop = 0;
 }
 function beasts(c: CharId) {
   menu.className = 'panel dex'; menu.style.setProperty('--c', COLOR[c]); const d = DEX[c];
-  menu.innerHTML = `<div class="row tabs">${(['zivra', 'kordrak'] as const).map((k) => `<button class="btn" id="dex-${k}" aria-pressed="${k === c}">${NAME[k]}, ${TITLE[k].toLowerCase()}</button>`).join('')}<button class="btn" id="back">Назад</button></div>
+  menu.innerHTML = `<div class="row tabs">${CAST.map((k) => `<button class="btn" id="dex-${k}" aria-pressed="${k === c}">${NAME[k]}, ${TITLE[k].toLowerCase()}</button>`).join('')}<button class="btn" id="back">Назад</button></div>
   <div class="low"><ol class="line">${d.stages.map((s, i) => `<li><button type="button" data-i="${i}" aria-pressed="${i === opt.focus}"><small>${KIND[i]}</small><b>${s.name}</b><span>${s.when}</span></button></li>`).join('')}</ol><dl><div><dt>Де живе</dt><dd>${d.home}</dd></div><div><dt>Характер</dt><dd>${d.mind}</dd></div><div><dt>Звички</dt><dd>${d.habit}</dd></div></dl></div>`;
-  for (const k of ['zivra', 'kordrak'] as const) $(`#dex-${k}`).onclick = () => { sound.ui(); beasts(k); };
+  for (const k of CAST) $(`#dex-${k}`).onclick = () => { sound.ui(); beasts(k); };
   for (const b of menu.querySelectorAll<HTMLElement>('.line button')) b.onclick = () => { sound.ui(); opt.focus = Number(b.dataset.i); for (const o of menu.querySelectorAll('.line button')) o.setAttribute('aria-pressed', String(o === b)); };
   $('#back').onclick = () => void toHome(); $(`#dex-${c}`).focus(); void begin(true, c);
 }
@@ -203,6 +206,7 @@ function pause() {
   $('#quit').onclick = toHome;
 }
 async function toHome() { trip = null; sound.pause(false); home(); await begin(true); }
+const WHOM: Record<CharId, string> = { zivra: 'Зівру', kordrak: 'Кордрака', tykhovii: 'Тиховія' };
 const MARK = { S: 'Бездоганно', A: 'Блискуче', B: 'Впевнено', C: 'На характері' };
 function over() {
   const i = world.f[0].rounds >= world.f[1].rounds ? 0 : 1, f = world.f[i], alone = cfg.mode !== 'duo', g = grade(tally, world.f[0].rounds + world.f[1].rounds);
@@ -242,8 +246,8 @@ function afterTrial(won: boolean, g: string, sheet: string) {
     menu.innerHTML = `<h1>Ще не час</h1><p>${NAME[cfg.me]} підводиться, і Ядро гріє сильніше: тепер у тебе більше здоров’я та сили. Дари лишаються з тобою.</p>${sheet}<button class="btn go" id="re">Спробувати ще</button><button class="btn" id="quit">До меню</button>`;
     $('#re').onclick = async () => { sound.ui(true); await begin(false); show('play'); };
   } else if (last) {
-    trip = null; if (!cfg.crowned.includes(cfg.me)) cfg.crowned.push(cfg.me); store();
-    menu.innerHTML = `<h1>Розлом закрито</h1><p>${ENDING[cfg.me]}</p><p>${cfg.crowned.length < 2 ? `Ця історія має другий бік: пройди шлях за ${cfg.me === 'zivra' ? 'Кордрака' : 'Зівру'}.` : 'Обидві половини історії пройдено.'}</p>${sheet}<button class="btn go" id="re">До меню</button>`; $('#re').onclick = toHome;
+    trip = null; if (!cfg.crowned.includes(cfg.me)) cfg.crowned.push(cfg.me); store(); const rest = CAST.filter((c) => !cfg.crowned.includes(c));
+    menu.innerHTML = `<h1>Розлом закрито</h1><p>${ENDING[cfg.me]}</p><p>${rest.length ? `Це лише частина правди. Пройди шлях за ${rest.map((c) => WHOM[c]).join(' і ')}, щоб дізнатися все.` : WHOLE}</p>${sheet}<button class="btn go" id="re">До меню</button>`; $('#re').onclick = toHome;
   } else {
     const f = world.f[0]; t.at++; t.falls = 0; if (t.kind === 'waves') { if (t.at > cfg.record) cfg.record = t.at; t.hp = Math.min(maxHp(f), f.hp + Math.trunc(maxHp(f) / 3)); }
     store(); const cards = offer(t.picks);
@@ -343,6 +347,7 @@ function drawHud(dt: number) {
     const nm = (i && guest) || DEX[f.char].stages[f.form + 1].name, ne = $(`.side.${p} .name`); if (ne.textContent !== nm) ne.textContent = nm;
     if (!f.combo) lag[i] += (v - lag[i]) * Math.min(1, dt * 5); lag[i] = Math.max(v, lag[i]);
     $('.now', box).style.transform = `scaleX(${v})`; $('.lag', box).style.transform = `scaleX(${lag[i]})`; box.classList.toggle('low', v < .28);
+    const ice = $(`.side.${p} .rime`), layers = f.rime; ice.classList.toggle('on', layers > 0); ice.classList.toggle('full', layers > 2); if (ice.dataset.n !== String(layers)) ice.dataset.n = String(layers);
     const g = $(`.side.${p} .grd`); g.classList.toggle('on', f.guard < GUARD_MAX); g.classList.toggle('weak', f.guard < 40); $('i', g).style.transform = `scaleX(${f.guard / GUARD_MAX})`;
     const pips = $(`.side.${p} .pips`), html = Array.from({ length: world.wins }, (_, k) => `<i class="${k < f.rounds ? 'on' : ''}"></i>`).join(''); if (pips.innerHTML !== html) pips.innerHTML = html;
     const m = $(`.meter.${p}`), full = (f.form > 0 && !f.mods.fixed) || f.meter >= METER; m.classList.toggle('full', full); m.classList.toggle('divine', f.form === 2); m.classList.toggle('half', !full && f.meter >= SUPER);

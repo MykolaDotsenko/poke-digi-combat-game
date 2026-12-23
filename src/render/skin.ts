@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   attribute, cross, dFdx, dFdy, dot, float, mix, hue, mx_noise_float, mx_worley_noise_float, normalLocal, normalMap, normalViewGeometry, texture,
-  positionGeometry, positionLocal, positionView, sin, smoothstep, uniform, uv, vec3,
+  positionGeometry, positionLocal, step, positionView, sin, smoothstep, uniform, uv, vec3,
 } from 'three/tsl';
 import type { CharId } from '../sim/types';
 
@@ -85,6 +85,48 @@ export function hide(char: CharId, src: THREE.MeshStandardMaterial, map: THREE.T
   return m;
 }
 
+/**
+ * Plumage: every feather is a real blade of the model, so nothing is painted on. The colour comes with each point; `uv` runs across and along a feather.
+ * Bare parts carry x = 2 and their kind in y: 0 down, 1 horn, 2 nanotech plate, 3 crystal.
+ */
+export function plume(pw: Power, alt: boolean, form = 0): THREE.Material {
+  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), p: N = positionGeometry, U: N = uv(), raw: N = attribute('color', 'vec3');
+  const bare: N = step(1.5, U.x), is = (k: number): N => bare.mul(step(k - .5, U.y)).mul(step(U.y, k + .5)), horn: N = is(1), metal: N = is(2), ice: N = is(3), vane: N = bare.oneMinus();
+  const across: N = U.x.sub(.5).abs().mul(2), along: N = U.y, cold: N = smoothstep(.10, .34, raw.b.sub(raw.r)), pale: N = smoothstep(.25, .6, raw.dot(vec3(.3, .55, .15)));
+  // Barbs leave the shaft at an angle; the shaft itself is a fine bright line.
+  const barb: N = sin(along.mul(95).sub(across.mul(26))).mul(.5).add(.5), shaft: N = smoothstep(.13, .03, across).mul(vane), root: N = mix(float(1), smoothstep(-.12, .42, along).mul(.52).add(.48), vane);
+  const n: N = normalViewGeometry, rim: N = n.z.abs().oneMinus().clamp(0, 1), top: N = smoothstep(-.4, .7, n.y), grain: N = mx_noise_float(p.mul(70));
+  let paint: N = raw; if (alt) paint = mix(raw.mul(vec3(.20, .21, .36)).add(vec3(.012, .008, .03)), vec3(1, .46, .34).mul(raw.b.add(.1)), cold);
+  paint = paint.mul(mix(float(1), barb.mul(.20).add(.86), vane)).mul(root).mul(grain.mul(.07).add(1)).add(paint.mul(shaft).mul(.25));
+  let rough: N = mix(float(.60), float(.36), horn), shine: N = float(0), emit: N = vec3(0, 0, 0);
+  // Mother-of-pearl: the pale feathers turn from rose to ice with the angle.
+  const sheen: N = mix(vec3(1, .62, .60), vec3(.50, .82, 1), smoothstep(.15, .75, rim.add(n.y.mul(.25)))), lamp: N = alt ? vec3(1, .42, .30) : vec3(.32, .80, 1);
+  emit = paint.mul(vec3(.06, .065, .09)).add(sheen.mul(paint).mul(rim.pow(1.8)).mul(top.mul(.8).add(.2)).mul(pale.mul(.55).add(.12)));
+  const beat: N = sin(pw.time.mul(2.2).sub(p.y.mul(3))).mul(.5).add(.5), core: N = ice.max(cold.mul(vane).mul(.55));
+  if (form === 1) {
+    // Nanotech: dark steel vanes with an edge of living ice; a pulse runs from root to tip.
+    const edge: N = smoothstep(.62, .95, across).mul(vane).max(smoothstep(.82, .98, along).mul(vane)), run: N = smoothstep(.88, 1, sin(along.mul(4).add(p.y.mul(5)).sub(pw.time.mul(5)))).mul(vane);
+    const plate: N = metal.max(vane.mul(cold.oneMinus())); shine = plate.mul(.9); rough = mix(rough, float(.30), plate); paint = mix(paint, paint.mul(1.3).add(vec3(.02, .028, .05)), plate);
+    emit = emit.add(lamp.mul(edge.mul(cold.mul(.6).add(.25)).mul(beat.mul(.3).add(.7)).add(run.mul(cold.mul(.5).add(.12)))).mul(.85)).add(pw.tint.mul(edge).mul(pw.glow).mul(.35));
+  } else if (pw.divine) {
+    // Divine: the dawn over the lake has soaked into every feather; what was graphite is rose gold.
+    const D: N = pw.divine, dark: N = smoothstep(.32, .10, raw.dot(vec3(.3, .55, .15))), h: N = smoothstep(.2, 2.6, p.y), dawn: N = mix(mix(vec3(1, .60, .50), vec3(1, .86, .74), smoothstep(0, .55, h)), vec3(.94, .97, 1.06), smoothstep(.45, .9, h));
+    paint = mix(paint, mix(dawn.mul(barb.mul(.16).add(.88)).mul(root), vec3(1, .60, .40), dark), D.mul(mix(vane, float(1), dark).max(horn)).mul(ice.oneMinus()));
+    shine = dark.max(horn).mul(D).mul(.92); rough = mix(rough, float(.30), shine); emit = emit.add(mix(vec3(1, .55, .40), vec3(.55, .85, 1), h).mul(smoothstep(.55, 1, along)).mul(vane).mul(D).mul(beat.mul(.12).add(.16)));
+  }
+  emit = emit.add(paint.mul(core).mul(beat.mul(.22).add(ice.mul(.5)).add(.16).add(pw.glow.mul(.9)))).add(pw.tint.mul(pw.glow).mul(smoothstep(.45, .85, rim)).mul(.42)).add(vec3(1, .97, .9).mul(pw.flash).mul(rim.mul(.6).add(.25)));
+  (m as any).colorNode = paint; m.roughnessNode = mix(rough, float(.14), ice); m.metalnessNode = shine; m.envMapIntensity = 1.15;
+  if (pw.ghost) {
+    const l: N = paint.dot(vec3(.3, .55, .15)), scan: N = smoothstep(.82, 1, sin(p.y.mul(70).add(pw.time.mul(9)))).mul(.10).add(smoothstep(.985, 1, sin(p.y.mul(2.2).sub(pw.time.mul(1.7)))).mul(.55));
+    paint = mix(paint, mix(vec3(.02, .03, .07), vec3(.34, .46, .70), smoothstep(.02, .7, l)), pw.ghost.mul(.86)); (m as any).colorNode = paint; m.emissiveNode = mix(emit, paint.mul(.12), pw.ghost.mul(.7)).add(vec3(.30, .62, 1).mul(rim.pow(1.8).mul(.8).add(scan)).mul(pw.ghost));
+  } else m.emissiveNode = emit;
+  if (pw.veil) {
+    const h: N = p.y.add(mx_worley_noise_float(p.mul(9)).mul(.5)), on: N = smoothstep(0, .02, h.sub(pw.veil.x)).mul(smoothstep(0, .02, pw.veil.y.sub(h))), seam: N = smoothstep(.16, 0, h.sub(pw.veil.x).abs()).mul(smoothstep(0, .05, pw.veil.x));
+    (m as any).colorNode = paint.mul(on.oneMinus()); m.emissiveNode = mix(m.emissiveNode as N, mix(pw.tint, vec3(1, 1, 1), rim.oneMinus().mul(.35).add(.35)).mul(1.25), on).add(pw.tint.mul(seam).mul(1.4));
+  }
+  scatter(m, p, pw); return m;
+}
+
 /** The same change of body and the same echo as the hide, for whatever is worn on it. */
 function worn(m: THREE.MeshStandardNodeMaterial, paint: N, emit: N, pw: Power, storm: boolean) {
   const p: N = positionGeometry, rim: N = float(1).sub(normalViewGeometry.z.abs()).clamp(0, 1);
@@ -97,10 +139,10 @@ function worn(m: THREE.MeshStandardNodeMaterial, paint: N, emit: N, pw: Power, s
 }
 /** Hammered gold with an engraved border; `uv` runs around and along each plate. */
 export function gilded(char: CharId, pw: Power): THREE.Material {
-  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), storm = char === 'zivra', p: N = positionGeometry, u: N = uv(), n: N = normalViewGeometry;
+  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), storm = char !== 'kordrak', dawn = char === 'tykhovii', p: N = positionGeometry, u: N = uv(), n: N = normalViewGeometry;
   const dent: N = mx_noise_float(p.mul(26)), grain: N = mx_noise_float(p.mul(vec3(90, 160, 90)));
   const wave: N = storm ? sin(u.x.mul(TWO * 9).add(sin(u.y.mul(TWO * 1.5)).mul(2.2))) : sin(u.x.mul(TWO * 8)).mul(.55).add(sin(u.y.mul(TWO * 5)).mul(.55)), cut: N = smoothstep(storm ? .7 : .8, storm ? .95 : 1, wave.abs()).mul(smoothstep(.16, .26, u.y)).mul(smoothstep(.84, .74, u.y));
-  const deep: N = storm ? vec3(.52, .27, .07) : vec3(.50, .19, .03), gold: N = mix(deep, storm ? vec3(1, .76, .40) : vec3(1, .66, .22), smoothstep(-.7, .5, dent).mul(.35).add(.65).mul(cut.mul(storm ? -.4 : -.34).add(1)));
+  const deep: N = dawn ? vec3(.56, .24, .16) : storm ? vec3(.52, .27, .07) : vec3(.50, .19, .03), gold: N = mix(deep, dawn ? vec3(1, .70, .52) : storm ? vec3(1, .76, .40) : vec3(1, .66, .22), smoothstep(-.7, .5, dent).mul(.35).add(.65).mul(cut.mul(storm ? -.4 : -.34).add(1)));
   m.metalnessNode = float(1); m.roughnessNode = dent.mul(.07).add(grain.mul(.05)).add(cut.mul(.2)).add(.34).clamp(.24, 1); m.envMapIntensity = 1.75;
   m.normalNode = n.add(vec3(dent.mul(.09).add(grain.mul(.04)), dent.mul(.07), 0)).normalize();
   const rim: N = float(1).sub(n.z.abs()).clamp(0, 1), sky: N = smoothstep(-.2, .8, n.y);
@@ -108,9 +150,9 @@ export function gilded(char: CharId, pw: Power): THREE.Material {
 }
 /** Stones hold a light of their own that beats with the Core. */
 export function jewel(char: CharId, pw: Power): THREE.Material {
-  const m = new THREE.MeshStandardNodeMaterial({ roughness: .1, metalness: .1 }), storm = char === 'zivra', p: N = positionGeometry, n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1), v: N = uv().y;
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: .1, metalness: .1 }), storm = char !== 'kordrak', p: N = positionGeometry, n: N = normalViewGeometry, rim: N = float(1).sub(n.z.abs()).clamp(0, 1), v: N = uv().y;
   const beat: N = sin(pw.time.mul(3).sub(p.y.mul(3))).mul(.5).add(.5), facet: N = sin(n.x.mul(5).add(n.y.mul(7)).add(p.y.mul(6))).mul(.5).add(.5);
-  const low: N = storm ? vec3(.02, .42, .34) : vec3(.78, .10, .01), high: N = storm ? vec3(.55, 1, .82) : vec3(1, .62, .16), c: N = mix(low, high, facet.mul(.55).add(v.mul(.45)));
+  const dawn = char === 'tykhovii', low: N = dawn ? vec3(.04, .34, .72) : storm ? vec3(.02, .42, .34) : vec3(.78, .10, .01), high: N = dawn ? vec3(.72, .94, 1) : storm ? vec3(.55, 1, .82) : vec3(1, .62, .16), c: N = mix(low, high, facet.mul(.55).add(v.mul(.45)));
   m.envMapIntensity = 1.6; worn(m, c.mul(.55), c.mul(beat.mul(.3).add(.55)).add(high.mul(rim.pow(2.5)).mul(.7)).add(c.mul(pw.glow).mul(.5)), pw, storm); return m;
 }
 

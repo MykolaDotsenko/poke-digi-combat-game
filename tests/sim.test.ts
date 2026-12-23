@@ -2,7 +2,7 @@ import { SWINGS } from '../src/audio/foley';
 import { describe, expect, it } from 'vitest';
 import { Ai } from '../src/sim/ai';
 import { CHARS } from '../src/sim/chars';
-import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type CharId, type World } from '../src/sim/types';
+import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, CAST, type CharId, type World } from '../src/sim/types';
 import { PIECES, sculpt } from '../src/audio/kit';
 import { TUNES, climb } from '../src/audio/score';
 import { PLACES, ROAD, foeOf, gather, offer, sum, wave } from '../src/journey';
@@ -55,7 +55,7 @@ describe('combat rules', () => {
     expect(ev.some((e) => e.type === 'throw')).toBe(true);
   });
   it('a throw carries the victim, hurts once and stays inside the ring', () => {
-    for (const me of ['zivra', 'kordrak'] as const) for (const x of [-STAGE + 460, 0, STAGE - 460]) {
+    for (const me of CAST) for (const x of [-STAGE + 460, 0, STAGE - 460]) {
       const w = ready(me, me === 'zivra' ? 'kordrak' : 'zivra', 900); w.f[0].x = x - 450; w.f[1].x = x + 450; for (let i = 0; i < 3; i++) step(w, 0, 0);
       const hp = w.f[1].hp, hits: number[] = []; let held = 0, far = 0;
       for (const [b, n] of [[GUARD, 3], [GUARD | LIGHT, 2], [0, 110]] as const) for (let i = 0; i < n; i++) {
@@ -81,12 +81,12 @@ describe('combat rules', () => {
   });
   it('every move has a sound of its own', () => {
     const heard = new Set<string>();
-    for (const c of ['zivra', 'kordrak'] as const) for (const id of Object.keys(CHARS[c].moves)) if (id !== 'finale') {
+    for (const c of CAST) for (const id of Object.keys(CHARS[c].moves)) if (id !== 'finale') {
       const log: string[] = [], put = (...a: unknown[]) => { log.push(JSON.stringify(a)); for (const v of a.flat()) if (typeof v === 'number') expect(Number.isFinite(v)).toBe(true); };
       expect(SWINGS[c][id], `${c} ${id}`).toBeTypeOf('function'); SWINGS[c][id]({ tone: put, air: put, cry: put }, CHARS[c].moves[id].startup / 60);
       expect(log.length).toBeGreaterThan(0); heard.add(log.join());
     }
-    expect(heard.size).toBe(Object.keys(CHARS.zivra.moves).length + Object.keys(CHARS.kordrak.moves).length - 2);
+    expect(heard.size).toBe(CAST.reduce((n, c) => n + Object.keys(CHARS[c].moves).length - 1, 0));
   });
   it('a throw can finish the round', () => {
     const w = ready('kordrak', 'zivra', 900); w.f[1].hp = 20;
@@ -102,11 +102,11 @@ describe('combat rules', () => {
   });
   it('every string can be dialled ahead, lands whole, and a crouching or standing guard never counts as one', () => {
     const dial = (keys: readonly string[], rate: number) => keys.flatMap((k): [number, number][] => { const b = k.endsWith('L') ? LIGHT : HEAVY, d = k[0] === 'd' ? D : 0; return [[d, d ? 2 : 0], [b | d, 2], [0, rate - 2]]; });
-    for (const me of ['zivra', 'kordrak'] as const) {
+    for (const me of CAST) {
       expect(new Set(STRINGS[me].map((s) => s.keys.join(' '))).size).toBe(STRINGS[me].length);
       STRINGS[me].forEach((s, n) => {
         for (const id of s.moves) expect(CHARS[me].moves[id], `${me} ${id}`).toBeDefined();
-        for (const foe of ['zivra', 'kordrak'] as const) for (const rate of [4, 6, 10]) for (const gap of [900, 1450]) {
+        for (const foe of CAST) for (const rate of [4, 6, 10]) for (const gap of [900, 1450]) {
           const w = ready(me, foe, gap), ev = run(w, [...dial(s.keys, rate), [0, 120]]), tag = `${me} ${s.name} ${foe} ${rate} ${gap}`;
           expect(ev.filter((e) => e.type === 'swing').map((e) => e.type === 'swing' && e.move), tag).toEqual(s.moves);
           expect(ev.filter((e) => e.type === 'string'), tag).toEqual([expect.objectContaining({ by: 0, n })]);
@@ -140,7 +140,7 @@ describe('combat rules', () => {
     expect(dealt).toBeLessThan(420);
   });
   it('a finale that lands plays its scene to the last blow, wherever it starts', () => {
-    for (const me of ['zivra', 'kordrak'] as const) for (const at of [-5200, 0, 3600]) {
+    for (const me of CAST) for (const at of [-5200, 0, 3600]) {
       const foe = me === 'zivra' ? 'kordrak' : 'zivra', w = ready(me, foe, 1600); w.f[0].x = at; w.f[1].x = at + 1600; w.f[0].form = 1; w.f[0].surge = 600;
       let crash = 0, high = 0; const hp = w.f[1].hp;
       for (let i = 0; i < 330; i++) {
@@ -148,7 +148,7 @@ describe('combat rules', () => {
         for (const f of w.f) { expect(Math.abs(f.x)).toBeLessThanOrEqual(STAGE); expect([f.x, f.y, f.vx, f.vy].every(Number.isInteger)).toBe(true); }
         if (w.events.some((e) => e.type === 'beat' && e.id === 'crash')) { crash++; expect(w.f[0].y).toBe(0); expect(hp - w.f[1].hp).toBeGreaterThan(170); expect(hp - w.f[1].hp).toBeLessThan(230); }
       }
-      expect(crash).toBe(1); expect(high).toBeGreaterThan(1800); expect(w.sceneOn).toBe(false); expect(w.f[0].form).toBe(0);
+      expect(crash).toBe(1); expect(high).toBeGreaterThan(me === 'tykhovii' ? 1000 : 1800); expect(w.sceneOn).toBe(false); expect(w.f[0].form).toBe(0);
     }
   });
   it('a finale kills only with its last blow, and a guard stops it at the door', () => {
@@ -305,7 +305,7 @@ describe('the score', () => {
 });
 
 describe('new moves and super strikes', () => {
-  const both = ['zivra', 'kordrak'] as const, foe = (c: CharId): CharId => (c === 'zivra' ? 'kordrak' : 'zivra');
+  const both = CAST, foe = (c: CharId): CharId => (c === 'zivra' ? 'kordrak' : 'zivra');
   const hits = (ev: World['events']) => ev.filter((e) => e.type === 'hit' && e.by === 0);
   const moves = (ev: World['events']) => ev.flatMap((e) => (e.type === 'swing' && e.by === 0 ? [e.move] : []));
   it('back, run and air inputs lead to the new moves', () => {
@@ -339,6 +339,45 @@ describe('new moves and super strikes', () => {
   });
   it('a super strike can be guarded without the guard breaking at once', () => {
     for (const c of both) { const w = ready(c, foe(c), 1500); w.f[0].meter = SUPER; const ev = run(w, [[SURGE, 2], [0, 170]], GUARD); expect(hits(ev)).toHaveLength(0); expect(ev.some((e) => e.type === 'break')).toBe(false); expect(w.f[1].hp).toBeGreaterThan(CHARS[foe(c)].hp - 90); }
+  });
+});
+
+describe('the ice crane', () => {
+  const T = 'tykhovii' as const, hits = (ev: World['events']) => ev.filter((e) => e.type === 'hit');
+  it('covers a foe with rime, and the next heavy blow after three layers holds the feet', () => {
+    const w = ready(T, 'kordrak', 1100); let ev: World['events'] = [];
+    for (let i = 0; i < 3; i++) { w.f[0].x = -550; w.f[1].x = 550; ev.push(...run(w, [[LIGHT, 2], [0, 45]])); }
+    expect(ev.filter((e) => e.type === 'rimed')).toHaveLength(1); expect(ev.some((e) => e.type === 'bind')).toBe(false); expect(w.f[1].rime).toBe(3);
+    w.f[0].x = -550; w.f[1].x = 550; ev = run(w, [[HEAVY, 2], [0, 24]]); expect(ev.filter((e) => e.type === 'bind')).toHaveLength(1); expect(w.f[1].rime).toBe(0);
+    const at = w.f[1].x; expect(['hit', 'idle', 'walk']).toContain(w.f[1].state); run(w, [[0, 6]], L); expect(w.f[1].x).toBeGreaterThanOrEqual(at);   // cannot take a step
+  });
+  it('rime melts when he leaves the foe alone, and nobody else brings it', () => {
+    const w = ready(T, 'kordrak', 1100); run(w, [[LIGHT, 2], [0, 30]]); expect(w.f[1].rime).toBe(1); run(w, [[0, 600]]); expect(w.f[1].rime).toBe(0);
+    const z = ready('zivra', T, 1100); run(z, [[LIGHT, 2], [0, 30]]); expect(z.f[1].rime).toBe(0);
+  });
+  it('still water punishes whoever strikes it, returns a shot, and is open to a throw', () => {
+    const w = ready(T, 'kordrak', 1300), hp = w.f[0].hp; let ev = run(w, [[L | SPECIAL, 2], [0, 3]]); for (const [b, n] of [[HEAVY, 2], [0, 60]]) for (let i = 0; i < n; i++) { step(w, 0, b); ev.push(...w.events); }
+    expect(ev.filter((e) => e.type === 'mirror' && e.by === 0)).toHaveLength(1); expect(w.f[0].hp).toBe(hp); expect(w.f[1].hp).toBeLessThan(CHARS.kordrak.hp - 80);
+    const q = ready(T, 'kordrak', 760); ev = run(q, [[L | SPECIAL, 2], [0, 3]]); for (const [b, n] of [[GUARD | LIGHT, 2], [0, 60]]) for (let i = 0; i < n; i++) { step(q, 0, b); ev.push(...q.events); }
+    expect(ev.some((e) => e.type === 'throw' && e.by === 1)).toBe(true); expect(q.f[0].hp).toBeLessThan(CHARS.tykhovii.hp);
+  });
+  it('the pillar finds a foe who stands still and misses one who moves on', () => {
+    for (const gap of [1500, 3000, 4300]) expect(hits(run(ready(T, 'zivra', gap), [[D, 4], [D | SPECIAL, 2], [0, 60]])).length, `${gap}`).toBe(1);
+    const w = ready(T, 'zivra', 3000), ev = run(w, [[D, 4], [D | SPECIAL, 2], [0, 8]]); for (let i = 0; i < 50; i++) { step(w, 0, R); ev.push(...w.events); } expect(hits(ev)).toHaveLength(0);
+  });
+  it('holding up in a jump lets him glide', () => {
+    const air = (hold: number) => { const w = ready(T, 'zivra', 4000); let n = 0; run(w, [[U, 6]]); for (; w.f[0].y > 0 && n < 400; n++) step(w, hold, 0); return n; };
+    expect(air(U)).toBeGreaterThan(air(0) + 12);
+  });
+  it('the white rain falls across the ground ahead', () => {
+    let best = 0; for (let gap = 900; gap <= 3600; gap += 300) { const w = ready(T, 'kordrak', gap); w.f[0].meter = SUPER; const ev = run(w, [[U, 5], [0, 12], [SURGE, 2], [0, 170]]); best = Math.max(best, CHARS.kordrak.hp - w.f[1].hp); expect(ev.some((e) => e.type === 'super')).toBe(true); } expect(best).toBeGreaterThan(90); expect(best).toBeLessThan(330);
+  });
+  it('is an even match for both of the others', () => {
+    for (const foe of ['zivra', 'kordrak'] as const) {
+      let won = 0, dmg = 0, ticks = 0; const N = 80;
+      for (let s = 1; s <= N; s++) { const side = s % 2 === 0, r = match(s * 13, side ? T : foe, side ? foe : T); expect(r.w.phase).toBe('end'); for (const f of r.w.f) expect([f.x, f.y, f.vx, f.vy, f.hp, f.meter, f.rime].every(Number.isInteger)).toBe(true); if (r.w.f[r.w.f[0].rounds > r.w.f[1].rounds ? 0 : 1].char === T) won++; dmg = Math.max(dmg, r.maxDamage); ticks += r.n; }
+      console.info(`tykhovii against ${foe}: ${won}/${N}, max combo damage ${dmg}, match ${(ticks / N / 60).toFixed(0)} s`); expect(won / N).toBeGreaterThan(.35); expect(won / N).toBeLessThan(.65); expect(dmg).toBeLessThan(620);
+    }
   });
 });
 
@@ -405,7 +444,7 @@ describe('dangers of the arenas', () => {
 
 describe('gifts and trials', () => {
   it('every trial can be won and lost, and never stalls', () => {
-    for (const me of ['zivra', 'kordrak'] as const) ROAD[me].forEach((t, n) => {
+    for (const me of CAST) ROAD[me].forEach((t, n) => {
       let won = 0; const N = 24, picks = ['fang', 'hide', 'core', 'thirst', 'fang'].slice(0, n);
       for (let s = 1; s <= N; s++) {
         const w = createWorld(me, foeOf(me, t), { mods: [sum(gather(picks), t.both), sum(sum({}, t.both), t.mods)], wins: t.wins, ground: isGround(t.place) ? t.place : undefined, seed: s }), x = new Ai(0, 1, s * 7), y = new Ai(1, t.level, s * 31);
