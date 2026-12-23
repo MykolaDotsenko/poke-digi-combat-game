@@ -121,3 +121,5 @@ label:has(:focus-visible),.btn:focus-visible,#pause:focus-visible{filter:brightn
 #menu fieldset:has(#place-temple){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#menu fieldset:has(#place-temple) legend{grid-column:1/-1}#menu fieldset:has(#place-temple) label{min-height:40px;padding:3px 4px;font-size:14px}
 #menu[data-mode=road] fieldset:has(#place-temple),#menu[data-mode=waves] fieldset:has(#place-temple){display:none}
 @media(max-height:480px){#menu fieldset:has(#place-temple){grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}#menu fieldset:has(#place-temple) legend{display:none}#menu fieldset:has(#place-temple) label{min-height:38px;font-size:12px;letter-spacing:-.01em;padding:2px 1px}}
+#menu .mid .row{gap:6px}#menu .mid .row .btn{flex:1 1 auto;padding:5px 8px}
+@media(max-height:480px) and (max-width:740px){#menu .mid .row{gap:3px}#menu .mid .row .btn{font-size:11.5px;letter-spacing:-.02em;padding:3px 1px;flex:1 1 0}}

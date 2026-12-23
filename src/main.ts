@@ -3,6 +3,7 @@ import { View } from './render/view';
 import { Ai, type Level } from './sim/ai';
 import { BOONS, PLACES, ROAD, foeOf, gather, grade, offer, sum, wave, type Place, type Tally } from './journey';
 import { CHARS } from './sim/chars';
+import { hazard, isGround, type Ground } from './sim/hazard';
 import type { CharId, Mods, World } from './sim/types';
 import { BREAK, BURST, METER, SURGE_TICKS, createWorld, maxHp, rite, step, GUARD_MAX } from './sim/world';
 import { DASH, D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U } from './sim/types';
@@ -23,7 +24,7 @@ const EMBLEM: Record<CharId, string> = {
 const KIND = ['Дитинча', 'Боєць', 'Нанотехнологічна', 'Божественна'];
 const FINALE: Record<CharId, string> = { zivra: 'Небо в іклах!', kordrak: 'Горно світанку!' };
 type Mode = 'road' | 'waves' | 'cpu' | 'duo' | 'train';
-const cfg = { me: 'zivra' as CharId, foe: 'kordrak' as CharId, mode: 'road' as Mode, place: 'temple' as Place | 'random', level: 1 as Level, music: true, sfx: true, shake: !matchMedia('(prefers-reduced-motion:reduce)').matches, keys: null as Keys | null, taught: false, fights: 0, record: 0, gfx: 'auto' as 'auto' | 'high' | 'low', slow: 0, crowned: [] as CharId[], trip: null as null | { kind: 'road' | 'waves'; at: number; picks: string[]; hp?: number; falls?: number; me: CharId; level: Level } };
+const cfg = { me: 'zivra' as CharId, foe: 'kordrak' as CharId, mode: 'road' as Mode, place: 'temple' as Place | 'random', level: 1 as Level, music: true, sfx: true, shake: !matchMedia('(prefers-reduced-motion:reduce)').matches, keys: null as Keys | null, hazards: true, met: {} as Partial<Record<Ground, number>>, taught: false, fights: 0, record: 0, gfx: 'auto' as 'auto' | 'high' | 'low', slow: 0, crowned: [] as CharId[], trip: null as null | { kind: 'road' | 'waves'; at: number; picks: string[]; hp?: number; falls?: number; me: CharId; level: Level } };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('riftfang') ?? '{}')); } catch { /* storage may be blocked */ }
 const save = () => { try { localStorage.setItem('riftfang', JSON.stringify(cfg)); } catch { /* fine without it */ } };
 
@@ -54,22 +55,37 @@ function banner(by: number, text: string, sub = '') {
   again(cut, 'on');
 }
 let place: Place = 'temple';
+/** The danger of an arena, if it has one and it is wanted. Lessons go undisturbed. */
+const ground = (p: Place) => (cfg.hazards && cfg.mode !== 'train' && isGround(p) ? p : undefined);
+const perilLabel = () => (cfg.hazards ? 'Пастки: є' : 'Пастки: нема');
+function togglePeril(e: Event) {
+  cfg.hazards = !cfg.hazards; save(); sound.ui(); (e.target as HTMLElement).textContent = perilLabel(); if (screen !== 'pause') return;
+  const g = ground(place); if (g) world.hazard = hazard(g, world.tick + 1); else delete world.hazard; sign = 0; view.warm(g);
+}
+/** What to do about it, said the first few times. */
+const SIGN: Record<Ground, [string, string]> = {
+  forge: ['Край зараз вибухне!', 'Відійди до середини або тримай блок'],
+  rift: ['Краями пройде розряд!', 'Підстрибни або відійди до середини'],
+  mere: ['Біля країв чистий лід', 'Лапи ковзають, а удари відкидають далі'],
+};
+let sign = 0;
+const warn = (g: Ground, ticks: number) => { const n = cfg.met[g] ?? 0; if (n >= 3) return; cfg.met = { ...cfg.met, [g]: n + 1 }; save(); sign = ticks; };
 const last = () => trip?.kind === 'road' && trip.at === ROAD[cfg.me].length - 1;
 const score = () => sound.play(screen === 'play' && last() ? 'boss' : place, screen !== 'play' && screen !== 'pause');
 async function travel(p: Place) { await view.go(p); place = p; score(); }
 async function begin(demo: boolean, dex: CharId | null = null) {
   loading = true; opt.dex = dex; const next = !demo && trip ? plan() : null, a = dex ?? cfg.me, b = dex ?? next?.foe ?? cfg.foe; guest = next?.name ?? (!demo && a === b && cfg.mode !== 'duo' ? 'Відлуння' : '');
   tally = { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 };
-  world = createWorld(a, b, next?.setup);
+  const where = dex ? (dex === 'zivra' ? 'meadow' : 'forge') : next?.place ?? scene(), seed = Math.floor(Math.random() * 1e9);
+  world = createWorld(a, b, { ...next?.setup, ground: demo ? undefined : ground(where), seed }); sign = 0;
   if (demo) { world.phase = 'fight'; world.f[0].x = -1550; world.f[1].x = 1550; }
   if (dex) { world.f[0].x = -2050; world.f[1].x = 1000; }
-  const seed = Math.floor(Math.random() * 1e9);
   ai = demo ? [idle, idle] : [undefined, next || cfg.mode === 'cpu' ? new Ai(1, next?.level ?? cfg.level, seed) : cfg.mode === 'train' ? coach : undefined];
   coach.start(!demo && cfg.mode === 'train' && !cfg.taught); hint = 0;
   if (!demo && (next || cfg.mode === 'cpu') && cfg.fights < 3) { cfg.fights++; hint = 60 * 14; save(); }
   input.solo = cfg.mode !== 'duo'; input.clear();
-  await Promise.all([view.fighters(a, b, !dex && a === b, !demo && a === b && cfg.mode !== 'duo'), travel(dex ? (dex === 'zivra' ? 'meadow' : 'forge') : next?.place ?? scene())]);
-  if (!demo && !dex) view.warm();
+  await Promise.all([view.fighters(a, b, !dex && a === b, !demo && a === b && cfg.mode !== 'duo'), travel(where)]);
+  if (!demo && !dex) view.warm(world.hazard?.ground);
   acc = 0; lag = [1, 1]; loading = false;
   world.f[0].prev = 1023;   // the press that chose “fight” must not skip the entrance
   [a, b].forEach((c, i) => {
@@ -92,7 +108,7 @@ function home() {
   show('menu'); menu.className = 'panel';
   menu.innerHTML = `<h1>Ікла Розлому</h1><div class="deck">${fighterCard('me', 'Твій боєць')}<div class="mid">
   ${radio('mode', 'Режим', [['road', 'Шлях'], ['waves', 'Виживання'], ['cpu', 'Бій'], ['duo', 'Удвох'], ['train', 'Тренування']])}${radio('level', 'Складність', [['0', 'Легка'], ['1', 'Середня'], ['2', 'Важка']])}
-  <button class="btn go" id="go">${goLabel()}</button><div class="row"><button class="btn" id="dex">Звірі</button><button class="btn" id="tale">Історія</button><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button></div></div><div class="b"><div class="versus">${fighterCard('foe', 'Суперник')}</div><div class="about" id="about">${about()}</div>${radio('place', 'Арена', [...PLACES.map((p): [string, string] => [p, LAND[p]]), ['random', 'Будь-яка']])}</div></div>`;
+  <button class="btn go" id="go">${goLabel()}</button><div class="row"><button class="btn" id="dex">Звірі</button><button class="btn" id="tale">Історія</button><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="haz">${perilLabel()}</button></div></div><div class="b"><div class="versus">${fighterCard('foe', 'Суперник')}</div><div class="about" id="about">${about()}</div>${radio('place', 'Арена', [...PLACES.map((p): [string, string] => [p, LAND[p]]), ['random', 'Будь-яка']])}</div></div>`;
   menu.dataset.mode = cfg.mode;
   $('#go').onclick = async () => {
     sound.unlock(); sound.ui(true); const old = saved();
@@ -100,7 +116,7 @@ function home() {
     await begin(false); show('play');
   };
   $('#how').onclick = () => help(home); $('#tale').onclick = tale; $('#dex').onclick = () => { sound.ui(); beasts(cfg.me); };
-  $('#snd').onclick = toggleSound; if (matchMedia('(pointer:fine)').matches) $('#go').focus({ preventScroll: true });
+  $('#snd').onclick = toggleSound; $('#haz').onclick = togglePeril; if (matchMedia('(pointer:fine)').matches) $('#go').focus({ preventScroll: true });
 }
 const ABOUT: Record<Mode, string> = { road: 'Шість випробувань і бос. Після кожної перемоги Ядро дає дар.', waves: 'Хвилі без кінця, одне здоров’я на всіх. Скільки витримаєш?', cpu: 'Один матч проти комп’ютера.', duo: 'Двоє гравців за однією клавіатурою або з геймпадами.', train: 'Тринадцять коротких уроків, далі вільне тренування.' };
 /** A random arena, never the one just seen. */
@@ -128,6 +144,7 @@ function help(back: () => void) {
   ${touchOnly ? '' : `<div class="binds"><h3></h3><h3>Гравець 1</h3><h3>Гравець 2</h3>${ACTIONS.map(([b, t]) => `<span>${t}</span>${[0, 1].map((p) => `<button class="btn" data-p="${p}" data-k="${b}" aria-label="${t}, гравець ${p + 1}"></button>`).join('')}`).join('')}</div><button class="btn" id="reset">Повернути звичні клавіші</button>`}
   <div class="keys"><h3>Прийоми</h3>${r('Підкид, далі бий у повітрі', 'вперед + Сильний')}${r('Підсічка', 'вниз + Сильний')}${r('Снаряд', 'Стихія')}${r('Таран', 'вперед + Стихія')}${r('Удар угору / розлом', 'вниз + Стихія')}${r('Піке', 'Стихія в повітрі')}${r('Ривок', 'двічі вбік або Ривок')}${r('Кидок будь-коли', 'Блок + Удар')}${r('Відбиття, повертає снаряд', 'Блок у мить удару')}${r('Зрив чужого комбо, 60% шкали', 'Сплеск, поки б’ють')}${r('Еволюція', 'Сплеск із повною шкалою')}${r('Фінал', 'Сплеск під час еволюції')}</div>
   <p>Низькі удари блокуй у присіді, стрибкові стоячи. Блок не вічний: смужка під здоров’ям тане, і порожній блок пробивають. Повна шкала внизу піднімає звіра до нанотехнологічної стадії на десять секунд. Набереш шкалу ще раз, поки вона триває, і Сплеск відкриє божественну.</p>
+  <p>Три арени мають пастки біля країв. На Терасах край тріщить і вивергається: відійди або тримай блок. У Розломі краями біжить розряд: підстрибни або відійди. На Плесі біля країв слизько. Пастки однакові для обох, не добивають і вимикаються в меню.</p>
   <button class="btn go" id="back">Зрозуміло</button>`;
   const slots = [...menu.querySelectorAll<HTMLElement>('[data-k]')];
   const paint = () => slots.forEach((b) => { const k = input.keys[Number(b.dataset.p)]; b.classList.remove('wait'); b.textContent = keyName(Object.keys(k).find((c) => k[c] === Number(b.dataset.k)) ?? ''); });
@@ -170,11 +187,11 @@ function beasts(c: CharId) {
 }
 function pause() {
   show('pause'); menu.className = 'panel full';
-  menu.innerHTML = `<h2>Пауза</h2><button class="btn go" id="on">Продовжити</button><div class="row"><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="shk">${cfg.shake ? 'Тряска: є' : 'Тряска: нема'}</button><button class="btn" id="gfx">${QUALITY[cfg.gfx]}</button><button class="btn" id="re">Спочатку</button>${cfg.mode === 'train' ? '<button class="btn" id="teach">Уроки</button>' : ''}<button class="btn" id="quit">До меню</button></div>`;
+  menu.innerHTML = `<h2>Пауза</h2><button class="btn go" id="on">Продовжити</button><div class="row"><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="shk">${cfg.shake ? 'Тряска: є' : 'Тряска: нема'}</button><button class="btn" id="gfx">${QUALITY[cfg.gfx]}</button>${isGround(place) && cfg.mode !== 'train' ? `<button class="btn" id="haz">${perilLabel()}</button>` : ''}<button class="btn" id="re">Спочатку</button>${cfg.mode === 'train' ? '<button class="btn" id="teach">Уроки</button>' : ''}<button class="btn" id="quit">До меню</button></div>`;
   $('#re').onclick = async () => { await begin(false); show('play'); };
   if (cfg.mode === 'train') $('#teach').onclick = () => { cfg.taught = false; coach.start(true); input.clear(); show('play'); };
   $('#on').onclick = () => { input.clear(); show('play'); }; $('#on').focus();
-  $('#how').onclick = () => help(pause); $('#snd').onclick = toggleSound;
+  $('#how').onclick = () => help(pause); $('#snd').onclick = toggleSound; const hz = menu.querySelector<HTMLElement>('#haz'); if (hz) hz.onclick = togglePeril;
   $('#shk').onclick = (e) => { cfg.shake = opt.shake = opt.flash = input.shake = !cfg.shake; (e.target as HTMLElement).textContent = cfg.shake ? 'Тряска: є' : 'Тряска: нема'; save(); };
   $('#gfx').onclick = (e) => { cfg.gfx = cfg.gfx === 'auto' ? 'high' : cfg.gfx === 'high' ? 'low' : 'auto'; if (cfg.gfx === 'auto') cfg.slow = 0; picture(); save(); (e.target as HTMLElement).textContent = QUALITY[cfg.gfx]; };
   $('#quit').onclick = toHome;
@@ -254,7 +271,9 @@ function react() {
   if (rite(world) === BREAK) { const by = world.freezeBy, f = world.f[by]; banner(by, DEX[f.char].stages[3].name, `${KIND[3]} стадія`); if (opt.flash) flash.animate([{ opacity: .6 }, { opacity: 0 }], 420); if (cfg.mode !== 'duo' && !by) input.buzz(120, 1); }
   for (const e of world.events) {
     if (e.type === 'round') say(world.wins > 1 && world.f.every((f) => f.rounds === world.wins - 1) ? 'Вирішальний раунд' : world.wins > 1 ? `Раунд ${world.round}` : trip?.kind === 'waves' ? `Хвиля ${trip.at + 1}` : 'До бою', true);
-    else if (e.type === 'fight') say('Бій!');
+    else if (e.type === 'fight') { say('Бій!'); if (world.hazard?.ground === 'mere') warn('mere', 260); }
+    else if (e.type === 'omen') warn(e.ground, 100);
+    else if (e.type === 'scald') { if (e.on) { /* the foe's trouble */ } else { tally.taken += e.damage; if (cfg.mode !== 'duo') input.buzz(e.blocked ? 25 : 60, e.blocked ? .4 : .9); } if (!e.blocked) { comboT[e.on] = 55; note(1 - e.on, e.ground === 'forge' ? 'У лаву' : 'Під розряд', true); } }
     else if (e.type === 'ko') { say(world.winner < 0 ? 'Нічия!' : 'Нокаут!', true); slowmo = world.f.some((f) => f.rounds >= world.wins) ? 1.9 : .9; if (opt.flash) flash.animate([{ opacity: .75 }, { opacity: 0 }], 260); }
     else if (e.type === 'timeup') say('Час!', true);
     else if (e.type === 'finale') { const c = world.f[e.by].char; banner(e.by, FINALE[c]); }
@@ -293,6 +312,7 @@ function finishLessons() { cfg.taught = true; hint = 60 * 6; save(); }
 function drawTip() {
   const l = cfg.mode === 'train' ? coach.lesson : undefined, n = (b: number) => input.name(b); let head = '', text = '';
   if (l && world.phase === 'fight') { head = coach.resting ? 'Є!' : `${coach.i + 1}/${LESSONS.length}. ${l.task}${coach.progress()}`; text = coach.resting ? l.task : l.how(n); }
+  else if (sign > 0 && world.hazard && world.phase === 'fight') { sign--; [head, text] = SIGN[world.hazard.ground]; }
   else if (hint > 0 && world.phase !== 'end') {
     if (world.phase === 'fight') hint--;
     if (cfg.mode === 'train') { head = 'Готово!'; text = 'Тепер тренуйся вільно. Уроки можна повторити з паузи.'; }

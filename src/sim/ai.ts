@@ -1,5 +1,6 @@
 import { D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type World } from './types';
-import { BURST, METER, def, moveOf, stageOf } from './world';
+import { DANGER, STRIP, inStrip } from './hazard';
+import { BURST, METER, STAGE, def, moveOf, stageOf } from './world';
 
 export type Level = 0 | 1 | 2;
 const TUNE = [
@@ -10,7 +11,7 @@ const TUNE = [
 
 /** Plays with the same buttons as a person. Seeded, so matches can be replayed. */
 export class Ai {
-  private seed: number; private plan: number[] = []; private wait = 0; private seen = 0; private guardT = 0; private low = false;
+  private seed: number; private plan: number[] = []; private wait = 0; private seen = 0; private guardT = 0; private low = false; private heed = false;
   constructor(private me: 0 | 1, private level: Level, seed = 1) { this.seed = (seed % 2147483646) + 1; }
   private roll(n: number) { this.seed = (this.seed * 48271) % 2147483647; return this.seed % n; }
   private chance(p: number) { return this.roll(100) < p; }
@@ -22,6 +23,8 @@ export class Ai {
     const f = w.f[this.me], e = w.f[1 - this.me], t = TUNE[this.level];
     const fwd = e.x > f.x ? R : L, back = fwd === R ? L : R, dist = Math.abs(e.x - f.x);
     const reach = def(f).moves.light.box[2] + def(e).width / 2;
+
+    const safe = this.beware(w, fwd, dist, reach); if (safe >= 0) return safe;
 
     // Threats: an opponent's swing or an incoming shot, noticed after a human-like delay.
     const em = moveOf(e), shot = w.shots.find((s) => s.owner !== this.me && Math.abs(s.x - f.x) < 1900 && Math.sign(f.x - s.x) === Math.sign(s.vx));
@@ -72,6 +75,29 @@ export class Ai {
       else this.queue([GUARD, 1], [GUARD | LIGHT, 2], [0, 3]);
     } else this.queue([this.chance(50) ? back : GUARD, 10 + this.roll(14)]);
     return this.plan.shift() ?? 0;
+  }
+
+  /** The arena gives a sign before it strikes; how soon and how surely it is noticed depends on the level. -1 = nothing to do. */
+  private beware(w: World, fwd: number, dist: number, reach: number): number {
+    const h = w.hazard; if (!h || h.ground === 'mere') return -1;
+    if (h.stage === 'rest') { this.heed = false; return -1; }
+    const f = w.f[this.me], d = DANGER[h.ground], t = TUNE[this.level], home = f.x > 0 ? L : R, warn = h.stage === 'warn';
+    if (warn && d.warn - h.t === t.react + 8) this.heed = this.chance(Math.min(96, t.guard + 22));
+    if (!this.heed || f.y > 0 || f.state === 'attack' || f.state === 'dash') return -1;
+    if (!inStrip(h, f.x, STAGE)) {
+      // Close to the line and nobody within reach: let it pass first.
+      const out = (fwd === R) === f.x > 0; if (!out || (warn && h.t > 45) || Math.abs(f.x) < STAGE - STRIP - 700 || dist < reach) return -1;
+      this.plan = []; return dist < 1900 ? GUARD : 0;
+    }
+    if (h.ground === 'rift') {
+      if (!warn || h.t > 9) return -1;
+      this.plan = []; return U | (this.chance(50) ? home : 0);
+    }
+    this.plan = this.plan.length && this.plan[0] === (U | home) ? this.plan : [];
+    if (this.plan.length) return this.plan.shift()!;
+    if (!warn || h.t < 14) return GUARD;
+    if (fwd === home && dist < 1900) { this.queue([U | home, 6]); return this.plan.shift()!; }
+    return h.t % 4 < 2 ? home : h.t > 40 ? 0 : home;   // two quick taps make a dash
   }
 
   private followUp(move: string, fwd: number, surge: boolean) {

@@ -119,6 +119,25 @@ export const BOOMS: Record<string, (d: Desk) => void> = {
     for (const [t, v] of [[1.06, .85], [1.42, .55]]) d.air('hiss', 'bandpass', [170, 1000, 280], t, .34, v, 1.1, .4);
     d.tone('sine', 95, 28, 1.86, .4, .95); d.air('stone', 'bandpass', [1400, 700], 1.87, .4, .7, .7, .05); d.air('hiss', 'lowpass', [1500, 160], 1.86, .22, .6, .9, .02);
   },
+  // ---- the arenas themselves ----
+  /** the floor of the terraces swells for 1.4 s before it opens */
+  'forge:omen': (d) => {
+    d.tone('sine', 34, 62, 0, 1.4, .8, 1.1); d.air('stone', 'bandpass', [500, 1500], 0, 1.4, .9, .7, .9); d.air('fire', 'lowpass', [180, 1500], .1, 1.3, 1, .8, .95);
+    for (const [t, v] of [[.06, .3], [.42, .4], [.74, .5], [1.0, .6], [1.2, .7]]) { d.tone('triangle', 150, 60, t, .09, v); d.air('stone', 'bandpass', [2100, 800], t, .16, v, .9, .04); }
+  },
+  'forge:erupt': (d) => {
+    d.tone('sine', 98, 24, 0, .9, 1.15); d.tone('triangle', 70, 30, .005, .4, .6); d.air('hiss', 'lowpass', [4200, 180], 0, .5, .85, .9, .01); d.air('fire', 'bandpass', [420, 1500, 380], 0, 1.15, 1.6, .6, .1); d.air('stone', 'bandpass', [1500, 700], .05, .9, .8, .7, .05);
+  },
+  'forge:scald': (d) => { d.air('hiss', 'highpass', [4200, 2600], 0, .55, .55, .8, .03); d.air('fire', 'bandpass', [1100, 380], 0, .5, 1.2, .7, .05); d.tone('sine', 140, 40, 0, .26, .85); },
+  /** the seams of the rift fill with current: a whine that climbs for 1.2 s */
+  'rift:omen': (d) => {
+    d.tone('sawtooth', 58, 232, 0, 1.2, .10, .9); d.tone('triangle', 116, 932, 0, 1.2, .16, .95); d.tone('sine', 233, 1864, .2, 1, .06, .8); d.air('spark', 'highpass', [2600, 5200], .1, 1.1, .55, .7, .95);
+    for (const t of [.12, .45, .7, .88, 1.02, 1.12]) d.air('spark', 'highpass', [3000, 6000], t, .07, .4 + t * .3, .8, .05);
+  },
+  'rift:erupt': (d) => {
+    d.tone('sawtooth', 1700, 58, 0, .32, .15); d.tone('sine', 128, 36, 0, .4, .85); d.air('spark', 'highpass', [1700, 5400], 0, .5, 1.05, .7, .02); d.air('hiss', 'bandpass', [5200, 900], 0, .16, .7, 1, .01); d.tone('square', 116, 110, .01, .3, .08);
+  },
+  'rift:scald': (d) => { d.air('spark', 'highpass', [2000, 4800], 0, .34, .95, .8, .02); d.tone('square', 220, 98, 0, .2, .12); d.tone('sine', 170, 50, 0, .18, .6); },
   /** she lands on all fours */
   'zivra:land': (d) => { d.tone('sine', 130, 62, 0, .06, .22); d.air('hiss', 'bandpass', [1300, 500], 0, .06, .24, 1, .05); },
   'kordrak:land': (d) => { d.tone('sine', 96, 36, 0, .16, .55); d.air('hiss', 'lowpass', [900, 160], 0, .12, .45, .9, .03); d.air('stone', 'bandpass', [1400, 900], .01, .18, .22, .8, .05); },

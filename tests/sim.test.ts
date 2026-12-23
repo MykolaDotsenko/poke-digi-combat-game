@@ -4,6 +4,7 @@ import { Ai } from '../src/sim/ai';
 import { CHARS } from '../src/sim/chars';
 import { D, GUARD, HEAVY, LIGHT, R, SPECIAL, SURGE, U, type CharId, type World } from '../src/sim/types';
 import { PLACES, ROAD, foeOf, gather, offer, sum, wave } from '../src/journey';
+import { DANGER, GROUNDS, STRIP, isGround, type Ground } from '../src/sim/hazard';
 import { ASCEND, BURST, GUARD_MAX, METER, STAGE, createWorld, step, rite } from '../src/sim/world';
 
 function ready(a: CharId = 'zivra', b: CharId = 'kordrak', gap = 1000): World {
@@ -18,8 +19,8 @@ function run(w: World, p1: [number, number][], p2 = 0) {
   for (const [b, n] of p1) for (let i = 0; i < n; i++) { step(w, b, p2); ev.push(...w.events); }
   return ev;
 }
-function match(seed: number, a: CharId, b: CharId, la: 0 | 1 | 2 = 2, lb: 0 | 1 | 2 = 2) {
-  const w = createWorld(a, b), x = new Ai(0, la, seed), y = new Ai(1, lb, seed * 7 + 3);
+function match(seed: number, a: CharId, b: CharId, la: 0 | 1 | 2 = 2, lb: 0 | 1 | 2 = 2, ground?: Ground) {
+  const w = createWorld(a, b, { ground, seed }), x = new Ai(0, la, seed), y = new Ai(1, lb, seed * 7 + 3);
   let maxCombo = 0, maxDamage = 0, n = 0, nano = 0, divine = 0; const seen: Record<string, number> = {};
   for (; w.phase !== 'end' && n < 60 * 60 * 6; n++) {
     step(w, x.think(w), y.think(w));
@@ -261,12 +262,73 @@ describe('whole matches', () => {
   });
 });
 
+describe('dangers of the arenas', () => {
+  /** A fight on this ground, both fighters placed, ready for its first outbreak on the right (or both) edges. */
+  const on = (ground: Ground, x0: number, x1: number, seed = 1) => {
+    const w = createWorld('zivra', 'kordrak', { ground, seed }); while (w.phase !== 'fight') step(w, 0, 0);
+    w.f[0].x = x0; w.f[1].x = x1; if (w.hazard!.side) w.hazard!.side = 1; return w;
+  };
+  const scalds = (ev: World['events']) => ev.filter((e) => e.type === 'scald');
+  it('warns well before it hurts, and only the strip is dangerous', () => {
+    for (const g of ['forge', 'rift'] as const) {
+      const w = on(g, 0, STAGE); let omen = 0, erupt = 0;
+      for (let i = 1; i < 900 && !erupt; i++) { step(w, 0, 0); for (const e of w.events) { if (e.type === 'omen') omen = i; if (e.type === 'erupt') erupt = i; if (e.type === 'scald') expect(erupt).toBeGreaterThan(0); } }
+      expect(omen).toBeGreaterThan(240); expect(erupt - omen).toBeGreaterThanOrEqual(60);
+      const ev = [...w.events, ...run(w, [[0, 40]])]; expect(scalds(ev)).toHaveLength(1); expect(scalds(ev)[0]).toMatchObject({ on: 1, blocked: false });
+      expect(w.f[0].hp).toBe(CHARS.zivra.hp); expect(w.f[1].hp).toBe(CHARS.kordrak.hp - DANGER[g].damage);
+    }
+  });
+  it('never takes the last point of health, and hurts both alike', () => {
+    for (const g of ['forge', 'rift'] as const) {
+      const w = on(g, STAGE - STRIP + 300, STAGE); w.f[0].hp = w.f[1].hp = 5; const ev = run(w, [[0, 800]]);
+      expect(scalds(ev).map((e) => e.type === 'scald' && e.on).sort()).toEqual([0, 1]); expect(w.f.map((f) => f.hp)).toEqual([1, 1]); expect(w.phase).toBe('fight');
+    }
+  });
+  it('can be guarded, turned back, stepped out of; the current can be jumped over', () => {
+    const at = (g: Ground, p2: (w: World) => number) => { const w = on(g, 0, STAGE), ev: World['events'] = []; for (let i = 0; i < 800; i++) { step(w, 0, p2(w)); ev.push(...w.events); if (w.hazard!.stage === 'rest' && ev.some((e) => e.type === 'erupt')) break; } return { w, ev }; };
+    expect(scalds(at('forge', () => GUARD).ev)[0]).toMatchObject({ blocked: true });
+    expect(scalds(at('rift', () => GUARD).ev)[0]).toMatchObject({ blocked: false }); expect(scalds(at('rift', () => GUARD | D).ev)[0]).toMatchObject({ blocked: true });
+    for (const g of ['forge', 'rift'] as const) { const r = at(g, (w) => (w.hazard!.stage === 'warn' && w.hazard!.t < 4 ? GUARD | (g === 'rift' ? D : 0) : 0)); expect(r.ev.some((e) => e.type === 'parry' && e.by === 1)).toBe(true); expect(r.w.f[1].hp).toBe(CHARS.kordrak.hp); }
+    for (const g of ['forge', 'rift'] as const) expect(scalds(at(g, (w) => (w.hazard!.stage === 'warn' && w.hazard!.t < 66 && Math.abs(w.f[1].x) > STAGE - STRIP - 200 ? 1 : 0)).ev)).toHaveLength(0);
+    expect(scalds(at('rift', (w) => (w.hazard!.stage === 'warn' && w.hazard!.t < 10 ? U : 0)).ev)).toHaveLength(0);
+  });
+  it('clear ice carries feet further, the rest of the lake does not', () => {
+    const slide = (x: number) => { const w = on('mere', x - 3000, x); run(w, [[0, 25]], 1); const from = w.f[1].x; run(w, [[0, 60]]); return from - w.f[1].x; };
+    expect(slide(0)).toBe(0); const far = slide(STAGE); expect(far).toBeGreaterThan(200); expect(far).toBeLessThan(700);
+  });
+  it('replays the same, keeps numbers whole and stays fair', () => {
+    for (const g of GROUNDS) {
+      expect(JSON.stringify(match(11, 'zivra', 'kordrak', 2, 2, g).w)).toBe(JSON.stringify(match(11, 'zivra', 'kordrak', 2, 2, g).w));
+      let z = 0, ticks = 0, dmg = 0, omens = 0, hits = 0; const N = 60;
+      for (let s = 1; s <= N; s++) {
+        const side = s % 2 === 0, r = match(s * 13, side ? 'zivra' : 'kordrak', side ? 'kordrak' : 'zivra', 2, 2, g), win = r.w.f[0].rounds > r.w.f[1].rounds ? 0 : 1;
+        expect(r.w.phase).toBe('end'); for (const f of r.w.f) expect([f.x, f.vx, f.hp].every(Number.isInteger)).toBe(true);
+        if (r.w.f[win].char === 'zivra') z++; ticks += r.n; dmg = Math.max(dmg, r.maxDamage); omens += r.seen.erupt ?? 0; hits += r.seen.scald ?? 0;
+      }
+      console.info(`${g}: zivra ${z}/${N}, match ${(ticks / N / 60).toFixed(0)} s, max combo damage ${dmg}, outbreaks ${(omens / N).toFixed(1)}, caught ${(hits / N).toFixed(1)}`);
+      expect(z / N).toBeGreaterThan(.3); expect(z / N).toBeLessThan(.7); expect(dmg).toBeLessThan(620);
+    }
+  });
+  it('a harder computer minds the warning more', () => {
+    // Of those who stood in the strip when the warning came: how many were hurt while free to act? A body thrown into the fire had no choice.
+    const caught = (l: 0 | 2, g: Ground) => {
+      let stood = 0, hurt = 0;
+      for (let s = 1; s <= 40; s++) {
+        const w = createWorld('zivra', 'kordrak', { ground: g, seed: s }), x = new Ai(0, l, s * 17), y = new Ai(1, l, s * 5 + 1); let near = [false, false];
+        for (let k = 0; w.phase !== 'end' && k < 21600; k++) { const free = w.f.map((f) => ['idle', 'walk', 'back', 'crouch', 'guard'].includes(f.state)); step(w, x.think(w), y.think(w)); for (const e of w.events) { if (e.type === 'omen') { near = w.f.map((f) => Math.abs(f.x) > STAGE - STRIP && (!e.side || Math.sign(f.x) === e.side)); stood += near.filter(Boolean).length; } if (e.type === 'scald' && !e.blocked && near[e.on] && free[e.on]) hurt++; } }
+      }
+      console.info(`${g}, level ${l}: ${hurt} hurt of ${stood}`); return hurt / stood;
+    };
+    for (const g of ['forge', 'rift'] as const) expect(caught(2, g)).toBeLessThan(caught(0, g));
+  });
+});
+
 describe('gifts and trials', () => {
   it('every trial can be won and lost, and never stalls', () => {
     for (const me of ['zivra', 'kordrak'] as const) ROAD[me].forEach((t, n) => {
       let won = 0; const N = 24, picks = ['fang', 'hide', 'core', 'thirst', 'fang'].slice(0, n);
       for (let s = 1; s <= N; s++) {
-        const w = createWorld(me, foeOf(me, t), { mods: [sum(gather(picks), t.both), sum(sum({}, t.both), t.mods)], wins: t.wins }), x = new Ai(0, 1, s * 7), y = new Ai(1, t.level, s * 31);
+        const w = createWorld(me, foeOf(me, t), { mods: [sum(gather(picks), t.both), sum(sum({}, t.both), t.mods)], wins: t.wins, ground: isGround(t.place) ? t.place : undefined, seed: s }), x = new Ai(0, 1, s * 7), y = new Ai(1, t.level, s * 31);
         let k = 0; for (; w.phase !== 'end' && k < 21600; k++) step(w, x.think(w), y.think(w));
         expect(w.phase).toBe('end'); if (w.f[0].rounds > w.f[1].rounds) won++;
       }

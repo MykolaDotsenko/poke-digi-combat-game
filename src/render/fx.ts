@@ -226,6 +226,27 @@ export class Fx {
   spray(x: number, y: number, n: number, c: string, v: number, up: number, life = .5) {
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = v * (.35 + Math.random() * .65); this.streak.add(hot(i % 3 ? c : '#ffffff', 1.5), { x: x + Math.cos(a) * .25, y: y + Math.abs(Math.sin(a)) * .2, z: .4 + Math.random() * .5, vx: Math.cos(a) * s, vy: Math.abs(Math.sin(a)) * s + up, g: 12, drag: .95, life: life * (.6 + Math.random() * .7), size: .03 + Math.random() * .05, long: .45 }); }
   }
+  /** Someone stood in the melt. */
+  scorch(x: number, y: number, held: boolean) {
+    if (held) { this.block(x, y); this.pillar(x, 8, .4); return; }
+    this.impact(x, y, 'ember', 1, 0); this.pillar(x, 22, .7); this.spray(x, .3, 20, '#ffb04a', 7, 6, .7); this.scar(x, .1, 1.5, .5, '#ff7a2a', 1);
+  }
+  /** Someone's feet closed the circuit: threads of light climb the body. */
+  jolt(x: number, y: number, held: boolean) {
+    if (held) { this.block(x, y); this.crawl(x, .9, .03, 1); return; }
+    this.impact(x, y + .3, 'storm', .55, 0);
+    for (let i = 0; i < 6; i++) { const s = (i / 5 - .5) * 1.1; this.bolt(new THREE.Vector3(x + s, .05, .5), new THREE.Vector3(x + s * .5 + (Math.random() - .5) * .5, .9 + Math.random() * 1.3, .55), .034, i % 2 ? '#4dffe0' : '#b890ff', .22, 2); }
+  }
+  /** A spark that runs along the floor and stays low, so that it can be jumped over. */
+  crawl(x: number, long: number, w: number, k: number) {
+    const z = -1.1 + Math.random() * 2.1, s = Math.random() < .5 ? -1 : 1; x += long / 2;
+    this.bolt(new THREE.Vector3(x - (s * long) / 2, .05 + Math.random() * .12, z), new THREE.Vector3(x + (s * long) / 2, .05 + Math.random() * .26 * k, z), w, Math.random() < .35 + k * .4 ? '#5dffea' : '#a878ff', .13, 1);
+  }
+  /** Claws lose their hold on clear ice. */
+  skid(x: number, v: number) {
+    const d = Math.sign(v); for (let i = 0; i < 2; i++) this.streak.add(hot(i ? '#ffffff' : '#bfeaff', 1.1), { x: x + (Math.random() - .5) * .6, y: .05, z: .1 + Math.random() * .5, vx: d * (1.5 + Math.random() * 3), vy: .5 + Math.random() * 1.7, g: 9, life: .25 + Math.random() * .25, size: .018 + Math.random() * .022, long: .3 });
+    if (Math.random() < .3) this.puff.add(new THREE.Color('#dbe9f5'), { x, y: .1, z: .4, vx: d * .8, vy: .4, drag: .92, life: .4, size: .12 });
+  }
   // ---- stone fangs that burst from the floor ----
   private fangs: { x: number; z: number; tall: number; lean: number; turn: number; t: number; hold: number }[] = []; private fang = this.stone(); private fo = new THREE.Object3D(); private nextFang = 0;
   private stone() {

@@ -225,6 +225,9 @@ export class Sound {
         else { this.tone('sine', 150, 24, t, 1.3, 1.2); this.tone('triangle', 70, 26, t + .02, .9, .9); this.hiss('lowpass', 7500, 80, t, 1.3, 1); if (c === 'zivra') { this.hiss('highpass', 6000, 2200, t, .5, .5); this.tone('sawtooth', 2200, 70, t, .5, .22); } else this.hiss('bandpass', 500, 160, t + .08, 1.1, .8, .8); }
         break;
       }
+      // Both edges of the rift speak at once, the terraces only from where the fire will be.
+      case 'omen': case 'erupt': for (const s of e.side ? [e.side] : [-1, 1]) this.boom(`${e.ground}:${e.type}`, s * 5600); if (e.type === 'erupt') this.dip(.4, .25); break;
+      case 'scald': if (e.blocked) guarded(this.desk(this.out), w.f[e.on].char, true); else { this.quiet(e.on); this.boom(`${e.ground}:scald`, e.x); pain(this.desk(this.out), w.f[e.on].char, e.damage * 1.6); } break;
       case 'surgeEnd': this.tone('triangle', 700, 180, t, .35, .2); break;
       case 'round': [57, 62, 65].forEach((n, i) => this.tone('square', hz(n), hz(n), t + i * .1, .2, .16, this.sfx)); break;
       case 'fight': this.tone('sawtooth', hz(62), hz(74), t, .35, .2); this.tone('square', hz(69), hz(81), t, .35, .14); this.hiss('highpass', 2500, 6000, t, .3, .3); break;

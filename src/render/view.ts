@@ -4,13 +4,15 @@ import { float, fract, length, mix, pass, sin, smoothstep, texture, uniform, uv,
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { CHARS } from '../sim/chars';
 import type { CharId, World, GameEvent } from '../sim/types';
-import { ENTRANCE, moveOf, stageOf } from '../sim/world';
+import { ENTRANCE, STAGE, moveOf, stageOf } from '../sim/world';
 import { Cub } from './cub';
 import { Fx, PALETTE } from './fx';
 import { MM, Rig, statue } from './rig';
 import { ASCEND, BREAK, rite } from '../sim/world';
 import type { Place } from '../journey';
 import { VENTS } from './lands';
+import { Peril } from './peril';
+import { inStrip, type Ground } from '../sim/hazard';
 import { FIRES, RODS, Stage } from './stage';
 
 /** The air of every arena: colour and strength of each light, mist, and how strongly the sky shows in metal. */
@@ -29,7 +31,7 @@ export class View {
   readonly renderer: THREE.WebGPURenderer;
   private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(30, 16 / 9, .1, 200);
   private root = new THREE.Vector3(); private tip = new THREE.Vector3();
-  private stage = new Stage(); private fx = new Fx(); private rigs: Rig[] = []; private cubs: Cub[] = []; private crown: Rig | null = null;
+  private stage = new Stage(); private fx = new Fx(); private peril = new Peril(); private rigs: Rig[] = []; private cubs: Cub[] = []; private crown: Rig | null = null;
   private post!: THREE.RenderPipeline; private useBloom = true;
   private look = new THREE.Vector3(0, 1.6, 0); private pos = new THREE.Vector3(0, 2, 11);
   private orbit = 0; private shake = 0; private punch = 0; private drama = 0; private sun: THREE.DirectionalLight; private slow = 0; private ratio = 1;
@@ -48,7 +50,7 @@ export class View {
     const rift = new THREE.DirectionalLight('#8aa0ff', 2.6), kick = new THREE.DirectionalLight('#ffa055', 4.4);
     const sky = this.sky = new THREE.HemisphereLight('#8a86c8', '#4a2a22', .32); this.rims = [rift, kick]; rift.position.set(5, 5, -7); kick.position.set(-6, 4, -9);
     this.scene.background = new THREE.Color('#120d1c'); this.scene.fog = new THREE.Fog('#3a2338', 13, 40);
-    this.scene.add(this.stage.group, this.fx.group, this.sun, this.sun.target, rift, kick, sky); this.scene.environmentIntensity = .5;
+    this.scene.add(this.stage.group, this.peril.group, this.fx.group, this.sun, this.sun.target, rift, kick, sky); this.scene.environmentIntensity = .5;
     this.ready = Promise.all([this.renderer.init(), this.stage.ready, statue('zivra'), statue('kordrak')]).then(([, , z, k]) => {
       this.stage.guardians([z, k]); this.stage.lit([this.sun, sky]); this.fx.warm(); this.light('temple');
       this.post = new THREE.RenderPipeline(this.renderer);
@@ -64,7 +66,7 @@ export class View {
     });
   }
   /** Moves the fight to another place: scenery, light and reflections. */
-  async go(p: Place) { if (this.stage.place === p) return; await this.stage.go(p); if (this.stage.place === p) this.light(p); }
+  async go(p: Place) { const here = this.stage.place === p; await this.stage.go(p); if (!here && this.stage.place === p) this.light(p); }
   private light(p: Place) {
     const a = AIR[p], c = (l: THREE.Light, [h, k]: [string, number]) => { l.color.set(h); l.intensity = k; };
     c(this.sun, a.sun); c(this.sky, a.sky); this.sky.groundColor.set(a.ground); c(this.rims[0], a.rift); c(this.rims[1], a.kick); (this.scene.fog as THREE.Fog).color.set(a.fog);
@@ -106,10 +108,11 @@ export class View {
     if (this.opt.dex) { const [, two] = this.rigs, three = await Rig.create(a, false); two.show(1); three.show(2); this.crown = three; this.scene.add(three.group); }
   }
   /** Later stages are prepared before the fight, so that the first evolution does not stutter. */
-  warm() { for (const r of this.rigs) r.reveal(true); if (this.useBloom) this.post.render(); else this.renderer.render(this.scene, this.cam); for (const r of this.rigs) r.reveal(false); }
+  warm(ground?: Ground) { this.peril.show(ground); this.peril.warm(true); for (const r of this.rigs) r.reveal(true); if (this.useBloom) this.post.render(); else this.renderer.render(this.scene, this.cam); for (const r of this.rigs) r.reveal(false); this.peril.warm(false); }
   /** Turns this tick's simulation events into pictures. */
   events(w: World) {
-    const { fx } = this;
+    const { fx } = this; this.peril.show(w.hazard?.ground);
+    if (w.hazard?.ground === 'mere' && w.tick % 3 === 0) for (const f of w.f) if (f.y === 0 && Math.abs(f.vx) > 9 && ['idle', 'crouch', 'guard', 'hit', 'blockstun', 'down', 'attack', 'back'].includes(f.state) && inStrip(w.hazard, f.x, STAGE)) fx.skid(f.x * MM, f.vx);
     for (const e of w.events) {
       if (e.type === 'hit') {
         const pw = e.heavy ? Math.min(1.25, .55 + e.damage / 160) : .22;
@@ -131,6 +134,7 @@ export class View {
       else if (e.type === 'surge') { this.stage.dramaColor.value.set(w.f[e.by].form === 2 ? '#ffd98a' : PALETTE[CHARS[w.f[e.by].char].element].deep); const f = w.f[e.by], p = PALETTE[CHARS[f.char].element]; this.shake = .2; fx.shock(f.x * MM, .05, p.mid, 4.5, .6, true); fx.shock(f.x * MM, 1.4, p.core, 3, .4); fx.debris(f.x * MM, 16); fx.dust(f.x * MM, 16, 2); }
       else if (e.type === 'roar') { const f = w.f[e.by], p = PALETTE[CHARS[f.char].element]; this.shake = .1; fx.shock(f.x * MM, .06, p.mid, 3.2, .7, true); fx.dust(f.x * MM, 12, 1.6); }
       else if (e.type === 'beat') this.beat(w, e);
+      else if (e.type === 'omen' || e.type === 'erupt' || e.type === 'scald') { const q = this.peril.event(e, fx); this.shake = Math.max(this.shake, q.shake); this.punch = Math.max(this.punch, q.punch); this.bolt = Math.max(this.bolt, q.bolt); if (e.type === 'scald' && !e.blocked) this.rigs[e.on].hitFlash(this.opt.flash ? .5 : .2, .12); if (e.type === 'erupt') for (const c of this.cubs) c.hop(2.6); }
       else if (e.type === 'finale') this.stage.dramaColor.value.set(PALETTE[CHARS[w.f[e.by].char].element].deep);
       else if (e.type === 'ko') { for (const c of this.cubs) c.hop(3.6); this.punch = 1; this.shake = .4; }
     }
@@ -241,6 +245,7 @@ export class View {
     if (lost >= 0) { this.rigs[lost].dissolve(fade); if (fade > 0 && fade < 1 && ticks) this.fx.motes(w.f[lost].x * MM, w.f[1 - lost].x * MM, CHARS[w.f[lost].char].element); }
     this.crown?.update({ ...b, x: 4150, form: 2 }, run, time + 1.3, this.col.set('#ffd884'), false);
     if (ticks) this.play(w); if (ticks && holy) this.ascend(w, holy);
+    this.shake = Math.max(this.shake, this.peril.frame(w.hazard, w.freeze || w.sceneOn ? 0 : ticks, w.freeze ? 0 : dt, time, this.fx));
     this.fx.shots(w.shots); this.fx.update(w.hitstop > 0 ? dt * .35 : dt, time);
 
     const mid = ((a.x + b.x) / 2) * MM, gap = Math.abs(a.x - b.x) * MM, top = Math.max(a.y, b.y) * MM;

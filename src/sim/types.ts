@@ -1,6 +1,8 @@
 /** Button bits. One number per player per tick is the whole input of the simulation. */
 export const L = 1, R = 2, U = 4, D = 8, LIGHT = 16, HEAVY = 32, SPECIAL = 64, GUARD = 128, SURGE = 256, DASH = 512;
 
+import type { Hazard } from './hazard';
+
 export type CharId = 'zivra' | 'kordrak';
 export type Level = 'mid' | 'low' | 'high';
 export type Element = 'storm' | 'ember';
@@ -126,6 +128,9 @@ export type GameEvent =
   | { type: 'jump' | 'land' | 'dash' | 'fall' | 'surge' | 'finale' | 'throw' | 'surgeEnd' | 'roar'; by: 0 | 1 }
   /** Cues of a finale or a throw. */
   | { type: 'beat'; by: 0 | 1; id: 'cut' | 'leap' | 'bolt' | 'dive' | 'crash' | 'quake' | 'inhale' | 'breath' | 'roll' | 'hoist' | 'slam'; x: number; y: number }
+  /** An arena shows its teeth: the warning, the outbreak, and a fighter caught in it. `side` 0 means both edges. */
+  | { type: 'omen' | 'erupt'; ground: 'forge' | 'rift'; side: -1 | 0 | 1 }
+  | { type: 'scald'; ground: 'forge' | 'rift'; on: 0 | 1; x: number; y: number; damage: number; blocked: boolean }
   | { type: 'ko' | 'round' | 'fight' | 'timeup' | 'matchEnd' };
 
 export interface World {
@@ -144,5 +149,7 @@ export interface World {
   wins: number;
   f: [Fighter, Fighter];
   shots: Shot[];
+  /** Danger of the arena, if it has one and the players want it. */
+  hazard?: Hazard;
   events: GameEvent[];
 }

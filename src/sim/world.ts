@@ -1,6 +1,7 @@
 import { CHARS } from './chars';
 import { SCORE, place } from './finale';
 import { GRAB, carry } from './grip';
+import { DANGER, brew, calm, glide, hazard, inStrip, type Ground } from './hazard';
 import {
   DASH, D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U,
   type CharDef, type CharId, type Fighter, type Mods, type Move, type Shot, type State, type World,
@@ -41,23 +42,28 @@ function fighter(char: CharId, side: 0 | 1, mods: Mods, rounds = 0, meter = 0): 
   };
 }
 
-export interface Setup { mods?: [Partial<Mods>, Partial<Mods>]; wins?: number; hp?: number }
+export interface Setup { mods?: [Partial<Mods>, Partial<Mods>]; wins?: number; hp?: number; /** arena with a danger of its own, and the number that decides when it strikes */ ground?: Ground; seed?: number }
 export function createWorld(a: CharId, b: CharId, o: Setup = {}): World {
   const m = (i: 0 | 1): Mods => ({ ...PLAIN, ...o.mods?.[i] }), p = fighter(a, 0, m(0)), q = fighter(b, 1, m(1));
   if (o.hp) p.hp = Math.min(p.hp, o.hp);
   return {
     tick: 0, phase: 'intro', phaseT: 0, round: 1, clock: ROUND_TICKS, hitstop: 0, freeze: 0, freezeBy: 0, sceneOn: false, sceneMove: 'finale', scene: 0, sceneBy: 0, sceneDir: 1, sceneFrom: 0, scenePower: 100, winner: -1, wins: o.wins ?? WINS,
-    f: [p, q], shots: [], events: [],
+    f: [p, q], shots: [], events: [], ...(o.ground && { hazard: hazard(o.ground, o.seed) }),
   };
 }
 
 function set(f: Fighter, s: State) { f.state = s; f.t = 0; }
 
+/** Feet on the clear ice near the edge. */
+const slick = (w: World, f: Fighter) => w.hazard?.ground === 'mere' && f.y === 0 && inStrip(w.hazard, f.x, STAGE);
+/** Friction: how much of its speed a body keeps, in tenths. On ice almost everything. */
+const drag = (w: World, f: Fighter, tenths: number) => Math.trunc((f.vx * (slick(w, f) ? 93 : tenths * 10)) / 100);
+
 function start(w: World, i: 0 | 1, id: string) {
   const f = w.f[i], m = def(f).moves[id];
   set(f, 'attack');
   f.move = id; f.touched = false; f.lastHit = -99; f.armor = m.armor ? 1 : 0; f.bufT = 0; f.btn = f.buf;
-  if (f.y === 0) f.vx = 0;
+  if (f.y === 0 && !slick(w, f)) f.vx = 0;
   if (id === 'finale') {
     if (f.mods.fixed) f.meter = 0;
     else f.surge = m.startup + m.active + m.recovery;   // the form burns out together with the finale
@@ -196,16 +202,16 @@ function advance(w: World, i: 0 | 1) {
     case 'backdash': if (f.t > 8) f.vx = Math.trunc((f.vx * 3) / 4); if (f.t >= 19) set(f, 'idle'); break;
     case 'surging': if (f.t >= 34) set(f, 'idle'); break;
     case 'blockstun': case 'hit':
-      f.vx = Math.trunc((f.vx * 9) / 10);
+      f.vx = drag(w, f, 9);
       if (f.t >= f.stun) { f.combo = 0; f.comboDamage = 0; f.bounced = false; set(f, 'idle'); }
       break;
-    case 'down': f.vx = Math.trunc((f.vx * 8) / 10); if (f.t >= 26) { f.combo = 0; f.comboDamage = 0; f.bounced = false; set(f, 'getup'); } break;
+    case 'down': f.vx = drag(w, f, 8); if (f.t >= 26) { f.combo = 0; f.comboDamage = 0; f.bounced = false; set(f, 'getup'); } break;
     case 'getup': f.vx = 0; if (f.t >= 18) set(f, 'idle'); break;
     case 'ko': if (f.y === 0) f.vx = Math.trunc((f.vx * 8) / 10); break;
     case 'attack': {
       const m = d.moves[f.move], st = stageOf(m, f.t);
       if (m.drive && st !== 2) f.vx = f.facing * (m.brace && f.touched ? 0 : m.drive[st]);
-      else if (f.y === 0) f.vx = Math.trunc((f.vx * 7) / 10);
+      else if (f.y === 0) f.vx = drag(w, f, 7);
       if (m.rise && f.t < m.startup && f.move === 'dive') { f.vy = 12; f.vx = 0; }
       if (f.t === m.startup) {
         if (m.rise) { f.vy = m.rise; if (f.y === 0 && m.rise > 0) f.y = 1; }
@@ -217,7 +223,7 @@ function advance(w: World, i: 0 | 1) {
         }
       }
       if (f.t >= m.startup + m.active + m.recovery) {
-        if (f.y > 0) { f.airActions = 0; set(f, 'air'); } else { f.vx = 0; set(f, 'idle'); }
+        if (f.y > 0) { f.airActions = 0; set(f, 'air'); } else { if (!slick(w, f)) f.vx = 0; set(f, 'idle'); }
       }
       break;
     }
@@ -241,7 +247,7 @@ function advance(w: World, i: 0 | 1) {
         w.events.push({ type: 'land', by: i });
         if (f.state === 'attack' && f.move === 'dive') { f.t = def(f).moves.dive.startup + def(f).moves.dive.active; f.vx = 0; }
         else if (f.state === 'attack' && f.move === 'rise') { f.t = Math.max(f.t, def(f).moves.rise.startup + def(f).moves.rise.active + 8); f.vx = 0; }
-        else { f.vx = 0; set(f, 'idle'); }
+        else { if (!slick(w, f)) f.vx = 0; set(f, 'idle'); }
       }
     }
   }
@@ -439,8 +445,32 @@ function separate(w: World) {
   }
 }
 
+/** The arena strikes whoever stayed at the edge. It can be guarded, turned back or, if it runs along the floor, jumped over. */
+function outbreak(w: World) {
+  const h = w.hazard; if (!h || h.ground === 'mere') return;
+  const ground = h.ground, cue = brew(h); if (cue) w.events.push({ type: cue, ground, side: h.side });
+  if (h.stage !== 'burst') return;
+  const d = DANGER[ground], lava = ground === 'forge';
+  for (const i of [0, 1] as const) {
+    const v = w.f[i]; if (h.hit[i] || invulnerable(v) || v.state === 'thrown' || v.y > d.top || !inStrip(h, v.x, STAGE)) continue;
+    h.hit[i] = true;
+    const inward = v.x > 0 ? -1 : 1, x = v.x, y = lava ? v.y + 1000 : 260;
+    if (defends(v) && (lava || v.crouching)) {
+      if (v.state === 'guard' && v.raised <= PARRY) { set(v, 'idle'); v.raised = 99; v.parryWait = 0; charge(v, 90); w.hitstop = Math.max(w.hitstop, 10); w.events.push({ type: 'parry', x, y, by: i }); continue; }
+      v.guard = Math.max(1, v.guard - 20); v.hp = Math.max(1, v.hp - Math.trunc(d.damage / 8)); set(v, 'blockstun'); v.stun = 14; v.vx = inward * (lava ? 80 : 30);
+      w.events.push({ type: 'scald', ground, on: i, x, y, damage: Math.trunc(d.damage / 8), blocked: true }); continue;
+    }
+    const dmg = Math.min(v.hp - 1, Math.trunc((d.damage * Math.max(35, 100 - 9 * v.combo)) / 100));
+    v.hp -= dmg; v.combo++; v.comboDamage += dmg; v.armor = 0; charge(v, dmg);
+    if (lava) { set(v, 'launched'); v.vx = inward * 74; v.vy = 128; v.y = Math.max(1, v.y); }
+    else if (v.y > 0) { set(v, 'launched'); v.vx = inward * 30; v.vy = 70; }
+    else { set(v, 'hit'); v.stun = 26; v.vx = inward * 26; }
+    w.hitstop = Math.max(w.hitstop, lava ? 9 : 6); w.events.push({ type: 'scald', ground, on: i, x, y, damage: dmg, blocked: false });
+  }
+}
+
 function endRound(w: World, winner: number) {
-  w.phase = 'ko'; w.phaseT = 0; w.winner = winner;
+  w.phase = 'ko'; w.phaseT = 0; w.winner = winner; if (w.hazard) calm(w.hazard);
   if (winner >= 0) w.f[winner].rounds++;
   else for (const f of w.f) f.rounds = Math.min(w.wins - 1, f.rounds + 1);
 }
@@ -490,11 +520,16 @@ export function step(w: World, a: number, b: number): World {
     return w;
   }
   const live = w.phase === 'fight';
-  for (const i of [0, 1] as const) control(w, i, live ? input[i] : 0);
+  for (const i of [0, 1] as const) {
+    const f = w.f[i], ice = slick(w, f), was = f.vx;
+    control(w, i, live ? input[i] : 0);
+    // Clear ice: feet pick up speed and lose it slowly.
+    if (ice && FREE.has(f.state)) f.vx = Math.abs(f.x) >= STAGE && Math.sign(was) === Math.sign(f.x) ? 0 : glide(was, f.vx, f.state === 'guard' || f.state === 'crouch' ? 3 : 2);
+  }
   for (const i of [0, 1] as const) advance(w, i);
   separate(w);
   if (live) {
-    attacks(w); shots(w);
+    attacks(w); shots(w); if (!w.sceneOn) outbreak(w);
     w.clock--;
     const [p, q] = w.f;
     if (p.hp <= 0 || q.hp <= 0) {
