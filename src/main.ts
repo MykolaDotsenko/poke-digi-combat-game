@@ -4,7 +4,7 @@ import { View } from './render/view';
 import { Ai, type Level } from './sim/ai';
 import { BEASTS, each } from './cast';
 import { onload } from './depot';
-import { BOONS, ROAD, foeOf, gather, grade, offer, sum, wave, type Tally } from './journey';
+import { BOONS, gather, grade, offer, sum, wave, type Tally } from './journey';
 import { ARENAS, PLACES, groundOf, type Place } from './lands';
 import { CHARS } from './sim/chars';
 import { hazard, type Ground } from './sim/hazard';
@@ -13,7 +13,9 @@ import { CAST, type CharId, type Mods, type World } from './sim/types';
 import { SUPER, BREAK, BURST, METER, SURGE_TICKS, createWorld, maxHp, rite, step, GUARD_MAX } from './sim/world';
 import { DASH, D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U } from './sim/types';
 import { Coach, LESSONS } from './ui/coach';
-import { DEX, ECHO, ENDING, TALE, VOW, WHOLE } from './story';
+import { DEX, ECHO, TALE, VOW, WHOLE } from './story';
+import { chapterOf, chaptersOf, foeOf, mark, open, read, type Talk } from './tale';
+import { talk } from './ui/talk';
 import { DEFAULTS, Input, keyName, type Keys } from './ui/input';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s)!;
@@ -23,11 +25,15 @@ const EMBLEM = each((b) => `<svg viewBox="0 0 48 48" aria-hidden="true">${b.embl
 const KIND = ['Дитинча', 'Боєць', 'Нанотехнологічна', 'Божественна'];
 
 type Mode = 'road' | 'waves' | 'cpu' | 'duo' | 'train';
-const cfg = { me: 'zivra' as CharId, foe: 'kordrak' as CharId, mode: 'road' as Mode, place: 'temple' as Place | 'random', level: 1 as Level, music: true, sfx: true, shake: !matchMedia('(prefers-reduced-motion:reduce)').matches, keys: null as Keys | null, hazards: true, met: {} as Partial<Record<Ground, number>>, taught: false, fights: 0, record: 0, gfx: 'auto' as 'auto' | 'high' | 'low', slow: 0, crowned: [] as CharId[], trip: null as null | { kind: 'road' | 'waves'; at: number; picks: string[]; hp?: number; falls?: number; me: CharId; level: Level } };
-try { Object.assign(cfg, JSON.parse(localStorage.getItem('riftfang') ?? '{}')); } catch { /* storage may be blocked */ }
+const cfg = { me: 'zivra' as CharId, foe: 'kordrak' as CharId, mode: 'road' as Mode, place: 'temple' as Place | 'random', level: 1 as Level, music: true, sfx: true, shake: !matchMedia('(prefers-reduced-motion:reduce)').matches, keys: null as Keys | null, hazards: true, met: {} as Partial<Record<Ground, number>>, taught: false, fights: 0, record: 0, gfx: 'auto' as 'auto' | 'high' | 'low', slow: 0, done: [] as string[], chapter: {} as Partial<Record<CharId, string>>, trip: null as null | { kind: 'road' | 'waves'; chapter?: string; at: number; picks: string[]; hp?: number; falls?: number; me: CharId; level: Level } };
+try {
+  Object.assign(cfg, JSON.parse(localStorage.getItem('riftfang') ?? '{}'));
+  // Older versions knew one road for each beast and kept a list of those who had walked it.
+  const old = cfg as { crowned?: string[] }; for (const c of old.crowned ?? []) if (!cfg.done.includes(`${c}/road`)) cfg.done.push(`${c}/road`); delete old.crowned;
+} catch { /* storage may be blocked */ }
 // What was saved may name a beast or an arena that this version does not have.
 for (const k of ['me', 'foe'] as const) if (!CAST.includes(cfg[k])) cfg[k] = CAST[k === 'me' ? 0 : 1];
-if (cfg.place !== 'random' && !PLACES.includes(cfg.place)) cfg.place = PLACES[0]; if (cfg.trip && !CAST.includes(cfg.trip.me)) cfg.trip = null;
+if (cfg.place !== 'random' && !PLACES.includes(cfg.place)) cfg.place = PLACES[0]; if (cfg.trip && (!CAST.includes(cfg.trip.me) || (cfg.trip.kind === 'road' && !chapterOf(cfg.trip.me, cfg.trip.chapter).trials[cfg.trip.at]))) cfg.trip = null;
 const save = () => { try { localStorage.setItem('riftfang', JSON.stringify(cfg)); } catch { /* fine without it */ } };
 
 const game = $('#game'), menu = $('#menu'), hud = $('#hud'), touch = $('#touch'), call = $('#call'), cut = $('#cut'), flash = $('#flash');
@@ -72,16 +78,18 @@ const SIGN: Record<Ground, [string, string]> = {
 };
 let sign = 0;
 const warn = (g: Ground, ticks: number) => { const n = cfg.met[g] ?? 0; if (n >= 3) return; cfg.met = { ...cfg.met, [g]: n + 1 }; save(); sign = ticks; };
-const last = () => trip?.kind === 'road' && trip.at === ROAD[cfg.me].length - 1;
+/** The chapter that is being played or is chosen in the menu. */
+const chapter = () => { const c = chapterOf(cfg.me, trip?.chapter ?? cfg.chapter[cfg.me]); return open(cfg.me, c, cfg.done) ? c : chapterOf(cfg.me); };
+const last = () => trip?.kind === 'road' && trip.at === chapter().trials.length - 1;
 const score = () => sound.play(screen === 'play' && last() ? 'boss' : ARENAS[place].tune, screen !== 'play' && screen !== 'pause', ARENAS[place].echo);
 async function travel(p: Place) { if (await view.go(p)) { place = p; score(); } }
 const wander = (p: Place) => void travel(p).catch(lost);
 /** Every wish to see somebody else gets a number: only the last one may change the picture. */
 let turn = 0;
-async function begin(demo: boolean, dex: CharId | null = null): Promise<boolean> {
-  const mine = ++turn, next = !demo && trip ? plan() : null, a = dex ?? cfg.me, b = dex ?? next?.foe ?? cfg.foe, twins = !dex && a === b, echo = twins && !demo && cfg.mode !== 'duo';
+async function begin(demo: boolean, dex: CharId | null = null, meet = false): Promise<boolean> {
+  const mine = ++turn, next = (!demo || meet) && trip ? plan() : null, a = dex ?? cfg.me, b = dex ?? next?.foe ?? cfg.foe, twins = !dex && a === b, echo = twins && (!demo || meet) && cfg.mode !== 'duo';
   const where = dex ? BEASTS[dex].home : next?.place ?? scene(), seed = Math.floor(Math.random() * 1e9);
-  let enter: () => void; try { [enter] = await Promise.all([view.fighters(a, b, { alt: twins, echo, dex: !!dex, full: !demo }), travel(where)]); } catch (e) { if (mine === turn) lost(e); return false; }
+  let enter: () => void; try { [enter] = await Promise.all([view.fighters(a, b, { alt: twins, echo, dex: !!dex, full: !demo || meet }), travel(where)]); } catch (e) { if (mine === turn) lost(e); return false; }
   if (mine !== turn) return false;
   // From here to the end nothing waits, so the old picture gives way to the new one in a single step.
   opt.dex = dex; enter(); guest = next?.name ?? (echo ? 'Відлуння' : ''); tally = { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 };
@@ -120,7 +128,7 @@ const radio = (name: keyof typeof cfg, legend: string, o: [string, string][]) =>
 /** One tile per beast. A handful stand side by side; a crowd becomes a grid that scrolls inside its card. */
 const crowd = CAST.length > 4;
 const fighterCard = (side: 'me' | 'foe', legend: string) => `<div class="${side === 'me' ? 'a ' : ''}sel" style="--c:${COLOR[cfg[side]]}">${crowd ? `<div class="who"><b>${NAME[cfg[side]]}</b><span>${TITLE[cfg[side]]}</span></div>` : ''}<fieldset class="roster${crowd ? ' crowd' : ''}"><legend>${legend}</legend>${CAST.map((c) =>
-  `<label class="tile" style="--c:${COLOR[c]}"><input type="radio" name="${side}" id="${side}-${c}" value="${c}" ${cfg[side] === c ? 'checked' : ''}>${EMBLEM[c]}<span>${NAME[c]}</span>${side === 'me' && cfg.crowned.includes(c) ? '<small>шлях пройдено</small>' : ''}</label>`).join('')}</fieldset>
+  `<label class="tile" style="--c:${COLOR[c]}"><input type="radio" name="${side}" id="${side}-${c}" value="${c}" ${cfg[side] === c ? 'checked' : ''}>${EMBLEM[c]}<span>${NAME[c]}</span>${side === 'me' && cfg.done.includes(`${c}/road`) ? '<small>шлях пройдено</small>' : ''}</label>`).join('')}</fieldset>
   <div class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${BEASTS[cfg[side]].stats[i] * 10}%"></i></u>`).join('')}</div></div>`;
 /** Keeps the chosen ones in sight when the lists are long. */
 const reveal = () => { for (const e of menu.querySelectorAll<HTMLElement>('.crowd input:checked')) { const t = e.closest('label')!, box = t.parentElement!; box.scrollTop += t.getBoundingClientRect().top - box.getBoundingClientRect().top - (box.clientHeight - t.offsetHeight) / 2; } };
@@ -132,21 +140,23 @@ function home() {
   menu.dataset.mode = cfg.mode;
   $('#go').onclick = async () => {
     sound.unlock(); sound.ui(true); const old = saved();
-    if (cfg.mode === 'road' || cfg.mode === 'waves') { trip = old ? { kind: old.kind, at: old.at, picks: [...old.picks], hp: old.hp, falls: old.falls } : { kind: cfg.mode, at: 0, picks: [] }; return briefing(); }
+    if (cfg.mode === 'road' || cfg.mode === 'waves') { trip = old ? { kind: old.kind, chapter: old.chapter, at: old.at, picks: [...old.picks], hp: old.hp, falls: old.falls } : { kind: cfg.mode, chapter: chapter().id, at: 0, picks: [] }; return onward(); }
     await fight();
   };
   $('#how').onclick = () => help(home); $('#tale').onclick = tale; $('#dex').onclick = () => { sound.ui(); beasts(cfg.me); };
   $('#snd').onclick = toggleSound; $('#haz').onclick = togglePeril; if (matchMedia('(pointer:fine)').matches) $('#go').focus({ preventScroll: true });
 }
-const ABOUT: Record<Mode, string> = { road: 'Шість випробувань і бос. Після кожної перемоги Ядро дає дар.', waves: 'Хвилі без кінця, одне здоров’я на всіх. Скільки витримаєш?', cpu: 'Один матч проти комп’ютера.', duo: 'Двоє гравців за однією клавіатурою або з геймпадами.', train: 'Сімнадцять коротких уроків, далі вільне тренування.' };
+const ABOUT: Record<Mode, string> = { road: 'Випробування й бос наприкінці. Після кожної перемоги Ядро дає дар.', waves: 'Хвилі без кінця, одне здоров’я на всіх. Скільки витримаєш?', cpu: 'Один матч проти комп’ютера.', duo: 'Двоє гравців за однією клавіатурою або з геймпадами.', train: 'Сімнадцять коротких уроків, далі вільне тренування.' };
 /** A random arena, never the one just seen. */
 const elsewhere = () => { const o = PLACES.filter((p) => p !== place); return o[Math.floor(Math.random() * o.length)]; };
 /** Where the menu and free fights take place: the road shows its next stop. */
-const scene = (): Place => (cfg.mode === 'road' ? ROAD[cfg.me][saved()?.at ?? 0].place : cfg.mode === 'waves' ? wave(saved()?.at ?? 0, cfg.me, cfg.level).place : cfg.place === 'random' ? elsewhere() : cfg.place);
-const steps = (at: number) => `<ol class="road">${ROAD[cfg.me].map((x, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><span class="sr">${x.title}</span></li>`).join('')}</ol>`;
-const about = () => `${cfg.mode === 'road' ? `<h3>${ROAD[cfg.me][saved()?.at ?? 0].title}</h3>${steps(saved()?.at ?? 0)}` : cfg.mode === 'waves' ? `<h3>Рекорд: ${cfg.record}</h3>` : cfg.mode === 'train' ? '<h3>Уроки</h3>' : ''}<p>${ABOUT[cfg.mode]}</p>`;
+const scene = (): Place => (cfg.mode === 'road' ? chapter().trials[saved()?.at ?? 0].place : cfg.mode === 'waves' ? wave(saved()?.at ?? 0, cfg.me, cfg.level).place : cfg.place === 'random' ? elsewhere() : cfg.place);
+const steps = (at: number) => `<ol class="road">${chapter().trials.map((x, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><span class="sr">${x.title}</span></li>`).join('')}</ol>`;
+/** Chapters of the chosen beast, as soon as there is more than one to choose from. */
+const pages = () => { const all = chaptersOf(cfg.me), now = chapter(); return cfg.done.length && all.length > 1 ? `<div class="pages">${all.map((c, i) => `<button type="button" class="btn" data-chapter="${c.id}" aria-pressed="${c === now}" ${open(cfg.me, c, cfg.done) ? '' : 'disabled'} title="${open(cfg.me, c, cfg.done) ? c.name : c.hint ?? ''}">${c === now ? `${i + 1}. ${c.name}` : `<span class="sr">${c.name}</span><span aria-hidden="true">${i + 1}</span>`}</button>`).join('')}</div>` : ''; };
+const about = () => `${cfg.mode === 'road' ? `${pages()}<h3>${chapter().trials[saved()?.at ?? 0].title}</h3>${steps(saved()?.at ?? 0)}` : cfg.mode === 'waves' ? `<h3>Рекорд: ${cfg.record}</h3>` : cfg.mode === 'train' ? '<h3>Уроки</h3>' : ''}<p>${ABOUT[cfg.mode]}</p>`;
 /** An unfinished journey of this very beast and difficulty can be continued. */
-const saved = () => (cfg.trip && cfg.trip.kind === cfg.mode && cfg.trip.me === cfg.me && cfg.trip.level === cfg.level && cfg.trip.at > 0 ? cfg.trip : null);
+const saved = () => (cfg.trip && cfg.trip.kind === cfg.mode && cfg.trip.me === cfg.me && cfg.trip.level === cfg.level && cfg.trip.at > 0 && (cfg.mode !== 'road' || chapterOf(cfg.me, cfg.trip.chapter) === chapter()) ? cfg.trip : null);
 const goLabel = () => (saved() ? `Далі: ${cfg.mode === 'road' ? 'випробування' : 'хвиля'} ${saved()!.at + 1}` : cfg.mode === 'road' ? 'У дорогу!' : 'До бою!');
 const soundLabel = () => (cfg.music && cfg.sfx ? 'Звук: увесь' : cfg.sfx ? 'Звук: без музики' : 'Звук: вимкнено');
 function toggleSound(e: Event) {
@@ -227,31 +237,46 @@ function over() {
   const i = world.f[0].rounds >= world.f[1].rounds ? 0 : 1, f = world.f[i], alone = cfg.mode !== 'duo', g = grade(tally, world.f[0].rounds + world.f[1].rounds);
   const sheet = `<div class="sheet">${alone && !i ? `<b class="mark m${g}">${g}</b>` : ''}<dl><div><dt>Найдовша серія</dt><dd>${tally.best}</dd></div><div><dt>Відбито ударів</dt><dd>${tally.parries}</dd></div><div><dt>Завдано шкоди</dt><dd>${tally.dealt}</dd></div><div><dt>Час</dt><dd>${Math.floor(tally.ticks / 3600)}:${String(Math.floor(tally.ticks / 60) % 60).padStart(2, '0')}</dd></div></dl></div>`;
   show('over'); menu.className = 'panel over';
-  if (trip) return afterTrial(i === 0, g, sheet);
+  if (trip) {
+    // What is said after a victory comes before the gifts; the last trial ends with a farewell.
+    const r = trip.kind === 'road' && !i ? chapter().trials[trip.at] : undefined, words = [...(r?.after ?? []), ...(r && last() ? chapter().farewell ?? [] : [])];
+    return void hear(words, () => { menu.className = 'panel over'; afterTrial(i === 0, g, sheet); });
+  }
   menu.innerHTML = `<h1>${cfg.mode === 'cpu' ? (i ? 'Поразка' : 'Перемога!') : `Гравець ${i + 1} переміг`}</h1><p>${cfg.mode === 'cpu' && !i ? `${MARK[g]}. ` : ''}${NAME[f.char]} виграє матч ${world.f[0].rounds}:${world.f[1].rounds}.</p>${sheet}<button class="btn go" id="re">Реванш</button><button class="btn" id="quit">До меню</button>`;
   $('#re').onclick = async () => { sound.ui(true); await fight(); }; $('#re').focus(); $('#quit').onclick = toHome;
 }
 
 // ---- the road and survival: a chain of fights with a gift after each victory ----
-interface Trip { kind: 'road' | 'waves'; at: number; picks: string[]; hp?: number; /** defeats in the current trial: each one makes the Core burn a little hotter */ falls?: number }
+interface Trip { kind: 'road' | 'waves'; /** which chapter of the story */ chapter?: string; at: number; picks: string[]; hp?: number; /** defeats in the current trial: each one makes the Core burn a little hotter */ falls?: number }
 let trip: Trip | null = null, tally: Tally = { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 };
 const store = () => { cfg.trip = trip ? { ...trip, me: cfg.me, level: cfg.level } : null; save(); };
 /** What the next fight of the journey looks like. */
 function plan() {
   const t = trip!, mine = gather(t.picks);
   if (t.kind === 'waves') { const v = wave(t.at, cfg.me, cfg.level); return { foe: v.foe, level: v.level, place: v.place, name: v.name, setup: { mods: [mine, sum({}, v.mods)] as [Mods, Mods], wins: 1, hp: t.hp } }; }
-  const r = ROAD[cfg.me][t.at], k = Math.min(5, t.falls ?? 0); mine.hp += k * 7; mine.power += k * 5; return { foe: foeOf(cfg.me, r), level: Math.max(0, Math.min(2, r.level + cfg.level - 1)) as Level, place: r.place, name: r.name, setup: { mods: [sum(mine, r.both), sum(sum({}, r.mods), r.both)] as [Mods, Mods], wins: r.wins } };
+  const r = chapter().trials[t.at], k = Math.min(5, t.falls ?? 0); mine.hp += k * 7; mine.power += k * 5; return { foe: foeOf(cfg.me, r), level: Math.max(0, Math.min(2, r.level + cfg.level - 1)) as Level, place: r.place, name: r.name, setup: { mods: [sum(mine, r.both), sum(sum({}, r.mods), r.both)] as [Mods, Mods], wins: r.wins } };
 }
 const gifts = (picks: string[]) => { const n = new Map<string, number>(); for (const p of picks) n.set(p, (n.get(p) ?? 0) + 1); return n.size ? `<p class="gifts">${[...n].map(([id, k]) => `<span>${BOONS.find((b) => b.id === id)?.name ?? ''}${k > 1 ? ` ×${k}` : ''}</span>`).join('')}</p>` : ''; };
+/** A talk on the ring: both sides stand there, the arena is already the one of the fight, and everything for it is being fetched. */
+async function hear(lines: Talk | undefined, then: () => void) {
+  if (!lines?.length || !trip) return then(); const { foe, name } = plan(), mine = trip;
+  show('over'); menu.className = 'panel talk'; menu.style.setProperty('--c', COLOR[cfg.me]);
+  if (await talk(menu, lines, { me: cfg.me, foe, guest: name ?? (foe === cfg.me ? 'Відлуння' : undefined), name: NAME, color: COLOR, emblem: EMBLEM }, () => sound.ui()) && trip === mine) then();
+}
+/** On the way to the next fight: first the talk, if there is one, then what is known about the trial. After a defeat nobody repeats himself. */
+function onward() {
+  const t = trip!; store(); if (t.kind !== 'road') return briefing(); void begin(true, null, true);
+  if (t.falls) briefing(); else void hear(chapter().trials[t.at].before, briefing);
+}
 function briefing() {
-  const t = trip!; store(); show('over'); menu.className = 'panel full trial'; wander(plan().place);
+  const t = trip!; show('over'); menu.className = 'panel full trial'; if (t.kind === 'waves') wander(plan().place);
   if (t.kind === 'waves') { const v = wave(t.at, cfg.me, cfg.level); menu.innerHTML = `<p class="step">Виживання, рекорд ${cfg.record}</p><h2>Хвиля ${t.at + 1}</h2><p>${NAME[v.foe]}${v.mods.fixed ? `, ${KIND[v.mods.fixed + 1].toLowerCase()} форма` : ''}. Здоров’я переходить у наступну хвилю, перемога повертає третину.</p>${gifts(t.picks)}`; }
-  else { const r = ROAD[cfg.me][t.at]; menu.innerHTML = `${steps(t.at)}<h2>${r.title}</h2><p>${r.say}</p>${r.rule ? `<p class="rule">${r.rule}</p>` : ''}${gifts(t.picks)}`; }
+  else { const r = chapter().trials[t.at]; menu.innerHTML = `${steps(t.at)}<h2>${r.title}</h2><p>${read(r.say, cfg.me)}</p>${r.rule ? `<p class="rule">${r.rule}</p>` : ''}${gifts(t.picks)}`; }
   menu.insertAdjacentHTML('beforeend', `<button class="btn go" id="on">До бою!</button><button class="btn" id="quit">До меню</button>`);
   $('#on').onclick = async () => { sound.unlock(); sound.ui(true); await fight(); }; $('#on').focus(); $('#quit').onclick = toHome;
 }
 function afterTrial(won: boolean, g: string, sheet: string) {
-  const t = trip!, last = t.kind === 'road' && t.at === ROAD[cfg.me].length - 1;
+  const t = trip!, end = last(), told = chapter();
   if (!won && t.kind === 'waves') {
     const best = t.at > cfg.record; if (best) cfg.record = t.at; trip = null; store();
     menu.innerHTML = `<h1>${best ? 'Новий рекорд!' : 'Кінець'}</h1><p>Подолано хвиль: ${t.at}.${best ? '' : ` Рекорд: ${cfg.record}.`}</p>${sheet}<button class="btn go" id="re">Ще раз</button><button class="btn" id="quit">До меню</button>`;
@@ -260,18 +285,24 @@ function afterTrial(won: boolean, g: string, sheet: string) {
     t.falls = (t.falls ?? 0) + 1; store();
     menu.innerHTML = `<h1>Ще не час</h1><p>${NAME[cfg.me]} підводиться, і Ядро гріє сильніше: тепер у тебе більше здоров’я та сили. Дари лишаються з тобою.</p>${sheet}<button class="btn go" id="re">Спробувати ще</button><button class="btn" id="quit">До меню</button>`;
     $('#re').onclick = async () => { sound.ui(true); await fight(); };
-  } else if (last) {
-    trip = null; if (!cfg.crowned.includes(cfg.me)) cfg.crowned.push(cfg.me); store(); const rest = CAST.filter((c) => BEASTS[c].splinter && !cfg.crowned.includes(c));
-    menu.innerHTML = `<h1>Розлом закрито</h1><p>${ENDING[cfg.me]}</p><p>${rest.length ? `Це лише частина правди. Пройди шлях за ${rest.map((c) => WHOM[c]).join(' і ')}, щоб дізнатися все.` : WHOLE}</p>${sheet}<button class="btn go" id="re">До меню</button>`; $('#re').onclick = toHome;
+  } else if (end) {
+    trip = null; const key = mark(cfg.me, told), was = [...cfg.done]; if (!cfg.done.includes(key)) cfg.done.push(key); store();
+    const rest = CAST.filter((c) => BEASTS[c].splinter && !cfg.done.includes(`${c}/road`)), opened = chaptersOf(cfg.me).find((c) => open(cfg.me, c, cfg.done) && !open(cfg.me, c, was));
+    const more = told !== chapterOf(cfg.me) ? '' : rest.length ? `Це лише частина правди. Пройди шлях за ${rest.map((c) => WHOM[c]).join(' і ')}, щоб дізнатися все.` : WHOLE;
+    menu.innerHTML = `<h1>${told.name}</h1><p>${read(told.ending, cfg.me)}</p>${more ? `<p>${more}</p>` : ''}${opened ? `<p class="rule">Відкрито новий розділ: «${opened.name}»</p>` : ''}${sheet}<button class="btn go" id="re">До меню</button>`; $('#re').onclick = toHome;
   } else {
     const f = world.f[0]; t.at++; t.falls = 0; if (t.kind === 'waves') { if (t.at > cfg.record) cfg.record = t.at; t.hp = Math.min(maxHp(f), f.hp + Math.trunc(maxHp(f) / 3)); }
     store(); const cards = offer(t.picks);
     menu.innerHTML = `<h1>Перемога!</h1><p>${MARK[g as keyof typeof MARK]}. Ядро дає один дар на вибір.</p>${sheet}<div class="cards">${cards.map((b) => `<button class="btn card" data-id="${b.id}"><b>${b.name}</b><span>${b.text}</span></button>`).join('')}</div>`;
-    for (const b of menu.querySelectorAll<HTMLElement>('.card')) b.onclick = () => { sound.ui(true); t.picks.push(b.dataset.id!); if (t.hp && b.dataset.id === 'hide') t.hp += 120; briefing(); };
+    for (const b of menu.querySelectorAll<HTMLElement>('.card')) b.onclick = () => { sound.ui(true); t.picks.push(b.dataset.id!); if (t.hp && b.dataset.id === 'hide') t.hp += 120; onward(); };
     menu.querySelector<HTMLElement>('.card')?.focus(); return;
   }
   $('#re').focus(); const q = menu.querySelector<HTMLElement>('#quit'); if (q) q.onclick = toHome;
 }
+menu.addEventListener('click', (e) => {
+  const id = (e.target as HTMLElement).closest<HTMLElement>('[data-chapter]')?.dataset.chapter; if (!id) return;
+  cfg.chapter = { ...cfg.chapter, [cfg.me]: id }; save(); sound.ui(); $('#about').innerHTML = about(); $('#go').textContent = goLabel(); $(`[data-chapter="${id}"]`).focus(); wander(scene());
+});
 menu.addEventListener('change', (e) => {
   const t = e.target as HTMLInputElement; sound.unlock(); sound.ui();
   if (!(t.name in cfg)) return;

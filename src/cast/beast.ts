@@ -1,4 +1,4 @@
-import type { Trial } from '../journey';
+import type { Chapter } from '../tale';
 import type { Place } from '../lands';
 import type { Str } from '../sim/strings';
 import type { Score } from '../sim/finale';
@@ -28,7 +28,7 @@ export interface Beast {
   sculpt: { body: string; nano: string; cub: string };
   def: CharDef; strings: readonly Str[]; great: Record<'super' | 'comet', string>; /** name of the finale */ last: string; habits: Habits;
   grab: { path: readonly Key[]; score: Score }; finale: Score;
-  dex: { home: string; mind: string; habit: string; stages: [Stage, Stage, Stage, Stage] }; vow: string; road: Trial[]; ending: string;
+  dex: { home: string; mind: string; habit: string; stages: [Stage, Stage, Stage, Stage] }; vow: string; /** the first one is the road every newcomer walks */ chapters: readonly Chapter[];
 }
 
 /** Height of the hips of a standing beast, in thousandths of a metre. */

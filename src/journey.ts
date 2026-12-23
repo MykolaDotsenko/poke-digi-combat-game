@@ -1,4 +1,3 @@
-import { each } from './cast';
 import { PLACES, type Place } from './lands';
 import { CAST, type CharId, type Mods } from './sim/types';
 import type { Level } from './sim/ai';
@@ -29,11 +28,6 @@ export function offer(picks: string[], random = Math.random): Boon[] {
   return out;
 }
 
-export interface Trial { title: string; say: string; /** a shadow of yourself or one of the others */ foe: 'echo' | CharId; level: Level; place: Place; name?: string; rule?: string; mods?: Partial<Mods>; both?: Partial<Mods>; wins?: number }
-export const foeOf = (me: CharId, t: Trial): CharId => (t.foe === 'echo' ? me : t.foe);
-
-/** The road to the Rift: six trials, told by each of the three. */
-export const ROAD = each((b) => b.road);
 /** Survival: every wave is a little harder, every fifth one wears a form. */
 export function wave(n: number, me: CharId, level: Level): { foe: CharId; level: Level; place: Place; mods: Partial<Mods>; name?: string } {
   const armed = n % 5 === 4, grow = Math.min(60, n * 4);

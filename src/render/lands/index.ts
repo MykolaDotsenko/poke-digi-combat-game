@@ -1,10 +1,6 @@
-import type { Place } from '../../lands';
+import { PLACES, type Place } from '../../lands';
 import type { Land } from './kit';
-import { forge } from './forge';
-import { meadow } from './meadow';
-import { mere } from './mere';
-import { rift } from './rift';
-import { temple } from './temple';
 
-/** How every arena is drawn. The code of all of them is small; their pictures are fetched on the first visit. */
-export const LANDS: Readonly<Record<Place, Land>> = { temple, meadow, forge, mere, rift };
+/** How every arena is drawn: each file of this folder exports a Land under its own name. The code of all of them is small; their pictures are fetched on the first visit. */
+const files = import.meta.glob('./*.ts', { eager: true }) as Record<string, Record<string, Land>>;
+export const LANDS = Object.fromEntries(PLACES.map((p) => [p, files[`./${p}.ts`]?.[p]])) as Readonly<Record<Place, Land>>;

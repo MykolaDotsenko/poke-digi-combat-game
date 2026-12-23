@@ -12,6 +12,5 @@ export const DEX = each((b) => b.dex);
 /** Entrance lines; twins of the same fighter are echoes from the Rift. */
 export const VOW = each((b) => b.vow);
 export const ECHO = '«Я твоє відлуння з Розлому»';
-export const ENDING = each((b) => b.ending);
 /** Told once every road has been walked. */
 export const WHOLE = 'Троє стали на Колі, і три уламки зійшлися самі. Розлом закрився, і нікому не довелося лишатися по той бік. Над Плесом гримить, на терасах тепло, а червоний шарф знову цілий: його зв’язали трьома вузлами.';

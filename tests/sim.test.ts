@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { voiceOf } from '../src/audio/voice';
 import { BEASTS } from '../src/cast';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +7,9 @@ import { CHARS } from '../src/sim/chars';
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, CAST, type CharId, type World } from '../src/sim/types';
 import { PIECES, sculpt } from '../src/audio/kit';
 import { TUNES, climb } from '../src/audio/score';
-import { ROAD, foeOf, gather, offer, sum, wave } from '../src/journey';
+import { gather, offer, sum, wave } from '../src/journey';
+import { chapterOf, chaptersOf, foeOf, mark, open, read, roadOf } from '../src/tale';
+import { layer } from '../src/cast/aspect';
 import { ARENAS, PLACES, groundOf } from '../src/lands';
 import { STRINGS } from '../src/sim/strings';
 import { DANGER, GROUNDS, STRIP, type Ground } from '../src/sim/hazard';
@@ -79,7 +81,7 @@ describe('combat rules', () => {
     const nano = ready(); nano.f[0].meter = METER; run(nano, [[SURGE, 1]]); expect(nano.f[0].form).toBe(1); expect(rite(nano)).toBe(0);
   });
   it('the road and survival lead through every arena', () => {
-    const road = new Set(Object.values(ROAD).flatMap((r) => r.map((t) => t.place))), waves = new Set(Array.from({ length: 10 }, (_, i) => wave(i, 'zivra', 1).place));
+    const road = new Set(CAST.flatMap((c) => roadOf(c).map((t) => t.place))), waves = new Set(Array.from({ length: 10 }, (_, i) => wave(i, 'zivra', 1).place));
     for (const p of PLACES) { expect(road.has(p), p).toBe(true); expect(waves.has(p), p).toBe(true); }
   });
   it('every move has a sound of its own', () => {
@@ -447,7 +449,7 @@ describe('dangers of the arenas', () => {
 
 describe('gifts and trials', () => {
   it('every trial can be won and lost, and never stalls', () => {
-    for (const me of CAST) ROAD[me].forEach((t, n) => {
+    for (const me of CAST) roadOf(me).forEach((t, n) => {
       let won = 0; const N = 24, picks = ['fang', 'hide', 'core', 'thirst', 'fang'].slice(0, n);
       for (let s = 1; s <= N; s++) {
         const w = createWorld(me, foeOf(me, t), { mods: [sum(gather(picks), t.both), sum(sum({}, t.both), t.mods)], wins: t.wins, ground: groundOf(t.place), seed: s }), x = new Ai(0, 1, s * 7), y = new Ai(1, t.level, s * 31);
@@ -478,10 +480,42 @@ describe('a cast that can grow', () => {
       for (const f of [b.sculpt.body, b.sculpt.nano, b.sculpt.cub]) expect(existsSync(`src/assets/models/${f}.glb.gz`), `${c}: ${f}`).toBe(true);
       for (const id of ['light', 'light2', 'heavy', 'low', 'sweep', 'lift', 'airLight', 'airHeavy', 'shot', 'rush', 'rise', 'dive', 'throw', 'crown', 'trick', 'lunge', 'super', 'comet', 'finale']) expect(moves[id], `${c} ${id}`).toBeDefined();
       expect(b.strings.length).toBeGreaterThan(3); for (const s of b.strings) { expect(s.keys.length).toBe(s.moves.length); for (const id of s.moves) expect(moves[id], `${c} ${id}`).toBeDefined(); }
-      expect(b.road.length).toBe(6); for (const x of b.road) { expect(PLACES).toContain(x.place); if (x.foe !== 'echo') expect(CAST).toContain(x.foe); }
+      expect(b.chapters[0].id).toBe('road'); expect(b.chapters[0].trials.length).toBeGreaterThan(3); for (const x of b.chapters.flatMap((q) => q.trials)) { expect(PLACES).toContain(x.place); expect(CAST).toContain(foeOf(c, x)); }
       expect(b.dex.stages.length).toBe(4); for (const s of b.dex.stages) { expect(names.has(s.name), s.name).toBe(false); names.add(s.name); }
-      for (const text of [b.name, b.whom, b.title, b.vow, b.ending, b.last, b.great.super, b.great.comet]) expect(text.length).toBeGreaterThan(2);
+      for (const text of [b.name, b.whom, b.title, b.vow, read(b.chapters[0].ending, c), b.last, b.great.super, b.great.comet]) expect(text.length).toBeGreaterThan(2);
     }
   });
   it('keeps the painting of every arena at hand', () => { for (const p of PLACES) { expect(existsSync(`src/render/lands/${p}.ts`), p).toBe(true); expect(ARENAS[p].name.length).toBeGreaterThan(2); } });
+});
+
+describe('a story that can grow', () => {
+  const told = CAST.flatMap((me) => chaptersOf(me).map((c) => ({ me, c })));
+  it('every chapter can be played by everybody it is meant for', () => {
+    for (const me of CAST) { const ids = chaptersOf(me).map((c) => c.id); expect(new Set(ids).size, me).toBe(ids.length); expect(open(me, chaptersOf(me)[0], [])).toBe(true); }
+    for (const { me, c } of told) {
+      const where = `${me}/${c.id}`; expect(c.trials.length, where).toBeGreaterThan(0); expect(read(c.ending, me).length, where).toBeGreaterThan(20); if (c.needs) expect(c.hint, where).toBeTruthy();
+      for (const t of c.trials) for (const line of [...(t.before ?? []), ...(t.after ?? []), ...(c.farewell ?? [])]) {
+        const [who, text] = line; expect(who === '' || who === 'me' || who === 'foe' || CAST.includes(who), `${where}: ${who}`).toBe(true);
+        const s = read(text, me); expect(s.length, `${where}: ${s}`).toBeGreaterThan(3); expect(s.length, `too long for a phone: ${s}`).toBeLessThan(190);
+        if (who !== '' && who !== 'me' && who !== 'foe') expect([me, foeOf(me, t)], `${where}: ${who} is not on the ring`).toContain(who);
+      }
+    }
+  });
+  it('a chapter opens only when its time has come, and every chapter can be reached', () => {
+    const done: string[] = []; for (let n = 0; n < 40; n++) for (const { me, c } of told) if (open(me, c, done) && !done.includes(mark(me, c))) done.push(mark(me, c));
+    expect(done.length).toBe(told.length);
+    const second = chapterOf('zivra', 'remnants'); expect(open('zivra', second, ['zivra/road'])).toBe(false); expect(open('zivra', second, ['zivra/road', 'kordrak/road', 'tykhovii/road'])).toBe(true);
+  });
+  it('a saved chapter that no longer exists falls back to the road', () => { expect(chapterOf('kordrak', 'nowhere').id).toBe('road'); expect(chapterOf('kordrak').id).toBe('road'); });
+});
+
+describe('a beast of its own', () => {
+  it('may replace a single row of what its kin does', () => {
+    const base = { a: 1, table: { x: 1, y: 2 }, list: [1, 2] }, own = layer(base, { table: { y: 5 }, list: [9] });
+    expect(own).toEqual({ a: 1, table: { x: 1, y: 5 }, list: [9] }); expect(base.table.y).toBe(2); expect(layer(base)).toBe(base);
+  });
+  it('nothing outside the folders of kins and beasts asks what kin a beast is', () => {
+    const bad: string[] = [], walk = (d: string) => { for (const f of readdirSync(d, { withFileTypes: true })) { const q = `${d}/${f.name}`; if (f.isDirectory()) { if (!/^src\/(kin|cast|assets)$/.test(q)) walk(q); } else if (/\.ts$/.test(q) && /\bkin\(|\bCHARS\[[^\]]+\]\.kin\b|=== '(lynx|drake|crane)'/.test(readFileSync(q, 'utf8'))) bad.push(q); } };
+    walk('src'); expect(bad).toEqual([]);
+  });
 });
