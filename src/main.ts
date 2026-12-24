@@ -5,6 +5,7 @@ import { home, listen, toHome } from './app/home';
 import { finishLessons, react, train } from './app/react';
 import { binding } from './app/help';
 import { pause } from './app/pause';
+import { hurried } from './app/speech';
 import { door, knock, parade, title } from './app/title';
 import { step } from './sim/world';
 import { note } from './app/speed';
@@ -49,7 +50,7 @@ function wire() {
   addEventListener('resize', () => view.resize());
 }
 function tick() {
-  const a = live.ai[0] ? live.ai[0].think(live.world) : input.read(0),
+  const a = live.ai[0] ? live.ai[0].think(live.world) : hurried(input.read(0)),
     b = live.ai[1] ? live.ai[1].think(live.world) : cfg.mode === 'duo' ? input.read(1) : 0;
   step(live.world, a, b);
   train();

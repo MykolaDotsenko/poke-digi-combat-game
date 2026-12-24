@@ -34,6 +34,10 @@ export class Troupe extends Scenery {
     for (const c of this.cubs) c.detail(this.dex && !weak ? 0 : weak ? 2 : 1);
     for (const r of [...this.rigs, this.crown]) r?.thin(weak ? 2 : this.level ? 1 : 0);
   }
+  /** Lets one of the two move its mouth for so many ticks; 0 = be quiet. */
+  speak(by: number, ticks: number) {
+    this.rigs[by]?.face.say(ticks);
+  }
   /** Asks everybody on the set for a certain face; null = back to what they feel. */
   mood(m: Mood | null) {
     for (const r of [...this.rigs, this.crown, ...this.cubs]) if (r) r.face.pose = m;

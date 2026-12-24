@@ -29,6 +29,8 @@ export const live = {
   loading: true,
   /** The first picture is on the screen. */
   awake: false,
+  /** Who lost the match that has just ended, for the words before the next one. */
+  fell: undefined as 0 | 1 | undefined,
   /** Name on the health bar; guardians of the road have their own. */
   guest: '',
   /** The arena on the screen. */

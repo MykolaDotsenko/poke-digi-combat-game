@@ -1,6 +1,6 @@
-import { HEAVY, LIGHT, SPECIAL, SURGE, type CharId, type Mods, type World } from './types';
+import { HEAVY, LIGHT, SPECIAL, SURGE, type CharId, type Entry, type Mods, type World } from './types';
 import { calm, glide, hazard, type Ground } from './hazard';
-import { ENTRANCE, FREE, PLAIN, PRESS, ROUND_TICKS, STAGE, WINS } from './constants';
+import { ENTRY, FREE, PLAIN, PRESS, ROUND_TICKS, STAGE, WINS } from './constants';
 import { fighter, maxHp, slick } from './fighter';
 import { set } from './state';
 import { control, remember } from './control';
@@ -14,6 +14,7 @@ export interface Setup {
   hp?: number;
   /** arena with a danger of its own, and the number that decides when it strikes */ ground?: Ground;
   seed?: number;
+  /** who comes out first, and how many ticks each of the two takes */ entry?: Entry;
 }
 export function createWorld(a: CharId, b: CharId, o: Setup = {}): World {
   const m = (i: 0 | 1): Mods => ({ ...PLAIN, ...o.mods?.[i] }),
@@ -41,6 +42,7 @@ export function createWorld(a: CharId, b: CharId, o: Setup = {}): World {
     f: [p, q],
     shots: [],
     events: [],
+    ...(o.entry && { entry: o.entry }),
     ...(o.ground && { hazard: hazard(o.ground, o.seed) }),
   };
 }
@@ -63,7 +65,8 @@ export function step(w: World, a: number, b: number): World {
 
   if (w.phase === 'intro') {
     // Round one opens with both entrances; any attack button skips them.
-    const show = w.round === 1 ? ENTRANCE : 0;
+    const { first, t } = w.entry ?? ENTRY,
+      show = w.round === 1 ? t[0] + t[1] + 6 : 0;
     for (const i of [0, 1] as const) {
       const f = w.f[i];
       f.t++;
@@ -72,7 +75,7 @@ export function step(w: World, a: number, b: number): World {
     }
     for (const i of [0, 1] as const) {
       const f = w.f[i],
-        at = 10 + i * 70;
+        at = 10 + (i === first ? 0 : t[0]);
       if (show && w.phaseT === at) {
         set(f, 'taunt');
         w.events.push({ type: 'roar', by: i });

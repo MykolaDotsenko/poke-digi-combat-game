@@ -1,3 +1,4 @@
+import { banter } from './banter';
 import { cub } from './cub';
 import { story } from './story';
 import { HIP, SPECIALS, m, type Beast } from '../beast';
@@ -439,5 +440,6 @@ export const zivra: Beast = {
     ],
   },
   cub,
+  banter,
   ...story,
 };

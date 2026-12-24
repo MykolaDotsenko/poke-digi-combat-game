@@ -2,6 +2,7 @@ import { coach, flash, input, live, opt, sound, tip, view } from './desk';
 import { rite } from '../sim/scene';
 import { BREAK, METER } from '../sim/constants';
 import { again, banner, note, say } from './calls';
+import { hush, speak } from './speech';
 import { DEX, ECHO, VOW } from '../story';
 import { KIND, NAME, stageName } from './words';
 import { maxHp } from '../sim/fighter';
@@ -51,7 +52,8 @@ export function react() {
     if (cfg.mode !== 'duo' && !by) input.buzz(120, 1);
   }
   for (const e of live.world.events) {
-    if (e.type === 'round')
+    if (e.type === 'round') {
+      hush();
       say(
         live.world.wins > 1 && live.world.f.every((f) => f.rounds === live.world.wins - 1)
           ? 'Вирішальний раунд'
@@ -62,7 +64,7 @@ export function react() {
               : 'До бою',
         true,
       );
-    else if (e.type === 'fight') {
+    } else if (e.type === 'fight') {
       say('Бій!');
       if (live.world.hazard?.ground === 'mere') warn('mere', 260);
     } else if (e.type === 'omen') warn(e.ground, 100);
@@ -107,7 +109,8 @@ export function react() {
       banner(e.by, DEX[f.char].stages[n].name, n > 1 ? `${KIND[n]} стадія` : 'Подорослішання!');
     } else if (e.type === 'roar') {
       const c = live.world.f[e.by].char;
-      banner(e.by, (e.by && live.guest) || NAME[c], live.world.f[0].char === live.world.f[1].char && e.by ? ECHO : VOW[c]);
+      if (!speak(e.by))
+        banner(e.by, (e.by && live.guest) || NAME[c], live.world.f[0].char === live.world.f[1].char && e.by ? ECHO : VOW[c]);
     } else if (e.type === 'matchEnd') over();
     else if (e.type === 'hit') {
       live.comboT[1 - e.by] = 55;

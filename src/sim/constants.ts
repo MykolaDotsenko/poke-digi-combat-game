@@ -1,4 +1,4 @@
-import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, type Mods, type State } from './types';
+import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, type Mods, type State, type Entry } from './types';
 
 /** The numbers that every part of the rules agrees on. */
 
@@ -33,7 +33,8 @@ export const MAX_GAP = 7600,
 /** Length of the ascension to the divine stage, and the moment in it when the new body breaks out. Nobody can act or be hurt meanwhile. */
 export const ASCEND = 114,
   BREAK = 62;
-export const ENTRANCE = 146;
+/** Two short entrances, a roar each. */
+export const ENTRY: Entry = { first: 0, t: [70, 70] };
 export const PRESS = LIGHT | HEAVY | SPECIAL | SURGE | DASH;
 /** Tapping the light button alone walks through a whole string. */
 export const CHAIN: Record<string, string> = {

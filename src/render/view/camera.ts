@@ -3,7 +3,7 @@ import { Troupe } from './troupe';
 import * as THREE from 'three/webgpu';
 import type { World } from '../../sim/types';
 import { MM } from '../units';
-import { BREAK, ENTRANCE } from '../../sim/constants';
+import { BREAK, ENTRY } from '../../sim/constants';
 import { showFor, showOf } from '../show';
 
 /** What kind of moment is on the screen. */
@@ -36,6 +36,7 @@ export class Camera extends Troupe {
   protected orbit = 0;
   /** Where the camera would like to be. */
   protected shot(w: World, { after, cinema, hold, holy }: Instant): Aim {
+    const enter = w.entry ?? ENTRY;
     const [a, b] = w.f;
     const mid = ((a.x + b.x) / 2) * MM,
       gap = Math.abs(a.x - b.x) * MM,
@@ -148,10 +149,12 @@ export class Camera extends Troupe {
       tz = wide ? FAR : 23.5;
       ty = wide ? 0.62 : 1;
       tx = 0;
-    } else if (w.phase === 'intro' && w.round === 1 && w.phaseT < ENTRANCE) {
+    } else if (w.phase === 'intro' && w.round === 1 && w.phaseT < enter.t[0] + enter.t[1] + 6) {
       // Entrances: low, close, one fighter at a time.
-      const f = w.f[w.phaseT < 76 ? 0 : 1],
-        k = (w.phaseT % 70) / 70;
+      const second = w.phaseT >= enter.t[0] + 6,
+        f = w.f[second ? 1 - enter.first : enter.first],
+        long = enter.t[second ? 1 : 0],
+        k = Math.min(1, (w.phaseT - (second ? enter.t[0] : 0)) / long);
       tx = f.x * MM + f.facing * (0.5 - k * 0.3);
       ty = 1.45;
       tz = (this.cam.aspect < 1 ? 10 : 5.6) - k * 0.6;

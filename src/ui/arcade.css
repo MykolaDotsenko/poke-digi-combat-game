@@ -1251,3 +1251,86 @@ legend {
   color: transparent;
   filter: drop-shadow(0 5px 0 #240806) drop-shadow(0 0 24px #ff5a1a80);
 }
+
+/* ---- words of the beasts: a line under the speaker, and one after the match ---- */
+#speech {
+  position: absolute;
+  inset: auto 0 max(9%, env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 26px max(5%, env(safe-area-inset-right)) 18px max(5%, env(safe-area-inset-left));
+  background: linear-gradient(#0c091200, #0c0912cc 38%, #0c0912cc 70%, #0c091200);
+  pointer-events: none;
+}
+#speech[hidden],
+#game:not([data-playing]) #speech {
+  display: none;
+}
+#speech.r {
+  justify-items: end;
+  text-align: right;
+}
+#speech b {
+  font: 400 clamp(15px, 1.7vw, 24px)/1 var(--display);
+  text-transform: uppercase;
+  color: var(--c);
+  text-shadow: 0 2px 0 #0c0912;
+}
+#speech p {
+  margin: 0;
+  max-width: 24em;
+  font: 600 clamp(21px, 3.1vw, 44px)/1.22 system-ui;
+  color: #fff6e2;
+  text-wrap: balance;
+  text-shadow:
+    0 2px 0 #0c0912,
+    0 0 18px #000;
+}
+#speech span {
+  display: inline-block;
+  animation: utter 0.16s ease-out both;
+}
+@keyframes utter {
+  from {
+    opacity: 0;
+    translate: 0 0.28em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #speech span {
+    animation: none;
+  }
+}
+/* the buttons still work while somebody speaks, they only step out of the way of the words */
+#touch {
+  transition: opacity 0.2s;
+}
+#game:has(#speech:not([hidden])) #touch {
+  opacity: 0;
+}
+.panel.over .quote {
+  margin: 0;
+  width: min(100%, 620px);
+}
+.quote p {
+  margin: 0;
+  font: 600 clamp(19px, 2.3vw, 30px)/1.25 system-ui;
+  color: #fff6e2;
+  text-wrap: balance;
+}
+.quote p::before {
+  content: '«';
+}
+.quote p::after {
+  content: '»';
+}
+.quote cite {
+  font: 400 15px/1.6 var(--display);
+  color: var(--c);
+}
+@media (max-height: 480px) {
+  .quote cite {
+    display: none;
+  }
+}

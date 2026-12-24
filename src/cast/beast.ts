@@ -1,3 +1,4 @@
+import type { Banter } from './banter';
 import type { Kid } from './kid';
 import type { Chapter } from '../tale';
 import type { Place } from '../lands';
@@ -52,6 +53,7 @@ export interface Beast {
   grab: { path: readonly Key[]; score: Score };
   finale: Score;
   dex: { home: string; mind: string; habit: string; stages: [Stage, Stage, Stage, Stage] };
+  /** what it says before and after a free fight */ banter: Banter;
   vow: string;
   /** the first one is the road every newcomer walks */ chapters: readonly Chapter[];
 }

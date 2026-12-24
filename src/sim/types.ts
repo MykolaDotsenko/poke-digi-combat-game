@@ -252,6 +252,12 @@ export type GameEvent =
   | { type: 'super'; by: 0 | 1; move: string }
   | { type: 'ko' | 'round' | 'fight' | 'timeup' | 'matchEnd' };
 
+/** The entrance: who comes out first and how many ticks each of the two has, in the order they come. */
+export interface Entry {
+  first: 0 | 1;
+  t: readonly [number, number];
+}
+
 export interface World {
   tick: number;
   phase: Phase;
@@ -276,6 +282,8 @@ export interface World {
   wins: number;
   f: [Fighter, Fighter];
   shots: Shot[];
+  /** Entrances of a length of their own; without it both are short. */
+  entry?: Entry;
   /** Danger of the arena, if it has one and the players want it. */
   hazard?: Hazard;
   events: GameEvent[];

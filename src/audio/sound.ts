@@ -25,6 +25,23 @@ export class Sound extends Throat {
     }
   }
 
+  /** Words follow the roar of an entrance. */
+  words = false;
+  /** Murmurs a line in the voice of a beast: a small call for every word, higher at the end of a question. */
+  murmur(c: CharId, stage: number, text: string, wait = 0) {
+    if (!this.ctx) return;
+    const high = [1.7, 1, 0.9, 0.8][stage],
+      words = text.split(/\s+/);
+    let at = wait;
+    words.forEach((w, i) => {
+      const dur = Math.min(0.24, 0.07 + w.length * 0.018),
+        end = i === words.length - 1,
+        up = high * (0.94 + 0.12 * ((i * 7) % 3) * 0.5);
+      this.voice(stage ? c : `${c} cub`, dur, 0.3, [up, up * 1.05, up * (end && w.endsWith('?') ? 1.35 : 0.9)], at);
+      at += dur + (/[.,!?]$/.test(w) ? 0.17 : 0.045);
+    });
+  }
+
   /** A beast says hello in the bestiary: the young one high and thin, the later stages deeper and longer. */
   greet(c: CharId, stage: number) {
     if (this.ctx) this.shout(c, [1.9, 1.1, 0.92, 0.8][stage], [0.5, 0.95, 1.1, 1.3][stage]);
@@ -150,7 +167,8 @@ export class Sound extends Throat {
         this.body(whoIs(w.f[e.by]), 'throw', w.f[e.by].x);
         break;
       case 'roar':
-        this.shout(whoIs(w.f[e.by]), 1.15, 0.95);
+        // one who is about to speak only clears its throat
+        this.shout(whoIs(w.f[e.by]), this.words ? 0.4 : 1.15, this.words ? 0.6 : 0.95);
         break;
       case 'surge':
         if (w.f[e.by].form === 2) {

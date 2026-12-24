@@ -1,3 +1,4 @@
+import { banter } from './banter';
 import { cub } from './cub';
 import { story } from './story';
 import { HIP, SPECIALS, m, type Beast } from '../beast';
@@ -462,5 +463,6 @@ export const kordrak: Beast = {
     ],
   },
   cub,
+  banter,
   ...story,
 };

@@ -37,13 +37,20 @@ export class Face {
   }
   /** Degrees the jaw drops by itself. */
   get gape() {
-    return this.now.gape;
+    return this.now.gape + this.word;
   }
   /** How far torn open the eyes are, 0..1. */
   get wide() {
     return this.now.wide;
   }
+  /** Lets it talk for so many ticks. */
+  say(ticks: number) {
+    this.talks = ticks;
+  }
+  private talks = 0;
+  private word = 0;
   rest() {
+    this.talks = this.word = 0;
     Object.assign(this.now, wear('calm', this.temper, this.want));
     this.mood = 'calm';
     this.wink = 0;
@@ -54,6 +61,12 @@ export class Face {
   /** `near` = the side of the body that is turned to the camera: 1 right, -1 left. */
   play(mood: Mood, time: number, ticks: number, shut = 0, near = 1) {
     const { now, want, who } = this;
+    // Syllables of uneven size, with a breath now and then.
+    this.talks = Math.max(0, this.talks - ticks);
+    const open = this.talks
+      ? Math.max(0, Math.sin(time * 21 + who) * (0.6 + 0.4 * Math.sin(time * 6.3 + who * 2)) + 0.25 * Math.sin(time * 2.9))
+      : 0;
+    this.word += (open * 17 - this.word) * (1 - 0.45 ** ticks);
     this.mood = mood;
     wear(mood, this.temper, want);
     if (mood === 'weary') want.gape += Math.max(0, Math.sin(time * 6.5)) * 7; // out of breath
