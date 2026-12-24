@@ -200,6 +200,26 @@ export class Marks extends Paints {
       });
     }
   }
+  /** A small light that hangs in the air for one tick; `great` = with a wide glow around it. */
+  orb(x: number, y: number, z: number, r: number, c: string, great = false) {
+    const one = (kind: 'disc' | 'flare', k: string, b: number, size: number, o: number, dz: number) =>
+      this.temp(
+        this.disc,
+        hot(k, b),
+        x,
+        y,
+        z + dz,
+        0.03,
+        (m) => {
+          m.scale.setScalar(Math.max(0.001, size));
+          ((m as THREE.Mesh).material as THREE.Material).userData.o.value = o;
+        },
+        kind,
+      );
+    one('flare', c, 1.5, r * (great ? 3.4 : 2.4), 0.75, 0);
+    one('disc', c, 1.5, r, 0.9, 0.02);
+    one('disc', '#fffaf0', 1.6, r * 0.5, 1, 0.04);
+  }
   /** A steady brazier flame, and embers on the wind. */
   brazier(x: number, y: number, z: number) {
     for (let i = 0; i < 2; i++)

@@ -106,6 +106,8 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
   if (mine !== turn) return false;
   // From here to the end nothing waits, so the old picture gives way to the new one in a single step.
   opt.dex = dex;
+  opt.film = opt.third = null;
+  view.daylight(where, null);
   enter();
   live.guest = next?.name ?? (echo ? 'Відлуння' : '');
   live.tally = { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 };

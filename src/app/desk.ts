@@ -1,9 +1,9 @@
 import { createWorld } from '../sim/world';
 import { cfg } from './settings';
-import type { CharId, World } from '../sim/types';
+import type { CharId, Fighter, World } from '../sim/types';
 import type { Place } from '../lands';
 import type { Tally } from '../journey';
-import type { Pose } from '../tale/reel';
+import type { Pose } from '../tale/shot';
 import { Sound } from '../audio/sound';
 import { Input } from '../ui/input';
 import { Coach } from '../ui/coach';
@@ -57,7 +57,16 @@ export const game = $('#game'),
   flash = $('#flash');
 export const sound = new Sound(cfg.sfx, cfg.music),
   input = new Input(game),
-  opt = { shake: cfg.shake, flash: cfg.shake, menu: true, dex: null as CharId | null, focus: 1, spin: 0, film: null as Pose | null };
+  opt = {
+    shake: cfg.shake,
+    flash: cfg.shake,
+    menu: true,
+    dex: null as CharId | null,
+    focus: 1,
+    spin: 0,
+    film: null as Pose | null,
+    third: null as { f: Fighter; z: number } | null,
+  };
 export const coach = new Coach(),
   tip = $('#coach');
 export const view = new View($<HTMLCanvasElement>('#view'), opt);

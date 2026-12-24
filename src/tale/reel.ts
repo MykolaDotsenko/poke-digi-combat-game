@@ -1,38 +1,7 @@
-import type { Place } from '../lands';
-import type { CharId } from '../sim/types';
-
-/** The opening of the game as data: six shots with the beasts themselves, no recorded pictures. Played by src/app/film.ts. */
-
-/** Where the camera stands: what it looks at, how far it is, turned and raised by how much. */
-export interface Pose {
-  x: number;
-  y: number;
-  z: number;
-  turn: number;
-  up: number;
-}
-/** What a beast is told to do: a move of its own, a roar, a face, a step to somewhere (millimetres). */
-export type Order = { move: string } | { roar: true } | { mood: 'dread' | 'rage' | 'glad' | 'proud' | null } | { walk: number };
-export type Cue = readonly [second: number, what: Order | 'crack' | 'rap', by?: 0 | 1];
-export interface Shot {
-  /** nobody named = nothing but the dark */ cast?: readonly [CharId, CharId?];
-  /** they are still cubs */ young?: boolean;
-  /** where they stand, and which way the first one looks when alone */ at?: readonly [number, number?];
-  look?: 1 | -1;
-  place?: Place;
-  /** seconds */ long: number;
-  from: Pose;
-  to: Pose;
-  /** a wide screen keeps the beast this far to the side, clear of its name */ aside?: number;
-  /** a tall screen steps back this many times */ tall?: number;
-  /** the bar the music jumps to; null = silence, nothing = it goes on */ bar?: number | null;
-  /** only bells and a choir */ soft?: boolean;
-  lines: readonly (readonly [from: number, to: number, text: string])[];
-  /** the name of the first one is shown from here on */ named?: number;
-  cues: readonly Cue[];
-}
+import type { Pose, Shot } from './shot';
 
 const still: Pose = { x: 0, y: 1, z: 10, turn: 0, up: 0 };
+/** The opening of the game: six shots. */
 export const REEL: readonly Shot[] = [
   {
     cast: ['zivra', 'kordrak'],
@@ -141,19 +110,3 @@ export const REEL: readonly Shot[] = [
     ],
   },
 ];
-/** Where the camera is, `k` = 0..1 of the shot: it starts and stops softly, and never quite stands. */
-export function glide(s: Shot, k: number, aspect: number): Pose {
-  const u = Math.max(0, Math.min(1, k)),
-    e = 0.25 * u + 0.75 * u * u * (3 - 2 * u),
-    m = (p: keyof Pose) => s.from[p] + (s.to[p] - s.from[p]) * e;
-  return {
-    x: m('x') - (aspect < 1 ? 0 : (s.aside ?? 0)),
-    y: m('y'),
-    z: m('z') * (aspect < 1 ? (s.tall ?? 1) : Math.max(1, 1.5 / aspect)),
-    turn: m('turn'),
-    up: m('up'),
-  };
-}
-/** Lines and cues of a shot that fall into the time between two moments. */
-export const due = (s: Shot, was: number, now: number) => s.cues.filter(([t]) => t > was && t <= now);
-export const line = (s: Shot, t: number) => s.lines.find(([a, b]) => t >= a && t < b)?.[2] ?? '';

@@ -7,16 +7,16 @@ import { binding } from './app/help';
 import { pause } from './app/pause';
 import { hurried } from './app/speech';
 import { door, knock, parade, title } from './app/title';
-import { aim, exit, press, reelDoor, roll, screen, seek } from './app/film';
+import { aim, exit, play, press, reelDoor, roll, screen, seek } from './app/film';
 import { step } from './sim/world';
 import { note } from './app/speed';
 import { padMenu } from './app/pad';
 import { drawHud } from './app/hud';
-import type { World } from './sim/types';
+import type { CharId, World } from './sim/types';
 import { statue } from './render/sculpt';
 import { MM } from './render/units';
 import { CHARS } from './sim/chars';
-import { early } from './tale';
+import { chapterOf, early } from './tale';
 
 let seen = 0,
   clock = 0;
@@ -101,6 +101,8 @@ if (location.hash === '#core') {
   if (!deep.includes(cfg.chapter[cfg.me] ?? '')) cfg.chapter[cfg.me] = 'below';
   if (!deep.includes(cfg.trip?.chapter ?? '')) cfg.trip = null;
 }
+/** A link that opens all the last scenes in the story. */
+if (location.hash === '#finals') early.add('finals');
 const run = (seq: [number, number, number?][], until?: (w: World) => boolean) => {
   manual = true;
   for (const [a, n, b = 0] of seq)
@@ -125,7 +127,7 @@ Object.assign(window, {
     auto: () => {
       manual = false;
     },
-    film: () => screen(() => void toHome()),
+    film: (c?: CharId) => (c ? play(chapterOf(c).film!, true, () => {}) : screen(() => void toHome())),
     seek,
     get world() {
       return live.world;

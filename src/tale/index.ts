@@ -1,5 +1,6 @@
 import { BEASTS } from '../cast';
 import type { Place } from '../lands';
+import type { Shot } from './shot';
 import type { Level } from '../sim/ai';
 import { CAST, type CharId, type Mods } from '../sim/types';
 
@@ -36,6 +37,7 @@ export interface Chapter {
   trials: readonly Trial[];
   /** the last talk, and the words on the last page */ farewell?: Talk;
   ending: Text;
+  /** the last scene, played by the beasts before that page */ film?: readonly Shot[];
   /** Opens when these are done: 'zivra/road' for a chapter of one beast, 'road' for that chapter of the beast who plays. */ needs?: readonly string[];
   /** what the player reads until then */ hint?: string;
   /** only for these beasts; nobody named = for all */ only?: readonly CharId[];

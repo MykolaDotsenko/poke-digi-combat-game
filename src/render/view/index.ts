@@ -88,7 +88,11 @@ export class View extends Report {
       if (fade > 0 && fade < 1 && ticks) this.fx.motes(w.f[lost].x * MM, w.f[1 - lost].x * MM, CHARS[w.f[lost].char].element);
     }
     if (this.crown) this.crown.group.rotation.y = 0;
-    this.crown?.update({ ...b, form: 2 }, run, time + 1.3, this.col.set('#ffd884'), false);
+    const { third } = this.opt;
+    if (third && this.crown) {
+      this.crown.update(third.f, run, time + 0.7, this.col.set(PALETTE[CHARS[third.f.char].element].mid), false);
+      this.crown.group.position.z = third.z;
+    } else this.crown?.update({ ...b, form: 2 }, run, time + 1.3, this.col.set('#ffd884'), false);
     if (this.opt.dex) this.display();
     this.shake = Math.max(this.shake, this.peril.frame(w.hazard, w.freeze || w.sceneOn ? 0 : ticks, w.freeze ? 0 : dt, time, this.fx));
     this.fx.shots(w.shots);
@@ -146,12 +150,17 @@ export class View extends Report {
     // Lightning and furnace light the fighters through the rim lamps, which costs nothing extra.
     this.bolt *= Math.exp(-dt * 7);
     this.low += ((cinema ? 1 : 0) - this.low) * Math.min(1, dt * 8);
-    const air = LANDS[this.stage.place!].air,
+    const air = this.air(this.stage.place!),
       fire = CHARS[w.f[w.sceneBy].char].element === 'ember',
       blaze = this.opt.flash ? this.bolt : this.bolt * 0.35;
     this.sun.intensity = air.sun[1] * (1 - this.low * 0.5) + blaze * (fire ? 2 : 1.4);
     this.rims[0].intensity = air.rift[1] + this.low * 2.2 + (fire ? 0 : blaze * 9);
     this.rims[1].intensity = air.kick[1] + (fire ? blaze * 9 + this.low * 2 : 0);
+  }
+  /** Lightning of a film: the sky and the edges of the beasts light up together. */
+  lightning(k: number) {
+    this.stage.storm.value = k;
+    this.bolt = Math.max(this.bolt, k);
   }
   /** Weak devices drop resolution first, then glow. */
   protected pace(dt: number) {

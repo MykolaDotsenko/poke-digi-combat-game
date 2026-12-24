@@ -1,18 +1,23 @@
-import { $, input, live, menu, opt, sound, view } from './desk';
+import { $, idle, input, live, menu, opt, sound, view } from './desk';
 import { cfg, save } from './settings';
 import { awake, claim, fight, halt, mods, show } from './match';
+import { begin as wonder, go as wonders, still } from './wonders';
 import { COLOR, NAME, TITLE, EMBLEM } from './words';
 import { face } from './faces';
 import { MM } from '../render/units';
 import { createWorld, step } from '../sim/world';
 import { start } from '../sim/control';
 import { set } from '../sim/state';
-import { CAST, L, R, type CharId } from '../sim/types';
+import { CAST, L, R, type CharId, type Fighter, type Form, type World } from '../sim/types';
 import { chapterOf, early } from '../tale';
-import { REEL, due, glide, line, type Order, type Shot } from '../tale/reel';
+import { REEL } from '../tale/reel';
+import { due, glide, line, type Order, type Shot, type Who } from '../tale/shot';
 import '../ui/film.css';
 
-/** The opening: six shots played by the beasts themselves, then the player says who goes first and stands in the first fight. */
+/**
+ * Plays the films: the opening, after which the player says who goes first and stands in the first fight,
+ * and the last scene of a road, which stays behind the page that follows it.
+ */
 
 const box = $('#film'),
   words = $('#film p'),
@@ -20,15 +25,21 @@ const box = $('#film'),
   skip = $('#film button');
 /** What plays now; null = nothing. */
 let reel: {
+  shots: readonly Shot[];
+  /** the last picture stays when it is over */ stays: boolean;
   i: number;
   /** seconds of this shot */ t: number;
   /** the curtain is down, time stands */ dark: boolean;
   mine: () => boolean;
   /** what to do afterwards */ then: () => void;
-  /** where each of the two is walking to */ goal: (number | undefined)[];
+  /** where each of them is walking to */ goal: (number | undefined)[];
   born: number;
   /** metres: where the only one in the picture is, as the camera has it */ where: number;
 } | null = null;
+/** The last picture of a film that is over: it stays alive until somebody else takes the set. */
+let left: { s: Shot; w: World } | null = null;
+/** The third one lives in a small world of his own, a few steps behind the others. */
+let aside: World | null = null;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** The scene is drawn only once for every picture of the screen. */
 const picture = () => new Promise((r) => requestAnimationFrame(r));
@@ -37,12 +48,13 @@ export const filming = () => !!reel;
 export const newcomer = () => !cfg.told && !cfg.fights && !cfg.done.length && !cfg.trip && !early.size;
 
 const alone = (s: Shot) => !!s.at && s.at[1] === undefined;
+const grown = (s: Shot): readonly [Form, Form] => (s.young ? [-1, -1] : (s.forms ?? [0, 0]));
 /** Fetches everybody and everything of a shot; answers with the act of putting them on the set. */
 function build(s: Shot) {
-  const [a, b = a] = s.cast!,
-    form = s.young ? -1 : 0;
+  const [a, b = a, third] = s.cast!,
+    [p, q] = grown(s);
   return Promise.all([
-    view.fighters(a, b, { alt: false, echo: false, dex: false, full: false, forms: [form, form], seats: [] }),
+    view.fighters(a, b, { alt: false, echo: false, dex: false, full: p > 0 || q > 0, forms: [p, q], seats: [], third }),
     view.fetch(s.place!),
   ]).then(([enter]) => enter);
 }
@@ -58,7 +70,7 @@ function prepare(s: Shot) {
 /** Behind the curtain: the next set, its light, its programs. */
 async function cut(i: number) {
   const r = reel!,
-    s = REEL[i];
+    s = r.shots[i];
   r.dark = true;
   box.classList.add('dark');
   box.classList.remove('low');
@@ -71,23 +83,37 @@ async function cut(i: number) {
     if (reel !== r || !r.mine()) return;
     if (!(await view.go(s.place!)) || reel !== r || !r.mine()) return;
     live.loading = true;
+    still();
+    aside = null;
+    opt.third = null;
     enter();
+    for (const by of [0, 1, 2] as const) view.repose(!!s.calm, by);
+    view.daylight(s.place!, s.air ?? null);
     live.place = s.place!;
     sound.settle(live.place);
-    const [a, b = a] = s.cast!,
-      young = mods(s.young ? 0 : 1),
-      w = (live.world = createWorld(a, b, { mods: [young, young], seed: 7 }));
+    const [a, b = a, third] = s.cast!,
+      [p, q] = grown(s).map((f) => mods((f + 1) as 0 | 1 | 2 | 3)),
+      w = (live.world = createWorld(a, b, { mods: [p, q], seed: 7 }));
     w.phase = 'fight';
     w.f[0].x = s.at![0];
     w.f[1].x = s.at![1] ?? s.at![0] + 9000 * (s.look ?? 1);
     w.f[0].facing = w.f[1].x > w.f[0].x ? 1 : -1;
     w.f[1].facing = -w.f[0].facing as 1 | -1;
     live.ai = [];
+    if (third) {
+      const [x, z, look] = s.third!;
+      aside = createWorld(third, third, { mods: [mods(1), mods(1)], seed: 9 });
+      aside.phase = 'fight';
+      aside.f[0].x = x;
+      aside.f[1].x = x + 9000 * look;
+      aside.f[0].facing = look;
+      opt.third = { f: aside.f[0], z };
+    }
   }
   r.i = i;
   r.t = 0;
   r.goal = [];
-  r.where = alone(s) ? s.at![0] * MM : 0;
+  r.where = alone(s) && !s.cast![2] ? s.at![0] * MM : 0;
   live.acc = 0;
   aim();
   if (files) {
@@ -102,17 +128,17 @@ async function cut(i: number) {
     view.frame(live.world, 0, 0, 0);
     live.loading = false;
   }
-  if (s.bar !== undefined) sound.film('heart', s.bar, !!s.soft);
+  if (s.bar !== undefined) sound.film(s.tune ?? 'heart', s.bar, !!s.soft);
   r.dark = false;
   box.classList.toggle('deep', !s.cast);
   box.classList.remove('dark');
-  const next = REEL[i + 1];
+  const next = r.shots[i + 1];
   if (next?.cast) void prepare(next).catch(() => {});
 }
 /** Puts the camera where this moment wants it, on every picture, so that it glides on fast screens too. */
 export function aim() {
   if (!reel) return;
-  const s = REEL[reel.i],
+  const s = reel.shots[reel.i],
     at = opt.shake ? (reel.t + live.acc / 60) / s.long : 0.72,
     p = glide(s, at, innerWidth / innerHeight);
   opt.film = { ...p, x: p.x + reel.where };
@@ -123,13 +149,21 @@ function say(text: string) {
   words.classList.toggle('on', !!text);
   if (text) words.textContent = text;
 }
-function obey(what: Order, by: 0 | 1) {
-  const w = live.world,
-    f = w.f[by];
-  if ('move' in what) start(w, by, what.move, '');
+function white() {
+  box.classList.remove('burst');
+  void box.offsetWidth;
+  box.classList.add('burst');
+}
+function obey(what: Order, by: Who) {
+  const w = by > 1 ? aside! : live.world,
+    i = by > 1 ? 0 : (by as 0 | 1),
+    f = w.f[i];
+  if ('wonder' in what) wonder(what, i, white);
+  else if ('calm' in what) view.repose(what.calm, by);
+  else if ('move' in what) start(w, i, what.move, '');
   else if ('roar' in what) {
     set(f, 'taunt');
-    w.events.push({ type: 'roar', by });
+    live.world.events.push({ type: 'roar', by: i });
   } else if ('walk' in what) reel!.goal[by] = what.walk;
   else view.mood(what.mood, by);
 }
@@ -139,36 +173,46 @@ function split() {
   if (opt.flash) box.classList.add('torn');
   setTimeout(() => box.classList.remove('torn'), 3400);
 }
-/** One tick of the opening. Answers whether there was one: then nobody else has to do anything. */
+/** One tick of the beasts on the set; they go where they have been told to and never fight. */
+function act(s: Shot, goal: (number | undefined)[]) {
+  const w = live.world;
+  const way = (f: Fighter, g?: number) => (g === undefined || Math.abs(g - f.x) < 40 ? 0 : g > f.x ? R : L);
+  for (const f of [...w.f, ...(aside?.f ?? [])]) if (f.state === 'taunt' && f.t > 58) set(f, 'idle');
+  step(w, way(w.f[0], goal[0]), way(w.f[1], goal[1]));
+  w.clock = 3600;
+  // whoever has no part in the shot stays far away
+  if (alone(s)) w.f[1].x = w.f[0].x + 9000 * (s.look ?? 1);
+  if (aside) {
+    step(aside, way(aside.f[0], goal[2]), 0);
+    aside.clock = 3600;
+    aside.f[1].x = aside.f[0].x + 9000 * s.third![2];
+  }
+}
+/** One tick of a film. Answers whether there was one: then nobody else has to do anything. */
 export function roll(): boolean {
-  if (!reel) return false;
+  if (!reel) {
+    if (left?.w !== live.world) return false;
+    act(left.s, []);
+    wonders();
+    view.events(live.world);
+    return true;
+  }
   if (reel.dark) return true;
-  const s = REEL[reel.i],
+  const s = reel.shots[reel.i],
     was = reel.t,
     now = (reel.t += 1 / 60);
   say(line(s, now));
   if (s.named !== undefined && was <= s.named && now > s.named) {
     const c = s.cast![0];
     plate.style.setProperty('--c', COLOR[c]);
-    plate.innerHTML = `${EMBLEM[c]}<b>${NAME[c]}</b><span>${TITLE[c]}</span>`;
+    plate.innerHTML = `${EMBLEM[c]}<b>${NAME[c]}</b><span>${s.note ?? TITLE[c]}</span>`;
     plate.classList.add('on');
     sound.hail('grown', NAME[c], { good: true });
   }
   if (s.cast) {
-    const w = live.world,
-      way = ([0, 1] as const).map((i) => {
-        const g = reel!.goal[i],
-          d = g === undefined ? 0 : g - w.f[i].x;
-        return Math.abs(d) < 40 ? 0 : d > 0 ? R : L;
-      });
-    for (const f of w.f) if (f.state === 'taunt' && f.t > 58) set(f, 'idle');
-    step(w, way[0], way[1]);
-    w.clock = 3600;
-    // whoever has no part in the shot stays far away
-    if (alone(s)) {
-      w.f[1].x = w.f[0].x + 9000 * (s.look ?? 1);
-      reel.where += (w.f[0].x * MM - reel.where) * 0.09;
-    }
+    act(s, reel.goal);
+    if (alone(s) && !s.cast[2]) reel.where += (live.world.f[0].x * MM - reel.where) * 0.09;
+    wonders();
   }
   for (const [, what, by = 0] of due(s, was, now))
     if (what === 'crack') split();
@@ -189,25 +233,33 @@ export function roll(): boolean {
 function onward() {
   const r = reel;
   if (!r) return;
-  if (r.i + 1 >= REEL.length) return finish();
+  if (r.i + 1 >= r.shots.length) return finish();
   cut(r.i + 1).catch((e) => {
     console.error(e);
     if (reel === r) finish(!live.awake);
   });
 }
 /** Begins the opening; `then` = what follows it. */
-export function screen(then: () => void) {
+export const screen = (then: () => void) =>
+  play(REEL, false, () => {
+    cfg.told = true;
+    save();
+    then();
+  });
+/** Plays a film. If `stays`, its last picture lives on behind whatever `then` puts on the screen. */
+export function play(shots: readonly Shot[], stays: boolean, then: () => void) {
   if (reel) return;
   show('over');
   menu.hidden = true;
-  live.trip = null;
+  if (!stays) live.trip = null;
   opt.dex = null;
-  reel = { i: 0, t: 0, dark: true, mine: claim(), then, goal: [], where: 0, born: performance.now() };
+  left = null;
+  reel = { shots, stays, i: 0, t: 0, dark: true, mine: claim(), then, goal: [], where: 0, born: performance.now() };
   box.hidden = false;
   box.className = 'dark';
   $('#game').dataset.film = '1';
   sound.unlock();
-  sound.film('heart', null, true);
+  sound.film(shots[0].tune ?? 'heart', null, true);
   $('#load').className = 'off';
   const r = reel;
   cut(0).catch((e) => {
@@ -216,9 +268,16 @@ export function screen(then: () => void) {
   });
 }
 function finish(lost = false) {
-  const r = reel!;
+  const r = reel!,
+    s = r.shots[r.i];
   reel = null;
-  opt.film = null;
+  // the last picture stays if it is really there, whole or cut short
+  left = r.stays && !lost && !r.dark && s.cast ? { s, w: live.world } : null;
+  if (!left) {
+    opt.film = opt.third = null;
+    still();
+  }
+  live.ai = [idle, idle];
   live.loading = false;
   delete $('#game').dataset.film;
   view.mood(null);
@@ -232,8 +291,6 @@ function finish(lost = false) {
   say('');
   plate.classList.remove('on');
   if (lost && !live.awake) return halt('Не вдалося завантажити гру. Перевір з’єднання.', true);
-  cfg.told = true;
-  save();
   r.then();
 }
 /** A press goes on to the next shot; `all` = the whole opening is over. */

@@ -31,6 +31,24 @@ export interface Pose {
 export const P = (j: Pose['j'], o: Omit<Pose, 'j'> = {}): Pose => ({ j, ...o });
 export const mix = (base: Pose, j: Pose['j'], o: Omit<Pose, 'j'> = {}): Pose => ({ ...base, ...o, j: { ...base.j, ...j } });
 
+/** Nobody is going to fight: legs almost straight, arms down. A kin may have its own pose `ease`. */
+export const EASE = P({
+  hips: [0, 0, 26],
+  spine: [-1],
+  chest: [2, 0, 12],
+  head: [0, 0, -16],
+  armN: [-8, 13],
+  foreN: [26],
+  handN: [4],
+  armF: [10, 11],
+  foreF: [24],
+  handF: [4],
+  legN: [-9, 8],
+  shinN: [-12],
+  legF: [13, 6],
+  shinF: [-14],
+});
+
 export type Poses = Record<string, Pose>;
 interface Basics {
   idle: Pose;

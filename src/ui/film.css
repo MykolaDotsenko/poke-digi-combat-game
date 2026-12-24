@@ -106,6 +106,9 @@
   color: #fff6e2;
 }
 #film .plate span {
+  text-shadow:
+    0 2px 0 #0c0912,
+    0 0 12px #000;
   font-size: clamp(15px, 1.7vw, 24px);
   font-weight: 700;
   color: var(--c);
@@ -196,6 +199,20 @@
   }
   100% {
     background-color: #eafffb00;
+  }
+}
+
+/* a light has taken somebody */
+#film.burst .veil {
+  animation: taken 1.5s ease-out;
+}
+@keyframes taken {
+  0%,
+  9% {
+    background-color: #fff6df;
+  }
+  100% {
+    background-color: #fff6df00;
   }
 }
 
@@ -417,5 +434,57 @@
   #film .den:has(i) svg {
     animation: none !important;
     opacity: 0.3;
+  }
+}
+
+/* the last page of a road, over the last picture of its film */
+.panel.told {
+  background: linear-gradient(90deg, #0c0912e6, #0c0912b0 60%, #0c091270);
+}
+
+/* the shelf of films in the story */
+.panel.full h3 {
+  margin: 8px 0 0;
+  font: 400 22px/1.1 var(--display);
+  color: var(--bone);
+}
+.reels {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.reels .btn {
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 74px;
+  padding: 8px 6px 10px;
+  text-align: center;
+}
+.reels .face {
+  width: 100%;
+  max-width: 96px;
+  height: auto;
+  aspect-ratio: 1;
+}
+.reels b {
+  font: 400 18px/1.1 var(--display);
+  color: var(--c, var(--bone));
+}
+.reels span {
+  font-size: 13px;
+  line-height: 1.2;
+}
+.reels .btn:disabled .face {
+  filter: brightness(0.25) saturate(0);
+}
+@media (max-width: 640px) {
+  .reels {
+    grid-template-columns: 1fr 1fr;
+  }
+  .reels #reel {
+    grid-column: span 2;
   }
 }

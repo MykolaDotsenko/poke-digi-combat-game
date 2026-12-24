@@ -1,4 +1,4 @@
-import type { CharId } from '../../sim/types';
+import type { CharId, Fighter } from '../../sim/types';
 import { Lens } from './lens';
 import * as THREE from 'three/webgpu';
 import { Stage } from '../stage';
@@ -6,7 +6,8 @@ import { Fx } from '../fx';
 import { Peril } from '../peril';
 import { pass, texture, uv, vec3 } from 'three/tsl';
 import type { Place } from '../../lands';
-import type { Pose } from '../../tale/reel';
+import type { Pose } from '../../tale/shot';
+import type { Air } from '../lands/kit';
 import { reveal } from '../light';
 import { LANDS } from '../lands';
 
@@ -18,6 +19,7 @@ export interface ViewOptions {
   /** stage of growth on show in the bestiary */ focus: number;
   /** how far the visitor has turned the beast */ spin: number;
   /** a film moves the camera itself */ film: Pose | null;
+  /** and may have a third one stand behind the two, so many metres away */ third: { f: Fighter; z: number } | null;
 }
 
 /** The set: renderer, lamps, reflections, the arena, and how rich the picture may be on this device. */
@@ -98,9 +100,19 @@ export class Scenery {
     }
     return mine;
   }
+  private other: { place: Place; air: Partial<Air> } | null = null;
+  /** Another time of day for a film; null = as it always is. */
+  daylight(place: Place, air: Partial<Air> | null) {
+    if (!air && !this.other) return;
+    this.other = air && { place, air };
+    if (this.stage.place && this.skies[this.stage.place]) this.light(this.stage.place);
+  }
+  protected air(p: Place): Air {
+    return this.other?.place === p ? { ...LANDS[p].air, ...this.other.air } : LANDS[p].air;
+  }
   protected light(p: Place) {
     this.fx.ground = LANDS[p].ground;
-    const a = LANDS[p].air,
+    const a = this.air(p),
       c = (l: THREE.Light, [h, k]: [string, number]) => {
         l.color.set(h);
         l.intensity = k;

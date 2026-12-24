@@ -7,16 +7,27 @@ import { BEASTS } from '../cast';
 import { temperOf } from '../sim/temper';
 import { begin, guest } from './match';
 import type { Mood } from '../render/face/mood';
-import { screen } from './film';
+import { play, screen } from './film';
+import { chapterOf, early, mark } from '../tale';
+import { cfg } from './settings';
+import { face } from './faces';
 import '../ui/bestiary.css';
 
 /** The story and the bestiary. */
 
 export function tale() {
   menu.className = 'panel full';
-  menu.innerHTML = `<h2>Три уламки</h2>${TALE.map((t) => `<p>${t}</p>`).join('')}<div class="row"><button class="btn go" id="back">Назад</button><button class="btn" id="reel">Подивитися вступ</button></div>`;
+  menu.innerHTML = `<h2>Три уламки</h2>${TALE.map((t) => `<p>${t}</p>`).join('')}<h3>Подивитися знову</h3><div class="reels"><button type="button" class="btn" id="reel"><b>Вступ</b><span>Ніч, коли тріснуло небо</span></button>${CAST.map(
+    (c) => {
+      const seen = early.has('finals') || cfg.done.includes(mark(c, chapterOf(c)));
+      return `<button type="button" class="btn" data-c="${c}" style="--c:${COLOR[c]}"${seen ? '' : ' disabled'}>${face(c)}<b>${NAME[c]}</b><span>${seen ? 'Кінець шляху' : 'Пройди цей шлях'}</span></button>`;
+    },
+  ).join('')}</div><button class="btn go" id="back">Назад</button>`;
   $('#back').onclick = go.home;
-  $('#reel').onclick = () => screen(() => void go.menu());
+  const over = () => void go.menu();
+  $('#reel').onclick = () => screen(over);
+  for (const b of menu.querySelectorAll<HTMLElement>('.reels [data-c]'))
+    b.onclick = () => play(chapterOf(b.dataset.c as CharId).film!, false, over);
   $('#back').focus({ preventScroll: true });
   menu.scrollTop = 0;
 }

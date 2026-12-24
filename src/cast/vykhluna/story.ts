@@ -1,4 +1,5 @@
 import type { Beast } from '../beast';
+import { film } from './film';
 
 /** What it says and where its road leads. More chapters of its own go into the same list. */
 export const story: Pick<Beast, 'vow' | 'chapters'> = {
@@ -82,6 +83,7 @@ export const story: Pick<Beast, 'vow' | 'chapters'> = {
           ],
         },
       ],
+      film,
       ending:
         'Розлом зачинено, а стукіт не вщух. Він іде ще глибше, з-під самого дна, і тепер його чує лише Вихлуна. Вона прикладає камінь до криги, стукає тричі й уперше за життя чує відповідь.',
     },

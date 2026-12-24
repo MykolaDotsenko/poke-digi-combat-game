@@ -1,4 +1,5 @@
 import type { Beast } from '../beast';
+import { film } from './film';
 
 /** What it says and where its road leads. More chapters of its own go into the same list. */
 export const story: Pick<Beast, 'vow' | 'chapters'> = {
@@ -96,6 +97,7 @@ export const story: Pick<Beast, 'vow' | 'chapters'> = {
           ],
         },
       ],
+      film,
       ending: 'Зівра складає Ядро і ступає в Розлом. Відтоді над терасами щоночі гримить без дощу, і Кордрак відповідає вогнем.',
     },
   ],

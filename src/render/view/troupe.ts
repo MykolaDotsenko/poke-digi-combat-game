@@ -45,8 +45,18 @@ export class Troupe extends Scenery {
     this.rigs[by]?.face.say(ticks);
   }
   /** Asks everybody on the set, or one of the two, for a certain face; null = back to what they feel. */
-  mood(m: Mood | null, by?: 0 | 1) {
-    for (const r of by === undefined ? [...this.rigs, this.crown, ...this.cubs] : [this.rigs[by]]) if (r) r.face.pose = m;
+  mood(m: Mood | null, by?: 0 | 1 | 2) {
+    for (const r of by === undefined ? [...this.rigs, this.crown, ...this.cubs] : [by > 1 ? this.crown : this.rigs[by]])
+      if (r) r.face.pose = m;
+  }
+  /** Whether somebody on the set stands ready to fight or simply stands. */
+  repose(on: boolean, by: 0 | 1 | 2) {
+    const r = by > 1 ? this.crown : this.rigs[by];
+    if (r instanceof Rig) r.calm = on;
+  }
+  /** One of the two steps off the set. */
+  vanish(by: 0 | 1) {
+    if (this.rigs[by]) this.rigs[by].group.visible = false;
   }
   /** Beasts that have been on screen wait here for a rematch; only the last few, so that a long evening with dozens of them does not fill the memory. */
   protected rested = new Map<string, Promise<Actor>>();
@@ -76,7 +86,7 @@ export class Troupe extends Scenery {
   async fighters(
     a: CharId,
     b: CharId,
-    o: { alt: boolean; echo: boolean; dex: boolean; full: boolean; forms?: [Form, Form]; guest?: CharId; seats?: CharId[] },
+    o: { alt: boolean; echo: boolean; dex: boolean; full: boolean; forms?: [Form, Form]; guest?: CharId; seats?: CharId[]; third?: CharId },
   ) {
     // Three cubs watch: those of both fighters first, then the next ones in line.
     // Whoever fights as a cub cannot sit there too.
@@ -95,7 +105,7 @@ export class Troupe extends Scenery {
       Promise.all(seats.map((c) => this.cub(c))),
       this.rig(a, false, false),
       this.rig(b, o.alt && !o.echo, o.echo, a === b && !o.alt ? ' second' : ''),
-      o.dex ? this.rig(a, false, false, ' third') : null,
+      o.dex ? this.rig(a, false, false, ' third') : o.third ? this.rig(o.third, false, false) : null,
     ]);
     // What is inside of the last shape has to be ready before the shell bursts.
     await Promise.all(
@@ -115,6 +125,7 @@ export class Troupe extends Scenery {
       this.dex = o.dex;
       this.trim();
       for (const r of [one, two, three]) r?.reset();
+      if (o.third) three!.young(false);
       this.stage.mend();
       // those who come fully grown step out of light
       [one, two].forEach((r, i) => {
@@ -166,6 +177,7 @@ export class Troupe extends Scenery {
       all = (on: boolean) => {
         this.peril.warm(on);
         for (const r of rigs) r.reveal(on);
+        if (this.opt.third) this.crown?.reveal(on);
       };
     this.peril.show(ground);
     const first = this.settle();
@@ -177,7 +189,12 @@ export class Troupe extends Scenery {
     // Shadows and a few others are only made inside a real picture. The first time there are many of them:
     // one small group at a time, off the screen, with a breath after each.
     if (first)
-      for (const g of [this.stage.group, this.peril.group, this.fx.group, ...[...rigs, ...this.cubs].map((r) => r.group)]) {
+      for (const g of [
+        this.stage.group,
+        this.peril.group,
+        this.fx.group,
+        ...[...rigs, ...(this.opt.third && this.crown ? [this.crown] : []), ...this.cubs].map((r) => r.group),
+      ]) {
         if (rigs !== this.rigs) return;
         all(true);
         this.rehearse(g);

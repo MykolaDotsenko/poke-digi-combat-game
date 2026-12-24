@@ -104,6 +104,35 @@ export class Sound extends Throat {
   below() {
     if (this.ctx?.state === 'running') this.body(BOSSES[0], 'rap', 0);
   }
+  /** Thunder of a film, `late` seconds after its light. */
+  thunder(k: number, late: number) {
+    if (this.ctx?.state !== 'running') return;
+    const t = this.ctx.currentTime + late;
+    this.dip(0.35 * k, 1.6);
+    if (late < 0.2) this.hiss('highpass', 6400, 1300, t, 0.12, 0.7 * k);
+    this.hiss('bandpass', 900, 120, t + 0.02, 0.9, 0.6 * k, 0.7);
+    for (let i = 0; i < 4; i++) this.hiss('lowpass', 210 - i * 24, 48, t + 0.1 + i * 0.36, 1.1, k * (0.9 - i * 0.18));
+    this.tone('sine', 74, 28, t, 1.6, 0.7 * k);
+  }
+  /** Pieces that belong together find each other: one voice for each, rising, and a bell when they meet. */
+  gather(sec: number) {
+    if (this.ctx?.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    [146.8, 220, 293.7].forEach((h, i) => this.tone('triangle', h, h * 2, t + i * 0.12, sec - i * 0.12, 0.16));
+    this.hiss('bandpass', 500, 5200, t, sec, 0.2, 2);
+    [587.3, 880, 1174.7, 1760].forEach((h, i) => this.tone('sine', h, h * 0.998, t + sec + i * 0.03, 2.4 - i * 0.3, 0.3 - i * 0.05));
+    this.tone('sine', 110, 55, t + sec, 1.4, 0.7);
+  }
+  /** A light that takes somebody away. */
+  radiance(sec: number) {
+    if (this.ctx?.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    this.dip(0.4, sec + 1);
+    [293.7, 440, 587.3, 740].forEach((h, i) => this.tone('sine', h * 0.5, h, t + i * 0.06, sec + 1.3, 0.2));
+    this.hiss('highpass', 1200, 8000, t, sec, 0.26);
+    this.tone('sine', 98, 36, t + sec, 1.8, 0.9);
+    this.hiss('lowpass', 2400, 90, t + sec, 1.7, 0.6);
+  }
   /** Whoever hurries on does not have to hear the names out. */
   hush() {
     this.herald?.hush();

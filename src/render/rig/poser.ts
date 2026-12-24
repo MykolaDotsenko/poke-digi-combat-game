@@ -1,6 +1,10 @@
 import { Wardrobe } from './wardrobe';
 import { JOINTS, PARENT, Shape, direct, mirror, type Blow } from '../motion';
 import * as THREE from 'three/webgpu';
+import { bend, blend, ease, grounded, twist, under } from '../body';
+import { footed } from '../moves';
+import { mannerOf } from '../manner';
+import { EASE } from '../poses';
 import { Drag, spinOf, turnOf } from './strand';
 import { FORE, type Moment } from './skeleton';
 import { MM } from '../units';
@@ -42,6 +46,30 @@ export class Poser extends Wardrobe {
   protected speed = 0;
   protected sway = 0;
   protected lastX = 0;
+  /** Whether nobody is going to fight, and how much the body believes it by now. */
+  calm = false;
+  protected eased = 0;
+  private atEase(p: Moment) {
+    const { f, ticks, time } = p,
+      { aim } = this;
+    this.eased += ((this.calm && f.state === 'idle' ? 1 : 0) - this.eased) * (1 - 0.9 ** ticks);
+    if (this.eased < 0.01) return;
+    const loose = grounded(mannerOf(f.char).poses.ease ?? EASE),
+      k = this.eased,
+      s = Math.sin(time * 1.3);
+    // weight goes slowly from one leg to the other, the arms follow late, the head looks around
+    bend(loose, 1, 0.8 * s, 1.6 * s);
+    bend(loose, 3, 2 * Math.sin(time * 0.9), 0);
+    twist(loose, 3, 9 * Math.sin(time * 0.53) ** 3);
+    bend(loose, 4, 3 * Math.sin(time * 1.3 - 0.9));
+    bend(loose, 7, 3 * Math.sin(time * 1.3 - 1.4));
+    footed([0.24, -0.2, 0], loose);
+    this.loose.copy(loose);
+    under.copy(aim);
+    blend(under, this.loose, ease(k), aim);
+    if (k > 0.5 || under.captured) aim.captured = true;
+  }
+  private loose = new Shape();
   /** How long it has stood on the floor, and how far it has turned over in the air. */
   protected tumble(p: Moment) {
     const { f, ticks, scene, hold } = p;
@@ -78,6 +106,7 @@ export class Poser extends Wardrobe {
     b.landed = this.touch;
     const cue = direct(f, time, aim, b, scene, hold),
       key = cue.key + f.facing;
+    this.atEase(p);
     if (f.facing < 0) mirror(aim);
     if (aim.captured) {
       const { fit } = this.bodies[this.worn];

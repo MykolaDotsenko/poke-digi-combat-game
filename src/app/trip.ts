@@ -12,6 +12,7 @@ import { CAST } from '../sim/types';
 import { BEASTS } from '../cast';
 import { WHOLE } from '../story';
 import { maxHp } from '../sim/fighter';
+import { play } from './film';
 
 /** The road and survival: a chain of fights with talks before them and a gift after each victory. */
 
@@ -110,10 +111,17 @@ export function afterTrial(won: boolean, g: string, sheet: string) {
       told !== chapterOf(cfg.me)
         ? ''
         : rest.length
-          ? `Це лише частина правди. Пройди шлях за ${rest.map((c) => WHOM[c]).join(' і ')}, щоб дізнатися все.`
+          ? `Це лише частина правди. Пройди шлях за ${new Intl.ListFormat('uk').format(rest.map((c) => WHOM[c]))}, щоб дізнатися все.`
           : WHOLE;
-    menu.innerHTML = `<h1>${told.name}</h1><p>${read(told.ending, cfg.me)}</p>${more ? `<p>${more}</p>` : ''}${opened ? `<p class="rule">Відкрито новий розділ: «${opened.name}»</p>` : ''}${sheet}<button class="btn go" id="re">До меню</button>`;
-    $('#re').onclick = go.menu;
+    const page = () => {
+      show('over');
+      menu.className = 'panel over told';
+      menu.innerHTML = `<h1>${told.name}</h1><p>${read(told.ending, cfg.me)}</p>${more ? `<p>${more}</p>` : ''}${opened ? `<p class="rule">Відкрито новий розділ: «${opened.name}»</p>` : ''}${sheet}<button class="btn go" id="re">До меню</button>`;
+      $('#re').onclick = go.menu;
+      $('#re').focus({ preventScroll: true });
+    };
+    // everything is saved by now: whoever closes the game in the middle of the film loses nothing
+    return told.film ? play(told.film, true, page) : page();
   } else {
     const f = live.world.f[0];
     t.at++;

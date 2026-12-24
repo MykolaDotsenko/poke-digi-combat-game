@@ -245,6 +245,23 @@ function build(): Poses {
       },
       { squint: 0.2, up: 'F' },
     ),
+    // Wings folded, both feet on the ice.
+    ease: P({
+      hips: [2, 0, 20],
+      spine: [2],
+      chest: [4, 0, 12],
+      head: [6, 0, -18],
+      armN: [6, 26],
+      foreN: [42],
+      handN: [-20],
+      armF: [14, 24],
+      foreF: [46],
+      handF: [-20],
+      legN: [-9, 6],
+      shinN: [-12],
+      legF: [12, 4],
+      shinF: [-14],
+    }),
     win: P(
       {
         hips: [2, 0, 18],

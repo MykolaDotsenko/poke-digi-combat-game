@@ -1,4 +1,5 @@
 import type { Beast } from '../beast';
+import { film } from './film';
 
 /** What it says and where its road leads. More chapters of its own go into the same list. */
 export const story: Pick<Beast, 'vow' | 'chapters'> = {
@@ -90,6 +91,7 @@ export const story: Pick<Beast, 'vow' | 'chapters'> = {
           ],
         },
       ],
+      film,
       ending:
         'Тиховій кладе свій уламок між двома половинками. Їх завжди було три. «Я мав сказати раніше», зізнається він, і вперше це не запізно.',
     },
