@@ -145,14 +145,19 @@ export function birds(k: Kit, seats: THREE.Vector3[], o: { back: string; belly: 
     };
   k.struck.push((x, power) => {
     if (power < 0.75) return;
+    let gone = 0,
+      where = 0;
     for (const b of all) {
       if (b.t < b.long) continue;
       const d = Math.abs(b.home.x - x);
       if (power < 1.4 && Math.sin(b.lot * 97 + x * 13) * 0.5 + 0.5 < d / 14) continue; // the far ones only look up
       b.t = -0.04 * d - rnd() * 0.18;
       b.long = 5.5 + rnd() * 3.5;
+      gone++;
+      where += b.home.x;
       b.way.set((b.home.x < x ? -1 : 1) * (1.5 + rnd() * 4), 1.6 + rnd() * 2.2, -1.5 - rnd() * 5);
     }
+    if (gone) k.sign('flock', where / gone, Math.min(1, 0.3 + gone / 8));
   });
   k.live.push((time) => {
     const dt = tick(time);
@@ -245,6 +250,7 @@ export function shoal(k: Kit, n: number, o: { back: string; side: string; glow: 
   const lead = (u: number, out: THREE.Vector3) => out.set(Math.sin(u) * 6.6, 3 + Math.sin(u * 1.7) * 0.75, -6.2 + Math.cos(u) * 2.1);
   k.struck.push((x, power) => {
     if (power < 0.75) return;
+    if (since > 1.5) k.sign('flock', all[0].was.x, Math.min(1, power));
     fear = Math.min(1.3, power);
     since = 0;
     for (const f of all)

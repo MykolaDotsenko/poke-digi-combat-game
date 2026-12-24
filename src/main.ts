@@ -1,5 +1,5 @@
 import { cfg, save } from './app/settings';
-import { $, coach, go, input, live, view } from './app/desk';
+import { $, coach, go, input, live, view, sound } from './app/desk';
 import { begin, halt, picture, show, watchFiles } from './app/match';
 import { home, listen, toHome } from './app/home';
 import { finishLessons, react, train } from './app/react';
@@ -13,6 +13,7 @@ import { padMenu } from './app/pad';
 import { drawHud } from './app/hud';
 import type { World } from './sim/types';
 import { statue } from './render/sculpt';
+import { MM } from './render/units';
 import { CHARS } from './sim/chars';
 
 let seen = 0,
@@ -25,6 +26,7 @@ function wire() {
     cfg.slow = l;
     save();
   };
+  view.onsign = (what, x, k) => sound.sign(what, x / MM, k);
   watchFiles();
   door();
   listen();

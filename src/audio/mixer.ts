@@ -2,14 +2,24 @@ import { room, textures, type Grain } from './foley';
 import { Score } from './score';
 import { type TuneId } from './tunes';
 import { kit } from './kit';
+import { Air } from './air';
 
 export const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+
+/** Loudness of the air: one notices it when it stops. */
+const AROUND = 0.44;
 
 /** The mixing desk of the page: loudness of effects and music, the hall, the seats left and right. */
 export class Mixer {
   protected ctx?: AudioContext;
   protected sfx!: GainNode;
   protected music!: GainNode;
+  /** the air of the arena: under everything, and without the hall */
+  protected around!: GainNode;
+  /** the small life of it, left to right */
+  protected far!: GainNode;
+  protected spots: StereoPannerNode[] = [];
+  protected breeze?: Air;
   protected noise!: AudioBuffer;
   protected grain!: Record<Grain, AudioBuffer>;
   protected duck!: GainNode;
@@ -33,6 +43,7 @@ export class Mixer {
     }
     this.tune = tune;
     this.calm = calm;
+    this.hush();
     this.score?.play(tune, calm);
   }
   constructor(
@@ -69,6 +80,10 @@ export class Mixer {
       this.music = c.createGain();
       this.duck = c.createGain();
       this.sfx.connect(lim);
+      this.around = c.createGain();
+      this.around.gain.value = 0;
+      this.around.connect(lim);
+      this.breeze = new Air(c, this.around);
       this.music.connect(this.duck).connect(lim);
       this.grain = textures(c);
       this.verb = c.createConvolver();
@@ -83,6 +98,14 @@ export class Mixer {
         const q = c.createStereoPanner();
         q.pan.value = x;
         q.connect(this.sfx);
+        return q;
+      });
+      this.far = c.createGain();
+      this.far.connect(this.sfx);
+      this.spots = [-0.85, -0.45, 0, 0.45, 0.85].map((x) => {
+        const q = c.createStereoPanner();
+        q.pan.value = x;
+        q.connect(this.far);
         return q;
       });
       this.out = this.sfx;
@@ -101,7 +124,16 @@ export class Mixer {
   apply() {
     if (!this.ctx) return;
     this.sfx.gain.value = this.sfxOn ? 0.8 : 0;
+    this.hush();
     this.music.gain.value = this.musicOn ? 0.3 : 0;
+  }
+  /** Under the menus the arena is only a background. */
+  private hush() {
+    if (!this.ctx) return;
+    const k = this.calm ? 0.55 : 1,
+      t = this.ctx.currentTime;
+    this.around.gain.setTargetAtTime(this.sfxOn ? AROUND * k : 0, t, 0.25);
+    this.far.gain.setTargetAtTime(k, t, 0.25);
   }
   pause(p: boolean) {
     if (this.ctx) void (p ? this.ctx.suspend() : this.ctx.resume()).catch(() => {});

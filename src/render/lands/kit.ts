@@ -25,6 +25,8 @@ export interface Kit {
   feet: N;
   /** the last heavy blows on the floor, for `ripple` and `gale` of quake.ts */
   blows: N;
+  /** tells the ear what the eye has just seen: `x` in metres, `k` = how much */
+  sign: (what: 'storm' | 'toll' | 'flock', x: number, k: number) => void;
   /** called at every heavy blow while the land is on screen: its x and strength */
   struck: ((x: number, power: number) => void)[];
   /** called on every frame while the land is on screen; `x` and `orbit` belong to the camera */

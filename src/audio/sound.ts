@@ -5,6 +5,9 @@ import { moveOf } from '../sim/fighter';
 import { impact } from './foley';
 import { voiceOf, whoIs } from './voice';
 import { hz } from './mixer';
+import type { Place } from '../lands';
+import { weight } from '../weight';
+import { TONES, type Sign } from './places';
 
 /** What each event of a fight sounds like. */
 export class Sound extends Throat {
@@ -13,9 +16,66 @@ export class Sound extends Throat {
     for (const e of w.events) {
       this.out = 'x' in e ? this.seat(e.x) : 'by' in e ? this.seat(w.f[e.by].x) : this.sfx;
       this.cue(e, w);
+      const [x, k] = weight(w, e);
+      if (k) this.ground(x, k);
+      else if (e.type === 'dash') this.ground(w.f[e.by].x, 0.35);
     }
     this.out = this.sfx;
     this.floor(w);
+  }
+  /** Where we are, and where the ear already is. */
+  private place: Place = 'temple';
+  private heard?: Place;
+  private due: number[] = [];
+  private last: Partial<Record<Sign | 'step' | 'struck', { t: number; k: number }>> = {};
+  settle(p: Place) {
+    this.place = p;
+  }
+  /** One of a kind at a time: a weaker one right behind a stronger one is lost in it. */
+  private free(what: Sign | 'step' | 'struck', k: number, gap: number) {
+    const t = this.ctx!.currentTime,
+      was = this.last[what];
+    if (was && t - was.t < (k > was.k ? gap * 0.3 : gap)) return false;
+    this.last[what] = { t, k };
+    return true;
+  }
+  /** The ground answers to feet and to falls, each arena in its own way. */
+  private ground(x: number, k: number) {
+    const tone = TONES[this.place];
+    if (k < 0.5) {
+      if (this.free('step', k, 0.09)) tone.step(this.desk(this.seat(x)), k * 2.4);
+    } else if (this.free('struck', k, 0.4)) tone.struck(this.desk(this.seat(x)), k);
+  }
+  private spot(x: number) {
+    return this.spots[Math.max(0, Math.min(4, Math.round(2 + x / 2200)))];
+  }
+  /** The picture has shown something that one also hears: `x` = where, `k` = how much. */
+  sign(what: Sign, x: number, k: number) {
+    if (!this.sfxOn || this.ctx?.state !== 'running' || !this.free(what, k, 0.6)) return;
+    TONES[this.place].signs?.[what]?.(this.desk(this.spot(x)), k);
+  }
+  /** Changes the air on arrival, and lets the small life of the arena happen now and then. */
+  protected schedule() {
+    super.schedule();
+    if (this.ctx?.state !== 'running') return;
+    if (!this.sfxOn) {
+      if (this.heard) this.breeze!.still();
+      this.heard = undefined;
+      return;
+    }
+    const { bed, life } = TONES[this.place],
+      t = this.ctx.currentTime;
+    if (this.heard !== this.place) {
+      this.heard = this.place;
+      this.breeze!.change(bed);
+      this.due = life.map(([every]) => t + 0.8 + Math.random() * every);
+    }
+    life.forEach(([every, play], i) => {
+      if (t < this.due[i]) return;
+      // never the same pause twice, but never two at once either
+      this.due[i] = t + every * (0.45 + Math.random() * 1.1);
+      play(this.desk(this.spot((Math.random() - 0.5) * 9000)));
+    });
   }
   ui(ok = false) {
     if (this.ctx) {

@@ -5,6 +5,7 @@ import { CAST, type CharId, type Form } from '../../sim/types';
 import { forget } from '../sculpt';
 import type { Mood } from '../face/mood';
 import type { Ground } from '../../sim/hazard';
+import type { Stage } from '../stage';
 
 /** Who is on the set: the fighters, the young, those who wait for a rematch. */
 export class Troupe extends Scenery {
@@ -14,6 +15,10 @@ export class Troupe extends Scenery {
   protected slow = 0;
   protected auto = true;
   onslow = (_: number) => {};
+  /** What happens on the set and makes a noise: see Stage. */
+  set onsign(f: Stage['onsign']) {
+    this.stage.onsign = f;
+  }
   quality(level: number, auto: boolean) {
     this.level = level;
     this.auto = auto;

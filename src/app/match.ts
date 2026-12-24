@@ -31,12 +31,14 @@ export const chapter = () => {
   return open(cfg.me, c, cfg.done) ? c : chapterOf(cfg.me);
 };
 export const last = () => live.trip?.kind === 'road' && live.trip.at === chapter().trials.length - 1;
-const score = () =>
+const score = () => {
+  sound.settle(live.place);
   sound.play(
     live.screen === 'play' && last() ? 'boss' : ARENAS[live.place].tune,
     live.screen !== 'play' && live.screen !== 'pause',
     ARENAS[live.place].echo,
   );
+};
 async function travel(p: Place) {
   await view.ready;
   if (await view.go(p)) {

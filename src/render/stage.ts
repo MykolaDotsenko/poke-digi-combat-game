@@ -73,6 +73,8 @@ export class Stage {
   place?: Place;
   private want?: Place;
   private share = 1;
+  /** Told what the arena on screen does that one can also hear; `x` in metres. */
+  onsign = (_what: 'storm' | 'toll' | 'flock', _x: number, _k: number) => {};
   /** Told when an arena leaves memory. */
   onfree = (_: Place) => {};
   /** What every arena is made of: the sculpted circle, rock and ruins. */
@@ -215,6 +217,7 @@ export class Stage {
       feet: this.feet,
       blows: this.quake.blows,
       struck,
+      sign: (...a) => this.onsign(...a),
     });
     weld(g);
     // Stone answers only to the key light and the lamps of its own place; the rim lights belong to the fighters.
@@ -291,6 +294,7 @@ export class Stage {
     this.next -= dt;
     if (this.next < 0) {
       this.storm.value = 0.5 + Math.random() * 0.5;
+      this.onsign('storm', 3, this.storm.value);
       this.next = Math.random() < 0.3 ? 0.14 : 4 + Math.random() * 7;
     }
     this.storm.value *= Math.exp(-dt * 6);

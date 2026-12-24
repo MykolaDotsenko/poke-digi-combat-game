@@ -291,6 +291,12 @@ const grow: Land['grow'] = async (k) => {
   shafts(k, rnd);
   beads(k, rnd);
   rising(k, rnd);
+  let knocks = -1;
+  k.live.push((time) => {
+    const n = Math.floor(time / TOLL);
+    if (n !== knocks && knocks >= 0) k.sign('toll', 0.8, 1);
+    knocks = n;
+  });
   shoal(k, 34, { back: '#0e4a66', side: '#9fe8f0', glow: '#ff9fd2' }, dice(53));
   lamp(k, '#ff9ad6', 13, -6.2, 1.3, -4.3);
   lamp(k, '#ffa8dc', 13, 6.5, 1.4, -4.1);
