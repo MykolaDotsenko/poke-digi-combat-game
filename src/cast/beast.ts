@@ -6,13 +6,6 @@ import type { Str } from '../sim/strings';
 import type { Score } from '../sim/finale';
 import type { CharDef, Move } from '../sim/types';
 
-/** How the computer likes to play this beast. */
-export interface Habits {
-  /** distance from which it tries the super strike */ super: number;
-  /** percent of the time it keeps its distance and pokes */ keep?: number;
-  /** opens with the secret move (back + special) from afar, up close, or neither */ far?: boolean;
-  near?: boolean;
-}
 export interface Stage {
   name: string;
   when: string;
@@ -49,7 +42,6 @@ export interface Beast {
   strings: readonly Str[];
   great: Record<'super' | 'comet', string>;
   /** name of the finale */ last: string;
-  habits: Habits;
   grab: { path: readonly Key[]; score: Score };
   finale: Score;
   dex: { home: string; mind: string; habit: string; stages: [Stage, Stage, Stage, Stage] };

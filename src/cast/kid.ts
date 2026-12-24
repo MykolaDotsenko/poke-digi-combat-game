@@ -5,7 +5,7 @@ import type { CharDef, Move } from '../sim/types';
  * The young as fighters. They are half as tall as their elders: most high blows pass over a crouching cub, but it is lighter,
  * weaker, and has to come close. A full meter makes a cub grow up in the middle of the fight, see sim/control.ts.
  */
-export interface Kid extends Pick<Beast, 'whom' | 'title' | 'stats' | 'strings' | 'great' | 'habits'> {
+export interface Kid extends Pick<Beast, 'whom' | 'title' | 'stats' | 'strings' | 'great'> {
   def: CharDef;
   grab: Beast['grab'] & {
     /** the victim is let go ahead (1) or behind (-1) */ side: 1 | -1;

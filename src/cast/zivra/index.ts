@@ -399,7 +399,6 @@ export const zivra: Beast = {
   ],
   great: { super: 'Сім іскор!', comet: 'Грозовий град!' },
   last: 'Небо в іклах!',
-  habits: { super: 2300, far: true },
   /** Yank, roll on the back, feet in the belly, and over the head. */
   grab: {
     path: [

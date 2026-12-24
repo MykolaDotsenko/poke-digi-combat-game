@@ -5,7 +5,7 @@ import { chapterOf, chaptersOf, mark, open, read, type Talk } from '../tale';
 import { begin, chapter, fight, last, plan, show, wander } from './match';
 import { COLOR, KIND, NAME, WHOM } from './words';
 import { talk } from '../ui/talk';
-import { MARK } from './parts';
+import { MARK, advice } from './parts';
 import { climb, tower } from './tower';
 import { face } from './faces';
 import { CAST } from '../sim/types';
@@ -93,7 +93,7 @@ export function afterTrial(won: boolean, g: string, sheet: string) {
   } else if (!won) {
     t.falls = (t.falls ?? 0) + 1;
     store();
-    menu.innerHTML = `<h1>Ще не час</h1><p>${NAME[cfg.me]} підводиться, і Ядро гріє сильніше: тепер у тебе більше здоров’я та сили. Дари лишаються з тобою.</p>${sheet}<button class="btn go" id="re">Спробувати ще</button><button class="btn" id="quit">До меню</button>`;
+    menu.innerHTML = `<h1>Ще не час</h1><p>${NAME[cfg.me]} підводиться, і Ядро гріє сильніше: тепер у тебе більше здоров’я та сили. Дари лишаються з тобою.</p>${advice()}${sheet}<button class="btn go" id="re">Спробувати ще</button><button class="btn" id="quit">До меню</button>`;
     $('#re').onclick = async () => {
       sound.ui(true);
       await fight(true);

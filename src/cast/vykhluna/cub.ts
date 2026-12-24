@@ -49,7 +49,6 @@ export const cub: Kid = {
     { name: 'Відчини мені', keys: ['dL', 'L', 'H'], moves: ['low', 'light2', 'lift'] },
   ],
   great: { super: 'Сім стукітків!', comet: 'Дощ навиворіт!' },
-  habits: { super: 1700 },
   /** Both paws around a knee that is as tall as she is, and round and round until one of them is dizzy. */
   grab: {
     side: 1,

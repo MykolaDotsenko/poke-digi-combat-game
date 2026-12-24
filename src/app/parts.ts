@@ -1,6 +1,7 @@
 import { chapter } from './match';
 import { cfg, save } from './settings';
-import { $, go, sound } from './desk';
+import { $, go, live, sound } from './desk';
+import { temperOf } from '../sim/temper';
 
 /** Small pieces that several pages share. */
 
@@ -25,6 +26,8 @@ export function toggleSound(e: Event) {
 /** What the mark of a match says. */
 export const MARK = { S: 'Бездоганно', A: 'Блискуче', B: 'Впевнено', C: 'На характері' };
 /** "Once more?": nine seconds to decide, then back to the menu. */
+/** After a defeat: what helps against the one who has just won. */
+export const advice = () => `<p class="rule">${temperOf(live.world.f[1].char).answer}</p>`;
 export const COUNT = '<p class="count" role="timer" aria-label="Секунд на роздуми"><span>Ще бій?</span><b id="count">9</b></p>';
 export function countdown() {
   const el = $('#count'),

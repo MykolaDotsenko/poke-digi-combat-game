@@ -431,7 +431,6 @@ export const vykhluna: Beast = {
   ],
   great: { super: 'Сім стуків!', comet: 'Дзвін із дна!' },
   last: 'Хто там?',
-  habits: { super: 2100, far: true },
   /** A hug that nobody asked for, a turn and a half on the heel, up, and down with her whole weight. */
   grab: {
     path: [

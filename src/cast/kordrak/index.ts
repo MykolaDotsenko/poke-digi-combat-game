@@ -421,7 +421,6 @@ export const kordrak: Beast = {
   ],
   great: { super: 'Мале сонце!', comet: 'Камінь із неба!' },
   last: 'Горно світанку!',
-  habits: { super: 3300, far: true, near: true },
   /** Scoop, press overhead, hold for a breath, and down. */
   grab: {
     path: [

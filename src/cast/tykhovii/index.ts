@@ -430,7 +430,6 @@ export const tykhovii: Beast = {
   ],
   great: { super: 'Сім подихів!', comet: 'Білий дощ!' },
   last: 'Тиша',
-  habits: { super: 2700, keep: 34 },
   /** Claws in the shoulders, three beats of the wings, a turn in the air, and the lake comes up. */
   grab: {
     path: [

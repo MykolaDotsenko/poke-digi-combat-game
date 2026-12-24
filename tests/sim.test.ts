@@ -1180,7 +1180,7 @@ describe('Vykhluna', () => {
   it('is an even match for all the others', () => {
     const me = 'vykhluna';
     for (const foe of CAST.filter((c) => c !== me)) {
-      const N = 60;
+      const N = 200;
       let won = 0,
         dmg = 0,
         ticks = 0;

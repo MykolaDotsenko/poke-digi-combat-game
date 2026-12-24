@@ -32,7 +32,6 @@ export const cub: Kid = {
     { name: 'Стриб-стриб', keys: ['dL', 'L', 'H'], moves: ['low', 'light2', 'lift'] },
   ],
   great: { super: 'Мала гроза!', comet: 'Іскропад!' },
-  habits: { super: 2000, far: true },
   /** Round the ankles, a tug, and the giant sits down. */
   grab: {
     side: 1,

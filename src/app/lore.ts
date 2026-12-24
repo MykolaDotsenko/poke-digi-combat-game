@@ -3,6 +3,7 @@ import { DEX, TALE } from '../story';
 import { CAST, D, HEAVY, SPECIAL, type CharId } from '../sim/types';
 import { COLOR, KIND, NAME, TITLE } from './words';
 import { BEASTS } from '../cast';
+import { temperOf } from '../sim/temper';
 import { begin } from './match';
 import type { Mood } from '../render/face/mood';
 import '../ui/bestiary.css';
@@ -50,7 +51,7 @@ export function beasts(c: CharId) {
   <section class="page" aria-live="polite"><p class="kin">${TITLE[c]}</p><h2 id="who"></h2><p class="when" id="when"></p>
   <div class="acts"><button class="btn" data-act="voice">Голос</button><button class="btn" data-act="mood">Настрій</button><button class="btn" data-act="blow">Удар</button><button class="btn" data-act="power">Стихія</button></div>
   <div class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${b.stats[i] * 10}%"></i></u>`).join('')}</div>
-  <dl><div><dt>Де живе</dt><dd>${d.home}</dd></div><div><dt>Характер</dt><dd>${d.mind}</dd></div><div><dt>Звички</dt><dd>${d.habit}</dd></div><div class="arts"><dt>Супер-удари</dt><dd>${bare(b.great.super)}, ${bare(b.great.comet)}</dd></div><div class="arts"><dt>Фінал</dt><dd>${bare(b.last)}</dd></div></dl></section>
+  <dl><div><dt>Де живе</dt><dd>${d.home}</dd></div><div><dt>Характер</dt><dd>${d.mind}</dd></div><div><dt>Звички</dt><dd>${d.habit}</dd></div><div><dt>Як б’ється</dt><dd>${temperOf(c).way}</dd></div><div class="arts"><dt>Супер-удари</dt><dd>${bare(b.great.super)}, ${bare(b.great.comet)}</dd></div><div class="arts"><dt>Фінал</dt><dd>${bare(b.last)}</dd></div></dl></section>
   <ol class="line">${d.stages.map((s, i) => `<li><button type="button" data-i="${i}"><small>${KIND[i]}</small><b>${s.name}</b></button></li>`).join('')}</ol><p class="hint">Потягни, щоб повернути</p>`;
   const stages = [...menu.querySelectorAll<HTMLButtonElement>('.line button')],
     acts = [...menu.querySelectorAll<HTMLButtonElement>('.acts button')];

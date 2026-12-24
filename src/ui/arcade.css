@@ -1313,6 +1313,14 @@ legend {
   margin: 0;
   width: min(100%, 620px);
 }
+.panel.over .rule {
+  margin: 0;
+  padding: 8px 16px;
+  width: min(100%, 620px);
+  background: rgb(12 8 18 / 0.72);
+  color: #ffc48f;
+  text-wrap: balance;
+}
 .quote p {
   margin: 0;
   font: 600 clamp(19px, 2.3vw, 30px)/1.25 system-ui;

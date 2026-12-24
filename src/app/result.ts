@@ -1,5 +1,5 @@
 import { $, live, menu, sound, go } from './desk';
-import { COUNT, MARK, countdown } from './parts';
+import { COUNT, MARK, advice, countdown } from './parts';
 import { cfg } from './settings';
 import { grade } from '../journey';
 import { chapter, fight, last, show } from './match';
@@ -33,7 +33,7 @@ export function over() {
       afterTrial(i === 0, g, words.length || live.guest ? sheet : quote(i, who) + sheet);
     });
   }
-  menu.innerHTML = `<h1>${cfg.mode === 'cpu' ? (i ? 'Поразка' : 'Перемога!') : `Гравець ${i + 1} переміг`}</h1><p>${cfg.mode === 'cpu' && !i ? `${MARK[g]}. ` : ''}${who} виграє матч ${live.world.f[0].rounds}:${live.world.f[1].rounds}.</p>${quote(i, i && live.guest ? live.guest : who)}${lost ? COUNT : sheet}<button class="btn go" id="re">Реванш</button><button class="btn" id="quit">До меню</button>`;
+  menu.innerHTML = `<h1>${cfg.mode === 'cpu' ? (i ? 'Поразка' : 'Перемога!') : `Гравець ${i + 1} переміг`}</h1><p>${cfg.mode === 'cpu' && !i ? `${MARK[g]}. ` : ''}${who} виграє матч ${live.world.f[0].rounds}:${live.world.f[1].rounds}.</p>${quote(i, i && live.guest ? live.guest : who)}${lost ? advice() + COUNT : sheet}<button class="btn go" id="re">Реванш</button><button class="btn" id="quit">До меню</button>`;
   $('#re').onclick = async () => {
     sound.ui(true);
     await fight(true);

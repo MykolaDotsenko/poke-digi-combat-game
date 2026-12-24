@@ -37,7 +37,6 @@ export const cub: Kid = {
     { name: 'Майже злетів', keys: ['H', 'L', 'H'], moves: ['heavy', 'light2', 'lift'] },
   ],
   great: { super: 'Сніговий клубок!', comet: 'Перша хурделиця!' },
-  habits: { super: 1900, keep: 30 },
   /** Up by the scruff, wings a blur, for as long as the strength lasts. Not long. */
   grab: {
     side: 1,

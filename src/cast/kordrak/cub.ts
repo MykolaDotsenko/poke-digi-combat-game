@@ -38,7 +38,6 @@ export const cub: Kid = {
     { name: 'Упертий лоб', keys: ['H', 'H'], moves: ['heavy', 'lunge'] },
   ],
   great: { super: 'Жаровий дзиґ!', comet: 'Гикавка вогнем!' },
-  habits: { super: 1700 },
   /** The forehead under the knees, a heave, and the giant rolls over his back. */
   grab: {
     side: -1,
