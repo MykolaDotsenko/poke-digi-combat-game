@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { fetched, has } from '../depot';
 import { load, unpack } from './unpack';
 import { lookOf, type Look } from './look';
+import { lay } from './face/muscles';
 import { forge, melt } from './regalia';
 import { Wings } from './wings';
 
@@ -199,9 +200,10 @@ const cache = new Map<string, Promise<{ scene: THREE.Group }>>();
 export const source = (char: CharId, form: number) =>
   keep(cache, sculpt(char, form), () =>
     load(`models/${sculpt(char, form)}.glb.gz`).then((m) => {
-      const { limbs, toon } = lookOf(char);
+      const { limbs, toon, face } = lookOf(char);
       lengthen(m.scene, limbs);
       exaggerate(m.scene, toon, form === 1 ? 1 : 0);
+      lay(m.scene, (form === 1 ? face.nano : face.body).muscles);
       return m;
     }),
   );

@@ -1,0 +1,79 @@
+import * as THREE from 'three/webgpu';
+import { uniform } from 'three/tsl';
+import type { Fighter } from '../../sim/types';
+import { Mask } from './muscles';
+import { CHANNELS, blinking, feel, paceOf, plain, twitch, wear, type Around, type Look, type Mood, type Temper } from './mood';
+
+/** One moment, as the face sees it. */
+export interface Glance extends Around {
+  f: Fighter;
+  ticks: number;
+  time: number;
+  stopped: boolean;
+  /** how far the pose itself shuts the eyes */ shut: number;
+}
+
+/** The living face of one beast: it slides from feeling to feeling, blinks, and moves the skin and the lids of whatever body is worn. */
+export class Face {
+  /** lids for the shader: from above, from below, slant, arch */
+  readonly set = uniform(new THREE.Vector4(0, 0, 0, 0));
+  /** one eye alone: the left and the right one */
+  readonly each = uniform(new THREE.Vector2(0, 0));
+  private now = plain();
+  private want: Look = plain();
+  private masks: Mask[] = [];
+  private wink = 0;
+  mood: Mood = 'calm';
+  /** The bestiary and the portraits ask for a certain face; null = whatever the fight brings. */
+  pose: Mood | null = null;
+  /** `who` keeps two beasts from blinking together. */
+  constructor(
+    private who: number,
+    private temper?: Temper,
+  ) {}
+  /** One more body with muscles of its own. */
+  over(model: THREE.Object3D) {
+    this.masks.push(new Mask(model));
+  }
+  /** Degrees the jaw drops by itself. */
+  get gape() {
+    return this.now.gape;
+  }
+  /** How far torn open the eyes are, 0..1. */
+  get wide() {
+    return this.now.wide;
+  }
+  rest() {
+    Object.assign(this.now, wear('calm', this.temper, this.want));
+    this.mood = 'calm';
+    this.wink = 0;
+  }
+  update(g: Glance) {
+    this.play(this.pose ?? feel(g.f, g), g.time, g.stopped ? Math.max(1, g.ticks) : g.ticks, g.shut, g.f.facing);
+  }
+  /** `near` = the side of the body that is turned to the camera: 1 right, -1 left. */
+  play(mood: Mood, time: number, ticks: number, shut = 0, near = 1) {
+    const { now, want, who } = this;
+    this.mood = mood;
+    wear(mood, this.temper, want);
+    if (mood === 'weary') want.gape += Math.max(0, Math.sin(time * 6.5)) * 7; // out of breath
+    const k = 1 - (1 - paceOf(mood)) ** ticks;
+    for (const c of CHANNELS) now[c] += (want[c] - now[c]) * k;
+    // Proud ones wink at the player, once.
+    this.wink += ((mood === 'proud' ? 1 : 0) - this.wink) * (1 - 0.94 ** ticks);
+    const w = this.wink > 0.45 && this.wink < 0.86 ? Math.sin(((this.wink - 0.45) / 0.41) * Math.PI) ** 0.5 : 0,
+      lid = mood === 'pain' || mood === 'out' ? 0 : blinking(time, who);
+    this.set.value.set(
+      Math.min(1, Math.max(now.up * (1 - now.wide * 0.8), lid, shut * 0.6)),
+      Math.min(1, Math.max(now.low, shut * 0.5)),
+      now.tilt * (1 - lid * 0.7),
+      now.smile,
+    );
+    this.each.value.set(near < 0 ? w : 0, near > 0 ? w : 0);
+    const live = mood === 'calm' || mood === 'keen' || mood === 'proud';
+    this.ear[0] = live ? twitch(time, who) : 0;
+    this.ear[1] = live ? twitch(time, who + 0.37) : 0;
+    for (const m of this.masks) m.pull(now, this.ear);
+  }
+  private ear: [number, number] = [0, 0];
+}

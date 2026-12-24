@@ -68,6 +68,7 @@ export class Pup extends Cub {
     this.key = '';
     this.since = 99;
     this.grown = 0;
+    this.face.rest();
     this.pw.flash.value = this.pw.glow.value = 0;
     this.pw.gone && (this.pw.gone.value = -1);
   }
@@ -343,7 +344,7 @@ export class Pup extends Cub {
   private hitT = 0;
 
   play(b: Beat, element: THREE.Color) {
-    const { f, ticks, time, stopped, hold } = b,
+    const { f, ticks, time, stopped, hold, foe } = b,
       { k, now, want } = this,
       dir = f.facing;
     if (f.state === 'hit' && f.t < this.hitT) this.hits++;
@@ -409,7 +410,9 @@ export class Pup extends Cub {
     const chest = this.has('chest');
     this.aim('chest', now.bend, 0, 0);
     this.aim('head', now.nod + (chest ? -now.bend * 0.6 : now.bend * 0.5), now.look, now.tilt);
-    this.aim('jaw', -26 * now.jaw, 0, 0);
+    this.face.update({ f, ticks, time, stopped, foe, shut: now.shut, held: hold ? !hold.by : false, holds: !!hold?.by });
+    this.stare();
+    this.aim('jaw', -26 * Math.min(1.2, now.jaw + this.face.gape / 40), 0, 0);
     for (const [s, y] of [
       ['L', 1],
       ['R', -1],
@@ -429,7 +432,6 @@ export class Pup extends Cub {
     this.aim('tail1', -tail * 0.7, wag * 0.7, 0);
     this.aim('tail2', -tail * 0.5, wag * 0.9, 0);
     this.aim('tail3', -tail * 0.4, wag * 1.1, 0);
-    this.blink(Math.max(now.shut, f.state === 'idle' && (time * 0.37) % 1 > 0.955 ? 1 : 0));
 
     // ---- light ----
     const { pw } = this;

@@ -9,7 +9,8 @@ import { BURST, GUARD_MAX, METER, SUPER, SURGE_TICKS } from '../sim/constants';
 import { maxHp } from '../sim/fighter';
 import { DEX } from '../story';
 import { again } from './calls';
-import { face } from './faces';
+import { heated, kindle, type Heat } from './faces';
+import { feel, type Mood } from '../render/face/mood';
 
 /** Bars, clock, strings of blows and the line of advice, drawn every frame. */
 
@@ -62,7 +63,34 @@ function drawTip() {
   if (b.textContent !== head) b.textContent = head;
   if (s.textContent !== text) s.textContent = text;
 }
+/** The frame beside the bar shows one of a few faces, and a blow stays on it long enough to be seen. */
+const HEATS: Partial<Record<Mood, Heat>> = {
+  pain: 'pain',
+  dread: 'pain',
+  out: 'pain',
+  strike: 'rage',
+  rage: 'rage',
+  weary: 'weary',
+  glad: 'glad',
+  proud: 'glad',
+};
+const shown: { heat: Heat; until: number }[] = [
+  { heat: 'calm', until: 0 },
+  { heat: 'calm', until: 0 },
+];
+function heatOf(i: number, now: number) {
+  const { f, freeze, freezeBy } = live.world,
+    s = shown[i],
+    heat = HEATS[freeze > 0 && freezeBy === i ? 'rage' : feel(f[i], { foe: f[1 - i] })] ?? 'calm';
+  if (heat === s.heat) s.until = now + (heat === 'pain' ? 420 : 160);
+  else if (now > s.until || heat === 'pain') {
+    s.heat = heat;
+    s.until = now + (heat === 'pain' ? 420 : 160);
+  }
+  return s.heat;
+}
 export function drawHud(dt: number) {
+  const now = performance.now();
   if (live.screen === 'play') drawTip();
   $('#pad [data-b=surge]').classList.toggle(
     'ready',
@@ -76,10 +104,12 @@ export function drawHud(dt: number) {
       ne = $(`.side.${p} .name`);
     if (ne.textContent !== nm) ne.textContent = nm;
     const mug = $(`.side.${p} .mug`),
-      look = `${f.char} ${f.form}`;
+      heat = heatOf(i, now),
+      look = `${f.char} ${f.form} ${heat} ${kindle(f.char)}`;
     if (mug.dataset.look !== look) {
       mug.dataset.look = look;
-      mug.innerHTML = face(f.char, f.form + 1, !i || f.char !== live.world.f[0].char ? '' : cfg.mode === 'duo' ? 'twin' : 'echo');
+      const tint = !i || f.char !== live.world.f[0].char ? '' : cfg.mode === 'duo' ? 'twin' : 'echo';
+      mug.innerHTML = heated(f.char, f.form + 1, heat, tint);
     }
     if (!f.combo) live.lag[i] += (v - live.lag[i]) * Math.min(1, dt * 5);
     live.lag[i] = Math.max(v, live.lag[i]);

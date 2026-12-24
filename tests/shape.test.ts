@@ -65,6 +65,7 @@ describe('Shape of the code', () => {
     const seen = (dir: string) => readdirSync(resolve(SRC, 'assets', dir)).map((f) => f.replace('.webp', '')),
       folders = readdirSync(resolve(SRC, 'cast'), { withFileTypes: true }).filter((d) => d.isDirectory());
     expect(seen('faces').sort()).toEqual(folders.map((d) => d.name).sort()); // tools/faces.mjs
+    expect(seen('moods')).toEqual(seen('faces'));
     const lands = readdirSync(resolve(SRC, 'render/lands')).filter((f) => !/^(index|kit)\.ts$/.test(f));
     expect(seen('places').sort()).toEqual(lands.map((f) => f.replace('.ts', '')).sort());
   });

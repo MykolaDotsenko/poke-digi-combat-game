@@ -20,6 +20,7 @@ import {
   fwidth,
 } from 'three/tsl';
 import type { Look, RGB } from '../look';
+import type { Lids } from './lids';
 
 /* TSL node types are loose, so the shader code below works on `any`. */
 export type N = any;
@@ -38,6 +39,7 @@ export interface Power {
   divine?: N;
   /** 1 = an echo from the Rift */ ghost?: N;
   /** everything below this height has turned to sparks */ gone?: N;
+  /** the lids of its eyes */ lids?: Lids;
 }
 /** Echoes fall apart cell by cell from the ground up. */
 export function scatter(m: THREE.MeshStandardNodeMaterial, p: N, pw: Power) {

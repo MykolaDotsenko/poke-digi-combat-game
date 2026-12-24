@@ -3,6 +3,7 @@ import { Rig } from '../rig';
 import { Cub } from '../cub';
 import { CAST, type CharId, type Form } from '../../sim/types';
 import { forget } from '../sculpt';
+import type { Mood } from '../face/mood';
 import type { Ground } from '../../sim/hazard';
 
 /** Who is on the set: the fighters, the young, those who wait for a rematch. */
@@ -32,6 +33,10 @@ export class Troupe extends Scenery {
     const weak = this.level > 1;
     for (const c of this.cubs) c.detail(this.dex && !weak ? 0 : weak ? 2 : 1);
     for (const r of [...this.rigs, this.crown]) r?.thin(weak ? 2 : this.level ? 1 : 0);
+  }
+  /** Asks everybody on the set for a certain face; null = back to what they feel. */
+  mood(m: Mood | null) {
+    for (const r of [...this.rigs, this.crown, ...this.cubs]) if (r) r.face.pose = m;
   }
   /** Beasts that have been on screen wait here for a rematch; only the last few, so that a long evening with dozens of them does not fill the memory. */
   protected rested = new Map<string, Promise<Rig>>();
@@ -81,6 +86,7 @@ export class Troupe extends Scenery {
       this.rigs = [one, two];
       this.crown = three;
       this.cubs = cubs;
+      this.mood(null);
       this.dex = o.dex;
       this.trim();
       for (const r of [one, two, three]) r?.reset();

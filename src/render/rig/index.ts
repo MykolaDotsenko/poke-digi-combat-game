@@ -141,6 +141,7 @@ export class Rig extends Ground {
     this.air = false;
     this.touch = 99;
     this.flight = -1;
+    this.face.rest();
     this.flash.value = this.glow.value = 0;
     this.gone.value = -1;
     this.halo.rest();

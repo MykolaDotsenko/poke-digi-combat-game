@@ -1046,6 +1046,35 @@ legend {
   width: 190%;
   margin: -42% 0 0 -54%;
 }
+/* in the heat of a fight: one face under another, and a wince for every blow */
+.face.heat {
+  background-size: 400% 500%;
+  background-position: calc(var(--s) * 100% / 3) calc(var(--m) * 25%);
+}
+.mug .face.heat {
+  width: 104%;
+  margin: -13% 0 0 -2%;
+}
+.mug .pain {
+  animation: wince 0.26s steps(5);
+}
+@keyframes wince {
+  0% {
+    translate: -7% 3%;
+    filter: brightness(2.2);
+  }
+  40% {
+    translate: 6% -2%;
+  }
+  70% {
+    translate: -3% 1%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mug .pain {
+    animation: none;
+  }
+}
 .p2 .mug {
   grid-column: 2;
   transform: scaleX(-1);

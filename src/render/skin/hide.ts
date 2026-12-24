@@ -2,6 +2,7 @@ import type { CharId } from '../../sim/types';
 import * as THREE from 'three/webgpu';
 import { SUN, bump, drawn, rgb, scatter, soften, vivid, type N, type Power } from './parts';
 import { lookOf, type Look } from '../look';
+import { lidded, lids } from './lids';
 import {
   attribute,
   cameraViewMatrix,
@@ -41,8 +42,13 @@ export function hide(
     p: N = positionGeometry;
   for (const t of [src.map, src.normalMap, map]) if (t) t.anisotropy = 8;
   // The picture is read a little blurred: broad strokes of colour instead of every pore.
-  const raw: N = vivid((texture(src.map!) as N).bias(1.1).rgb),
-    surf: N = texture(map),
+  let raw: N = vivid((texture(src.map!) as N).bias(1.1).rgb);
+  if (pw.lids) {
+    // Closed lids are hide like any other: whatever is done to the hide below is done to them.
+    const { cover, lash } = lids(p, pw.lids);
+    raw = mix(raw, lidded(pw.lids, p), cover).mul(lash.mul(-0.9).add(1));
+  }
+  const surf: N = texture(map),
     fold: N = surf.r,
     shade: N = smoothstep(0.12, 0.95, fold).mul(0.82).add(0.18);
   const lit: N = storm

@@ -39,7 +39,6 @@ export class Poser extends Wardrobe {
   protected touch = 99;
   protected flight = -1;
   protected goal90 = 90;
-  protected squint = 0;
   protected speed = 0;
   protected sway = 0;
   protected lastX = 0;
@@ -201,9 +200,8 @@ export class Poser extends Wardrobe {
   /** Everything that hangs loose: tail or plumage, crest, crystals, cloth. */
   protected trail(p: Moment) {
     const { f, ticks, time } = p,
-      { aim, shown } = this,
+      { aim } = this,
       make = this.look.body;
-    this.rotate('jaw', shown.jaw + p.breath * 1.2, 0, 0);
     // Loose parts trail behind the motion.
     const dx = (p.dx = (f.x - this.lastX) * MM * f.facing);
     this.lastX = f.x;
@@ -260,19 +258,22 @@ export class Poser extends Wardrobe {
     this.rotate('cloth1', cape ? -8 - s * 44 + w(0.4, 9) : -s * 26 + w(0.4, 4), 0, cape ? w(0, 12) : 0);
     this.rotate('cloth2', cape ? -4 - s * 22 + w(-0.7, 14) : -s * 18 + w(-0.7, 6), 0, cape ? w(-1, 18) : 0);
   }
-  /** Blinks when calm, squeezes shut when hurt. */
+  /** What it feels, and the eyes torn open by it. The jaw already hangs as the pose wants; feeling lets it drop further. */
   protected eyes(p: Moment) {
-    const { ticks, time } = p,
-      { shown } = this,
-      make = this.look.body;
-    const blink = p.calm && (time * 0.37 + make.blink) % 1 > 0.955 ? 1 : 0;
-    this.squint += (Math.max(shown.squint, blink) - this.squint) * Math.min(1, 0.5 * Math.max(1, ticks));
-    const eyes = this.bones.get('eyes');
-    if (eyes) {
-      const v = 1 - 0.84 * this.squint;
-      eyes.b.scale.set(1, v, 1);
-      if (eyes.b.name && Math.abs(eyes.rest.x) > 0.5) eyes.b.scale.set(1, 1, v);
-    }
+    const { f, ticks, time, stopped, foe, hold, scene } = p,
+      { face, shown } = this;
+    face.update({
+      f,
+      ticks,
+      time,
+      stopped,
+      foe,
+      shut: shown.squint,
+      held: hold ? !hold.by : false,
+      holds: !!hold?.by || (!!scene && f.state === 'attack'),
+    });
+    this.rotate('jaw', shown.jaw - face.gape * Math.max(0, 1 + shown.jaw / 24) + p.breath * 1.2, 0, 0);
+    this.bones.get('eyes')?.b.scale.setScalar(1 + face.wide * 0.13);
   }
   protected whip = 0;
   protected tailUp = 0;

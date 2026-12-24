@@ -5,6 +5,8 @@ import { drake } from '../kin/drake/look';
 import { lynx } from '../kin/lynx/look';
 import type { Loose } from './rig/strand';
 import type { Smith } from './smith';
+import type { Features } from './face/muscles';
+import type { Temper } from './face/mood';
 
 export type RGB = readonly [number, number, number];
 /** One row of feathers or blades: how many, how long each (0..1 along the arm), how wide, and the gap at the root. */
@@ -27,14 +29,15 @@ export interface Look {
    * for the nanotech one, where the right eye is (metres, after the limbs were stretched); the left one mirrors it.
    */
   toon: { head: number; hand: number; foot: number; eyes?: { by: readonly [number, number]; at: readonly [RGB, RGB] } };
+  /** What moves in its face: as a cub, on the living body, and on the nanotech one; and how it wears its feelings. */
+  face: { cub: Features; body: Features; nano: Features; temper?: Temper };
   /** Contour width in metres, and how far the hue turns for a twin of the same beast. */
   ink: number;
   twin: number;
   body: {
-    /** breaths per second × 2π; metres walked → turns of the stride; phase of the blinking */
+    /** breaths per second × 2π; metres walked → turns of the stride */
     breath: number;
     stride: number;
-    blink: number;
     /** a flight longer than this turns the body over once more; how far a landing bends the spine */
     tumble: number;
     land: number;

@@ -98,11 +98,17 @@ export class Camera extends Troupe {
         tz *= pause.super[1];
       }
     } else if (w.phase === 'ko' && w.winner >= 0 && w.phaseT > 80) {
-      tx = w.f[w.winner].x * MM;
-      ty = 1.5;
-      tz = 7;
+      // First the whole winner, then the face.
+      const f = w.f[w.winner],
+        near = Math.max(0, Math.min(1, (w.phaseT - 118) / 40)),
+        far = Math.max(1, 1.15 / this.cam.aspect),
+        { mouth } = this.rigs[w.winner];
+      tx = f.x * MM + (mouth.x - f.x * MM) * near * 0.75;
+      ty = 1.5 + (mouth.y - 0.1 - 1.5) * near;
+      tz = (7 - 3 * near) * far;
       rate = 3;
       turn = Math.sin((w.phaseT - 80) * 0.012) * 0.3;
+      up = 0.42 - near * 0.5;
     }
     if (hold) {
       tx = ((a.x + b.x) / 2) * MM;

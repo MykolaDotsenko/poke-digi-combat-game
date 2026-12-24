@@ -11,6 +11,9 @@ import { down } from './skin/pelt';
 import { plume } from './skin/plume';
 import { nap, velvet } from './skin/velvet';
 import type { Power } from './skin/parts';
+import { lidsOf } from './skin/lids';
+import { lay } from './face/muscles';
+import { Face } from './face';
 
 /** Layers of fur above the skin, the ones a weak device keeps first. */
 const LAYERS = [0, 1 / 7, 3 / 7, 5 / 7, 1, 2 / 7, 4 / 7, 6 / 7];
@@ -54,17 +57,24 @@ export class Cub {
   private e = new THREE.Euler();
   private q = new THREE.Quaternion();
   private parts: Part[] = [];
-  constructor(readonly char: CharId) {}
+  readonly face: Face;
+  constructor(readonly char: CharId) {
+    this.face = new Face(CAST.indexOf(char) * 0.29 + 0.5, lookOf(char).face.temper);
+  }
   static async create(char: CharId, how: { alt?: boolean; echo?: boolean; make?: typeof Cub } = {}): Promise<Cub> {
     const c = new (how.make ?? Cub)(char),
       model = (await load(`models/${BEASTS[char].sculpt.cub}.glb.gz`)).scene,
-      meshes: THREE.SkinnedMesh[] = [];
+      meshes: THREE.SkinnedMesh[] = [],
+      { cub: parts } = lookOf(char).face;
+    lay(model, parts.muscles);
+    c.face.over(model);
     const pw = {
       flash: uniform(0),
       tint: uniform(new THREE.Color()),
       glow: uniform(0),
       time: c.clock,
       line: uniform(0.003),
+      lids: lidsOf(parts.eye, c.face, how),
       ...(how.echo ? { ghost: uniform(1), gone: uniform(-1) } : {}),
     };
     c.pw = pw;
@@ -157,10 +167,9 @@ export class Cub {
     this.q.setFromEuler(this.e.set(x * d, y * d, z * d));
     t.b.quaternion.copy(t.up).invert().multiply(this.q).multiply(t.up).multiply(t.q);
   }
-  /** 0 = open, 1 = shut. */
-  protected blink(k: number) {
-    const eyes = this.bones.get('eyes')?.b;
-    if (eyes) eyes.scale.set(1, 1, 1 - 0.86 * Math.min(1, k));
+  /** Eyes torn open by what it feels. */
+  protected stare() {
+    this.bones.get('eyes')?.b.scale.setScalar(1 + this.face.wide * 0.1);
   }
   point(n: string, out: THREE.Vector3) {
     const b = this.bones.get(n)?.b;
@@ -201,7 +210,8 @@ export class Cub {
     };
     turn('head', Math.sin(time * 0.9 + o) * 0.1, Math.max(-0.35, Math.min(0.35, look * 0.06)), 0);
     turn('tail1', 0, 0, Math.sin(time * 7 + o) * 0.3);
-    const eyes = this.bones.get('eyes')?.b;
-    if (eyes) eyes.scale.set(1, 1, (time * 0.31 + o * 0.2) % 1 > 0.96 ? 0.15 : 1);
+    // A heavy blow in the ring is the best thing in the world.
+    this.face.play(this.face.pose ?? (this.y ? 'glad' : 'calm'), time, dt * 60);
+    this.stare();
   }
 }

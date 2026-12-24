@@ -1,3 +1,4 @@
+import { face } from './face';
 import type { Look } from '../../render/look';
 import { V, TAU, peak, type Smith } from '../../render/smith';
 
@@ -195,6 +196,7 @@ export const lynx: Look = {
       ],
     },
   },
+  face,
   ink: 0.0042,
   twin: 0.42, // fur tufts need a finer pen
   body: {
@@ -205,7 +207,6 @@ export const lynx: Look = {
     ],
     breath: 5.4,
     stride: 6.8,
-    blink: 0,
     tumble: 34,
     land: 0.055,
     elbows: 0.1,

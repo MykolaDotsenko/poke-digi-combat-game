@@ -1,3 +1,4 @@
+import { face } from './face';
 import type { Look } from '../../render/look';
 import { V, TAU, peak, type Smith } from '../../render/smith';
 
@@ -164,6 +165,7 @@ function regalia(s: Smith) {
 export const desman: Look = {
   limbs: { arm: 1.26, leg: 1.08 },
   toon: { head: 1.12, hand: 1.2, foot: 1.12 },
+  face,
   ink: 0.0055,
   twin: 0.5,
   body: {
@@ -173,7 +175,6 @@ export const desman: Look = {
     ],
     breath: 2.7,
     stride: 6.2,
-    blink: 0.15,
     tumble: 40,
     land: 0.08,
     elbows: 0.26,

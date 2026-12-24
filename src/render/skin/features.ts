@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { lidded, lids } from './lids';
 import { painted, scatter, type N, type Power } from './parts';
 import { attribute, dot, float, mix, normalViewGeometry, positionGeometry, sin, smoothstep, step, vec3 } from 'three/tsl';
 
@@ -24,16 +25,19 @@ export function featured(name: string, box: THREE.Box3) {
 export function features(pw: Power): THREE.Material {
   const m = new THREE.MeshStandardNodeMaterial(),
     p: N = positionGeometry,
-    c: N = attribute('dye', 'vec3'),
     kind: N = attribute('kind', 'vec4'),
     span: N = attribute('span', 'vec2'),
     n: N = normalViewGeometry,
     rim: N = float(1).sub(n.z.abs()).clamp(0, 1);
+  // A lid slides over everything the eye is made of.
+  const lid = pw.lids && lids(p, pw.lids),
+    c: N = lid ? mix(attribute('dye', 'vec3'), lidded(pw.lids!, p), lid.cover).mul(lid.lash.mul(-0.88).add(1)) : attribute('dye', 'vec3'),
+    seen: N = lid ? lid.cover.max(lid.lash).oneMinus() : float(1);
   const is = (name: string): N => step(0.5, kind.x.sub(FEATURES.indexOf(name) - 4).abs()).oneMinus(),
     teeth = is('teeth'),
     cloth = is('cloth'),
-    iris = is('iris'),
-    white = is('white'),
+    iris = is('iris').mul(seen),
+    white = is('white').mul(seen),
     gem = is('gem');
   // Lit from above, richer towards the ground.
   const body: N = c.mul(mix(0.84, 1.1, smoothstep(0.1, 2.3, p.y))),
@@ -74,10 +78,16 @@ export function features(pw: Power): THREE.Material {
         .mul(beat.mul(0.25).add(0.6).add(pw.glow.mul(0.5)))
         .mul(gem),
     );
-  const spec: N = smoothstep(kind.z, kind.z.add(0.025), dot(n, vec3(-0.32, 0.62, 0.72).normalize())).mul(kind.w);
+  const spec: N = smoothstep(kind.z, kind.z.add(0.025), dot(n, vec3(-0.32, 0.62, 0.72).normalize()))
+    .mul(kind.w)
+    .mul(seen);
   m.colorNode = paint.mul(0.82);
   m.roughnessNode = kind.y;
   m.emissiveNode = emit.add(painted(paint, spec, n, rim, pw));
   scatter(m, p, pw);
+  if (lid) {
+    const there: N = lid.stray.not();
+    m.maskNode = m.maskNode ? (m.maskNode as N).and(there) : there;
+  }
   return m;
 }

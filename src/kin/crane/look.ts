@@ -1,3 +1,4 @@
+import { face } from './face';
 import type { Look } from '../../render/look';
 import { V, TAU, peak, type Smith } from '../../render/smith';
 
@@ -122,6 +123,7 @@ function regalia(s: Smith) {
 export const crane: Look = {
   limbs: { arm: 1.12, leg: 1.04 },
   toon: { head: 1.22, hand: 1, foot: 1.08 },
+  face,
   ink: 0.0042,
   twin: 0.5,
   body: {
@@ -132,7 +134,6 @@ export const crane: Look = {
     ],
     breath: 2.4,
     stride: 5.2,
-    blink: 0.7,
     tumble: 34,
     land: 0.055,
     elbows: 0.1,

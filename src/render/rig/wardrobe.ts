@@ -11,10 +11,13 @@ import { down, layered, pelt } from '../skin/pelt';
 import { plume } from '../skin/plume';
 import { nap, velvet } from '../skin/velvet';
 import { type Power } from '../skin/parts';
+import { lidsOf } from '../skin/lids';
+import { Face } from '../face';
 import { bits, joined, lighter, shade, type Detail } from '../light';
 import { sculpt, source, surfaceMap } from '../sculpt';
 import { JOINTS } from '../motion';
 import { ASCEND, BREAK } from '../../sim/constants';
+import { CAST } from '../../sim/types';
 
 /** Ticks until the old body has turned to light, and until the new one has fully formed. */
 export const MELT = 20,
@@ -40,6 +43,7 @@ export class Wardrobe extends Skeleton {
   protected worn = 0;
   protected goal = 0;
   echo = false;
+  readonly face = new Face(CAST.indexOf(this.char) * 0.41 + 0.13, this.look.face.temper);
   protected morph = -1;
   /** Band of pure light between these two heights hides the change of body. */
   protected veil = uniform(new THREE.Vector2(0, 0));
@@ -126,6 +130,7 @@ export class Wardrobe extends Skeleton {
     const { clone } = await import('three/addons/utils/SkeletonUtils.js');
     const model = clone(src) as THREE.Group;
     r.body.add(model);
+    r.face.over(model);
     model.updateMatrixWorld(true);
     const wq = new THREE.Quaternion();
     model.traverse((o) => {
@@ -146,6 +151,7 @@ export class Wardrobe extends Skeleton {
       line: r.line,
       veil: r.veil,
       divine: r.divine,
+      lids: lidsOf((form ? r.look.face.nano : r.look.face.body).eye, r.face, { alt, divine: form ? undefined : r.divine }),
       ...(r.echo ? { ghost: r.ghost, gone: r.gone } : {}),
     }; // only echoes pay for these effects
     if (!form) r.pw = pw;

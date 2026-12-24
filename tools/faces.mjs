@@ -1,6 +1,7 @@
 // Portraits for the menus, cut out of the game's own models: node tools/faces.mjs <beast> [address of a running build]
 // Needs Playwright, ffmpeg and a served build (npm run build && npx vite preview). Writes src/assets/faces/<beast>.webp:
-// four busts in a row, from the young one to the divine stage. A new beast needs a line in CAMERA.
+// four busts in a row, from the young one to the divine stage,
+// and src/assets/moods/<beast>.webp: their heads, small, once for every feeling in MOODS. A new beast needs a line in CAMERA and one in MUZZLE.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -35,6 +36,10 @@ const CAMERA = {
     [0.14, 2.42, 4.0, 0.5, 0],
   ],
 };
+/** Rows of the second sheet, in the order of HEAT in src/app/faces.ts. */
+const MOODS = ['calm', 'rage', 'pain', 'weary', 'glad'];
+/** How far in front of the skull the middle of the head lies. */
+const MUZZLE = { zivra: 0.1, kordrak: 0.19, tykhovii: 0.21, vykhluna: 0.2 };
 const [beast, address = 'http://localhost:4173/'] = process.argv.slice(2),
   shots = CAMERA[beast];
 if (!shots) throw new Error(`No camera for “${beast}” in tools/faces.mjs`);
@@ -63,8 +68,8 @@ await page.evaluate(() =>
   ),
 );
 for (let i = 0; i < 4; i++) {
-  const url = await page.evaluate(
-    async ([i, cam, beast]) => {
+  const all = await page.evaluate(
+    async ([i, cam, beast, moods, muzzle]) => {
       const R = globalThis.riftfang,
         v = R.view,
         s = v.scene,
@@ -77,7 +82,8 @@ for (let i = 0; i < 4; i++) {
       R.run([[0, i > 1 ? 140 : 20]]);
       R.draw();
       // its young one sits among the spectators
-      const g = i ? v.rigs[0].group : v.cubs.find((c) => c.char === beast).group;
+      const who = i ? v.rigs[0] : v.cubs.find((c) => c.char === beast),
+        g = who.group;
       for (const o of s.children) if (o !== g && !o.isLight) o.visible = false;
       if (!i) g.rotation.y = -0.35;
       const [x, y, far, turn, lift] = cam;
@@ -88,53 +94,75 @@ for (let i = 0; i < 4; i++) {
       v.cam.updateProjectionMatrix();
       const Color = v.col.constructor,
         pen = () => Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d');
+      s.background = new Color('#000000');
+      r.render(s, v.cam);
+      await wait(700); // the first picture of a body waits for its shaders
       // the same picture on black and on white: the difference is what shows through
-      const on = async (ground) => {
+      const on = (ground) => {
         s.background = new Color(ground);
-        r.render(s, v.cam);
-        await wait(700);
         r.render(s, v.cam);
         const t = pen();
         t.drawImage(r.domElement, 0, 0, W, H);
         return t.getImageData(0, 0, W, H).data;
       };
-      const dark = await on('#000000'),
-        light = await on('#ffffff'),
-        full = light[0] - dark[0],
-        t = pen(),
-        out = t.createImageData(W, H);
-      for (let q = 0; q < dark.length; q += 4) {
-        const through = Math.max(light[q] - dark[q], light[q + 1] - dark[q + 1], light[q + 2] - dark[q + 2]) / full,
-          a = Math.max(0, Math.min(1, 1 - through));
-        for (let j = 0; j < 3; j++) out.data[q + j] = a ? Math.min(255, dark[q + j] / a) : 0;
-        out.data[q + 3] = a < 0.03 ? 0 : a * 255;
+      const urls = [];
+      for (const [n, mood] of moods.entries()) {
+        // the face settles, and is caught between two blinks
+        const lid = (t) => (who.face.play(mood, t, 1), who.face.set.value.x);
+        who.face.play(mood, 0, 200);
+        for (let t = 0; t < 4 && Math.max(lid(t), lid(t + 0.1)) - lid(t + 0.05) > 0.01; t += 0.31);
+        const drop = -who.face.gape;
+        if (i) who.rotate('jaw', drop, 0, 0);
+        else who.aim('jaw', drop * 0.65, 0, 0);
+        if (n === 1) {
+          // from here on only the head, in a square
+          const at = who.bones.get('head').b.getWorldPosition(v.look.clone()),
+            small = i ? 1 : 0.95;
+          at.x += muzzle * small;
+          at.y += i ? 0.12 : 0.13;
+          v.cam.fov = 30;
+          v.cam.position.set(at.x + 1.62 * small * Math.sin(0.6), at.y + 0.06, at.z + 1.62 * small * Math.cos(0.6));
+          v.cam.lookAt(at);
+          v.cam.updateProjectionMatrix();
+        }
+        const dark = on('#000000'),
+          light = on('#ffffff'),
+          full = light.reduce((m, l, q) => (q % 4 ? m : Math.max(m, l - dark[q])), 1), // bare ground, wherever it shows
+          t = pen(),
+          out = t.createImageData(W, H);
+        for (let q = 0; q < dark.length; q += 4) {
+          const through = Math.max(light[q] - dark[q], light[q + 1] - dark[q + 1], light[q + 2] - dark[q + 2]) / full,
+            a = Math.max(0, Math.min(1, 1 - through));
+          for (let j = 0; j < 3; j++) out.data[q + j] = a ? Math.min(255, dark[q + j] / a) : 0;
+          out.data[q + 3] = a < 0.03 ? 0 : a * 255;
+        }
+        t.putImageData(out, 0, 0);
+        urls.push(t.canvas.toDataURL('image/png'));
       }
-      t.putImageData(out, 0, 0);
       s.background = null;
-      return t.canvas.toDataURL('image/png');
+      return urls;
     },
-    [i, shots[i], beast],
+    [i, shots[i], beast, ['calm', ...MOODS], MUZZLE[beast]],
   );
-  names.push(join(dir, `${i}.png`));
-  writeFileSync(names[i], Buffer.from(url.split(',')[1], 'base64'));
+  all.forEach((url, n) => {
+    names[n * 4 + i] = join(dir, `${n}-${i}.png`);
+    writeFileSync(names[n * 4 + i], Buffer.from(url.split(',')[1], 'base64'));
+  });
 }
 await browser.close();
-const out = resolve(import.meta.dirname, `../src/assets/faces/${beast}.webp`);
-execFileSync('ffmpeg', [
-  '-v',
-  'error',
-  '-y',
-  ...names.flatMap((n) => ['-i', n]),
-  '-filter_complex',
-  `${names.map((_, i) => `[${i}]scale=400:500:flags=lanczos[s${i}]`).join(';')};[s0][s1][s2][s3]hstack=4,format=yuva420p`,
-  '-frames:v',
-  '1',
-  '-c:v',
-  'libwebp',
-  '-quality',
-  '80',
-  '-compression_level',
-  '6',
-  out,
-]);
-console.log(out);
+const sheet = (folder, list, [w, h], quality) => {
+  const out = resolve(import.meta.dirname, `../src/assets/${folder}/${beast}.webp`),
+    rows = list.length / 4,
+    cut = list.map((_, i) => `[${i}]scale=${w}:${h}:flags=lanczos[s${i}]`),
+    row = Array.from({ length: rows }, (_, r) => `[s${r * 4}][s${r * 4 + 1}][s${r * 4 + 2}][s${r * 4 + 3}]hstack=4[r${r}]`),
+    all = rows > 1 ? `${row.map((_, r) => `[r${r}]`).join('')}vstack=${rows},` : '[r0]';
+  execFileSync('ffmpeg', [
+    ...['-v', 'error', '-y'],
+    ...list.flatMap((n) => ['-i', n]),
+    ...['-filter_complex', `${[...cut, ...row].join(';')};${all}format=yuva420p`],
+    ...['-frames:v', '1', '-c:v', 'libwebp', '-quality', quality, '-compression_level', '6', out],
+  ]);
+  console.log(out);
+};
+sheet('faces', names.slice(0, 4), [400, 500], '80');
+sheet('moods', names.slice(4), [200, 250], '78');
