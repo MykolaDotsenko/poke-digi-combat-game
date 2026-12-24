@@ -34,7 +34,9 @@ function acclaim(w: World) {
   const f = w.f[w.winner];
   setTimeout(() => {
     if (live.screen !== 'play' || live.world !== w || w.phase === 'fight') return;
-    say(`${(w.winner && live.guest) || stageName(f.char, f.form + 1)} перемагає`, true);
+    const name = (w.winner && live.guest) || stageName(f.char, f.form + 1);
+    say(`${name} перемагає`, true);
+    sound.hail('winner', name, { good: !w.winner || cfg.mode === 'duo', clean: f.hp >= maxHp(f) });
     if (f.hp >= maxHp(f)) note(w.winner, 'Ані подряпини!', true, true);
   }, 2100);
 }
@@ -48,6 +50,7 @@ export function react() {
     const by = live.world.freezeBy,
       f = live.world.f[by];
     banner(by, DEX[f.char].stages[3].name, `${KIND[3]} стадія`);
+    sound.hail('grown', DEX[f.char].stages[3].name, { good: true });
     if (opt.flash) flash.animate([{ opacity: 0.6 }, { opacity: 0 }], 420);
     if (cfg.mode !== 'duo' && !by) input.buzz(120, 1);
   }
@@ -106,6 +109,7 @@ export function react() {
     } else if (e.type === 'surge') {
       const f = live.world.f[e.by],
         n = f.form + 1;
+      sound.hail('grown', DEX[f.char].stages[n].name);
       banner(e.by, DEX[f.char].stages[n].name, n > 1 ? `${KIND[n]} стадія` : 'Подорослішання!');
     } else if (e.type === 'roar') {
       const c = live.world.f[e.by].char;

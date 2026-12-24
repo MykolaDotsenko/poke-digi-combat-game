@@ -3,6 +3,7 @@ import { Score } from './score';
 import { type TuneId } from './tunes';
 import { kit } from './kit';
 import { Air } from './air';
+import { Herald } from './herald';
 
 export const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 
@@ -20,6 +21,9 @@ export class Mixer {
   protected far!: GainNode;
   protected spots: StereoPannerNode[] = [];
   protected breeze?: Air;
+  /** It stands outside the arena, so it has a hall of its own. */
+  protected crier!: GainNode;
+  protected herald?: Herald;
   protected noise!: AudioBuffer;
   protected grain!: Record<Grain, AudioBuffer>;
   protected duck!: GainNode;
@@ -43,7 +47,7 @@ export class Mixer {
     }
     this.tune = tune;
     this.calm = calm;
-    this.hush();
+    this.level();
     this.score?.play(tune, calm);
   }
   constructor(
@@ -112,6 +116,9 @@ export class Mixer {
       this.noise = this.grain.hiss;
       const score = (this.score = new Score(c, this.music, this.noise));
       score.play(this.tune, this.calm);
+      this.crier = c.createGain();
+      this.crier.connect(lim);
+      this.herald = new Herald(c, this.crier, this.noise, score.kit);
       this.ready = kit(c, (p, b) => {
         score.kit[p] = b;
       });
@@ -124,11 +131,12 @@ export class Mixer {
   apply() {
     if (!this.ctx) return;
     this.sfx.gain.value = this.sfxOn ? 0.8 : 0;
-    this.hush();
+    this.level();
+    this.crier.gain.value = this.sfxOn ? 0.62 : 0;
     this.music.gain.value = this.musicOn ? 0.3 : 0;
   }
   /** Under the menus the arena is only a background. */
-  private hush() {
+  private level() {
     if (!this.ctx) return;
     const k = this.calm ? 0.55 : 1,
       t = this.ctx.currentTime;

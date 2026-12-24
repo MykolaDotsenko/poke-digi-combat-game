@@ -77,6 +77,21 @@ export class Sound extends Throat {
       play(this.desk(this.spot((Math.random() - 0.5) * 9000)));
     });
   }
+  /** Whether the last victory was good news for those who listen. */
+  private proud = true;
+  /** The herald calls a name. */
+  hail(what: 'versus' | 'winner' | 'grown', name: string, more: { foe?: string; good?: boolean; clean?: boolean } = {}) {
+    const h = this.herald;
+    if (!h || !this.sfxOn || this.ctx?.state !== 'running') return;
+    if (what === 'versus') h.versus(name, more.foe ?? '');
+    else if (what === 'grown') h.grown(name, !!more.good);
+    else h.winner(name, (this.proud = !!more.good), !!more.clean);
+    this.dip(0.45, what === 'versus' ? 1.7 : 1);
+  }
+  /** Whoever hurries on does not have to hear the names out. */
+  hush() {
+    this.herald?.hush();
+  }
   ui(ok = false) {
     if (this.ctx) {
       const t = this.ctx.currentTime;
@@ -242,6 +257,7 @@ export class Sound extends Throat {
         this.tone('sine', 60, 40, t + 0.28, 0.6, 0.8);
         break;
       case 'finale':
+        this.herald?.finale();
         this.shout(whoIs(w.f[e.by]), 1, 0.9);
         this.tone('sawtooth', 70, 640, t, 0.74, 0.22);
         this.hiss('bandpass', 260, 6200, t, 0.74, 0.45, 2);
@@ -274,25 +290,25 @@ export class Sound extends Throat {
         break;
       case 'round':
         this.score?.build();
-        [57, 62, 65].forEach((n, i) => this.tone('square', hz(n), hz(n), t + i * 0.1, 0.2, 0.16, this.sfx));
+        this.herald?.round(w.round, w.wins > 1 && w.f.every((f) => f.rounds === w.wins - 1));
         break;
       case 'fight':
         this.score?.drop();
-        this.tone('sawtooth', hz(62), hz(74), t, 0.35, 0.2);
-        this.tone('square', hz(69), hz(81), t, 0.35, 0.14);
+        this.herald?.fight();
         this.hiss('highpass', 2500, 6000, t, 0.3, 0.3);
         break;
       case 'ko':
         this.score?.close();
+        this.herald?.fall(w.winner < 0);
         if (w.winner >= 0) this.shout(whoIs(w.f[1 - w.winner]), 0.9, 0.7);
         this.tone('sine', 220, 28, t, 1.1, 1);
         this.hiss('lowpass', 6500, 90, t, 1.1, 0.9);
         break;
       case 'timeup':
-        this.tone('square', 500, 250, t, 0.5, 0.22);
+        this.herald?.time();
         break;
       case 'matchEnd':
-        [62, 65, 69, 74, 77, 81].forEach((n, i) => this.tone('square', hz(n), hz(n), t + i * 0.09, 0.32, 0.15));
+        this.herald?.end(this.proud);
         break;
     }
   }

@@ -16,7 +16,8 @@ export interface Pair {
   place: Place;
   /** what this fight is: a trial, a wave */ title?: string;
 }
-const LEAST = 1700;
+/** Long enough for both names. */
+const LEAST = 2200;
 export async function versus(p: Pair, work: () => Promise<boolean>): Promise<boolean> {
   const box = $('#versus'),
     half = (c: CharId, side: string, stage: number, name: string, tint: Tint) =>
@@ -27,6 +28,7 @@ export async function versus(p: Pair, work: () => Promise<boolean>): Promise<boo
   box.hidden = false;
   box.className = 'on';
   (document.activeElement as HTMLElement | null)?.blur();
+  sound.hail('versus', stageName(p.a, p.grown), { foe: p.name ?? stageName(p.b, p.stage) });
   let open = () => {};
   const born = performance.now(),
     seen = new Promise<void>((ok) => (open = ok)),
@@ -48,6 +50,7 @@ export async function versus(p: Pair, work: () => Promise<boolean>): Promise<boo
     clearTimeout(timer);
     removeEventListener('pointerdown', press);
     removeEventListener('keydown', press);
+    sound.hush();
     box.className = 'gone';
     setTimeout(() => box.className === 'gone' && (box.hidden = true), 320);
   }
