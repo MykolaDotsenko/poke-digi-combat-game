@@ -163,6 +163,15 @@ export class Stage {
   async sky(p: Place) {
     return (await this.grown.get(p)!).back;
   }
+  /** Builds an arena before anybody goes there. */
+  async fetch(p: Place) {
+    let q = this.grown.get(p);
+    if (!q) {
+      this.grown.set(p, (q = this.settle(p)));
+      q.catch(() => this.grown.delete(p));
+    }
+    await q;
+  }
   /** Switches the arena; each is built on the first visit. If wishes overlap, the last one wins and the others answer false. */
   async go(p: Place): Promise<boolean> {
     this.want = p;

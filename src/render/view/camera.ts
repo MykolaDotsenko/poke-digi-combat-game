@@ -34,8 +34,20 @@ export class Camera extends Troupe {
   punch = 0;
   protected rise = 0.42;
   protected orbit = 0;
+  /** A cut: the camera is there at once. */
+  leap() {
+    this.sharp = true;
+  }
+  private sharp = false;
+  /** A push from outside of the fight. */
+  jolt(k: number) {
+    this.shake = Math.max(this.shake, 0.3 * k);
+    this.punch = Math.max(this.punch, k);
+  }
   /** Where the camera would like to be. */
   protected shot(w: World, { after, cinema, hold, holy }: Instant): Aim {
+    // A film knows its own way and has already smoothed it.
+    if (this.opt.film) return { ...this.opt.film, rate: this.sharp ? Infinity : 40 };
     const enter = w.entry ?? ENTRY;
     const [a, b] = w.f;
     const mid = ((a.x + b.x) / 2) * MM,
@@ -204,9 +216,11 @@ export class Camera extends Troupe {
   private raised = 0;
   /** Brings the camera there, softly, and shakes it. */
   protected follow({ x: tx, y: ty, z: tz, turn, up, rate }: Aim, dt: number, time: number) {
-    this.rise += (up - this.rise) * (1 - Math.exp(-8 * dt));
-    const k = 1 - Math.exp(-rate * dt);
-    this.orbit += (turn - this.orbit) * Math.min(1, k * 0.7);
+    const film = !!this.opt.film,
+      k = rate === Infinity ? 1 : 1 - Math.exp(-rate * dt);
+    this.sharp = false;
+    this.rise += (up - this.rise) * (film ? k : 1 - Math.exp(-8 * dt));
+    this.orbit += (turn - this.orbit) * (film ? k : k * 0.7);
     this.look.x += (tx - this.look.x) * k;
     this.look.y += (ty - this.look.y) * k;
     this.pos.z += (tz - this.pos.z) * k;

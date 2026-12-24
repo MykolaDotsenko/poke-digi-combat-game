@@ -28,7 +28,23 @@ const BUILD = 20,
 export class Score extends Band {
   intense = false;
   protected step = 0;
+  /** nothing plays until somebody asks again */
+  private still = false;
+  /** A film leads the music by the hand: from which bar it goes on, or silence. */
+  cue(bar: number | null) {
+    this.hush();
+    this.still = bar === null;
+    if (bar === null) return this.open(340, 0.12, 0);
+    this.step = bar * 16;
+    this.at = this.c.currentTime + 0.04;
+    this.open(18000, 0.02);
+  }
   play(tune: TuneId, calm: boolean) {
+    if (this.still) {
+      this.still = false;
+      this.at = this.c.currentTime + 0.04;
+      this.open(18000, 0.05);
+    }
     if (tune !== this.tune || calm !== this.calm) {
       this.hush();
       this.step = calm ? 0 : BUILD * 16;
@@ -63,6 +79,7 @@ export class Score extends Band {
 
   // ---- the score ----
   schedule() {
+    if (this.still) return;
     const c = this.c;
     if (this.at < c.currentTime - 0.3) this.at = c.currentTime + 0.05;
     while (this.at < c.currentTime + 0.2) {

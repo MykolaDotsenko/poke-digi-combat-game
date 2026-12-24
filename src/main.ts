@@ -7,6 +7,7 @@ import { binding } from './app/help';
 import { pause } from './app/pause';
 import { hurried } from './app/speech';
 import { door, knock, parade, title } from './app/title';
+import { aim, exit, press, reelDoor, roll, screen, seek } from './app/film';
 import { step } from './sim/world';
 import { note } from './app/speed';
 import { padMenu } from './app/pad';
@@ -29,6 +30,8 @@ function wire() {
   };
   view.onsign = (what, x, k) => sound.sign(what, x / MM, k);
   watchFiles();
+  reelDoor();
+  exit(toHome);
   door();
   listen();
   $('#skip').onclick = () => {
@@ -53,6 +56,7 @@ function wire() {
   addEventListener('resize', () => view.resize());
 }
 function tick() {
+  if (roll()) return;
   const a = live.ai[0] ? live.ai[0].think(live.world) : hurried(input.read(0)),
     b = live.ai[1] ? live.ai[1].think(live.world) : cfg.mode === 'duo' ? input.read(1) : 0;
   step(live.world, a, b);
@@ -68,7 +72,7 @@ function frame(now: number) {
     begun = performance.now();
   seen = now;
   if (live.loading || manual || !live.awake) return;
-  padMenu(knock);
+  padMenu((all) => press(all) || knock());
   let n = 0;
   if (live.screen !== 'pause') {
     live.slowmo = Math.max(0, live.slowmo - dt);
@@ -82,6 +86,7 @@ function frame(now: number) {
     }
     if (n === 4) live.acc = 0;
   }
+  aim();
   view.frame(live.world, n, live.screen === 'pause' ? 0 : dt, clock);
   if (live.screen !== 'menu') drawHud(dt);
   if (live.screen === 'play') note(whole, performance.now() - begun);
@@ -120,6 +125,8 @@ Object.assign(window, {
     auto: () => {
       manual = false;
     },
+    film: () => screen(() => void toHome()),
+    seek,
     get world() {
       return live.world;
     },

@@ -6,6 +6,7 @@ import { Fx } from '../fx';
 import { Peril } from '../peril';
 import { pass, texture, uv, vec3 } from 'three/tsl';
 import type { Place } from '../../lands';
+import type { Pose } from '../../tale/reel';
 import { reveal } from '../light';
 import { LANDS } from '../lands';
 
@@ -16,6 +17,7 @@ export interface ViewOptions {
   /** which growth line the bestiary shows */ dex: CharId | null;
   /** stage of growth on show in the bestiary */ focus: number;
   /** how far the visitor has turned the beast */ spin: number;
+  /** a film moves the camera itself */ film: Pose | null;
 }
 
 /** The set: renderer, lamps, reflections, the arena, and how rich the picture may be on this device. */
@@ -81,6 +83,10 @@ export class Scenery {
       this.lens = new Lens(this.post, this.pass, this.cam, this.stage.time);
       this.resize();
     });
+  }
+  /** Gets a place ready behind the scenes. */
+  fetch(p: Place) {
+    return this.stage.fetch(p);
   }
   /** Moves the fight to another place: scenery, light and reflections. False if another wish came later. */
   async go(p: Place) {

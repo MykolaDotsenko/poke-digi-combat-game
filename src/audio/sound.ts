@@ -1,4 +1,4 @@
-import type { CharId } from '../sim/types';
+import { BOSSES, type CharId } from '../sim/types';
 import { Throat } from './throat';
 import type { GameEvent, World } from '../sim/types';
 import { moveOf } from '../sim/fighter';
@@ -87,6 +87,22 @@ export class Sound extends Throat {
     else if (what === 'grown') h.grown(name, !!more.good);
     else h.winner(name, (this.proud = !!more.good), !!more.clean);
     this.dip(0.45, what === 'versus' ? 1.7 : 1);
+  }
+  /** The sky tears: a dry crack, everything that falls after it, and a gong far away. */
+  rend() {
+    if (this.ctx?.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    this.dip(0.9, 2.4);
+    this.hiss('highpass', 7200, 1500, t, 0.16, 1);
+    this.hiss('bandpass', 2600, 240, t + 0.03, 1.1, 0.9, 0.8);
+    this.hiss('lowpass', 900, 60, t + 0.12, 2.6, 1);
+    [1870, 1240, 830].forEach((h, i) => this.tone('square', h, h * 0.3, t + i * 0.035, 0.26, 0.12));
+    this.tone('sine', 190, 26, t, 1.9, 1);
+    this.tone('sawtooth', 74, 31, t + 0.1, 2.2, 0.3);
+  }
+  /** Somebody knocks from under the bottom. */
+  below() {
+    if (this.ctx?.state === 'running') this.body(BOSSES[0], 'rap', 0);
   }
   /** Whoever hurries on does not have to hear the names out. */
   hush() {

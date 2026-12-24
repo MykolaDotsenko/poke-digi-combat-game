@@ -4,9 +4,9 @@ import { show } from './match';
 import { D, HEAVY, L, LIGHT, R, U } from '../sim/types';
 
 /** A gamepad walks the menus too: nearest control in the pressed direction, A to choose, B to go back. */
-export function padMenu(knock: () => boolean) {
+export function padMenu(knock: (all: boolean) => boolean) {
   const p = input.padPressed();
-  if (!p || knock()) return;
+  if (!p || knock(!!(p & (1024 | HEAVY)))) return;
   if (p & 1024) {
     if (live.screen === 'play') return pause();
     if (live.screen === 'pause') {

@@ -23,8 +23,8 @@ export const picture = () => view.quality(cfg.gfx === 'high' ? 0 : cfg.gfx === '
 /** In a free fight each side comes in the stage it has chosen; on a journey everybody has to grow. */
 export const free = () => cfg.mode === 'cpu' || cfg.mode === 'duo';
 export const stages = (): [Stage, Stage] => (free() && !live.trip ? [cfg.stage.me, cfg.stage.foe] : [1, 1]);
-const form = (s: Stage) => (s - 1) as Form,
-  mods = (s: Stage): Partial<Mods> => (s ? { fixed: (s - 1) as 0 | 1 | 2 } : CUB);
+const form = (s: Stage) => (s - 1) as Form;
+export const mods = (s: Stage): Partial<Mods> => (s ? { fixed: (s - 1) as 0 | 1 | 2 } : CUB);
 /** The chapter that is being played or is chosen in the menu. */
 export const chapter = () => {
   const c = chapterOf(cfg.me, live.trip?.chapter ?? cfg.chapter[cfg.me]);
@@ -52,7 +52,7 @@ function parley(a: CharId, b: CharId, grown: [Stage, Stage], guard?: string) {
   const { fell, trip } = live;
   live.fell = undefined;
   if (guard || cfg.mode === 'train') return;
-  if (fell === undefined && (retry || (trip?.kind === 'road' && chapter().trials[trip.at].before))) return;
+  if (fell === undefined && !live.cold && (retry || (trip?.kind === 'road' && chapter().trials[trip.at].before))) return;
   const armed = trip ? (plan().setup.mods[1].fixed ?? 0) + 1 : grown[1];
   return hail({ c: a, stage: grown[0] }, { c: b, stage: armed }, fell);
 }
@@ -62,6 +62,18 @@ export const guest = () => (cfg.done.some((d) => d.endsWith('/root')) ? BOSSES[0
 let retry = false;
 /** Every wish to see somebody else gets a number: only the last one may change the picture. */
 let turn = 0;
+/** Somebody else takes the picture over, for a film; answers whether it is still his. */
+export const claim = () => {
+  const mine = ++turn;
+  return () => mine === turn;
+};
+/** The curtain opens onto a finished picture. */
+export function awake() {
+  if (live.awake) return;
+  view.frame(live.world, 0, 0, 0);
+  live.awake = true;
+  $('#load').className = 'off';
+}
 export async function begin(demo: boolean, dex: CharId | null = null, meet = false, at?: Place): Promise<boolean> {
   const mine = ++turn,
     next = (!demo || meet) && live.trip ? plan() : null,
@@ -143,12 +155,8 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
   if (mine !== turn) return false;
   live.loading = false;
   if (demo) view.ahead();
-  if (!live.awake) {
-    // the curtain opens onto a finished picture
-    view.frame(live.world, 0, 0, 0);
-    live.awake = true;
-    $('#load').className = 'off';
-  }
+  if (!demo) live.cold = false;
+  awake();
   return true;
 }
 /** Starts the next fight behind the picture of the two (`again`: at once), or stays in the menu if its files did not come. */

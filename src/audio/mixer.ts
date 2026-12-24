@@ -50,6 +50,11 @@ export class Mixer {
     this.level();
     this.score?.play(tune, calm);
   }
+  /** The music of a film: a tune and the bar it goes on from; null = silence. */
+  film(tune: TuneId, bar: number | null, calm: boolean) {
+    this.play(tune, calm, 0.42);
+    this.score?.cue(bar);
+  }
   constructor(
     public sfxOn = true,
     public musicOn = true,

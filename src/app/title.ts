@@ -1,5 +1,6 @@
 import { $, input, live, menu, opt, sound } from './desk';
 import { begin } from './match';
+import { first, newcomer, screen } from './film';
 import { Ai } from '../sim/ai';
 import { CHARS } from '../sim/chars';
 
@@ -24,9 +25,13 @@ function leave() {
   menu.inert = false;
   touched = performance.now();
   if (live.screen !== 'menu') return;
-  opt.menu = true;
   sound.unlock();
   sound.ui(true);
+  if (newcomer()) {
+    sparring = false;
+    return screen(first);
+  }
+  opt.menu = true;
   if (matchMedia('(pointer:fine)').matches) $('#go').focus({ preventScroll: true });
   if (sparring) void begin(true);
   sparring = false;

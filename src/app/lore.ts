@@ -7,14 +7,16 @@ import { BEASTS } from '../cast';
 import { temperOf } from '../sim/temper';
 import { begin, guest } from './match';
 import type { Mood } from '../render/face/mood';
+import { screen } from './film';
 import '../ui/bestiary.css';
 
 /** The story and the bestiary. */
 
 export function tale() {
   menu.className = 'panel full';
-  menu.innerHTML = `<h2>Три уламки</h2>${TALE.map((t) => `<p>${t}</p>`).join('')}<button class="btn go" id="back">Назад</button>`;
+  menu.innerHTML = `<h2>Три уламки</h2>${TALE.map((t) => `<p>${t}</p>`).join('')}<div class="row"><button class="btn go" id="back">Назад</button><button class="btn" id="reel">Подивитися вступ</button></div>`;
   $('#back').onclick = go.home;
+  $('#reel').onclick = () => screen(() => void go.menu());
   $('#back').focus({ preventScroll: true });
   menu.scrollTop = 0;
 }

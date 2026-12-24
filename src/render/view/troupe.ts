@@ -44,9 +44,9 @@ export class Troupe extends Scenery {
   speak(by: number, ticks: number) {
     this.rigs[by]?.face.say(ticks);
   }
-  /** Asks everybody on the set for a certain face; null = back to what they feel. */
-  mood(m: Mood | null) {
-    for (const r of [...this.rigs, this.crown, ...this.cubs]) if (r) r.face.pose = m;
+  /** Asks everybody on the set, or one of the two, for a certain face; null = back to what they feel. */
+  mood(m: Mood | null, by?: 0 | 1) {
+    for (const r of by === undefined ? [...this.rigs, this.crown, ...this.cubs] : [this.rigs[by]]) if (r) r.face.pose = m;
   }
   /** Beasts that have been on screen wait here for a rematch; only the last few, so that a long evening with dozens of them does not fill the memory. */
   protected rested = new Map<string, Promise<Actor>>();
@@ -76,17 +76,19 @@ export class Troupe extends Scenery {
   async fighters(
     a: CharId,
     b: CharId,
-    o: { alt: boolean; echo: boolean; dex: boolean; full: boolean; forms?: [Form, Form]; guest?: CharId },
+    o: { alt: boolean; echo: boolean; dex: boolean; full: boolean; forms?: [Form, Form]; guest?: CharId; seats?: CharId[] },
   ) {
     // Three cubs watch: those of both fighters first, then the next ones in line.
     // Whoever fights as a cub cannot sit there too.
     const busy = [a, b].filter((_, i) => o.forms && o.forms[i] < 0),
-      seats = o.dex
-        ? [a]
-        : [...new Set([a, b, ...CAST])]
-            .filter((c) => !busy.includes(c) && !isBoss(c))
-            .slice(0, 3)
-            .sort((x, y) => CAST.indexOf(x) - CAST.indexOf(y));
+      seats = o.seats
+        ? [...o.seats]
+        : o.dex
+          ? [a]
+          : [...new Set([a, b, ...CAST])]
+              .filter((c) => !busy.includes(c) && !isBoss(c))
+              .slice(0, 3)
+              .sort((x, y) => CAST.indexOf(x) - CAST.indexOf(y));
     // somebody who was a guest under the floor once, and now comes to look
     if (!o.dex && o.guest && ![a, b].includes(o.guest)) seats.push(o.guest);
     const [cubs, one, two, three] = await Promise.all([
