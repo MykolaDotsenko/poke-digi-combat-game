@@ -1,4 +1,5 @@
 import { TICK, crack, ring, slam, wing } from '../../audio/foley';
+import { fuss } from '../../audio/fuss';
 import type { Voice } from '../../audio/voice';
 
 export const crane: Voice = {
@@ -151,6 +152,7 @@ export const crane: Voice = {
     finale: 'body',
   },
   sounds: {
+    ...fuss.crane,
     /** grip, yank */
     shot: (d) => {
       wing(d, 0, 0.2, 0.7, 480);

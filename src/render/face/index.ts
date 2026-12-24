@@ -26,6 +26,8 @@ export class Face {
   mood: Mood = 'calm';
   /** The bestiary and the portraits ask for a certain face; null = whatever the fight brings. */
   pose: Mood | null = null;
+  /** What its own habit makes it feel; weaker than `pose`. */
+  whim: Mood | null = null;
   /** `who` keeps two beasts from blinking together. */
   constructor(
     private who: number,
@@ -54,9 +56,10 @@ export class Face {
     Object.assign(this.now, wear('calm', this.temper, this.want));
     this.mood = 'calm';
     this.wink = 0;
+    this.whim = null;
   }
   update(g: Glance) {
-    this.play(this.pose ?? feel(g.f, g), g.time, g.stopped ? Math.max(1, g.ticks) : g.ticks, g.shut, g.f.facing);
+    this.play(this.pose ?? this.whim ?? feel(g.f, g), g.time, g.stopped ? Math.max(1, g.ticks) : g.ticks, g.shut, g.f.facing);
   }
   /** `near` = the side of the body that is turned to the camera: 1 right, -1 left. */
   play(mood: Mood, time: number, ticks: number, shut = 0, near = 1) {

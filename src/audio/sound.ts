@@ -3,7 +3,7 @@ import { Throat } from './throat';
 import type { GameEvent, World } from '../sim/types';
 import { moveOf } from '../sim/fighter';
 import { impact } from './foley';
-import { voiceOf, whoIs } from './voice';
+import { voiceOf, whoIs, type Who } from './voice';
 import { hz } from './mixer';
 import type { Place } from '../lands';
 import { weight } from '../weight';
@@ -162,6 +162,14 @@ export class Sound extends Throat {
     });
   }
 
+  /** What one hears of its habits: aloud in the bestiary, under the music elsewhere. */
+  habit(who: Who, what: string, x: number, k: number) {
+    if (!this.sfxOn || this.ctx?.state !== 'running') return;
+    const g = this.ctx.createGain();
+    g.gain.value = k;
+    g.connect(this.seat(x));
+    voiceOf(who).sounds[what]?.(this.desk(g, who));
+  }
   /** A beast says hello in the bestiary: the young one high and thin, the later stages deeper and longer. */
   greet(c: CharId, stage: number) {
     if (this.ctx) this.shout(c, [1.9, 1.1, 0.92, 0.8][stage], [0.5, 0.95, 1.1, 1.3][stage]);

@@ -1,0 +1,124 @@
+import type { Desk } from './foley';
+
+/** The small noises of the habits (src/kin/<kin>/habits.ts names them): fur, feathers, breath, a tap on the floor. All of them are quiet. */
+type Noises = Record<string, (d: Desk) => void>;
+
+const thud = (d: Desk) => {
+    d.tone('sine', 150, 62, 0, 0.13, 0.4);
+    d.air('hiss', 'lowpass', [700, 200], 0, 0.1, 0.35, 0.8, 0.03);
+  },
+  /** A whole coat shaken out, side to side. */
+  ruffle =
+    (low: number, beats: number, every: number, vol: number) =>
+    (d: Desk): void => {
+      for (let i = 0; i < beats; i++)
+        d.air('hiss', 'bandpass', [low, low * 2.4, low * 1.2], i * every, every * 1.3, vol * (1 - (i / beats) * 0.7), 0.9, 0.4);
+    },
+  /** Two short breaths drawn in. */
+  sniff = (d: Desk) => {
+    d.air('hiss', 'bandpass', [1900, 3600], 0, 0.09, 0.22, 2.2, 0.6);
+    d.air('hiss', 'bandpass', [2100, 4100], 0.13, 0.08, 0.18, 2.2, 0.6);
+  },
+  sneeze = (d: Desk) => {
+    d.cry([1.5, 2.1, 1], 0, 0.14, 0.4);
+    d.air('hiss', 'highpass', [2600, 1500], 0.02, 0.2, 0.55, 0.7, 0.06);
+  },
+  /** Asleep: in, and slowly out. */
+  snooze = (d: Desk) => {
+    d.air('hiss', 'bandpass', [420, 760, 520], 0, 0.7, 0.16, 1.6, 0.7);
+    d.air('hiss', 'lowpass', [620, 240], 0.85, 0.9, 0.18, 1.2, 0.25);
+  };
+
+const lynx: Noises = {
+  lick: (d) => d.air('hiss', 'bandpass', [900, 2600, 1500], 0, 0.15, 0.2, 1.8, 0.45),
+  // a motor behind the ribs, in and out
+  purr: (d) => {
+    for (let i = 0; i < 26; i++) {
+      const out = i > 12,
+        k = Math.sin(((i % 13) / 12) * Math.PI);
+      d.tone('triangle', out ? 62 : 74, out ? 50 : 60, i * 0.042 + (out ? 0.06 : 0), 0.04, 0.05 + 0.16 * k, 0.012);
+    }
+  },
+  static: (d) => {
+    d.air('spark', 'highpass', [3200, 5200], 0, 0.22, 0.14, 0.8, 0.3);
+    d.tone('sine', 1760, 2350, 0.03, 0.08, 0.05, 0.02);
+    d.tone('sine', 2350, 1980, 0.13, 0.07, 0.04, 0.02);
+  },
+  // thunder behind three hills
+  far: (d) => {
+    d.air('hiss', 'lowpass', [90, 210, 60], 0, 1.7, 0.9, 0.6, 0.16);
+    d.tone('sine', 52, 30, 0.05, 1.3, 0.4, 0.2);
+    d.cry([1.9, 2.2, 1.6], 0.07, 0.1, 0.2);
+  },
+  yawn: (d) => {
+    d.cry([1.1, 1.7, 0.7], 0, 0.8, 0.22);
+    d.air('hiss', 'bandpass', [700, 1500, 500], 0.1, 0.9, 0.16, 1.2, 0.4);
+  },
+  ruffle: ruffle(900, 7, 0.062, 0.3),
+  mew: (d) => d.cry([1.5, 2, 1.7], 0, 0.14, 0.26),
+  thud,
+};
+const drake: Noises = {
+  warm: (d) => {
+    d.air('hiss', 'bandpass', [380, 900, 460], 0, 0.75, 0.34, 0.9, 0.3);
+    d.air('fire', 'lowpass', [900, 1400], 0.12, 0.7, 0.3, 0.7, 0.3);
+  },
+  // scale on scale
+  rub: (d) => {
+    for (let i = 0; i < 4; i++) d.air('hiss', 'bandpass', i % 2 ? [1300, 700] : [700, 1400], i * 0.125, 0.12, 0.2, 2, 0.5);
+  },
+  scratch: (d) => {
+    for (let i = 0; i < 3; i++) d.air('stone', 'bandpass', [1700, 2500], i * 0.11, 0.09, 0.26, 1.6, 0.4);
+  },
+  puff: (d) => d.air('hiss', 'lowpass', [500, 1500, 300], 0, 0.42, 0.34, 0.8, 0.2),
+  grumble: (d) => d.cry([0.7, 0.85, 0.6], 0, 0.55, 0.2),
+  // a kettle that has been patient for a long time
+  steam: (d) => {
+    d.air('hiss', 'highpass', [1200, 3600, 1800], 0, 1, 0.34, 0.8, 0.2);
+    d.tone('sine', 1150, 1480, 0.08, 0.7, 0.035, 0.3);
+  },
+  ruffle: ruffle(420, 5, 0.1, 0.32),
+  sniff,
+  sneeze,
+  coo: (d) => d.cry([1.1, 1.35, 1], 0, 0.32, 0.18),
+  thud,
+};
+const crane: Noises = {
+  // a beak going down a quill
+  preen: (d) => {
+    for (let i = 0; i < 6; i++) d.air('hiss', 'bandpass', [2600 + i * 160, 3800], i * 0.075, 0.045, 0.16, 2.6, 0.3);
+    d.tone('triangle', 1300, 900, 0.46, 0.03, 0.09, 0.002);
+  },
+  ruffle: ruffle(620, 8, 0.055, 0.32),
+  snooze,
+  startle: (d) => {
+    d.cry([1.6, 2.2, 1.7], 0, 0.18, 0.34);
+    for (let i = 0; i < 4; i++) d.air('hiss', 'bandpass', [300, 1100, 400], 0.05 + i * 0.14, 0.16, 0.42 - i * 0.08, 0.9, 0.4);
+  },
+  unfold: (d) => d.air('hiss', 'bandpass', [260, 1200, 520], 0, 0.7, 0.36, 0.9, 0.45),
+  flap: (d) => {
+    for (let i = 0; i < 5; i++) d.air('hiss', 'bandpass', [500, 1500, 700], i * 0.06, 0.07, 0.26, 1, 0.4);
+    d.cry([1.5, 1.9, 1.6], 0.1, 0.1, 0.2);
+  },
+  thud,
+};
+const desman: Noises = {
+  tap: (d) => {
+    d.tone('triangle', 390, 250, 0, 0.05, 0.22, 0.001);
+    d.tone('sine', 205, 96, 0, 0.15, 0.42, 0.001);
+  },
+  // the same, from far below, and the water between carries it
+  answer: (d) => {
+    d.tone('sine', 104, 58, 0, 0.42, 0.5, 0.012);
+    d.tone('sine', 312, 300, 0.01, 0.8, 0.07, 0.03);
+    d.air('hiss', 'lowpass', [420, 130], 0, 0.3, 0.3, 1.4, 0.1);
+  },
+  sniff,
+  sneeze,
+  shake: (d) => {
+    ruffle(760, 9, 0.066, 0.32)(d);
+    for (let i = 0; i < 9; i++) d.tone('sine', 900 + ((i * 7) % 5) * 210, 1500, 0.1 + i * 0.07, 0.03, 0.05, 0.004);
+  },
+  thud,
+};
+export const fuss = { lynx, drake, crane, desman };

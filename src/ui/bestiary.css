@@ -89,7 +89,16 @@
   gap: 8px;
 }
 .acts .btn {
-  flex: 1 1 0;
+  flex: 1 1 auto;
+}
+@media (max-width: 480px) {
+  .acts {
+    gap: 6px;
+  }
+  .acts .btn {
+    padding-inline: 4px;
+    font-size: 14px;
+  }
 }
 .acts .btn[hidden] {
   display: none;

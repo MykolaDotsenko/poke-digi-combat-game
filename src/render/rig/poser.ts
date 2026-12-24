@@ -1,7 +1,8 @@
 import { Wardrobe } from './wardrobe';
 import { JOINTS, PARENT, Shape, direct, mirror, type Blow } from '../motion';
 import * as THREE from 'three/webgpu';
-import { bend, blend, ease, grounded, twist, under } from '../body';
+import { bend, blend, ease, grounded, through, twist, under } from '../body';
+import { Leisure, habitsOf, type Habit } from '../habit';
 import { footed } from '../moves';
 import { mannerOf } from '../manner';
 import { EASE } from '../poses';
@@ -9,7 +10,7 @@ import { Drag, spinOf, turnOf } from './strand';
 import { FORE, type Moment } from './skeleton';
 import { MM } from '../units';
 import { moveOf } from '../../sim/fighter';
-import type { Fighter } from '../../sim/types';
+import { CAST, type Fighter } from '../../sim/types';
 
 /** A change of movement runs through the body as a wave: hips first, then the trunk, then the limbs from the root to the tip. */
 const WAVE = JOINTS.map(
@@ -52,7 +53,14 @@ export class Poser extends Wardrobe {
   private atEase(p: Moment) {
     const { f, ticks, time } = p,
       { aim } = this;
-    this.eased += ((this.calm && f.state === 'idle' ? 1 : 0) - this.eased) * (1 - 0.9 ** ticks);
+    const { leisure } = this;
+    leisure.tick(ticks, this.calm && this.free && f.state === 'idle');
+    this.face.whim = leisure.mood;
+    if (f.state !== 'idle') {
+      this.eased = this.calm ? 1 : 0; // the change of movement softens this by itself
+      return;
+    }
+    this.eased += ((this.calm ? 1 : 0) - this.eased) * (1 - 0.9 ** ticks);
     if (this.eased < 0.01) return;
     const loose = grounded(mannerOf(f.char).poses.ease ?? EASE),
       k = this.eased,
@@ -65,11 +73,34 @@ export class Poser extends Wardrobe {
     bend(loose, 7, 3 * Math.sin(time * 1.3 - 1.4));
     footed([0.24, -0.2, 0], loose);
     this.loose.copy(loose);
+    const h = leisure.now,
+      own = leisure.k;
+    if (h && own) {
+      const { fuss } = this;
+      through(leisure.t, h.keys, true, fuss);
+      const [far, near] = fuss.plant;
+      footed([h.feet?.[0] ?? 0.24, h.feet?.[1] ?? -0.2, 0], fuss);
+      fuss.plant[0] = far;
+      fuss.plant[1] = near;
+      h.move?.(leisure.t, fuss);
+      under.copy(this.loose);
+      blend(under, fuss, own, this.loose);
+    }
     under.copy(aim);
     blend(under, this.loose, ease(k), aim);
+    aim.look = 1 - own;
     if (k > 0.5 || under.captured) aim.captured = true;
   }
+  /** Its habits, and whether it has the time for them now. */
+  readonly leisure = new Leisure<Habit>(habitsOf(this.char).grown, CAST.indexOf(this.char));
+  free = false;
+  private fuss = new Shape();
   private loose = new Shape();
+  /** A habit is a movement of its own, so that one that is broken off melts away like any other. */
+  private whimsy(p: Moment) {
+    this.atEase(p);
+    return this.leisure.now?.name ?? '';
+  }
   /** How long it has stood on the floor, and how far it has turned over in the air. */
   protected tumble(p: Moment) {
     const { f, ticks, scene, hold } = p;
@@ -105,8 +136,7 @@ export class Poser extends Wardrobe {
       b = this.blow;
     b.landed = this.touch;
     const cue = direct(f, time, aim, b, scene, hold),
-      key = cue.key + f.facing;
-    this.atEase(p);
+      key = cue.key + f.facing + this.whimsy(p);
     if (f.facing < 0) mirror(aim);
     if (aim.captured) {
       const { fit } = this.bodies[this.worn];

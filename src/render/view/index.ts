@@ -1,9 +1,12 @@
 import { Report } from './report';
 import * as THREE from 'three/webgpu';
 import type { World } from '../../sim/types';
-import type { Rig } from '../rig';
+import { Rig } from '../rig';
+import { Pup } from '../pup';
+import type { Fuss, Habit, Leisure, Whim } from '../habit';
+import type { Who } from '../../audio/voice';
 import { Brute } from '../brute';
-import { BREAK } from '../../sim/constants';
+import { BREAK, ENTRY } from '../../sim/constants';
 import { LANDS } from '../lands';
 import type { Instant } from './camera';
 import { grip } from '../../sim/grip';
@@ -20,6 +23,7 @@ export class View extends Report {
   protected col = new THREE.Color();
   frame(w: World, ticks: number, dt: number, time: number, draw = true) {
     const m = this.moment(w);
+    this.steps = ticks;
     this.stage.rays.value +=
       ((w.freeze > 0 ? 1 : m.cinema || m.after ? 0 : this.stage.rays.value) - this.stage.rays.value) * Math.min(1, dt * 12);
     if (m.holy) this.stage.rays.value *= m.holy < BREAK ? 0.15 : 0.55; // still air first, then the light breaks out
@@ -64,6 +68,7 @@ export class View extends Report {
       const own = w.freeze > 0 && w.freezeBy === i;
       const r = this.rigs[i];
       if (r instanceof Brute) r.boss = w.boss;
+      else if (!this.opt.film) (r as Rig).lounge(this.idle(w, i), i);
       r.group.rotation.y = 0;
       r.update(
         f,
@@ -88,15 +93,50 @@ export class View extends Report {
       if (fade > 0 && fade < 1 && ticks) this.fx.motes(w.f[lost].x * MM, w.f[1 - lost].x * MM, CHARS[w.f[lost].char].element);
     }
     if (this.crown) this.crown.group.rotation.y = 0;
+    if (this.opt.dex && this.crown instanceof Rig) this.crown.lounge(true);
     const { third } = this.opt;
     if (third && this.crown) {
       this.crown.update(third.f, run, time + 0.7, this.col.set(PALETTE[CHARS[third.f.char].element].mid), false);
       this.crown.group.position.z = third.z;
     } else this.crown?.update({ ...b, form: 2 }, run, time + 1.3, this.col.set('#ffd884'), false);
     if (this.opt.dex) this.display();
+    this.fidget(w);
     this.shake = Math.max(this.shake, this.peril.frame(w.hazard, w.freeze || w.sceneOn ? 0 : ticks, w.freeze ? 0 : dt, time, this.fx));
     this.fx.shots(w.shots);
     this.fx.update(w.hitstop > 0 ? dt * 0.35 : dt, time);
+  }
+  /** Nobody asks anything of this one: the menu, the bestiary, and the entrance of the other. */
+  private idle(w: World, i: 0 | 1) {
+    if (this.opt.menu || this.opt.dex) return true;
+    const { first, t } = w.entry ?? ENTRY;
+    return w.phase === 'intro' && w.round === 1 && w.phaseT < 10 + (i === first ? 0 : t[0]);
+  }
+  /** Light, dust and noises of the habits. */
+  private fidget(w: World) {
+    if (this.opt.film) return;
+    const { focus, dex } = this.opt;
+    ([0, 1, 2] as const).forEach((i) => {
+      const r = i > 1 ? this.crown : this.rigs[i];
+      if (!(r instanceof Rig) || !r.group.visible) return;
+      const f = w.f[i ? 1 : 0],
+        cub = !dex && f.form < 0;
+      this.fuss(r.idler, r, cub ? `${f.char} cub` : f.char, f.x * MM, f.facing, cub ? 0.6 : 1);
+    });
+    const [c] = this.cubs;
+    if (dex && !focus && c instanceof Pup) this.fuss(c.leisure, c.spots(), `${dex} cub`, 0, 1, 0.45);
+  }
+  private fuss(l: Leisure<Habit> | Leisure<Whim>, at: Pick<Fuss, 'mouth' | 'hand' | 'core'>, who: Who, x: number, d: 1 | -1, size: number) {
+    (l as Leisure<Habit>).each((t, h) => {
+      h.show?.(this, { t, x, d, size, mouth: at.mouth, hand: at.hand, core: at.core });
+      for (const [when, what] of h.sounds) if (when === t) this.onhabit(who, what, x);
+    });
+  }
+  onhabit = (_who: Who, _what: string, _x: number) => {};
+  /** The one on the page shows its next habit; answers with what it is and how long it takes. */
+  habit(n?: number) {
+    const at = this.opt.focus,
+      r = at ? [this.rigs[0], this.rigs[1], this.crown][at - 1] : this.cubs[0];
+    return (r instanceof Rig ? r.idler : r instanceof Pup ? r.leisure : null)?.ask(n);
   }
   /** Tells the lens how far the striking limb has come since the last tick. */
   private trace(i: 0 | 1, blow: boolean) {
@@ -130,6 +170,7 @@ export class View extends Report {
     });
   }
   private turned = 0;
+  private steps = 0;
   /** The young at the edge of the ring. */
   protected watch(dt: number, time: number) {
     this.cubs.forEach((c, i) => {
@@ -139,6 +180,11 @@ export class View extends Report {
         x = [-3.05, 3.05, -4.75, 4.6][i];
       c.group.position.x = show ? 0 : x;
       c.group.position.z = show ? 0 : i > 1 ? -3.5 : -2.9;
+      if (c instanceof Pup) {
+        c.alone(this.steps, time);
+        c.group.rotation.y = -0.18 + this.turned;
+        return;
+      }
       c.group.rotation.y = show ? -0.6 + this.turned : i % 2 ? -2.2 : -0.95;
       c.update(dt, time, show ? 2 : this.look.x * side * -1);
     });

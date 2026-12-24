@@ -31,6 +31,7 @@ interface Body {
   restFoot: number;
   /** thigh plus shin */ leg: number;
   /** height of the hip joint at rest */ hip: number;
+  /** from the joint of the head to the middle between the eyes */ brow: THREE.Vector3;
   /** turns every resting limb straight down, so captured motion fits any build */ fit: THREE.Quaternion[];
 }
 
@@ -225,7 +226,8 @@ export class Wardrobe extends Skeleton {
       const [most, few] = map || furred ? [7, 5] : [4, 3]; // down is short and needs fewer layers than fur
       hair = { m: o, g: [layered(lighter(skin.m.geometry, 1), most), layered(lighter(skin.m.geometry, 2), few)] };
     }
-    const at = (n: string) => bones.get(n)!.b.getWorldPosition(new THREE.Vector3()),
+    const { eye } = form ? r.look.face.nano : r.look.face.body,
+      at = (n: string) => bones.get(n)!.b.getWorldPosition(new THREE.Vector3()),
       [a, b, c] = [at('legL'), at('shinL'), at('footL')];
     const body: Body = {
       model,
@@ -235,6 +237,9 @@ export class Wardrobe extends Skeleton {
       restFoot: c.y,
       leg: a.distanceTo(b) + b.distanceTo(c),
       hip: a.y,
+      brow: at('head')
+        .negate()
+        .add(new THREE.Vector3(eye.at[0], eye.at[1], 0)),
       fit: JOINTS.map((n) => {
         const next = ({ arm: 'fore', fore: 'hand', hand: 'hand', leg: 'shin', shin: 'foot' } as Record<string, string>)[n.slice(0, -1)],
           q = new THREE.Quaternion(),

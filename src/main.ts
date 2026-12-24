@@ -1,5 +1,5 @@
 import { cfg, save } from './app/settings';
-import { $, coach, go, input, live, view, sound } from './app/desk';
+import { $, coach, go, input, live, opt, view, sound } from './app/desk';
 import { begin, halt, picture, show, watchFiles } from './app/match';
 import { home, listen, toHome } from './app/home';
 import { finishLessons, react, train } from './app/react';
@@ -28,6 +28,7 @@ function wire() {
     cfg.slow = l;
     save();
   };
+  view.onhabit = (who, what, x) => sound.habit(who, what, x / MM, opt.dex ? 0.9 : 0.4);
   view.onsign = (what, x, k) => sound.sign(what, x / MM, k);
   watchFiles();
   reelDoor();

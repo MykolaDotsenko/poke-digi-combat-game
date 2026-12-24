@@ -1,4 +1,5 @@
 import { crash, slam } from '../../audio/foley';
+import { fuss } from '../../audio/fuss';
 import type { Voice } from '../../audio/voice';
 
 export const lynx: Voice = {
@@ -146,6 +147,7 @@ export const lynx: Voice = {
     fang: 'body',
   },
   sounds: {
+    ...fuss.lynx,
     dive: (d) => {
       d.tone('sine', 170, 42, 0, 0.22, 0.85);
       d.air('hiss', 'bandpass', [3800, 900], 0, 0.09, 0.8, 1, 0.02);

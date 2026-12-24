@@ -76,6 +76,38 @@ export class Soil extends Marks {
       });
     }
   }
+  /** Warm air, smoke or vapour that leaves a small place and thins out. */
+  wisp(p: { x: number; y: number; z?: number }, n: number, c: string, vx: number, vy: number, size = 0.1) {
+    for (let i = 0; i < n; i++)
+      this.puff.add(new THREE.Color(c), {
+        x: p.x + (Math.random() - 0.5) * size,
+        y: p.y + (Math.random() - 0.5) * size,
+        z: (p.z ?? 0) + 0.1 + Math.random() * 0.1,
+        vx: vx * (0.6 + Math.random() * 0.8) + (Math.random() - 0.5) * 0.12,
+        vy: vy * (0.6 + Math.random() * 0.8),
+        drag: 0.96,
+        life: 0.6 + Math.random() * 0.7,
+        size: size * (0.7 + Math.random() * 0.9),
+      });
+  }
+  /** Small lights or drops thrown off a body. */
+  fleck(p: { x: number; y: number; z?: number }, n: number, c: string, v: number, g = 0, size = 0.02) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.28;
+      this.streak.add(hot(c, 1.4), {
+        x: p.x + Math.cos(a) * 0.05,
+        y: p.y + Math.sin(a) * 0.05,
+        z: (p.z ?? 0) + 0.1 + Math.random() * 0.15,
+        vx: Math.cos(a) * v * (0.4 + Math.random() * 0.6),
+        vy: Math.sin(a) * v * (0.4 + Math.random() * 0.6) + (g ? v * 0.3 : 0.1),
+        g,
+        drag: 0.96,
+        life: 0.35 + Math.random() * 0.45,
+        size: size * (0.7 + Math.random() * 0.8),
+        long: g ? 0.12 : 0,
+      });
+    }
+  }
   /** Small stones let go of a wall and drop to the floor. */
   crumble(x: number, y: number, z: number, n: number) {
     for (let i = 0; i < n; i++)

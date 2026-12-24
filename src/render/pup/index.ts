@@ -1,14 +1,18 @@
 import * as THREE from 'three/webgpu';
 import { Cub } from '../cub';
 import { MM } from '../units';
-import { def, moveOf } from '../../sim/fighter';
+import { def, fighter, moveOf } from '../../sim/fighter';
 import type { CharId, Fighter } from '../../sim/types';
 import type { Hold } from '../motion';
 import { KEYS, clock, put, rest, through, type Full, type Pose } from './pose';
+import { Leisure, habitsOf, type Whim } from '../habit';
+import { CAST } from '../../sim/types';
+import { PLAIN } from '../../sim/constants';
 import { mannersOf, type Manners } from './moves';
 
 const RAD = Math.PI / 180,
   /** how far the body turns to the camera, so that both eyes are seen */ OPEN = 0.42,
+  WHITE = new THREE.Color('#ffffff'),
   WHOLE = new Set<string>(['pitch', 'yaw', 'roll']);
 /** A light thing on a spring: ears, tail, down. */
 class Spring {
@@ -62,7 +66,12 @@ export class Pup extends Cub {
     p.group.add(p.turn);
     return p;
   }
+  /** Its habits, and whether it has the time for them now. */
+  readonly leisure = new Leisure<Whim>(habitsOf(this.char).cub, CAST.indexOf(this.char));
+  free = false;
   rest() {
+    this.free = false;
+    this.leisure.rest();
     put(this.now, this.k.stand);
     Object.values(this.springs).forEach((s) => s.rest());
     this.key = '';
@@ -324,6 +333,13 @@ export class Pup extends Cub {
         stand(k.roar(f.t));
         return ['taunt', 5];
     }
+    const { leisure } = this;
+    if (leisure.now) {
+      through(leisure.now.frames, leisure.t, out);
+      for (const [n, v] of Object.entries(leisure.now.move?.(leisure.t) ?? {})) out[n as keyof Full] += v;
+      if (out.wing > 0.4) out.wing *= 0.75 + 0.25 * Math.sin(time * 48);
+      return [leisure.now.name, 9];
+    }
     // At ease, which for the young means never quite still.
     const near = foe && foe.y > 700 ? 14 : 0,
       play = Math.sin(time * 1.3);
@@ -352,6 +368,8 @@ export class Pup extends Cub {
     const dx = (f.x - this.wasX) * MM * dir;
     this.wasX = f.x;
     if (Math.abs(dx) < 1) this.gait += dx / k.stride;
+    this.leisure.tick(ticks, this.free && f.state === 'idle');
+    this.face.whim = this.leisure.mood;
     const [key, soft] = this.act(b, want);
     if (key !== this.key) {
       this.key = key;
@@ -443,6 +461,24 @@ export class Pup extends Cub {
     this.live = m && f.t >= m.startup - 1 && f.t < m.startup + m.active ? (k.blade[m.id] ?? '') : '';
     this.group.updateMatrixWorld(true);
   }
+  /** On a page of its own, as large as it was built: nobody to fight, only its habits. */
+  alone(ticks: number, time: number) {
+    const { me } = this;
+    this.free = true;
+    me.t += ticks;
+    this.play({ f: me, ticks, time, stopped: false, blow: { zone: 1, hard: false, side: 1 } }, WHITE);
+    this.group.scale.setScalar(1 / this.k.size);
+  }
+  private me = { ...fighter(this.char, 0, PLAIN), form: -1, x: 0 } as Fighter;
+  /** Where its light and dust begin. */
+  spots() {
+    const s = this.places;
+    this.point('jaw', s.mouth);
+    if (!this.point('legFR', s.hand)) this.point('wingR', s.hand);
+    this.middle(s.core);
+    return s;
+  }
+  private places = { mouth: new THREE.Vector3(), hand: new THREE.Vector3(), core: new THREE.Vector3() };
   middle(out: THREE.Vector3) {
     this.turn.getWorldPosition(out);
   }

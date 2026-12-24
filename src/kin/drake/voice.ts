@@ -1,4 +1,5 @@
 import { TICK, crash, slam } from '../../audio/foley';
+import { fuss } from '../../audio/fuss';
 import type { Voice } from '../../audio/voice';
 
 export const drake: Voice = {
@@ -171,6 +172,7 @@ export const drake: Voice = {
     crater: 'body',
   },
   sounds: {
+    ...fuss.drake,
     /** the stomp and the four fangs of stone that follow it */
     rise: (d) => {
       d.tone('sine', 120, 26, 0, 0.55, 1.1);

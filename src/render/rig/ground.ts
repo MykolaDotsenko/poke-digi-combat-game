@@ -3,12 +3,13 @@ import { near, type Moment } from './skeleton';
 import { Strand } from './strand';
 import { def, moveOf } from '../../sim/fighter';
 import { mannerOf } from '../manner';
-import { MM } from '../units';
+import { MM, span } from '../units';
 import { CHARS } from '../../sim/chars';
 import type { Fighter } from '../../sim/types';
 import { ASCEND, BREAK } from '../../sim/constants';
 import * as THREE from 'three/webgpu';
 import type { Hold } from '../motion';
+import type { Touch } from '../habit';
 
 /** The way of a paw through one stride: `g` 0..π on the floor, π..2π in the air; 1 = in front, -1 = behind. */
 const pace = (g: number) => {
@@ -184,11 +185,11 @@ export class Ground extends Poser {
         ? 'L'
         : 'R';
     for (const s of ['L', 'R'] as const)
-      if (this.plant[s] > 0.02) this.stepOn(s, this.homing ? 1 : this.plant[s], s === near(f) ? 0 : Math.PI * 0.84);
+      if (this.plant[s] > 0.02) this.stepOn(s, this.homing && !this.leisure.now ? 1 : this.plant[s], s === near(f) ? 0 : Math.PI * 0.84);
     this.group.updateMatrixWorld(true);
     // Whatever the paws do now, the next step begins where they really are.
-    if (!this.homing)
-      for (const s of ['L', 'R'] as const) {
+    for (const s of ['L', 'R'] as const)
+      if (!this.homing || this.plant[s] <= 0.02) {
         const a = this.bones.get(`foot${s}`)!.b.getWorldPosition(this.a);
         this.body.worldToLocal(this.h.copy(a));
         this.hold[s].at = this.group.position.x + this.h.x * Math.cos(this.yaw) * this.body.scale.x;
@@ -228,7 +229,35 @@ export class Ground extends Poser {
     this.live = !!which && which !== 'body' && force > 0.25;
     this.lashing = (mv?.id === 'sweep' || mv?.id === 'tail') && this.look.body.sweep === 'tail' && Math.abs(this.whip) > 9;
     if (force > 0 && which && which !== 'body') this.reachFor(this.limb, this.target, force);
+    this.fondle(p);
   }
+  /** A paw that washes, warms or knocks finds its place on the body or on the floor, wherever the head has gone meanwhile. */
+  private fondle({ f, ticks }: Moment) {
+    const { now, t, k } = this.leisure,
+      right = near(f) === 'R',
+      { x: size } = this.body.scale;
+    for (const limb of ['armN', 'armF'] as const) {
+      const c = this.caress[limb],
+        g = now?.touch?.find((o) => o.limb === limb && t >= o.when[0] && t <= o.when[3]);
+      if (g) {
+        c.touch = g;
+        c.t = t;
+        c.w = span(t, g.when) * k;
+      } else c.w = c.w < 0.02 ? 0 : c.w * 0.8 ** ticks;
+      if (!c.w || !c.touch) continue;
+      const [x, y, z] = c.touch.at(c.t),
+        at = this.target.set(x, y, right ? z : -z);
+      if (c.touch.to === 'floor') at.set(this.group.position.x + x * f.facing, y, z);
+      else {
+        const b = this.bones.get(c.touch.to === 'eyes' ? 'head' : 'chest')!;
+        if (c.touch.to === 'eyes') at.add(this.bodies[this.worn].brow).multiplyScalar(this.look.toon.head);
+        b.b.getWorldQuaternion(this.q2).multiply(this.nq.copy(b.parent).multiply(b.rest).invert());
+        at.multiplyScalar(size).applyQuaternion(this.q2).add(b.b.getWorldPosition(this.side));
+      }
+      this.reachFor(`arm${(limb === 'armN') === right ? 'R' : 'L'}`, at, c.w);
+    }
+  }
+  private caress: Record<'armN' | 'armF', { touch?: Touch; t: number; w: number }> = { armN: { t: 0, w: 0 }, armF: { t: 0, w: 0 } };
   /** Height above the floor during the ascension. */
   protected hover(f: Fighter, scene: number, time: number) {
     if (f.state !== 'surging' || !scene) return 0;

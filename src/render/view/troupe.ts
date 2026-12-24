@@ -1,6 +1,7 @@
 import { Scenery } from './scenery';
 import { Rig } from '../rig';
 import { Cub } from '../cub';
+import { Pup } from '../pup';
 import { Brute, type Actor } from '../brute';
 import { CAST, isBoss, type CharId, type Form } from '../../sim/types';
 import { forget } from '../sculpt';
@@ -52,7 +53,10 @@ export class Troupe extends Scenery {
   /** Whether somebody on the set stands ready to fight or simply stands. */
   repose(on: boolean, by: 0 | 1 | 2) {
     const r = by > 1 ? this.crown : this.rigs[by];
-    if (r instanceof Rig) r.calm = on;
+    if (r instanceof Rig) {
+      r.calm = on;
+      r.free = false;
+    }
   }
   /** One of the two steps off the set. */
   vanish(by: 0 | 1) {
@@ -60,7 +64,7 @@ export class Troupe extends Scenery {
   }
   /** Beasts that have been on screen wait here for a rematch; only the last few, so that a long evening with dozens of them does not fill the memory. */
   protected rested = new Map<string, Promise<Actor>>();
-  protected young = new Map<CharId, Promise<Cub>>();
+  protected young = new Map<string, Promise<Cub>>();
   protected rig(c: CharId, alt: boolean, echo: boolean, copy = '') {
     const k = `${c}${alt ? ' alt' : ''}${echo ? ' echo' : ''}${copy}`;
     let r: Promise<Actor> | undefined = this.rested.get(k);
@@ -72,14 +76,16 @@ export class Troupe extends Scenery {
     this.rested.set(k, r);
     return r;
   }
-  protected cub(c: CharId) {
-    let r = this.young.get(c);
+  /** `alone` = on a page of its own, where it does more than watch. */
+  protected cub(c: CharId, alone = false) {
+    const k = alone && !isBoss(c) ? `${c} alone` : c;
+    let r = this.young.get(k);
     if (!r) {
-      r = Cub.create(c);
-      r.catch(() => this.young.delete(c));
+      r = k === c ? Cub.create(c) : Pup.fighter(c, false, false);
+      r.catch(() => this.young.delete(k));
     }
-    this.young.delete(c);
-    this.young.set(c, r);
+    this.young.delete(k);
+    this.young.set(k, r);
     return r;
   }
   /** Fetches everything for a pair of beasts and answers with the act of placing them, so that nothing on screen changes before all of it is here. */
@@ -102,7 +108,7 @@ export class Troupe extends Scenery {
     // somebody who was a guest under the floor once, and now comes to look
     if (!o.dex && o.guest && ![a, b].includes(o.guest)) seats.push(o.guest);
     const [cubs, one, two, three] = await Promise.all([
-      Promise.all(seats.map((c) => this.cub(c))),
+      Promise.all(seats.map((c) => this.cub(c, o.dex))),
       this.rig(a, false, false),
       this.rig(b, o.alt && !o.echo, o.echo, a === b && !o.alt ? ' second' : ''),
       o.dex ? this.rig(a, false, false, ' third') : o.third ? this.rig(o.third, false, false) : null,
@@ -126,6 +132,7 @@ export class Troupe extends Scenery {
       this.trim();
       for (const r of [one, two, three]) r?.reset();
       if (o.third) three!.young(false);
+      for (const c of cubs) if (c instanceof Pup) c.rest();
       this.stage.mend();
       // those who come fully grown step out of light
       [one, two].forEach((r, i) => {

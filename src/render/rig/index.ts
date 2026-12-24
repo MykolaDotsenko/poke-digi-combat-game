@@ -8,6 +8,7 @@ import { BREAK } from '../../sim/constants';
 import { MELT } from './wardrobe';
 import { Pup } from '../pup';
 import { MM } from '../units';
+import type { Habit, Leisure, Whim } from '../habit';
 
 /** Ticks a cub swells with light before its elder steps out, and shrinks back afterwards. */
 const SWELL = 16,
@@ -51,6 +52,17 @@ export class Rig extends Ground {
     p.group.visible = false;
     this.group.add(p.group);
     p.detail(this.fine);
+  }
+  /** Nothing to do: it stands as it likes and follows its habits. */
+  lounge(on: boolean, side: 0 | 1 = 0) {
+    this.leisure.sit(side);
+    this.pup?.leisure.sit(side);
+    this.calm = this.free = on;
+    if (this.pup) this.pup.free = on;
+  }
+  /** Whoever stands here now, with its habits. */
+  get idler(): Leisure<Habit> | Leisure<Whim> {
+    return this.small ? this.pup!.leisure : this.leisure;
   }
   /** Starts a fight as a cub, or as itself. */
   young(on: boolean) {
@@ -142,8 +154,9 @@ export class Rig extends Ground {
     this.touch = 99;
     this.flight = -1;
     this.face.rest();
-    this.calm = false;
+    this.calm = this.free = false;
     this.eased = 0;
+    this.leisure.rest();
     this.flash.value = this.glow.value = 0;
     this.gone.value = -1;
     this.halo.rest();

@@ -64,7 +64,8 @@ const FEELINGS: [Mood, string][] = [
   ['weary', 'Утома'],
 ];
 let feeling = 0,
-  easing = 0;
+  easing = 0,
+  resting = 0;
 
 /** One page: the beast alone on its home ground, and everything known about it. */
 export function beasts(c: CharId) {
@@ -77,13 +78,17 @@ export function beasts(c: CharId) {
     bare = (s: string) => s.replace(/!$/, '');
   menu.innerHTML = `<div class="spin" id="spin" role="slider" tabindex="0" aria-label="Повернути звіра" aria-valuemin="0" aria-valuemax="360" aria-valuenow="0"></div>
   <div class="row tabs"><div class="names">${all.map((k) => `<button class="btn" id="dex-${k}" aria-pressed="${k === c}">${NAME[k]}</button>`).join('')}</div><button class="btn" id="back">Назад</button></div>
-  <section class="page" aria-live="polite"><p class="kin">${TITLE[c]}</p><h2 id="who"></h2><p class="when" id="when"></p>
-  <div class="acts"><button class="btn" data-act="voice">Голос</button><button class="btn" data-act="mood">Настрій</button><button class="btn" data-act="blow">Удар</button><button class="btn" data-act="power">Стихія</button></div>
+  <section class="page" aria-live="polite"><p class="kin" id="kin">${TITLE[c]}</p><h2 id="who"></h2><p class="when" id="when"></p>
+  <div class="acts"><button class="btn" data-act="voice">Голос</button><button class="btn" data-act="mood">Настрій</button>${giant ? '' : '<button class="btn" data-act="habit">Звичка</button>'}<button class="btn" data-act="blow">Удар</button><button class="btn" data-act="power">Стихія</button></div>
   <div class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${b.stats[i] * 10}%"></i></u>`).join('')}</div>
   <dl><div><dt>Де живе</dt><dd>${d.home}</dd></div><div><dt>Характер</dt><dd>${d.mind}</dd></div><div><dt>Звички</dt><dd>${d.habit}</dd></div>${giant ? '<div><dt>Як б’ється</dt><dd>Наосліп, на звук. Їсть усе, чим у нього влучать, і боїться лише переїсти</dd></div>' : `<div><dt>Як б’ється</dt><dd>${temperOf(c).way}</dd></div><div class="arts"><dt>Супер-удари</dt><dd>${bare(b.great.super)}, ${bare(b.great.comet)}</dd></div><div class="arts"><dt>Фінал</dt><dd>${bare(b.last)}</dd></div>`}</dl></section>
   <ol class="line">${d.stages.map((s, i) => `<li><button type="button" data-i="${i}"><small>${KIND[i]}</small><b>${s.name}</b></button></li>`).join('')}</ol><p class="hint">Потягни, щоб повернути</p>`;
   const stages = [...menu.querySelectorAll<HTMLButtonElement>('.line button')],
     acts = [...menu.querySelectorAll<HTMLButtonElement>('.acts button')];
+  const idle = () => {
+    clearTimeout(resting);
+    $('#kin').textContent = TITLE[c];
+  };
   const calm = () => {
     clearTimeout(easing);
     view.mood(null);
@@ -98,8 +103,9 @@ export function beasts(c: CharId) {
     $('#who').textContent = d.stages[i].name;
     $('#when').textContent = d.stages[i].when;
     menu.dataset.stage = String(i);
-    for (const a of acts) a.hidden = !i && !/voice|mood/.test(a.dataset.act!);
+    for (const a of acts) a.hidden = !i && !/voice|mood|habit/.test(a.dataset.act!);
     calm();
+    idle();
   };
   for (const k of all)
     $(`#dex-${k}`).onclick = () => {
@@ -116,6 +122,15 @@ export function beasts(c: CharId) {
       sound.unlock();
       const act = a.dataset.act!;
       if (act === 'voice') return sound.greet(c, opt.focus);
+      if (act === 'habit') {
+        const h = view.habit();
+        if (!h) return;
+        calm();
+        clearTimeout(resting);
+        $('#kin').textContent = `${TITLE[c]} · ${h.name[0].toLowerCase()}${h.name.slice(1)}`;
+        resting = window.setTimeout(idle, (h.time / 60) * 1000);
+        return;
+      }
       if (act === 'mood') {
         const [m, name] = FEELINGS[feeling++ % FEELINGS.length];
         clearTimeout(easing);
@@ -126,6 +141,7 @@ export function beasts(c: CharId) {
       }
       if (script.length || !live.awake) return;
       opt.spin = 0;
+      idle();
       if (giant) {
         const w = live.world,
           i = opt.focus > 1 ? 1 : 0,
@@ -137,6 +153,7 @@ export function beasts(c: CharId) {
     };
   turning($('#spin'));
   $('#back').onclick = () => {
+    clearTimeout(resting);
     calm();
     opt.spin = 0;
     void go.menu();

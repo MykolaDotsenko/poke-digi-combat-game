@@ -1,4 +1,5 @@
 import { crash, slam, type Desk } from '../../audio/foley';
+import { fuss } from '../../audio/fuss';
 import type { Voice } from '../../audio/voice';
 
 /** A bell that has lain in water: partials of cast bronze, soft at the start, long at the end. */
@@ -183,6 +184,7 @@ export const desman: Voice = {
     crater: 'body',
   },
   sounds: {
+    ...fuss.desman,
     // The tail claps the floor, and the floor splashes.
     rise: (d) => {
       d.air('hiss', 'bandpass', [2700, 700], 0, 0.06, 1.1, 0.9, 0.01);
