@@ -14,6 +14,7 @@ import type { Power } from './skin/parts';
 import { lidsOf } from './skin/lids';
 import { lay } from './face/muscles';
 import { Face } from './face';
+import type { Mood } from './face/mood';
 
 /** Layers of fur above the skin, the ones a weak device keeps first. */
 const LAYERS = [0, 1 / 7, 3 / 7, 5 / 7, 1, 2 / 7, 4 / 7, 6 / 7];
@@ -191,16 +192,45 @@ export class Cub {
   detail(d: Detail) {
     for (const p of this.parts) p.show(d);
   }
+  /** What it feels about the fight, and for how many seconds more. */
+  private heart: Mood = 'calm';
+  private left = 0;
+  /** 0..1: pressed to the ground, only the eyes look out. */
+  private low = 0;
+  private hide = 0;
+  private joy = 0;
+  feel(m: Mood, sec: number) {
+    this.heart = m;
+    this.left = sec;
+  }
+  /** Something heavy came down right next to it. */
+  duck(sec = 0.75) {
+    this.hide = sec;
+    this.feel('dread', sec);
+    this.vy = Math.min(this.vy, 0);
+  }
+  /** Its own kind has won: it cannot sit still. */
+  rejoice(sec: number) {
+    this.joy = sec;
+  }
   hop(v = 2.6) {
-    if (this.y <= 0) this.vy = v * (0.85 + Math.random() * 0.3);
+    if (this.y <= 0 && !this.hide) this.vy = v * (0.85 + Math.random() * 0.3);
   }
   /** `look` is the world x the cub follows with its head. */
   update(dt: number, time: number, look: number) {
+    const hid = this.hide > 0;
+    this.hide = Math.max(0, this.hide - dt);
+    // the head comes up slowly, and then it stares
+    if (hid && !this.hide) this.feel('awe', 1.1);
+    this.left -= dt;
+    this.joy -= dt;
+    if (this.joy > 0 && !this.y) this.hop(2 + Math.random());
+    this.low += ((this.hide ? 1 : 0) - this.low) * (1 - Math.exp(-dt * (this.hide ? 26 : 5)));
     this.vy -= 11 * dt;
     this.y = Math.max(0, this.y + this.vy * dt);
     if (!this.y) this.vy = 0;
     const o = CAST.indexOf(this.char) * 1.9,
-      sq = this.y ? 1.05 : 1 + Math.sin(time * 4 + o) * 0.012;
+      sq = (this.y ? 1.05 : 1 + Math.sin(time * 4 + o) * 0.012) * (1 - this.low * 0.3);
     this.clock.value = time;
     this.group.position.y = this.y;
     this.group.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
@@ -208,10 +238,10 @@ export class Cub {
       const t = this.bones.get(n);
       if (t) t.b.quaternion.copy(t.q).multiply(this.q.setFromEuler(this.e.set(x, y, z)));
     };
-    turn('head', Math.sin(time * 0.9 + o) * 0.1, Math.max(-0.35, Math.min(0.35, look * 0.06)), 0);
+    turn('head', Math.sin(time * 0.9 + o) * 0.1, Math.max(-0.35, Math.min(0.35, look * 0.06)), this.low * -0.45);
     turn('tail1', 0, 0, Math.sin(time * 7 + o) * 0.3);
     // A heavy blow in the ring is the best thing in the world.
-    this.face.play(this.face.pose ?? (this.y ? 'glad' : 'calm'), time, dt * 60);
+    this.face.play(this.face.pose ?? (this.left > 0 ? this.heart : this.y ? 'glad' : 'calm'), time, dt * 60);
     this.stare();
   }
 }

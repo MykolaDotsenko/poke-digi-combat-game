@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { cameraViewMatrix, positionWorld, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl';
 import type { Fx } from '../fx';
+import type { Ground } from '../fx/soil';
+import type { Wound } from '../quake';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* TSL node types are loose, so the shader code of the lands works on `any`. */
@@ -21,8 +23,10 @@ export interface Kit {
   lush: ((share: number) => void)[];
   /** where both fighters stand, in metres: x and height of the first, x and height of the second; it follows them with a slight delay */
   feet: N;
-  /** the latest heavy blow on the floor: its x, seconds since then, strength */
-  thud: N;
+  /** the last heavy blows on the floor, for `ripple` and `gale` of quake.ts */
+  blows: N;
+  /** called at every heavy blow while the land is on screen: its x and strength */
+  struck: ((x: number, power: number) => void)[];
   /** called on every frame while the land is on screen; `x` and `orbit` belong to the camera */
   live: ((time: number, x: number, orbit: number) => void)[];
 }
@@ -47,12 +51,17 @@ export interface Air {
 }
 export interface Land {
   air: Air;
+  /** What flies up from under the feet here, and how the floor cracks. */
+  ground: Ground;
+  wound: Wound;
   /** Builds the scenery into `k.g` and answers with the painted sky, which metal reflects. */
   grow: (k: Kit) => Promise<THREE.Texture>;
-  /** Strength of lamp `i` at this moment. */
-  lamp?: (i: number, power: number, time: number, storm: number) => number;
+  /** Strength of lamp `i` at this moment; `jolt` = how much a blow still shakes the place. */
+  lamp?: (i: number, power: number, time: number, storm: number, jolt: number) => number;
   /** Small life in the air, about twenty times a second; `x` is where the camera looks. */
   weather: (fx: Fx, x: number) => void;
+  /** What a heavy blow at `x` throws up or shakes loose; a landing is about .35, a fall .8, the end of a finale 1.6. */
+  struck: (fx: Fx, x: number, power: number) => void;
 }
 
 /** Half the width of the sculpted floor map, in metres. */

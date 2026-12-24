@@ -5,6 +5,7 @@ import { rite } from '../../sim/scene';
 import { inStrip } from '../../sim/hazard';
 import { ASCEND, BOUND, BREAK, HUSH, STAGE } from '../../sim/constants';
 import { MM } from '../units';
+import { LANDS } from '../lands';
 import { showFor, showOf, type Beat } from '../show';
 import { PALETTE } from '../fx/pool';
 import { CHARS } from '../../sim/chars';
@@ -39,12 +40,14 @@ export class Report extends Camera {
     const holy = rite(w);
     if (holy) this.ascend(w, holy);
   }
-  /** Where an event shakes the floor and how hard; a floor of ice shows it as a ring. */
+  /** Where an event shakes the floor and how hard: the whole arena answers to it. */
   private weight(w: World, e: World['events'][number]): [number, number] {
     if (e.type === 'land') return [w.f[e.by].x, w.f[e.by].move === 'dive' && w.f[e.by].state === 'attack' ? 1 : 0.35];
     if (e.type === 'fall') return [w.f[e.by].x, 0.8];
     if (e.type === 'laid' || e.type === 'rung' || e.type === 'string') return [e.x, 1];
     if (e.type === 'wall') return [e.x, 0.8];
+    if (e.type === 'beat' && e.id === 'crash') return [e.x, 1.6];
+    if (e.type === 'beat' && e.id === 'slam') return [e.x, 1];
     if (e.type === 'hit' && e.heavy) return [e.x, 0.6];
     return [0, 0];
   }
@@ -63,7 +66,11 @@ export class Report extends Camera {
           fx.skid(f.x * MM, f.vx);
     for (const e of w.events) {
       const [at, hard] = this.weight(w, e);
-      if (hard) this.stage.strike(at * MM, hard);
+      if (hard) {
+        this.stage.strike(at * MM, hard);
+        LANDS[this.stage.place!].struck(fx, at * MM, hard);
+        if (hard > 0.7) for (const c of this.cubs) if (Math.abs(c.group.position.x - at * MM) < 1.5) c.duck();
+      }
       if (e.type === 'hit' && w.f[e.by].move === 'super' && w.f[e.by].state === 'attack') showFor(w.f[e.by]).chain?.(this, e, w.f[e.by]);
       else if (e.type === 'rimed') {
         fx.shock(e.x * MM, e.y * MM, PALETTE.frost.core, 1.5, 0.3);
@@ -97,7 +104,7 @@ export class Report extends Camera {
         b.side = -b.side;
         fx.impact(e.x * MM, e.y * MM, e.element, pw, e.dir);
         this.rigs[1 - e.by].hitFlash(this.opt.flash ? 0.5 : 0.2, e.heavy ? 0.14 : 0.07);
-        if (e.heavy) this.hop();
+        if (e.heavy) this.cheer(w, e.by);
         this.shake = Math.max(this.shake, pw * 0.24);
         if (e.heavy) {
           this.punch = Math.max(this.punch, pw * 0.5);
@@ -198,7 +205,7 @@ export class Report extends Camera {
         }
       } else if (e.type === 'finale') this.stage.dramaColor.value.set(PALETTE[CHARS[w.f[e.by].char].element].deep);
       else if (e.type === 'ko') {
-        this.hop(3.6);
+        this.verdict(w);
         this.punch = 1;
         this.shake = 0.4;
       }
@@ -226,6 +233,22 @@ export class Report extends Camera {
       if (arc) fx.arc(x + d * 0.35 * big, y + arc[0] * big, d, 1.3 * big, arc[1], el);
       if (m.id !== 'finale' || !w.sceneOn) show.moves[m.id]?.(act);
     }
+  }
+  /** Every cub has its own kind in the ring: it is glad with it and winces with it. The others enjoy every heavy blow. */
+  private cheer(w: World, by: number) {
+    const [mine, foe] = [w.f[by].char, w.f[1 - by].char];
+    for (const c of this.cubs)
+      if (c.char === foe && mine !== foe) c.feel('pain', 0.45);
+      else c.hop();
+  }
+  private verdict(w: World) {
+    const { winner: n } = w;
+    for (const c of this.cubs)
+      if (n >= 0 && c.char === w.f[1 - n].char && c.char !== w.f[n].char) c.feel('weary', 3.2);
+      else {
+        c.hop(3.6);
+        if (n >= 0 && c.char === w.f[n].char) c.rejoice(2.6);
+      }
   }
   hop(v?: number) {
     for (const c of this.cubs) c.hop(v);

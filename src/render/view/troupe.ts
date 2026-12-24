@@ -94,6 +94,7 @@ export class Troupe extends Scenery {
       this.dex = o.dex;
       this.trim();
       for (const r of [one, two, three]) r?.reset();
+      this.stage.mend();
       // those who come fully grown step out of light
       [one, two].forEach((r, i) => {
         const form = o.forms?.[i] ?? 0;

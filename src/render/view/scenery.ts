@@ -93,6 +93,7 @@ export class Scenery {
     return mine;
   }
   protected light(p: Place) {
+    this.fx.ground = LANDS[p].ground;
     const a = LANDS[p].air,
       c = (l: THREE.Light, [h, k]: [string, number]) => {
         l.color.set(h);

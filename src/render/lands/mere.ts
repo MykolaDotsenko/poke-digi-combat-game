@@ -19,7 +19,17 @@ import {
   vec3,
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { gale, ripple } from '../quake';
+import { birds, perches } from '../flock';
 import { toView, dice, far, sheet, floorOf, lay, setter, lamp, prism, type Land, type N } from './kit';
+
+/** Where loose snow lies high. */
+const CAPS: [number, number, number][] = [
+  [-7.1, 3.4, -4.8],
+  [7.5, 3.8, -4.6],
+  [-4.8, 2.9, -7.9],
+  [3.2, 3, -8.2],
+];
 
 const grow: Land['grow'] = async (k) => {
   const { g, t } = k,
@@ -101,11 +111,15 @@ const grow: Land['grow'] = async (k) => {
       vec3(0.35, 0.75, 0.85).mul(hot),
     );
     const m = ice(new THREE.MeshStandardNodeMaterial(), body, cover, r.xy.sub(0.5).mul(0.22));
+    const ring: N = ripple(k.blows, p);
     m.emissiveNode = vec3(0.1, 0.62, 0.85)
-      .mul(hot)
-      .mul(sin(t.mul(1.2).add(p.x)).mul(0.25).add(0.75))
-      .mul(cover.oneMinus())
-      .mul(0.7);
+      .mul(
+        hot
+          .mul(sin(t.mul(1.2).add(p.x)).mul(0.25).add(0.75))
+          .mul(0.7)
+          .add(ring.mul(hot.mul(1.3).add(0.2))),
+      )
+      .mul(cover.oneMinus());
     lay(k, m);
   }
   {
@@ -153,6 +167,12 @@ const grow: Land['grow'] = async (k) => {
       .mul(n.mul(0.7).add(0.25))
       .add(vec3(0.55, 0.8, 0.95).mul(rim.pow(3)).mul(0.75))
       .add(vec3(0.35, 0.7, 0.8).mul(flaw).mul(0.35))
+      // the crystals ring: light runs up from the ice as the shock reaches them
+      .add(
+        vec3(0.3, 0.95, 1.2)
+          .mul(ripple(k.blows, vec3(p.x, 0, p.z.add(p.y.mul(0.8))), 2.4, 1.1))
+          .mul(flaw.mul(1.2).add(0.4)),
+      )
       .mul(root.mul(-0.7).add(1));
     cm.roughnessNode = mix(flaw.mul(0.3).add(0.08), float(0.8), root);
     cm.envMapIntensity = 1.8;
@@ -191,11 +211,11 @@ const grow: Land['grow'] = async (k) => {
     grow(9.2, -1.5, 1.7, 6);
   }
   const put = setter(k, k.masonry('#8f97a8', 0.5, true, 0.8, snow));
-  put('pillarC', -4.9, -0.1, -8.3, 0.5, 1);
-  put('pillarB', 3.2, -0.1, -8.6, 2, 0.92);
+  const seats = [put('pillarC', -4.9, -0.1, -8.3, 0.5, 1), put('pillarB', 3.2, -0.1, -8.6, 2, 0.92)];
   put('pillarA', -9.6, -0.3, -7.6, 1, 1);
   const down = put('pillarC', -0.9, 0.4, -9, 0, 0.8);
   down.rotation.set(0, 0.3, Math.PI / 2 - 0.05);
+  birds(k, [...perches(seats, dice(19), 3), ...perches([down], dice(29), 4)], { back: '#5c6f8c', belly: '#ffffff' }, dice(31));
   for (let i = 0; i < 24; i++) {
     const a = Math.PI * (1.04 + rnd() * 0.92),
       r = 8.7 + rnd() * 1.9,
@@ -227,7 +247,14 @@ const grow: Land['grow'] = async (k) => {
         .add(13)
         .mod(26)
         .sub(13);
-    m.positionNode = vec3(x.add(q.x.mul(s)), y.add(q.y.mul(s)), a.z.add(sin(t.mul(0.7).add(a.w.mul(20))).mul(0.3)));
+    const gust: N = gale(k.blows, vec3(x, 0, a.z))
+      .mul(smoothstep(3, 0, y))
+      .mul(0.7);
+    m.positionNode = vec3(
+      x.add(q.x.mul(s)).add(gust.x),
+      y.add(q.y.mul(s)).add(length(gust).mul(0.5)),
+      a.z.add(sin(t.mul(0.7).add(a.w.mul(20))).mul(0.3)),
+    );
     m.colorNode = vec3(1.05, 1.02, 1.05);
     m.opacityNode = smoothstep(0.5, 0.12, length(uv().sub(0.5)))
       .mul(smoothstep(0, 0.6, y))
@@ -253,6 +280,16 @@ export const mere: Land = {
     glare: [-17, 5, 0.8, '#ffd0a8'],
     mist: ['#f0cfd6', 0.6],
     tone: { dark: '#e2e6ff', light: '#fff6ec', punch: 1.05, rich: 1.06 },
+  },
+  ground: { dust: '#eaf0fb', crumbs: ['#dcecf8', '#9cc4dc'] },
+  wound: { dark: '#f6fcff', glow: '#4fd6ff', shine: 1, cool: 0.9, heal: 8 },
+  lamp: (i, power, time, _, jolt) => power * (1 + Math.sin(time * 2.1 + i) * 0.18) + jolt * 14,
+  struck: (fx, x, power) => {
+    fx.powder(x, 0.08, 0.1, Math.round(4 + power * 13), 0.7 + power * 0.4);
+    if (power < 0.75) return;
+    fx.splinters(x, 0.15, Math.round(power * 9), 0, 4 + power * 2);
+    // snow slips from the columns and from the crystals
+    for (const [sx, sy, sz] of CAPS) if (Math.random() < 0.35 + power * 0.4) fx.powder(sx, sy, sz, 6, 1, '#f4f8ff', true);
   },
   weather: (fx, at) => {
     fx.mote(at, false);

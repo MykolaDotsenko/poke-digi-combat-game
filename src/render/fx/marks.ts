@@ -180,37 +180,6 @@ export class Marks extends Paints {
       );
     }
   }
-  dust(x: number, n: number, spread = 1) {
-    for (let i = 0; i < n; i++) {
-      const s = i % 2 ? 1 : -1;
-      this.puff.add(new THREE.Color('#8d7a80'), {
-        x: x + s * 0.15,
-        y: 0.1,
-        z: 0.35 + Math.random() * 0.3,
-        vx: s * (1 + Math.random() * 2.6) * spread,
-        vy: 0.3 + Math.random() * 0.9,
-        drag: 0.9,
-        life: 0.3 + Math.random() * 0.25,
-        size: 0.13 + Math.random() * 0.2,
-      });
-    }
-  }
-  debris(x: number, n: number) {
-    for (let i = 0; i < n; i++)
-      this.rock.add(new THREE.Color(i % 2 ? '#5f5260' : '#3e3442'), {
-        x: x + (Math.random() - 0.5) * 1.2,
-        y: 0.1,
-        z: (Math.random() - 0.5) * 1.4,
-        vx: (Math.random() - 0.5) * 6,
-        vy: 3 + Math.random() * 5,
-        vz: (Math.random() - 0.5) * 2,
-        g: 15,
-        life: 0.9 + Math.random() * 0.5,
-        size: 0.05 + Math.random() * 0.12,
-        spin: 8,
-        bounce: true,
-      });
-  }
   /** Sparks of a fallen echo, drawn to the one who beat it. */
   motes(x: number, to: number, el: Element) {
     const p = PALETTE[el];

@@ -18,25 +18,20 @@ import {
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Kit, N } from './lands/kit';
+import { ripple } from './quake';
 
 /** What lives in the water of the Underice: rings of knocks, beads of air, bubbles, weeds and shafts of light. */
 /** Seconds between two knocks of the great bell. */
 export const TOLL = 7.5;
 export const PEARL: N = vec3(1.25, 0.62, 0.98);
-/** A ring that runs over the floor from the latest heavy blow, and a slower one from the bell behind. */
-export const waves = ({ thud, t }: Kit, p: N): N => {
-  const from: N = length(vec2(p.x.sub(thud.x), p.z.add(0.1))),
-    front: N = from.sub(thud.y.mul(7.5)),
-    near: N = smoothstep(0.55, 0, front.abs())
-      .add(smoothstep(0.35, 0, front.add(1.1).abs()).mul(0.45))
-      .mul(thud.z)
-      .mul(smoothstep(1.25, 0.1, thud.y)),
-    toll: N = fract(t.div(TOLL)).mul(TOLL),
+/** Rings that run over the floor from the latest heavy blows, and a slower one from the bell behind. */
+export const waves = ({ blows, t }: Kit, p: N): N => {
+  const toll: N = fract(t.div(TOLL)).mul(TOLL),
     deep: N = length(vec2(p.x.sub(1.4), p.z.add(34))).sub(toll.mul(11).sub(4)),
     slow: N = smoothstep(1.5, 0, deep.abs())
       .mul(smoothstep(5, 3, toll))
       .mul(0.42);
-  return near.add(slow);
+  return ripple(blows, p).add(slow);
 };
 /** Many small things that move by themselves: `at` = place and a lot of its own. */
 function crowd(geo: THREE.BufferGeometry, m: THREE.Material, n: number, spot: (i: number) => number[]) {

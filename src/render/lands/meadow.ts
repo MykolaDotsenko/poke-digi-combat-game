@@ -18,6 +18,8 @@ import {
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HALF, toView, type Land, type N } from './kit';
+import { gale, ripple } from '../quake';
+import { birds, perches } from '../flock';
 
 /** Lightning rods of the meadow: foot x, height, foot z. */
 const RODS: [number, number, number][] = [
@@ -149,7 +151,25 @@ const grow: Land['grow'] = async (k) => {
       wind: N = gust(p),
       flick: N = sin(t.mul(5).add(p.x.mul(7)).add(p.z.mul(5))).mul(0.05);
     const push: N = wind.mul(0.62).add(flick).mul(up.mul(up)).mul(0.55);
-    mm.positionNode = p.add(vec3(push, push.mul(-0.28), push.mul(0.12)));
+    // a heavy blow lays the grass down in a ring, and the feet of the fighters part it
+    const bow: N = gale(k.blows, p);
+    let lean: N = vec2(push, push.mul(0.12)).add(bow.mul(up).mul(0.85));
+    for (const [x, y] of [
+      [k.feet.x, k.feet.y],
+      [k.feet.z, k.feet.w],
+    ]) {
+      const away: N = p.xz.sub(vec2(x, 0)),
+        d: N = length(away).max(0.05);
+      lean = lean.add(
+        away
+          .div(d)
+          .mul(smoothstep(2.3, 0.4, d))
+          .mul(smoothstep(1.2, 0, y))
+          .mul(up)
+          .mul(0.34),
+      );
+    }
+    mm.positionNode = p.add(vec3(lean.x, push.mul(-0.28).sub(length(bow).mul(up).mul(0.3)), lean.y));
     const dry: N = mx_noise_float(vec3(positionWorld.x.mul(0.5), positionWorld.z.mul(0.5), 4))
       .mul(0.5)
       .add(0.5);
@@ -157,7 +177,12 @@ const grow: Land['grow'] = async (k) => {
       mix(vec3(0.035, 0.06, 0.015), vec3(0.07, 0.05, 0.015), dry),
       mix(vec3(0.38, 0.42, 0.1), vec3(0.86, 0.6, 0.19), dry),
       up.mul(up.mul(0.4).add(0.6)),
-    ).mul(wind.mul(0.6).add(0.7));
+    ).mul(
+      wind
+        .mul(0.6)
+        .add(0.7)
+        .add(ripple(k.blows, positionWorld, 1.7, 1.1).mul(0.7)),
+    );
     mm.normalNode = toView(vec3(0, 1, 0.35).normalize());
     mm.envMapIntensity = 0.6;
   }
@@ -179,12 +204,15 @@ const grow: Land['grow'] = async (k) => {
       g.add(q);
       return q;
     };
-  set('pillarB', -7.9, -0.2, -5.2, 0.4, 1.05);
-  set('pillarC', 7.7, -0.2, -5.6, 1.4, 1.1);
-  set('pillarC', -4.1, -0.25, -9.2, 2, 0.95);
-  set('pillarB', 3.9, -0.3, -9.6, 0.9, 0.9);
+  const seats = [
+    set('pillarB', -7.9, -0.2, -5.2, 0.4, 1.05),
+    set('pillarC', 7.7, -0.2, -5.6, 1.4, 1.1),
+    set('pillarC', -4.1, -0.25, -9.2, 2, 0.95),
+    set('pillarB', 3.9, -0.3, -9.6, 0.9, 0.9),
+  ];
   const down = set('pillarC', -1.1, 0.3, -9.9, 0, 0.8);
   down.rotation.set(0, -0.4, Math.PI / 2 - 0.04);
+  birds(k, [...perches(seats, rnd, 3), ...perches([down], rnd, 4)], { back: '#2b3140', belly: '#d8b070', glow: '#1fbfa0' }, rnd);
   for (let i = 0; i < 22; i++) {
     const a = Math.PI * (1.05 + rnd() * 0.9),
       r = 7.7 + rnd() * 2.4,
@@ -299,7 +327,17 @@ export const meadow: Land = {
     mist: ['#d8b27c', 0.55],
     tone: { dark: '#e6ecff', light: '#fff5e0', punch: 1.07, rich: 1.06 },
   },
-  lamp: (_, power, time, storm) => power + Math.sin(time * 13) * Math.sin(time * 7.3) * 4 + storm * 30,
+  ground: { dust: '#a08a5c', crumbs: ['#6b5836', '#4c4a2a'] },
+  wound: { dark: '#1a140a', glow: '#4dffd0', shine: 0.75, cool: 1.1, heal: 14 },
+  lamp: (_, power, time, storm, jolt) => power + Math.sin(time * 13) * Math.sin(time * 7.3) * 4 + storm * 30 + jolt * 12,
+  struck: (fx, x, power) => {
+    fx.blades(x, Math.round(power * 15), 0.7 + power * 0.35);
+    if (power < 0.75) return;
+    // the wind of the blow reaches the edge of the field, and the masts let go of a spark
+    for (const s of [-1, 1]) fx.blades(x + s * 3.4, Math.round(power * 7), 0.6, -2.4);
+    const near = RODS[x < 0 ? 0 : 1];
+    for (let i = 0; i < 2 + power * 2; i++) fx.spark(...near);
+  },
   weather: (fx, at) => {
     if (Math.random() < 0.16) {
       const [x, y, z] = RODS[Math.random() < 0.5 ? 0 : 1];

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, exp, floor, length, mix, mx_noise_float, positionWorld, sin, smoothstep, uv, vec2, vec3 } from 'three/tsl';
 import { toView, dice, far, sheet, floorOf, lay, setter, lamp, type Land, type N } from './kit';
 import { loose as free } from '../light';
+import { ripple } from '../quake';
 
 const grow: Land['grow'] = async (k) => {
   const { g, t, storm } = k,
@@ -77,11 +78,20 @@ const grow: Land['grow'] = async (k) => {
       lost: N = smoothstep(0.62, 0.7, bit.add(smoothstep(6.4, 9.3, rad).mul(0.34)).sub(0.1)).mul(smoothstep(5.6, 8, rad)),
       q: N = p.xz.mul(3.2).fract().sub(0.5).abs(),
       rimq: N = smoothstep(0.36, 0.46, q.x.max(q.y));
-    m.emissiveNode = light.mul(hot.mul(wave.mul(1.9).add(0.55)).add(gold.mul(wave).mul(0.55))).add(
-      mix(vec3(0.1, 0.55, 0.6), vec3(0.55, 0.25, 1), bit)
-        .mul(lost)
-        .mul(rimq.mul(1.1).add(0.1)),
-    );
+    // a blow shows what the stone is made of: a ring of squares lights up and goes out
+    const hit: N = ripple(k.blows, vec3(cell.x.add(0.5).div(3.2), 0, cell.y.add(0.5).div(3.2)), 1.5, 0.75);
+    m.emissiveNode = light
+      .mul(hot.mul(wave.mul(1.9).add(0.55)).add(gold.mul(wave).mul(0.55)))
+      .add(
+        mix(vec3(0.1, 0.75, 0.8), vec3(0.6, 0.3, 1.1), bit)
+          .mul(hit)
+          .mul(rimq.mul(1.2).add(bit.mul(0.35))),
+      )
+      .add(
+        mix(vec3(0.1, 0.55, 0.6), vec3(0.55, 0.25, 1), bit)
+          .mul(lost)
+          .mul(rimq.mul(1.1).add(0.1)),
+      );
     m.envMapIntensity = 1;
     lay(k, m);
   }
@@ -108,10 +118,10 @@ const grow: Land['grow'] = async (k) => {
     for (let i = 0; i < p.count; i++) p.setY(i, Math.min(p.getY(i), Math.hypot(p.getX(i), p.getZ(i)) < 9.2 ? -0.35 : 0.02));
   }
   // ---- broken pillars whose upper halves never fell ----
-  const loose: { o: THREE.Object3D; y: number; a: number; s: number }[] = [],
+  const loose: { o: THREE.Object3D; x: number; y: number; a: number; s: number; v: number; up: number; roll: number }[] = [],
     hang = (o: THREE.Object3D, s = 1) => {
       free(o);
-      loose.push({ o, y: o.position.y, a: rnd() * 6.283, s });
+      loose.push({ o, x: o.position.x, y: o.position.y, a: rnd() * 6.283, s, v: 0, up: 0, roll: 0 });
       return o;
     };
   put('pillarC', -7.9, -0.05, -4.2, 0.4, 1.05);
@@ -166,10 +176,24 @@ const grow: Land['grow'] = async (k) => {
     }
     lamp(k, s < 0 ? '#4dffe0' : '#a878ff', 22, s * 5.6, 2.4, -3.6, 12);
   }
+  // Nothing holds these stones: a blow throws them up, and they swing back to their height.
+  k.struck.push((x, power) => {
+    for (const q of loose) {
+      const near = Math.max(0.15, 1 - Math.abs(q.x - x) / 16);
+      q.v += power * near * (1.5 + 0.5 * Math.sin(q.a * 5));
+      q.roll += power * near * 0.5 * Math.sin(q.a * 3);
+    }
+  });
+  let was = 0;
   k.live.push((T) => {
-    for (const { o, y, a, s } of loose) {
-      o.position.y = y + Math.sin(T * 0.55 + a) * 0.16 * s;
-      o.rotation.y += 0.0011 * Math.sin(a) * s;
+    const dt = Math.min(0.05, Math.max(0, T - was));
+    was = T;
+    for (const q of loose) {
+      q.v += (-q.up * 9 - q.v * 1.5) * dt;
+      q.up += q.v * dt;
+      q.roll *= Math.exp(-dt * 0.9);
+      q.o.position.y = q.y + Math.sin(T * 0.55 + q.a) * 0.16 * q.s + q.up;
+      q.o.rotation.y += (0.066 * Math.sin(q.a) * q.s + q.roll) * dt;
     }
   });
   {
@@ -234,6 +258,14 @@ export const rift: Land = {
     glare: [-5.6, 12.5, 0.2, '#9cfff0'],
     mist: ['#6a4ce0', 0.45],
     tone: { dark: '#ece4ff', light: '#f2fffb', punch: 1.06, rich: 1.05 },
+  },
+  ground: { dust: '#8a7cc0', crumbs: ['#6a5c98', '#43366e'] },
+  wound: { dark: '#0c0818', glow: '#4dffe0', shine: 1, cool: 2.6, heal: 14 },
+  lamp: (i, power, time, _, jolt) => power * (1 + Math.sin(time * 2.1 + i) * 0.18) + jolt * 20,
+  struck: (fx, x, power) => {
+    fx.loose(x, Math.round(power * 16), 0.7 + power * 0.4, ['#4dffe0', '#b890ff']);
+    if (power < 0.75) return;
+    for (const s of [-1, 1]) fx.crawl(x + s * 0.8, 1.6 + power, 0.016, 0.6);
   },
   weather: (fx, at) => {
     fx.mote(at, true);

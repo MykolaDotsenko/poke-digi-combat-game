@@ -1,4 +1,4 @@
-import { Marks } from './marks';
+import { Soil } from './soil';
 import * as THREE from 'three/webgpu';
 import { Orb, PALETTE, Pool, hot, type N } from './pool';
 import { mix, mx_noise_float, normalView, positionLocal, smoothstep, vec3 } from 'three/tsl';
@@ -7,7 +7,7 @@ import type { Shot } from '../../sim/types';
 import { MM } from '../units';
 
 /** Everything frozen: crystals that grow out of the floor, splinters, cold breath, the mirror of the sky. */
-export class Ice extends Marks {
+export class Ice extends Soil {
   /** Keeps the shader of the ice feather ready. */
   readonly seed = this.sown();
   protected sown() {

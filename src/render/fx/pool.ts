@@ -162,6 +162,30 @@ export class Pool {
   }
 }
 
+/** A broken stone: flat faces, no two sides alike. */
+export function shard() {
+  const g = new THREE.IcosahedronGeometry(1, 1),
+    p = g.attributes.position,
+    v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    // cut by a few planes: whatever stands out beyond them is gone
+    for (const [x, y, z, d] of [
+      [0.6, 0.7, 0.39, 0.55],
+      [-0.75, 0.3, 0.59, 0.62],
+      [0.1, -0.86, 0.5, 0.5],
+      [0.45, -0.2, -0.87, 0.6],
+      [-0.5, 0.65, -0.57, 0.48],
+    ]) {
+      const out = v.x * x + v.y * y + v.z * z - d;
+      if (out > 0) v.set(v.x - x * out, v.y - y * out, v.z - z * out);
+    }
+    p.setXYZ(i, v.x * 1.25, v.y * 0.8, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 /** One feather, or one splinter of a blade, that sinks through the air. */
 export function quill() {
   const g = new THREE.BufferGeometry(),

@@ -16,12 +16,22 @@ import {
   vec3,
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ripple } from '../quake';
 import { toView, dice, far, sheet, floorOf, lay, setter, lamp, flame, prism, type Land, type N } from './kit';
 
 /** Where fire breaks out of the terraces. */
 const VENTS: [number, number, number][] = [
   [-6.35, -0.1, -4.7],
   [6.35, -0.1, -4.7],
+];
+
+const MELT = ['#ff8a2a', '#ffd070'] as const;
+/** Steps from which ash slides when the ground shakes. */
+const LEDGES: [number, number, number][] = [
+  [-8.6, 2.4, -6.2],
+  [-4.4, 3.4, -7.9],
+  [4.2, 3, -8],
+  [8.7, 2.5, -6.1],
 ];
 
 const grow: Land['grow'] = async (k) => {
@@ -93,7 +103,15 @@ const grow: Land['grow'] = async (k) => {
     const run: N = mx_noise_float(vec3(p.x.mul(0.9), p.z.mul(0.9).sub(t.mul(0.25)), t.mul(0.12)))
       .mul(0.5)
       .add(0.5);
-    m.emissiveNode = heat(hot.mul(run.mul(0.75).add(0.42))).mul(1.5);
+    // the fire in the seams surges as the shock runs over them
+    m.emissiveNode = heat(
+      hot.mul(
+        run
+          .mul(0.75)
+          .add(0.42)
+          .add(ripple(k.blows, p, 1.5, 0.9).mul(0.75)),
+      ),
+    ).mul(1.5);
     m.envMapIntensity = 0.75;
     lay(k, m);
   }
@@ -117,7 +135,8 @@ const grow: Land['grow'] = async (k) => {
         .mul(0.5)
         .add(0.5);
     const near: N = smoothstep(60, 16, length(p.xz));
-    m.colorNode = mix(vec3(0.62, 0.165, 0.06), heat(fire).add(vec3(0.085, 0.034, 0.028).mul(crust.add(0.35))), near);
+    const surge: N = ripple(k.blows, p, 2.6, 1.4).mul(0.55);
+    m.colorNode = mix(vec3(0.62, 0.165, 0.06), heat(fire.add(surge.mul(crust))).add(vec3(0.085, 0.034, 0.028).mul(crust.add(0.35))), near);
     const l = new THREE.Mesh(new THREE.RingGeometry(6, 58, 64, 4).rotateX(-Math.PI / 2), m);
     l.position.y = -2.7;
     g.add(l);
@@ -228,7 +247,20 @@ export const forge: Land = {
     mist: ['#ff6a2c', 0.4],
     tone: { dark: '#ece2ff', light: '#fff2e0', punch: 1.07, rich: 1.04 },
   },
-  lamp: (i, power, time) => power + flame(i, time) * 1.4,
+  ground: { dust: '#7a6c70', crumbs: ['#4a4048', '#2c252b'] },
+  wound: { dark: '#120a0a', glow: '#ff5a14', shine: 1, cool: 3.4, heal: 14 },
+  lamp: (i, power, time, _, jolt) => power + flame(i, time) * 1.4 + jolt * 16,
+  struck: (fx, x, power) => {
+    fx.gush(x, 0.08, 0.2, Math.round(power * 9), 2.4 + power * 1.6, MELT);
+    if (power < 0.75) return;
+    // the lake answers: melt leaps over the edge, ash slides from the steps
+    for (const [i, [vx, , z]] of VENTS.entries())
+      if (power > 1.2 || x < 0 === (i === 0)) {
+        fx.gush(vx * 1.12, -0.5, z - 0.5, Math.round(16 * power), 5.2 + power * 2.2, MELT, 1.1);
+        for (let n = 0; n < 5; n++) fx.brazier(vx, 0.1 + n * 0.22, z);
+      }
+    for (const [ax, ay, az] of LEDGES) if (Math.random() < 0.35 + power * 0.4) fx.powder(ax, ay, az, 5, 1, '#6b5c62', true);
+  },
   weather: (fx, at) => {
     for (const [x, y, z] of VENTS) fx.brazier(x, y, z);
     fx.ember(at);

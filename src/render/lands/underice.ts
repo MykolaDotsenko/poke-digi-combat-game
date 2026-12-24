@@ -21,6 +21,7 @@ import {
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toView, dice, far, sheet, floorOf, lay, setter, lamp, type Kit, type Land, type N } from './kit';
+import { shoal } from '../flock';
 import { PEARL, TOLL, beads, rising, shafts, waves, weeds } from '../water';
 
 const DAY: N = vec3(0.2, 0.86, 0.95);
@@ -290,6 +291,7 @@ const grow: Land['grow'] = async (k) => {
   shafts(k, rnd);
   beads(k, rnd);
   rising(k, rnd);
+  shoal(k, 34, { back: '#0e4a66', side: '#9fe8f0', glow: '#ff9fd2' }, dice(53));
   lamp(k, '#ff9ad6', 13, -6.2, 1.3, -4.3);
   lamp(k, '#ffa8dc', 13, 6.5, 1.4, -4.1);
   return back;
@@ -312,7 +314,15 @@ export const underice: Land = {
     tone: { dark: '#dfe6ff', light: '#fff8f4', punch: 1.1, rich: 1.04 },
   },
   // the lamps are pearls: they flare with every knock of the bell
-  lamp: (i, power, time) => power * (0.7 + 1.1 * Math.exp(-((time - 0.6 - i * 0.2 + TOLL) % TOLL) * 1.3)),
+  lamp: (i, power, time, _, jolt) => power * (0.7 + 1.1 * Math.exp(-((time - 0.6 - i * 0.2 + TOLL) % TOLL) * 1.3) + jolt * 0.8),
+  ground: { dust: '#8fd8e4', crumbs: ['#a8ecf4', '#4a9cb4'] },
+  wound: { dark: '#d8fbff', glow: '#ff9fd2', shine: 0.9, cool: 1.6, heal: 8 },
+  struck: (fx, x, power) => {
+    fx.bubbles(x, 0.15, Math.round(power * 9), 0.7, 1.6);
+    if (power < 0.75) return;
+    fx.drops(x, Math.round(power * 12), 3.4 + power);
+    for (const s of [-1, 1]) fx.bubbles(x + s * 2.6, 0.1, Math.round(power * 5), 1.1, 1.9);
+  },
   weather: (fx, at) => {
     fx.mote(at, false);
   },

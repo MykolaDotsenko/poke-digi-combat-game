@@ -8,6 +8,7 @@ import {
   hot,
   quill,
   quillMat,
+  shard,
   smokeMat,
   sparkMat,
   type Kind,
@@ -43,10 +44,10 @@ export class Paints {
   }
   readonly group = new THREE.Group();
   protected streak = new Pool(new THREE.PlaneGeometry(2, 2), 420, sparkMat());
-  protected puff = new Pool(new THREE.PlaneGeometry(4, 4), 130, smokeMat());
+  protected puff = new Pool(new THREE.PlaneGeometry(4, 4), 170, smokeMat());
   protected flame = new Pool(new THREE.PlaneGeometry(3, 3.6), 260, fireMat());
-  protected quill = new Pool(quill(), 70, quillMat());
-  protected rock = new Pool(new THREE.DodecahedronGeometry(1), 90, new THREE.MeshStandardNodeMaterial({ roughness: 0.9 }));
+  protected quill = new Pool(quill(), 120, quillMat());
+  protected rock = new Pool(shard(), 120, new THREE.MeshStandardNodeMaterial({ roughness: 0.9 }));
   protected timed: Timed[] = [];
   protected time = clock;
   protected ring = new THREE.PlaneGeometry(2.3, 2.3);

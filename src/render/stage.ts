@@ -23,6 +23,7 @@ import type { Place } from '../lands';
 import { LANDS } from './lands';
 import { toView, type N } from './lands/kit';
 import { weld, weldable } from './light';
+import { Cracks, Quake } from './quake';
 import { load, unpack } from './unpack';
 
 const image = async (name: string, srgb: boolean, repeat = false) => {
@@ -39,6 +40,7 @@ interface Grown {
   lamps: THREE.PointLight[];
   far: THREE.Mesh[];
   live: ((time: number, x: number, orbit: number) => void)[];
+  struck: ((x: number, power: number) => void)[];
   lush: ((share: number) => void)[];
   back: THREE.Texture;
 }
@@ -58,7 +60,8 @@ export class Stage {
   readonly storm = uniform(0);
   /** Where both fighters stand, for floors that answer to their steps. */
   private feet = uniform(new THREE.Vector4(-1, 0, 1, 0));
-  private thud = uniform(new THREE.Vector3(0, 99, 0));
+  private quake = new Quake();
+  private cracks = new Cracks();
   private lines: THREE.Mesh;
   private rock!: THREE.Texture;
   private ring: THREE.Texture[] = [];
@@ -88,7 +91,7 @@ export class Stage {
     this.lines.position.set(0, 3, -9.6);
     this.lines.visible = false;
     this.lines.renderOrder = -1; // under every flame and spark
-    this.group.add(this.lines);
+    this.group.add(this.lines, this.cracks.mesh);
   }
 
   private common() {
@@ -174,6 +177,10 @@ export class Stage {
     }
     if (this.want !== p) return false;
     if (this.here) this.here.group.visible = false;
+    if (this.here !== g) {
+      this.quake.still();
+      this.cracks.dress(LANDS[p].wound);
+    }
     this.here = g;
     this.place = p;
     g.group.visible = true;
@@ -189,6 +196,7 @@ export class Stage {
       lamps: THREE.PointLight[] = [],
       far: THREE.Mesh[] = [],
       live: Grown['live'] = [],
+      struck: Grown['struck'] = [],
       lush: Grown['lush'] = [];
     g.visible = false;
     const back = await LANDS[p].grow({
@@ -205,7 +213,8 @@ export class Stage {
       live,
       lush,
       feet: this.feet,
-      thud: this.thud,
+      blows: this.quake.blows,
+      struck,
     });
     weld(g);
     // Stone answers only to the key light and the lamps of its own place; the rim lights belong to the fighters.
@@ -216,7 +225,7 @@ export class Stage {
     });
     for (const f of lush) f(this.share);
     this.group.add(g);
-    return { group: g, lamps, far, live, lush, back };
+    return { group: g, lamps, far, live, struck, lush, back };
   }
   private sweep() {
     for (const p of [...this.grown.keys()]) {
@@ -258,17 +267,24 @@ export class Stage {
       );
   }
 
-  /** A blow that shakes the floor at `x`; a weak one does not drown a fresh strong one. */
-  strike(x: number, power: number) {
-    const v = this.thud.value;
-    if (power >= v.z * Math.max(0, 1 - v.y * 2)) v.set(x, 0, power);
+  /** A blow that shakes the floor at `x`; one that brings a body down hard also cracks it. */
+  strike(x: number, power: number, crack = power >= 0.8) {
+    this.quake.strike(x, power);
+    if (crack) this.cracks.open(x, power);
+    for (const f of this.here?.struck ?? []) f(x, power);
+  }
+  /** A new fight begins on a whole floor. */
+  mend() {
+    this.quake.still();
+    this.cracks.still();
   }
   /** How far the painted world slides along with the camera: mountains hundreds of metres away hardly move. */
   slide = 0;
   update(time: number, dt: number, camX: number, orbit: number, stand: readonly [number, number, number, number]) {
     this.time.value = time;
     this.slide = camX * 0.72 - Math.tan(orbit) * 44;
-    this.thud.value.y += dt;
+    this.quake.update(dt);
+    this.cracks.update(dt);
     const near = 1 - Math.exp(-dt * 9),
       { x, y, z, w } = this.feet.value;
     this.feet.value.set(x + (stand[0] - x) * near, y + (stand[1] - y) * near, z + (stand[2] - z) * near, w + (stand[3] - w) * near);
@@ -286,7 +302,7 @@ export class Stage {
     const { lamp } = LANDS[place];
     here.lamps.forEach((l, i) => {
       const k = l.userData.power as number;
-      l.intensity = lamp ? lamp(i, k, time, this.storm.value) : k * (1 + Math.sin(time * 2.1 + i) * 0.18);
+      l.intensity = lamp ? lamp(i, k, time, this.storm.value, this.quake.jolt) : k * (1 + Math.sin(time * 2.1 + i) * 0.18);
     });
     for (const f of here.live) f(time, camX, orbit);
     for (const f of here.far) {

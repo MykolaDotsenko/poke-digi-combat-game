@@ -18,8 +18,10 @@ import {
   vec2,
   vec3,
 } from 'three/tsl';
-import { HALF, toView, flame, type Land, type N } from './kit';
+import { HALF, dice, toView, flame, type Land, type N } from './kit';
 import { load } from '../unpack';
+import { gale, ripple } from '../quake';
+import { birds, perches } from '../flock';
 import { lighter, weldable } from '../light';
 
 /** Lamp positions. */
@@ -27,8 +29,16 @@ const FIRES: [number, number, number][] = [
   [-5.1, 1.75, -3.4],
   [5.1, 1.75, -3.4],
 ];
+/** Tops of the pillars, from which mortar falls. */
+const CORNICES: [number, number, number][] = [
+  [-8, 4.6, -3.3],
+  [8, 4.6, -3.3],
+  [3.3, 3.2, -7.7],
+  [-2.9, 2.8, -7.9],
+];
 const grow: Land['grow'] = async (k) => {
   const { g, t, storm, rock, parts } = k,
+    k0 = k,
     [ringC, ringR] = k.ring,
     back = await k.paint('backdrop'),
     seeds: number[][] = [],
@@ -159,10 +169,11 @@ const grow: Land['grow'] = async (k) => {
       k2: N = texture(rock, p.xz.mul(0.42).add(0.3));
     const dry: N = smoothstep(0.2, 0.6, r.z),
       s: N = r.xy.sub(0.5).mul(2.1).add(k.xy.sub(0.5).mul(dry).mul(0.85)).add(k2.xy.sub(0.5).mul(dry).mul(0.35));
-    const ripple: N = vec2(mx_noise_float(vec3(p.xz.mul(5), t.mul(0.5))), mx_noise_float(vec3(p.xz.mul(5), t.mul(0.5).add(7))))
+    const wet: N = vec2(mx_noise_float(vec3(p.xz.mul(5), t.mul(0.5))), mx_noise_float(vec3(p.xz.mul(5), t.mul(0.5).add(7))))
+      .add(gale(k0.blows, p, 1.3).mul(9))
       .mul(dry.oneMinus())
       .mul(0.012);
-    fm.normalNode = toView(vec3(s.x.add(ripple.x).negate(), 1, s.y.add(ripple.y).negate()).normalize());
+    fm.normalNode = toView(vec3(s.x.add(wet.x).negate(), 1, s.y.add(wet.y).negate()).normalize());
     const hot: N = smoothstep(0.18, 0.6, c.r.sub(c.b.mul(2.2)).sub(c.g.mul(0.7))),
       gold: N = smoothstep(0.08, 0.22, c.r.sub(c.b.mul(1.6)))
         .mul(smoothstep(0.62, 0.42, r.z))
@@ -175,7 +186,8 @@ const grow: Land['grow'] = async (k) => {
       .mul(
         sin(t.mul(1.5).add(p.x.mul(1.7)).add(p.z))
           .mul(0.3)
-          .add(1),
+          .add(1)
+          .add(ripple(k0.blows, p, 1.4, 0.8).mul(1.3)),
       )
       .mul(2.6);
     fm.envMapIntensity = 0.85;
@@ -203,10 +215,15 @@ const grow: Land['grow'] = async (k) => {
     else cp.setY(i, Math.min(cp.getY(i), 0.02));
   put('pillarA', -8.15, -0.05, -3.6, 0.3);
   put('pillarA', 8.15, -0.05, -3.6, 1.3);
-  put('pillarB', 3.35, -0.05, -8.1, 0.6);
-  put('pillarC', -2.9, -0.05, -8.3, 2.2);
+  const seats = [put('pillarB', 3.35, -0.05, -8.1, 0.6), put('pillarC', -2.9, -0.05, -8.3, 2.2)];
   const fallen = put('pillarC', 1.2, 0.5, -8.5, 0, 0.82);
   fallen.rotation.set(0, 0.35, Math.PI / 2 - 0.05);
+  birds(
+    k,
+    [...perches(seats, dice(11), 4), ...perches([fallen], dice(13), 4)],
+    { back: '#ded6e6', belly: '#8d8296', glow: '#8a4a1c' },
+    dice(17),
+  );
   for (let i = 0; i < 34; i++) {
     const [a, b, c, d] = seeds[i],
       an = Math.PI * (1.06 + a * 0.88),
@@ -231,10 +248,16 @@ const grow: Land['grow'] = async (k) => {
     const cm = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.92 }),
       p: N = positionLocal,
       u: N = uv();
+    // the cloth jerks when the ground does
+    const tug: N = gale(k.blows, vec3(x, 0, -2.9), 2.2);
     cm.positionNode = p.add(
-      vec3(sin(p.y.mul(2).add(t.mul(1.9))).mul(0.07), 0, sin(p.y.mul(2.4).add(p.x.mul(3)).add(t.mul(2.7))).mul(0.17)).mul(
-        float(1).sub(u.y),
-      ),
+      vec3(
+        sin(p.y.mul(2).add(t.mul(1.9))).mul(0.07),
+        0,
+        sin(p.y.mul(2.4).add(p.x.mul(3)).add(t.mul(2.7)))
+          .mul(0.17)
+          .add(length(tug).mul(0.5)),
+      ).mul(float(1).sub(u.y)),
     );
     const weave: N = sin(u.x.mul(420))
         .mul(sin(u.y.mul(1100)))
@@ -324,7 +347,23 @@ export const temple: Land = {
     mist: ['#c9809a', 0.5],
     tone: { dark: '#ece6ff', light: '#fff4e4', punch: 1.06, rich: 1.05 },
   },
-  lamp: (i, power, time) => power + flame(i, time),
+  ground: { dust: '#8d7a80', crumbs: ['#6b5c68', '#443a48'] },
+  wound: { dark: '#150d12', glow: '#ff7a34', shine: 0.7, cool: 1.4, heal: 14 },
+  lamp: (i, power, time, _, jolt) => power + flame(i, time) * (1 + jolt * 2) + jolt * 14,
+  struck: (fx, x, power) => {
+    fx.powder(x, 0.1, 0, Math.round(power * 5), 0.8, '#a8949c');
+    if (power < 0.75) return;
+    // the bowls flare up, and old mortar trickles down the pillars
+    for (const [fxx, y, z] of FIRES) {
+      for (let n = 0; n < 3 + power * 3; n++) fx.brazier(fxx, y + n * 0.13, z);
+      fx.gush(fxx, y + 0.2, z, Math.round(7 * power), 2.6 + power, ['#ff9a3a', '#ffd98a'], 0.5);
+    }
+    for (const [cx, cy, cz] of CORNICES)
+      if (Math.random() < 0.3 + power * 0.45) {
+        fx.crumble(cx, cy, cz, 5);
+        fx.powder(cx, cy - 0.3, cz + 0.4, 4, 1, '#a8949c', true);
+      }
+  },
   weather: (fx, at) => {
     for (const [x, y, z] of FIRES) fx.brazier(x, y, z);
     fx.ember(at);
