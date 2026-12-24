@@ -90,10 +90,11 @@ function frame(now: number) {
 let manual = location.hash === '#manual';
 /** A link straight to the one under the bottom, for those who have not walked all four roads yet. */
 if (location.hash === '#core') {
-  early.add('below');
+  const deep = ['below', 'root'];
+  for (const id of deep) early.add(id);
   cfg.mode = 'road';
-  cfg.chapter[cfg.me] = 'below';
-  if (cfg.trip?.chapter !== 'below') cfg.trip = null;
+  if (!deep.includes(cfg.chapter[cfg.me] ?? '')) cfg.chapter[cfg.me] = 'below';
+  if (!deep.includes(cfg.trip?.chapter ?? '')) cfg.trip = null;
 }
 const run = (seq: [number, number, number?][], until?: (w: World) => boolean) => {
   manual = true;

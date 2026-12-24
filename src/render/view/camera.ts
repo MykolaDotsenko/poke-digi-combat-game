@@ -1,7 +1,7 @@
 import { grip } from '../../sim/grip';
 import { Troupe } from './troupe';
 import * as THREE from 'three/webgpu';
-import type { World } from '../../sim/types';
+import { isBoss, type World } from '../../sim/types';
 import { MM } from '../units';
 import { BREAK, ENTRY } from '../../sim/constants';
 import { showFor, showOf } from '../show';
@@ -46,7 +46,7 @@ export class Camera extends Troupe {
       tz = Math.max(FAR, FAR + (top - 1.6) * 0.5);
     // Classic framing: fighters under half the screen height, camera distance almost constant.
     // Whoever is three metres long needs room behind him, too.
-    const bulk = w.boss ? 1.7 : 0;
+    const bulk = w.boss && w.boss.stage < 3 ? 1.7 : 0;
     if (bulk) tx += Math.sign(b.x - a.x || 1) * bulk * 0.3;
     tz = Math.max(tz + bulk * 0.5, (gap + 2.9 + bulk) / (0.536 * this.cam.aspect));
     let rate = 6,
@@ -101,7 +101,7 @@ export class Camera extends Troupe {
         ty = pause.super[0];
         tz *= pause.super[1];
       }
-    } else if (w.phase === 'ko' && w.winner >= 0 && w.phaseT > 80) {
+    } else if (w.phase === 'ko' && w.winner >= 0 && w.phaseT > (w.boss?.stage === 3 && !w.winner ? 110 : 80)) {
       // First the whole winner, then the face.
       const f = w.f[w.winner],
         near = Math.max(0, Math.min(1, (w.phaseT - 118) / 40)),
@@ -163,11 +163,16 @@ export class Camera extends Troupe {
       tz = ((this.cam.aspect < 1 ? 10 : 5.6) - k * 0.6) * (w.boss && f === b ? 1.5 : 1);
       rate = 11;
       turn = f.facing * (-0.42 + k * 0.3);
-    } else if (w.phase === 'ko' && w.phaseT < 34 && w.winner >= 0) {
+    } else if (w.phase === 'ko' && w.phaseT < (w.boss?.stage === 3 ? 110 : 34) && w.winner >= 0) {
       const v = w.f[1 - w.winner];
       tx = v.x * MM;
       ty = 1.4 + v.y * MM * 0.5;
       tz = this.cam.aspect < 1 ? 11 : 6.4;
+      if (w.boss?.stage === 3) {
+        // down to the one who has fallen asleep
+        ty = 0.55;
+        tz = this.cam.aspect < 1 ? 7.4 : 4.6;
+      }
       rate = 12;
       turn = v.facing * 0.4;
     }
@@ -176,12 +181,27 @@ export class Camera extends Troupe {
       const wide = this.cam.aspect > 1;
       tx = 0;
       ty = [0.62, 1.5, 1.55, 1.75][this.opt.focus];
-      tz = [4.4, 7.9, 8.2, 9.6][this.opt.focus] * (wide ? Math.max(1, 1.62 / this.cam.aspect) : Math.max(1.75, 0.95 / this.cam.aspect));
+      tz =
+        (isBoss(w.f[0].char) ? [4.4, 9.2, 9.6, 10.4] : [4.4, 7.9, 8.2, 9.6])[this.opt.focus] *
+        (wide ? Math.max(1, 1.62 / this.cam.aspect) : Math.max(1.75, 0.95 / this.cam.aspect));
       rate = 6;
     }
     if (this.opt.menu || this.opt.dex) turn = 0;
+    this.pair =
+      !this.opt.menu && !this.opt.dex && w.boss?.stage === 3 && !w.winner && (w.phase === 'end' || (w.phase === 'ko' && w.phaseT > 110));
+    if (this.pair) {
+      // the fighter and the one asleep beside him, together
+      tx = ((w.f[0].x + w.f[1].x) / 2) * MM;
+      ty = 1.1;
+      tz = this.cam.aspect < 1 ? 9.2 : 9.6;
+      turn = 0;
+      up = 0.4;
+      rate = 3;
+    }
     return { x: tx, y: ty, z: tz, turn, up, rate };
   }
+  /** somebody fell asleep at the feet of the winner: the words must not cover him */ private pair = false;
+  private raised = 0;
   /** Brings the camera there, softly, and shakes it. */
   protected follow({ x: tx, y: ty, z: tz, turn, up, rate }: Aim, dt: number, time: number) {
     this.rise += (up - this.rise) * (1 - Math.exp(-8 * dt));
@@ -197,6 +217,7 @@ export class Camera extends Troupe {
     const s = this.opt.shake ? this.shake : 0,
       sx = Math.sin(time * 91) * s,
       sy = Math.cos(time * 77) * s;
+    this.raised += ((this.pair && this.cam.aspect > 1 ? 1 : 0) - this.raised) * (1 - Math.exp(-3 * dt));
     const far = this.pos.z - (this.opt.shake ? this.punch : 0);
     this.cam.position.set(this.pos.x + Math.sin(this.orbit) * far + sx, this.pos.y + sy, Math.cos(this.orbit) * far);
     this.cam.lookAt(this.look.x + sx * 0.6, this.look.y + sy * 0.6, 0);
@@ -205,6 +226,7 @@ export class Camera extends Troupe {
       asp = this.cam.aspect;
     // The beast of the bestiary stands beside its page, or above it on a tall screen.
     if (this.opt.dex) this.cam.setViewOffset(asp, 1, asp > 1 ? asp * 0.2 : 0, asp > 1 ? 0.045 : 0.2, asp, 1);
+    else if (this.raised > 0.002) this.cam.setViewOffset(asp, 1, 0, 0.2 * this.raised, asp, 1);
     else if (tall) this.cam.setViewOffset(asp, 1, 0, 0.215, asp, 1);
     else if (this.cam.view?.enabled) this.cam.clearViewOffset();
   }

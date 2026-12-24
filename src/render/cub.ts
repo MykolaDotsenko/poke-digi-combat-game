@@ -63,9 +63,17 @@ export class Cub {
   constructor(readonly char: CharId) {
     this.face = new Face(CAST.indexOf(char) * 0.29 + 0.5, lookOf(char).face.temper);
   }
-  static async create(char: CharId, how: { alt?: boolean; echo?: boolean; make?: typeof Cub } = {}): Promise<Cub> {
+  static async create(
+    char: CharId,
+    how: {
+      alt?: boolean;
+      echo?: boolean;
+      make?: typeof Cub;
+      /** another sculpt on the same bones */ as?: { sculpt: string; form: number };
+    } = {},
+  ): Promise<Cub> {
     const c = new (how.make ?? Cub)(char),
-      model = (await load(`models/${BEASTS[char].sculpt.cub}.glb.gz`)).scene,
+      model = (await load(`models/${how.as?.sculpt ?? BEASTS[char].sculpt.cub}.glb.gz`)).scene,
       meshes: THREE.SkinnedMesh[] = [],
       { cub: parts } = lookOf(char).face;
     lay(model, parts.muscles);
@@ -114,7 +122,7 @@ export class Cub {
       m.receiveShadow = true;
       c.parts.push(new Part(m));
       if (look.coat === 'clay') {
-        m.material = clay(pw);
+        m.material = clay(pw, how.as?.form ?? -1);
         continue;
       }
       const bare = () => (furred ? velvet(pw, look, !!how.alt) : plume(pw, !!how.alt));

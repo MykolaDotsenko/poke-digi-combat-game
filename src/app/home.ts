@@ -14,7 +14,7 @@ import { onward } from './trip';
 import { help } from './help';
 import { beasts, tale } from './lore';
 import '../ui/arcade.css';
-import { chaptersOf, open } from '../tale';
+import { chaptersOf, open, early } from '../tale';
 
 /** The main menu. */
 
@@ -105,7 +105,7 @@ export function home() {
   $('#haz').onclick = togglePeril;
   if (matchMedia('(pointer:fine)').matches) $('#go').focus({ preventScroll: true });
 }
-const DEEP = 'Один бій. Звичайні правила внизу не діють: слухай Вихлуну.';
+const DEEP = 'Звичайні правила внизу не діють: слухай Вихлуну.';
 const ABOUT: Record<Mode, string> = {
   road: 'Випробування й бос наприкінці. Після кожної перемоги Ядро дає дар.',
   waves: 'Хвилі без кінця, одне здоров’я на всіх. Скільки витримаєш?',
@@ -117,7 +117,7 @@ const ABOUT: Record<Mode, string> = {
 const pages = () => {
   const all = chaptersOf(cfg.me),
     now = chapter();
-  return cfg.done.length && all.length > 1
+  return (cfg.done.length || early.size) && all.length > 1
     ? `<div class="pages">${all.map((c, i) => `<button type="button" class="btn" data-chapter="${c.id}" aria-pressed="${c === now}" ${open(cfg.me, c, cfg.done) ? '' : 'disabled'} title="${open(cfg.me, c, cfg.done) ? c.name : (c.hint ?? '')}">${c === now ? `${i + 1}. ${c.name}` : `<span class="sr">${c.name}</span><span aria-hidden="true">${i + 1}</span>`}</button>`).join('')}</div>`
     : '';
 };

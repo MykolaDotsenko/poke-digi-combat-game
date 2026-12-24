@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { below, FULL, open, type Deed } from '../src/sim/boss';
+import { below, FULL, open, type Deed } from '../src/sim/giant';
 import { createWorld, step } from '../src/sim/world';
-import { CAST, GUARD, HEAVY, L, LIGHT, R, SPECIAL, type CharId, type World } from '../src/sim/types';
+import { CAST, D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, type CharId, type World } from '../src/sim/types';
 import { ARENAS, COMMON } from '../src/lands';
 import { chaptersOf, open as opened } from '../src/tale';
 import { voiceOf } from '../src/audio/voice';
 import { deeds } from '../src/kin/mole/show';
 import { Hunter } from './hunter';
+import { BEASTS } from '../src/cast';
+import { existsSync } from 'node:fs';
 
-const ring = (me: CharId = 'zivra', level: 0 | 1 | 2 = 1, seed = 5) => {
-  const w = createWorld(me, 'nadrohryz', { seed, boss: level, wins: 1 });
+const ring = (me: CharId = 'zivra', level: 0 | 1 | 2 = 1, seed = 5, fixed: 0 | 1 | 2 = 0) => {
+  const w = createWorld(me, 'nadrohryz', { seed, boss: level, wins: 1, mods: [{}, { fixed }] });
   for (let i = 0; i < 600 && w.phase !== 'fight'; i++) step(w, 0, 0);
   expect(w.phase).toBe('fight');
   return w;
@@ -177,7 +179,11 @@ describe('The one from under the bottom', () => {
     expect(end()).toBe(end());
   });
   it('is seen and heard in everything he does', () => {
-    const all: Deed[] = ['gulp', 'grow', 'glut', 'hiccup', 'belch', 'shrug', 'drain', 'rap', 'crash', 'sink', 'surface'];
+    const all = Object.keys({
+      ...{ gulp: 0, grow: 0, glut: 0, hiccup: 0, belch: 0, shrug: 0, drain: 0, rap: 0, crash: 0, sink: 0, surface: 0 },
+      ...{ tear: 0, loose: 0, plug: 0, spark: 0, arc: 0, crumble: 0, stone: 0, bonk: 0, sip: 0, sated: 0 },
+      ...{ shed: 0, tap: 0, fed: 0, doze: 0 },
+    } satisfies Partial<Record<Deed, 0>>) as Deed[];
     for (const d of all) {
       expect(deeds[d], d).toBeTypeOf('function');
       expect(voiceOf('nadrohryz').sounds[d], d).toBeTypeOf('function');
@@ -191,6 +197,197 @@ describe('The one from under the bottom', () => {
         roads = CAST.map((q) => `${q}/road`);
       expect(opened(me, c, roads.slice(1))).toBe(false);
       expect(opened(me, c, roads)).toBe(true);
+    }
+  });
+});
+
+describe('The one the old wires have caught', () => {
+  const wired = (seed = 5) => ring('zivra', 1, seed, 1);
+  it('hangs on three wires, and they drink most of what he is given', () => {
+    const meal = [3, 0].map((cords) => {
+      const w = wired();
+      calm(w);
+      Object.assign(w.boss!, { cords, bare: 1e6 });
+      Object.assign(w.f[0], { x: -1000 });
+      Object.assign(w.f[1], { x: 900 });
+      play(w, 40, (i) => (i < 2 ? HEAVY : 0));
+      return w.boss!.belly;
+    });
+    expect(meal[0]).toBeGreaterThan(0);
+    expect(meal[0]).toBeLessThan(meal[1] * 0.5);
+  });
+  it('lights the floor before the current strikes there, and nowhere else', () => {
+    const lost = (x: number) => {
+      const w = wired();
+      act(w, 'current');
+      w.boss!.heard = 0;
+      w.f[1].x = 3400;
+      w.f[0].x = x;
+      play(w, 30);
+      const spots = w.shots.filter((s) => s.move === 'current');
+      expect(spots.length).toBeGreaterThan(2);
+      expect(spots.every((s) => s.wait > 0)).toBe(true);
+      const hp = w.f[0].hp;
+      expect(play(w, 60)).toContain('arc');
+      return hp - w.f[0].hp;
+    };
+    expect(lost(0)).toBeGreaterThan(0);
+    expect(lost(780)).toBe(0);
+  });
+  it('loses one wire to a heavy blow while they are taut, but not to a light one', () => {
+    for (const [button, left] of [
+      [HEAVY, 2],
+      [LIGHT, 3],
+    ]) {
+      const w = wired();
+      act(w, 'current', 1900);
+      const seen = play(w, 40, (i) => (i < 2 ? button : 0));
+      expect(w.boss!.cords).toBe(left);
+      expect(seen.includes('tear')).toBe(left === 2);
+    }
+  });
+  it('tears all of them against the wall, is open then, and reaches for new ones later', () => {
+    const w = wired();
+    act(w, 'rush');
+    Object.assign(w.f[0], { x: 3500 });
+    const seen = play(w, 240, undefined, () => w.boss!.cords === 0);
+    expect(seen).toContain('loose');
+    play(w, 4);
+    expect(open(w.f[1])).toBe(true);
+    w.boss!.wait = 30;
+    const later = play(
+      w,
+      2400,
+      () => GUARD,
+      () => w.boss!.cords === 3,
+    );
+    expect(later).toContain('plug');
+  });
+  it('lashes over whoever ducks', () => {
+    const lost = [0, D].map((b) => {
+      const w = wired();
+      play(w, 10, () => b);
+      act(w, 'lash');
+      w.f[0].state = b ? 'crouch' : 'idle';
+      const hp = w.f[0].hp;
+      play(w, 50, () => b);
+      return hp - w.f[0].hp;
+    });
+    expect(lost[0]).toBeGreaterThan(0);
+    expect(lost[1]).toBe(0);
+  });
+});
+
+describe('The first one who ever knocked', () => {
+  const first = (me: CharId = 'zivra') => ring(me, 1, 5, 2);
+  it('brings the ceiling down where he heard you', () => {
+    const lost = (moves: boolean) => {
+      const w = first();
+      act(w, 'quake', 6000);
+      w.boss!.heard = w.f[0].x;
+      play(w, 30);
+      if (moves) w.f[0].x += 1500;
+      const hp = w.f[0].hp;
+      play(w, 45);
+      return hp - w.f[0].hp;
+    };
+    expect(lost(false)).toBeGreaterThan(0);
+    expect(lost(true)).toBe(0);
+  });
+  it('gets his own stone on the head when he is lured under it', () => {
+    const w = first();
+    act(w, 'quake', 2300);
+    w.boss!.heard = w.f[1].x - 1200;
+    const seen = play(w, 90, undefined, () => open(w.f[1]));
+    expect(seen).toContain('bonk');
+    expect(open(w.f[1])).toBe(true);
+  });
+  it('heals at the Core, unless he is made to overeat there', () => {
+    const w = first();
+    act(w, 'gnaw', 5000);
+    w.f[1].hp = 300;
+    w.boss!.belly = 0;
+    expect(play(w, 260)).toContain('sated');
+    expect(w.f[1].hp).toBeGreaterThan(300);
+    const q = first();
+    act(q, 'gnaw', 1900);
+    q.boss!.belly = 520;
+    const seen = play(
+      q,
+      260,
+      (i) => (i % 24 < 2 ? HEAVY : 0),
+      () => q.f[1].move === 'gorge',
+    );
+    expect(seen).toContain('glut');
+    expect(seen).not.toContain('sated');
+  });
+  const last = () => {
+    const w = first();
+    act(w, 'gorge', 1900);
+    w.f[1].hp = 5;
+    const seen = play(
+      w,
+      400,
+      (i) => (i < 2 ? HEAVY : 0),
+      () => w.boss!.stage === 3 && w.f[1].state !== 'attack',
+    );
+    expect(seen).toContain('shed');
+    expect(w.phase).toBe('fight');
+    expect(w.f[1].form).toBe(-1);
+    return w;
+  };
+  it('lets the light go home instead of falling, and the little one is fed with a single touch', () => {
+    const w = last();
+    w.f[0].x = w.f[1].x - 900;
+    const seen = play(
+      w,
+      400,
+      (i) => (i % 30 < 2 ? LIGHT : 0),
+      () => w.phase !== 'fight',
+    );
+    expect(seen).toContain('fed');
+    expect(seen).toContain('doze');
+    expect(w.winner).toBe(0);
+  });
+  it('falls asleep beside whoever does not touch him, and hurts nobody', () => {
+    const w = last(),
+      hp = w.f[0].hp;
+    const seen = play(w, 1800, undefined, () => w.phase !== 'fight');
+    expect(seen).toContain('tap');
+    expect(seen).toContain('doze');
+    expect(w.f[0].hp).toBe(hp);
+    expect(w.winner).toBe(0);
+  });
+});
+
+describe('The chapter “Root”', () => {
+  it('opens after the first meeting, with one fight for each of his later shapes', () => {
+    for (const me of CAST) {
+      const c = chaptersOf(me).find((x) => x.id === 'root')!,
+        roads = CAST.map((q) => `${q}/road`);
+      expect(opened(me, c, roads)).toBe(false);
+      expect(opened(me, c, [...roads, `${me}/below`])).toBe(true);
+      expect(c.trials.map((t) => [t.boss, t.mods?.fixed])).toEqual([
+        [true, 1],
+        [true, 2],
+      ]);
+    }
+  });
+  it('has a body for every shape of his', () => {
+    const { body, nano, cub, divine } = BEASTS.nadrohryz.sculpt;
+    for (const f of [body, nano, cub, divine]) expect(existsSync(`src/assets/models/${f}.glb.gz`), f).toBe(true);
+  });
+  it.each(CAST.map((me) => [me]))('can be walked to its end by %s', (me) => {
+    for (const fixed of [1, 2] as const) {
+      let won = 0;
+      for (const seed of [3, 11]) {
+        const w = ring(me, 0, seed, fixed),
+          h = new Hunter(12, seed * 31, 1);
+        for (let i = 0; i < 18000 && w.phase !== 'end'; i++) step(w, h.think(w), 0);
+        expect(w.phase, `${me} ${fixed}`).toBe('end');
+        if (w.winner === 0) won++;
+      }
+      expect(won, `${me} ${fixed}`).toBeGreaterThan(0);
     }
   });
 });

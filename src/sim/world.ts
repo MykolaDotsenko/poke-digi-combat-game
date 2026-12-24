@@ -1,6 +1,7 @@
 import { HEAVY, LIGHT, SPECIAL, SURGE, type CharId, type Entry, type Mods, type World } from './types';
 import { calm, glide, hazard, type Ground } from './hazard';
-import { boss, mind } from './boss';
+import { mind } from './boss';
+import { boss, strength } from './giant';
 import { ENTRY, FREE, PLAIN, PRESS, ROUND_TICKS, STAGE, WINS } from './constants';
 import { fighter, maxHp, slick } from './fighter';
 import { set } from './state';
@@ -23,6 +24,8 @@ export function createWorld(a: CharId, b: CharId, o: Setup = {}): World {
     p = fighter(a, 0, m(0)),
     q = fighter(b, 1, m(1));
   if (o.hp) p.hp = Math.min(p.hp, o.hp);
+  const giant = o.boss === undefined ? undefined : boss(o.boss, o.seed ?? 1, p.x, q.mods.fixed);
+  if (giant) strength(giant, q);
   return {
     tick: 0,
     phase: 'intro',
@@ -45,7 +48,7 @@ export function createWorld(a: CharId, b: CharId, o: Setup = {}): World {
     shots: [],
     events: [],
     ...(o.entry && { entry: o.entry }),
-    ...(o.boss !== undefined && { boss: boss(o.boss, o.seed ?? 1, p.x) }),
+    ...(giant && { boss: giant }),
     ...(o.ground && { hazard: hazard(o.ground, o.seed) }),
   };
 }

@@ -10,7 +10,7 @@ export const L = 1,
   SURGE = 256,
   DASH = 512;
 
-import type { Boss, Deed } from './boss';
+import type { Boss, Deed } from './giant';
 import type { Hazard } from './hazard';
 
 /** Everyone who can be chosen, in the order of the menu. */

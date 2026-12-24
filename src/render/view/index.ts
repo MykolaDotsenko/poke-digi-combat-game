@@ -131,11 +131,11 @@ export class View extends Report {
     this.cubs.forEach((c, i) => {
       // The two who are not fighting watch from the back; the third place is by the left edge.
       const show = this.opt.dex === c.char,
-        side = i === 1 ? 1 : -1,
-        x = [-3.05, 3.05, -4.75][i];
+        side = i % 2 ? 1 : -1,
+        x = [-3.05, 3.05, -4.75, 4.6][i];
       c.group.position.x = show ? 0 : x;
-      c.group.position.z = show ? 0 : i === 2 ? -3.5 : -2.9;
-      c.group.rotation.y = show ? -0.6 + this.turned : i === 1 ? -2.2 : -0.95;
+      c.group.position.z = show ? 0 : i > 1 ? -3.5 : -2.9;
+      c.group.rotation.y = show ? -0.6 + this.turned : i % 2 ? -2.2 : -0.95;
       c.update(dt, time, show ? 2 : this.look.x * side * -1);
     });
   }

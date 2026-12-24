@@ -1,10 +1,11 @@
 import { $, live, menu, opt, sound, go, view } from './desk';
 import { DEX, TALE } from '../story';
-import { CAST, D, HEAVY, SPECIAL, type CharId } from '../sim/types';
+import { CAST, D, HEAVY, SPECIAL, isBoss, type CharId } from '../sim/types';
+import { start } from '../sim/control';
 import { COLOR, KIND, NAME, TITLE } from './words';
 import { BEASTS } from '../cast';
 import { temperOf } from '../sim/temper';
-import { begin } from './match';
+import { begin, guest } from './match';
 import type { Mood } from '../render/face/mood';
 import '../ui/bestiary.css';
 
@@ -24,6 +25,19 @@ const press = (bits: number) => [bits, bits, ...Array(6).fill(0)];
 const SHOWS: Record<string, number[][]> = {
   blow: [press(HEAVY), press(D | HEAVY), [...press(HEAVY), ...Array(12).fill(0), ...press(D | HEAVY)]],
   power: [press(SPECIAL), press(D | SPECIAL)],
+};
+/** The giant has no buttons: he is asked for a move by name, a different one in each of his shapes. */
+const DEEDS: Record<string, string[][]> = {
+  blow: [
+    ['bite', 'swipe', 'wave'],
+    ['lash', 'bite'],
+    ['swipe', 'bite', 'wave'],
+  ],
+  power: [
+    ['knock', 'gorge'],
+    ['current', 'plug'],
+    ['quake', 'gnaw'],
+  ],
 };
 const turns: Record<string, number> = { blow: 0, power: 0 };
 
@@ -45,13 +59,15 @@ export function beasts(c: CharId) {
   menu.style.setProperty('--c', COLOR[c]);
   const d = DEX[c],
     b = BEASTS[c],
+    giant = isBoss(c),
+    all: CharId[] = guest() ? [...CAST, guest()!] : [...CAST],
     bare = (s: string) => s.replace(/!$/, '');
   menu.innerHTML = `<div class="spin" id="spin" role="slider" tabindex="0" aria-label="Повернути звіра" aria-valuemin="0" aria-valuemax="360" aria-valuenow="0"></div>
-  <div class="row tabs"><div class="names">${CAST.map((k) => `<button class="btn" id="dex-${k}" aria-pressed="${k === c}">${NAME[k]}</button>`).join('')}</div><button class="btn" id="back">Назад</button></div>
+  <div class="row tabs"><div class="names">${all.map((k) => `<button class="btn" id="dex-${k}" aria-pressed="${k === c}">${NAME[k]}</button>`).join('')}</div><button class="btn" id="back">Назад</button></div>
   <section class="page" aria-live="polite"><p class="kin">${TITLE[c]}</p><h2 id="who"></h2><p class="when" id="when"></p>
   <div class="acts"><button class="btn" data-act="voice">Голос</button><button class="btn" data-act="mood">Настрій</button><button class="btn" data-act="blow">Удар</button><button class="btn" data-act="power">Стихія</button></div>
   <div class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${b.stats[i] * 10}%"></i></u>`).join('')}</div>
-  <dl><div><dt>Де живе</dt><dd>${d.home}</dd></div><div><dt>Характер</dt><dd>${d.mind}</dd></div><div><dt>Звички</dt><dd>${d.habit}</dd></div><div><dt>Як б’ється</dt><dd>${temperOf(c).way}</dd></div><div class="arts"><dt>Супер-удари</dt><dd>${bare(b.great.super)}, ${bare(b.great.comet)}</dd></div><div class="arts"><dt>Фінал</dt><dd>${bare(b.last)}</dd></div></dl></section>
+  <dl><div><dt>Де живе</dt><dd>${d.home}</dd></div><div><dt>Характер</dt><dd>${d.mind}</dd></div><div><dt>Звички</dt><dd>${d.habit}</dd></div>${giant ? '<div><dt>Як б’ється</dt><dd>Наосліп, на звук. Їсть усе, чим у нього влучать, і боїться лише переїсти</dd></div>' : `<div><dt>Як б’ється</dt><dd>${temperOf(c).way}</dd></div><div class="arts"><dt>Супер-удари</dt><dd>${bare(b.great.super)}, ${bare(b.great.comet)}</dd></div><div class="arts"><dt>Фінал</dt><dd>${bare(b.last)}</dd></div>`}</dl></section>
   <ol class="line">${d.stages.map((s, i) => `<li><button type="button" data-i="${i}"><small>${KIND[i]}</small><b>${s.name}</b></button></li>`).join('')}</ol><p class="hint">Потягни, щоб повернути</p>`;
   const stages = [...menu.querySelectorAll<HTMLButtonElement>('.line button')],
     acts = [...menu.querySelectorAll<HTMLButtonElement>('.acts button')];
@@ -72,7 +88,7 @@ export function beasts(c: CharId) {
     for (const a of acts) a.hidden = !i && !/voice|mood/.test(a.dataset.act!);
     calm();
   };
-  for (const k of CAST)
+  for (const k of all)
     $(`#dex-${k}`).onclick = () => {
       sound.ui();
       beasts(k);
@@ -97,6 +113,13 @@ export function beasts(c: CharId) {
       }
       if (script.length || !live.awake) return;
       opt.spin = 0;
+      if (giant) {
+        const w = live.world,
+          i = opt.focus > 1 ? 1 : 0,
+          list = DEEDS[act][opt.focus - 1];
+        if (w.f[i].state === 'idle') start(w, i, list[turns[act]++ % list.length], '');
+        return;
+      }
       script.push(...SHOWS[act][turns[act]++ % SHOWS[act].length]);
     };
   turning($('#spin'));

@@ -1,5 +1,5 @@
 import type { Fighter, World } from './types';
-import { WALL, below } from './boss';
+import { WALL, below } from './giant';
 import { ASCEND, DEN_GAP, FORM_POWER, MAX_GAP, PARRY, SPACE, STAGE } from './constants';
 import { carry, grabScore, grabSide } from './grip';
 import { SCORE, place } from './finale';
@@ -94,7 +94,8 @@ export function separate(w: World) {
   // The giant is a hill even when he sleeps.
   const solid = (f: Fighter) => (w.boss && f === w.f[1]) || (f.state !== 'down' && f.state !== 'ko' && f.state !== 'launched');
   if (solid(a) && solid(b) && !through(a) && !through(b) && Math.abs(a.y - b.y) < 1500) {
-    const need = ((def(a).width + def(b).width) >> 1) + SPACE,
+    // the little one may be stood over
+    const need = ((def(a).width + def(b).width) >> 1) + (w.boss?.stage === 3 ? 150 : SPACE),
       gap = b.x - a.x,
       dist = Math.abs(gap);
     if (dist < need && !(w.boss && below(b))) {

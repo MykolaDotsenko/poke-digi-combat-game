@@ -1,16 +1,20 @@
-"""Builds Nadrohryz, the blind giant from under the bottom, as a rigged GLB.  Needs: pip install bpy
+"""Builds the blind giant from under the bottom in each of his three shapes, as rigged GLBs.  Needs: pip install bpy
 
-Usage: python tools/build_mole.py -- nadrohryz [preview.png]
-Colour comes with each point. uv.y = what the skin is: 0 wet clay, 1 bare skin of nose and paws, 2 slate on the back, 3 teeth and claws, 4 wires that took root.
+Usage: python tools/build_mole.py -- nadrohryz|drotohryz|pershostuk [preview.png]      (what is inside of him: build_moleling.py)
+nadrohryz = clay and slate; drotohryz = the same beast wound in wires, with sockets for those that pull him; pershostuk = pale stone, his plates turned to crystal.
+Colour comes with each point. uv.y = what the skin is: 0 wet clay, 1 bare skin of nose and paws, 2 slate on the back, 3 teeth and claws, 4 wires, 5 alloy, 6 crystal.
 uv.x = how close the point is to the belly where the light sits (0 = right on it, 1 = none reaches it).
 """
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from beast_kit import *
 
-ARGS = sys.argv[sys.argv.index('--') + 1:]; NAME = ARGS[0]
+ARGS = sys.argv[sys.argv.index('--') + 1:]; NAME = ARGS[0]; WIRED, FIRST = NAME == 'drotohryz', NAME == 'pershostuk'
 begin()
 CLAY, WET, PALE, SKIN, SLATE, MOSS, IVORY, AMBER, COPPER, DARK = map(lin, ('7d7488', '4a4358', 'b8aca8', 'c08f88', '3d4456', '5d7a78', 'f2dfb4', 'd98a34', 'b8643a', '2a2433'))
+STEEL, SOOT, HONEY = map(lin, ('8d93a6', '34303f', 'ffc860'))
+if WIRED: CLAY, WET, PALE, MOSS = map(lin, ('665f78', '393548', '9a90a0', '70665c'))
+if FIRST: CLAY, WET, PALE, SKIN, COPPER, DARK = map(lin, ('d9cfc0', 'a294a6', 'fff3dc', 'd6a08c', 'd99a3c', '6a5a78'))
 SIDES = (('L', 1), ('R', -1))
 BONES |= {
     'hips': (None, (-.95, 0, .80), (-.25, 0, .86)), 'chest': ('hips', (-.25, 0, .86), (.50, 0, .84)), 'head': ('chest', (.56, 0, .86), (1.40, 0, .78)), 'jaw': ('head', (.84, 0, .50), (1.46, 0, .36)),
@@ -25,6 +29,7 @@ SKELETON = ['hips', 'chest', 'head', 'belly', 'tail1'] + [b + s for s in 'LR' fo
 
 # ---- one heavy body, highest over the shoulders ----
 body = limb([((-1.08, 0, .74), (.40, .46, .46)), ((-.70, 0, .80), (.52, .60, .58)), ((-.20, 0, .84), (.52, .66, .60)), ((.26, 0, .90), (.46, .62, .60)), ((.58, 0, .88), (.38, .52, .50)), ((.86, 0, .80), (.34, .44, .39)), ((1.12, 0, .74), (.26, .33, .28)), ((1.34, 0, .74), (.17, .23, .19))])[::2]
+trunk = [*body, ((-.26, 0, .50), (.66, .54, .34)), ((.60, 0, .56), (.30, .40, .24))]
 body += [((-.26, 0, .50), (.66, .54, .34)), ((-1.34, 0, .60), (.14, .12, .12))]                       # the belly that carries the light, and what is left of a tail
 for _, y in SIDES:
     body += [((.30, .42 * y, .92), (.32, .26, .34)), ((-.86, .36 * y, .70), (.40, .30, .42))]          # shoulders and haunches
@@ -45,7 +50,39 @@ def clay(p, n):
 
 
 near = lambda p, n: min(1, V(((p[0] + .24) / .98, p[1] / .74, (p[2] - .38) / .56)).length)
-take(solid(body, .024, 9, .55), SKELETON, clay, 0, 5, near, 4)
+whole = solid(body, .024, 9, .55)
+if WIRED:
+    from mathutils.bvhtree import BVHTree
+    def tree(o): bpy.context.view_layer.update(); return BVHTree.FromObject(o, bpy.context.evaluated_depsgraph_get())
+    skin = tree(whole); core = solid(trunk, .05, 6); inner = tree(core); bpy.data.objects.remove(core)    # on the sides wires pass inside of the legs
+take(whole, SKELETON, clay, 0, 5, near, 4)
+
+
+def wind(turns, x0, x1, start, r, lift=.6, sag=0.0):
+    """A wire laid round the body from `x0` to `x1`: it is dropped on the hide from outside and bites into it a little."""
+    pts = []; n = int(26 * abs(turns)) + 12
+    for i in range(n + 1):
+        t = i / n; a = start + turns * math.tau * t; x = x0 + (x1 - x0) * t + sag * math.sin(a * 2); c = V((x, 0, .78)); d = V((.10 * math.sin(a * 3 + start), math.sin(a), math.cos(a))).normalized()
+        hit = (skin if d.z > .15 else inner).ray_cast(c + d * 2.4, -d)
+        if hit[0] is not None: pts.append(hit[0] + hit[1] * r * lift)
+    for _ in range(2): pts = [pts[0]] + [(a + b * 2 + c) / 4 for a, b, c in zip(pts, pts[1:], pts[2:])] + [pts[-1]]
+    return pts
+
+
+if WIRED:
+    for i, (turns, x0, x1, start, r) in enumerate(((3.0, -1.10, .58, .4, .044), (-2.4, .46, -1.0, 2.2, .036), (2.0, -.66, .30, 4.0, .054), (1.0, .56, .52, .2, .046), (-1.0, -.92, -1.02, 1.0, .050))):
+        path = wind(turns, x0, x1, start, r, .55, .03); run = [0]
+        for a, b in zip(path, path[1:]): run.append(run[-1] + (b - a).length)
+        o = solid(limb([(tuple(p), r) for p in path]), max(.016, r * .42), 1, .34)
+        take(o, SKELETON, lambda p, n, i=i: mix(COPPER * (.55 + .12 * (i % 3)), SOOT, .55 if i % 2 else .1), 4, 5, lambda p, n, path=path, run=run: (run[min(range(len(path)), key=lambda j: (path[j] - V(p)).length_squared)] * 1.0) % 1, 2)
+    # a bridle over the blind brow, and three sockets where the net holds him
+    for x, r in ((1.02, .036), (.80, .042)):
+        path = wind(1, x, x, 0, r, .6); take(solid(limb([(tuple(p), r) for p in path]), .013, 1, .5), 'head', lambda p, n: mix(STEEL, SOOT, .45), 5)
+    take(solid(limb([((.78, 0, 1.24), (.05, .10, .03)), ((1.05, 0, 1.13), (.05, .13, .03)), ((1.28, 0, .98), (.05, .09, .03))]), .016, 2, .6), 'head', lambda p, n: mix(STEEL, SOOT, smooth(.0, -.6, n[2])), 5)
+    for x, z, b in ((.18, 1.50, 'chest'), (-.36, 1.46, 'hips'), (-.84, 1.27, 'hips')):
+        up = V((x * .25, 0, 1)).normalized()
+        take(lathe((x, 0, z - .10), up, ((0, .20), (.10, .19), (.13, .15), (.24, .145), (.26, .11), (.20, .09)), 28, .02), b, lambda p, n: mix(STEEL, SOOT, smooth(.5, -.4, n[2])), 5)
+        part(ball(tuple(V((x, 0, z)) + up * .10), (.085, .085, .05)), mat('gem', 'ffc04a'), b)
 # ---- muzzle: a leather pad that finds its way ----
 take(solid([((1.50, 0, .80), (.10, .165, .115)), ((1.555, .062, .795), (.065, .070, .078)), ((1.555, -.062, .795), (.065, .070, .078)), ((1.46, 0, .90), (.12, .12, .05))], .014, 4, .7), 'nose1', lambda p, n: mix(SKIN, SKIN * .62, smooth(.3, -.8, n.z)), 1)
 for y in (1, -1): part(ball((1.612, .064 * y, .785), (.016, .026, .034)), mat('dark', '1c1420'), 'nose1')
@@ -60,7 +97,7 @@ def tooth(at, turn, long, wide, deep, bend, bone):
     for i in range(9):
         t = i / 8; a = turn + bend * t; at = at + V((math.cos(a), 0, math.sin(a))) * long / 8; pts.append((tuple(at), (deep * (1 - .45 * t ** 2), wide * (1 - .12 * t), deep * (1 - .45 * t ** 2))))
     z0, z1 = pts[0][0][2], pts[-1][0][2]
-    take(solid(limb(pts), .011, 2, .6), bone, lambda p, n: mix(mix(COPPER, IVORY, smooth(0, .45, (p[2] - z0) / (z1 - z0))), IVORY * 1.12, smooth(.75, 1, (p[2] - z0) / (z1 - z0))), 3)
+    take(solid(limb(pts), .011, 2, .6), bone, lambda p, n: mix(mix(COPPER, IVORY, smooth(0, .45, (p[2] - z0) / (z1 - z0))), IVORY * 1.12, smooth(.75, 1, (p[2] - z0) / (z1 - z0))) if not WIRED else mix(IVORY * .8, STEEL, smooth(.30, .42, (p[2] - z0) / (z1 - z0))), 5 if WIRED else 3)
 
 
 for y in (1, -1):
@@ -86,6 +123,17 @@ for y in (1, -1):
 # ---- slate that settled on his back while he slept, split where he moves ----
 rnd = np.random.default_rng(5)
 for i, (x, w, z, r, up) in enumerate(((.42, 0, 1.44, .25, .11), (.10, .16, 1.47, .24, .13), (.08, -.18, 1.46, .23, .12), (-.26, 0, 1.44, .29, .14), (-.60, .15, 1.36, .25, .12), (-.60, -.17, 1.35, .24, .11), (-.95, 0, 1.18, .26, .10), (.26, .40, 1.32, .17, .08), (.26, -.40, 1.32, .17, .08), (-.24, .42, 1.27, .20, .09), (-.24, -.42, 1.27, .20, .09), (-.82, .40, 1.08, .17, .07), (-.82, -.40, 1.08, .17, .07))):
+    if WIRED and not w: continue                                                                        # the sockets sit there
+    if FIRST:
+        # the plates have become clear, and grown: a ridge of crystals, tallest over the shoulders
+        lean = V((-.34 + x * .22, w * 1.1, 1)).normalized(); tall = (.62 if not w else .44) * (1.12 - .30 * abs(x - .05))
+        for j, (dx, dw, k, l) in enumerate(((0, 0, 1, 1), (.13, .09, .62, .66), (-.13, -.07, .55, .58), (-.04, .13, .46, .42))):
+            q = (lean + V((dx * 1.6, dw * 2.2, 0))).normalized().to_track_quat('Z', 'Y'); c = V((x + dx * .9, w + dw * .9, z - .16)); R = r * .46 * k; H = tall * l + .14; ring = lambda h, m: [c + q @ V((math.cos(s / 6 * math.tau + i + j) * R * m, math.sin(s / 6 * math.tau + i + j) * R * m * .82, h)) for s in range(6)]
+            vs = ring(0, .8) + ring(H * .30, 1.05) + ring(H * .74, .86) + [c + q @ V((R * .2, 0, H))]; fs = [(a * 6 + s, a * 6 + (s + 1) % 6, a * 6 + 6 + (s + 1) % 6, a * 6 + 6 + s) for a in range(2) for s in range(6)] + [(12 + s, 12 + (s + 1) % 6, 18) for s in range(6)] + [tuple(reversed(range(6)))]
+            me = bpy.data.meshes.new('crystal'); me.from_pydata([tuple(v) for v in vs], [], fs); o = bpy.data.objects.new('crystal', me); bpy.context.collection.objects.link(o); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+            b = o.modifiers.new('b', 'BEVEL'); b.width = .012; b.segments = 1; bpy.ops.object.modifier_apply(modifier='b'); e = o.modifiers.new('e', 'EDGE_SPLIT'); e.split_angle = .5; bpy.ops.object.modifier_apply(modifier='e'); o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
+            take(o, 'chest' if x > .2 else 'hips', lambda p, m, c=c, H=H: mix(HONEY * .75, PALE, smooth(.25, 1.0, (V(p) - c).length / H)), 6, 5, lambda p, m, c=c, H=H: min(1, (V(p) - c).length / H))
+        continue
     n = V((x * .12, w * 1.25, 1)).normalized(); q = n.to_track_quat('Z', 'Y'); k = 6; vs = []
     for ring, (h, m) in enumerate(((-.10, 1.02), (up * .55, 1.0), (up, .74))):
         vs += [V((x, w, z)) + q @ V((math.cos(j / k * math.tau + i) * r * m * (.86 + .28 * rnd.random()), math.sin(j / k * math.tau + i) * r * m * (.86 + .28 * rnd.random()), h + (.03 * rnd.random() if ring else 0))) for j in range(k)]
@@ -97,6 +145,7 @@ for i, (x, w, z, r, up) in enumerate(((.42, 0, 1.44, .25, .11), (.10, .16, 1.47,
     take(o, ['hips', 'chest'] if x < .3 else ['chest'], lambda p, m, z=z: mix(mix(SLATE, DARK, smooth(.1, -.4, m[2])), MOSS, smooth(.75, 1, m[2]) * .45), 2, 6)
 # ---- wires of the old net that took root between the plates; their ends still look for current ----
 for i, (x, w, z, l, a, b) in enumerate(((.30, .20, 1.45, .46, .5, .3), (.28, -.22, 1.45, .42, -.6, .3), (-.06, .02, 1.54, .52, .1, .5), (-.42, .20, 1.44, .44, .7, .4), (-.44, -.22, 1.44, .48, -.6, .5), (-.78, .06, 1.34, .40, .2, .5), (.16, .0, 1.53, .38, -.2, .2), (-.74, -.12, 1.34, .36, -.4, .6))):
+    if FIRST or (WIRED and i in (2, 5, 6)): continue
     p0 = V((x, w, z - .04)); d = V((-b, a * .7, 1)).normalized(); mid = p0 + d * l * .55; end = p0 + d * l * .8 + V((-.20, a * .22, -.10 + .05 * (i % 3)))
     path = [tuple(p0.lerp(mid, t).lerp(mid.lerp(end, t), t)) for t in (j / 7 for j in range(8))]
     take(solid(limb([(p, .021 - .010 * j / 7) for j, p in enumerate(path)]), .0085, 1, .6), 'crest' if x > -.3 else 'hips', lambda p, n: mix(COPPER, DARK, .35), 4)

@@ -4,6 +4,7 @@ import { Orb, PALETTE, hot, type Kind } from './pool';
 import * as THREE from 'three/webgpu';
 import { float } from 'three/tsl';
 import { heap } from '../skin/clay';
+import { currentSpot, stoneShot } from './den';
 import { MM } from '../units';
 
 /** All effects of the game. The upper layer looks after fire that travels: breath, the small sun, missiles; and lets time pass for the rest. */
@@ -254,6 +255,11 @@ export class Fx extends Blows {
   protected makeOrb(s: Shot): Orb {
     if (s.element === 'frost') return this.quillShot(s);
     if (s.element === 'hum') return this.toneShot(s);
+    if (s.move === 'current' || s.move === 'quake') {
+      const o = s.move === 'quake' ? stoneShot(s) : currentSpot(s);
+      this.group.add(o.group);
+      return o;
+    }
     if (s.element === 'amber') return this.earthShot(s);
     const o = new Orb(),
       p = PALETTE[s.element],

@@ -303,6 +303,7 @@ export class Sound extends Throat {
         break;
       case 'ko':
         this.score?.close();
+        if (w.boss?.stage === 3 && !w.winner) break;
         this.herald?.fall(w.winner < 0);
         if (w.winner >= 0) this.shout(whoIs(w.f[1 - w.winner]), 0.9, 0.7);
         this.tone('sine', 220, 28, t, 1.1, 1);

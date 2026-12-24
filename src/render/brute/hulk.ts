@@ -4,7 +4,8 @@ import { Cub } from '../cub';
 import { MM } from '../units';
 import { moveOf, stageOf } from '../../sim/fighter';
 import { heap } from '../skin/clay';
-import { below, open, type Boss, FULL } from '../../sim/boss';
+import { below, open, type Boss, FULL } from '../../sim/giant';
+import { BEASTS } from '../../cast';
 import type { CharId, Fighter } from '../../sim/types';
 import { KEYS, clock, put, rest, through, type Full, type Pose } from '../pup/pose';
 import { ASLEEP, MOVES, SAT, STAND, STUCK } from './poses';
@@ -15,7 +16,14 @@ const RAD = Math.PI / 180,
   /** where his feet stand, ahead of the middle */ HIND = -0.72,
   FORE = 0.76,
   STRIDE = 1.5,
-  /** ticks a sitting giant needs to get down there */ SIT = 34;
+  /** ticks a sitting giant needs to get down there */ SIT = 34,
+  /** how much smaller the one inside of him is */ SMALL = 0.33;
+/** Sockets for the wires, on the back of the sculpt: bone, place. */
+const SOCKETS = [
+  ['chest', 0.18, 1.52],
+  ['hips', -0.36, 1.48],
+  ['hips', -0.84, 1.29],
+] as const;
 const PAWS = ['pawFL', 'pawFR', 'pawBL', 'pawBR'] as const;
 
 /** Something heavy on a spring: it goes too far, and comes back slowly. */
@@ -67,9 +75,27 @@ export class Hulk extends Cub {
   /** earth that travels over him */ readonly mound = new THREE.Group();
   private limb: readonly [string, string, number] | null = null;
   private v = new THREE.Vector3();
+  /** -1 what was inside, 0 clay, 1 wires, 2 the Core */ form = 0;
+  /** his size against the giant's */ private k = 1;
+  private plugs: THREE.Object3D[] = [];
+  readonly sockets = SOCKETS.map(() => new THREE.Vector3());
+  /** end of the wire he lashes with */ private lash = new THREE.Vector3();
+  whip: THREE.Vector3 | null = null;
 
-  static async giant(char: CharId, alt: boolean, echo: boolean) {
-    const h = (await Cub.create(char, { alt, echo, make: Hulk })) as Hulk;
+  static async giant(char: CharId, form = 0) {
+    const { body, nano, divine = nano, cub } = BEASTS[char].sculpt,
+      h = (await Cub.create(char, { make: Hulk, as: { sculpt: [cub, body, nano, divine][form + 1], form } })) as Hulk;
+    h.form = form;
+    if (form < 0) h.k = SMALL;
+    h.group.updateMatrixWorld(true);
+    if (form >= 0)
+      for (const [bone, x, y] of SOCKETS) {
+        const o = new THREE.Object3D(),
+          b = h.bone(bone)!;
+        o.position.copy(b.worldToLocal(h.v.set(x, y, 0)));
+        b.add(o);
+        h.plugs.push(o);
+      }
     h.inner.add(...h.group.children);
     h.turn.add(h.inner);
     h.group.add(h.turn, h.mound);
@@ -111,6 +137,7 @@ export class Hulk extends Cub {
     this.pw.belly!.value = 0;
     this.mound.visible = false;
     this.turn.visible = true;
+    this.whip = null;
   }
   flash(v: number) {
     this.pw.flash.value = v;
@@ -176,7 +203,14 @@ export class Hulk extends Cub {
           return ['stuck', 2];
         }
         const u = clock(f.t, m.startup, Math.max(1, m.active), m.recovery);
-        through(MOVES[m.id] ?? MOVES.bite, u, out);
+        through(MOVES[m.id] ?? (m.id === 'quake' ? MOVES.knock : MOVES.bite), u, out);
+        if (m.id === 'gnaw' && f.t > 26 && f.t < m.startup) {
+          // he pulls at it like a calf
+          out.nod += Math.sin(f.t * 0.39) * 7;
+          out.jaw += Math.sin(f.t * 0.39) * 0.35;
+          out.bend += Math.sin(f.t * 0.39 + 1) * 3;
+        }
+        if (m.id === 'shed' && u < 0.56) out.x += Math.sin(f.t * 1.9) * 0.05 * u;
         if (m.id === 'rush' && stageOf(m, f.t) === 1) {
           const a = this.gait * Math.PI * 2;
           out.y += Math.max(0, Math.sin(a)) * 0.13;
@@ -190,6 +224,22 @@ export class Hulk extends Cub {
         return [m.id, 3];
       }
       case 'walk': {
+        if (this.form < 0) {
+          // short legs, quick steps, and the nose always ahead
+          const a = this.gait * Math.PI * 2;
+          stand(STAND, {
+            fr: Math.sin(a) * 30,
+            bl: Math.sin(a) * 26,
+            fl: -Math.sin(a) * 30,
+            br: -Math.sin(a) * 26,
+            roll: Math.sin(a) * 6,
+            nod: 4 + Math.sin(a * 2) * 6,
+            sq: 1 + Math.cos(a * 2) * 0.03,
+            wag: Math.sin(a) * 20,
+            ear: 24,
+          });
+          return ['walk', 5];
+        }
         // One leg after the other, shoulders rolling: nobody hurries that much weight.
         const a = this.gait * Math.PI * 2;
         stand(STAND, {
@@ -237,6 +287,23 @@ export class Hulk extends Cub {
         return ['win', 12];
     }
     // Blind and patient: he breathes, tastes the air, and turns his head to the last sound.
+    if (this.form < 0) {
+      // It taps three times with a paw, then holds its head to the floor and waits for an answer.
+      const n = boss ? boss.nap % 96 : (time * 60) % 96,
+        tap = n < 32 ? Math.max(0, Math.sin((n / 32) * Math.PI * 6)) : 0,
+        hark = n > 32 && n < 90 ? Math.min(1, (n - 32) / 12, (90 - n) / 8) : 0;
+      stand(STAND, {
+        fr: tap * 46,
+        wing: tap * 24,
+        nod: 4 - 12 * hark + Math.sin(time * 13) * 2,
+        tilt: 20 * hark,
+        look: Math.sin(time * 1.1) * 12 * (1 - hark),
+        sq: 1 + breath * 0.025 - 1,
+        ear: 50 * hark,
+        wag: Math.sin(time * 8) * 16,
+      });
+      return ['idle', 6];
+    }
     const lately = boss ? Math.exp(-boss.since / 50) : 0,
       sniff = Math.max(0, Math.sin(time * 0.9)) * Math.sin(time * 13);
     stand(STAND, {
@@ -262,7 +329,7 @@ export class Hulk extends Cub {
     if (f.state === 'hit' && f.t < this.hitT) this.hits++;
     this.hitT = f.state === 'hit' ? f.t : 99;
     this.wasX = f.x;
-    if (Math.abs(dx) < 1) this.gait += dx / (m ? STRIDE * 2.1 : STRIDE);
+    if (Math.abs(dx) < 1) this.gait += dx / ((m ? STRIDE * 2.1 : STRIDE) * this.k);
     const [key, soft] = this.act(b, want);
     if (key !== this.key) {
       this.key = key;
@@ -278,7 +345,7 @@ export class Hulk extends Cub {
     // ---- where he is ----
     const jolt = stopped && (f.state === 'hit' || (open(f) && this.pw.flash.value > 0.1)) ? (Math.floor(time * 60) % 2 ? 0.03 : -0.03) : 0;
     this.group.position.set(f.x * MM + jolt, 0, 0);
-    this.turn.position.set(now.x * dir, 0, 0);
+    this.turn.position.set(now.x * dir * this.k, 0, 0);
     this.turn.rotation.set(0, (dir > 0 ? -OPEN : Math.PI + OPEN) - now.yaw * RAD * dir, 0);
     if (f.state === 'attack' && f.move === 'turn') {
       // he faces the other way from the middle of the turn on; the body gets there step by step
@@ -291,7 +358,7 @@ export class Hulk extends Cub {
     this.turn.scale.set(SIZE * flat, SIZE * now.sq, SIZE * flat);
     // Rearing up he stands on the hind feet, with the nose down on the front ones.
     const p = now.pitch * RAD,
-      px = p > 0 ? HIND : FORE;
+      px = (p > 0 ? HIND : FORE) * this.k;
     this.inner.rotation.set(now.roll * RAD, 0, p, 'ZYX');
     this.inner.position.set(px - Math.cos(p) * px, -Math.sin(p) * px, 0);
 
@@ -332,8 +399,8 @@ export class Hulk extends Cub {
     this.group.updateMatrixWorld(true);
     let low = Infinity;
     for (const n of PAWS) if (this.point(n, this.v)) low = Math.min(low, this.v.y - this.sole[n]);
-    const deep = Math.min(0, now.y);
-    this.turn.position.y = deep < -0.02 ? deep : now.y - (Number.isFinite(low) ? low : 0);
+    const deep = Math.min(0, now.y) * this.k;
+    this.turn.position.y = deep < -0.02 ? deep : now.y * this.k - (Number.isFinite(low) ? low : 0);
     this.mole(f, ticks, time);
 
     // ---- light ----
@@ -341,10 +408,51 @@ export class Hulk extends Cub {
     pw.time.value = time;
     pw.tint.value.copy(element);
     pw.flash.value *= 0.72 ** Math.max(1, ticks);
-    pw.glow.value += ((m?.id === 'bite' && f.t < m.startup ? 0.9 : open(f) ? 0.5 : 0) - pw.glow.value) * 0.12;
-    pw.belly!.value += ((f.state === 'attack' && f.move === 'gorge' ? 1 : full) - pw.belly!.value) * 0.14;
+    pw.glow.value +=
+      ((m?.id === 'bite' && f.t < m.startup
+        ? 0.9
+        : open(f)
+          ? 0.5
+          : m?.id === 'gnaw' || m?.id === 'current'
+            ? 1.1
+            : m?.id === 'shed'
+              ? 0.4 + f.t / 34
+              : this.form < 0
+                ? 0.35
+                : 0) -
+        pw.glow.value) *
+      0.12;
+    pw.belly!.value +=
+      ((this.form < 0
+        ? f.state === 'ko' || m?.id === 'yawn'
+          ? 0.75
+          : 0.12
+        : f.state === 'attack' && (f.move === 'gorge' || f.move === 'shed')
+          ? 1
+          : full) -
+        pw.belly!.value) *
+      0.14;
+    this.swing(f, m?.id === 'lash');
     this.limb = m && f.t >= m.startup - 1 && f.t < m.startup + m.active ? (BLADES[m.id] ?? null) : null;
     this.group.updateMatrixWorld(true);
+  }
+  /** One wire comes round over his shoulder: behind him while he winds up, level with a head when it lands. */
+  private swing(f: Fighter, on: boolean) {
+    this.whip = null;
+    this.plugs.forEach((o, i) => o.getWorldPosition(this.sockets[i]));
+    if (!on || f.t < 8 || f.t > 58) return;
+    const m = moveOf(f)!,
+      u = clock(f.t, m.startup, m.active, m.recovery),
+      back = Math.min(1, (f.t - 8) / 16),
+      out = u < 0.7 ? 0 : Math.min(1, (u - 0.7) / 0.28) ** 1.6,
+      // it carries on past the mark, and is drawn home
+      past = Math.max(0, Math.min(1, u - 1)),
+      end = Math.max(0, u - 2),
+      a = (150 - out * 150 - past * 16 - end * 26) * RAD,
+      long = (1.3 + 1.5 * back + 1.3 * out) * (1 - end * 0.8);
+    this.whip = this.lash
+      .copy(this.sockets[0])
+      .add(this.v.set(Math.cos(a) * long * f.facing, Math.sin(a) * long * 0.7 + 0.5, 0.5 * Math.sin(out * Math.PI) + 0.25));
   }
   /** The ridge that shows where he is while nobody sees him. */
   private mole(f: Fighter, ticks: number, time: number) {
@@ -370,6 +478,11 @@ export class Hulk extends Cub {
   }
   /** Joint and end of what strikes. */
   sweep(root: THREE.Vector3, tip: THREE.Vector3) {
+    if (this.whip && this.limb) {
+      root.copy(this.whip).lerp(this.sockets[0], 0.45);
+      tip.copy(this.whip);
+      return true;
+    }
     if (!this.limb || !this.turn.visible) return false;
     const [a, b, more] = this.limb;
     this.point(a, root);
@@ -384,4 +497,5 @@ const BLADES: Record<string, readonly [string, string, number]> = {
   swipe: ['legFR', 'pawFR', 0.45],
   kick: ['legBR', 'pawBR', 0.35],
   rush: ['head', 'nose1', 0.3],
+  lash: ['chest', 'head', 1],
 };

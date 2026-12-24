@@ -73,7 +73,11 @@ export class Troupe extends Scenery {
     return r;
   }
   /** Fetches everything for a pair of beasts and answers with the act of placing them, so that nothing on screen changes before all of it is here. */
-  async fighters(a: CharId, b: CharId, o: { alt: boolean; echo: boolean; dex: boolean; full: boolean; forms?: [Form, Form] }) {
+  async fighters(
+    a: CharId,
+    b: CharId,
+    o: { alt: boolean; echo: boolean; dex: boolean; full: boolean; forms?: [Form, Form]; guest?: CharId },
+  ) {
     // Three cubs watch: those of both fighters first, then the next ones in line.
     // Whoever fights as a cub cannot sit there too.
     const busy = [a, b].filter((_, i) => o.forms && o.forms[i] < 0),
@@ -83,12 +87,21 @@ export class Troupe extends Scenery {
             .filter((c) => !busy.includes(c) && !isBoss(c))
             .slice(0, 3)
             .sort((x, y) => CAST.indexOf(x) - CAST.indexOf(y));
+    // somebody who was a guest under the floor once, and now comes to look
+    if (!o.dex && o.guest && ![a, b].includes(o.guest)) seats.push(o.guest);
     const [cubs, one, two, three] = await Promise.all([
       Promise.all(seats.map((c) => this.cub(c))),
       this.rig(a, false, false),
       this.rig(b, o.alt && !o.echo, o.echo, a === b && !o.alt ? ' second' : ''),
       o.dex ? this.rig(a, false, false, ' third') : null,
     ]);
+    // What is inside of the last shape has to be ready before the shell bursts.
+    await Promise.all(
+      [one, two, three].map((r, i) => {
+        const form = o.dex ? i : (o.forms?.[i] ?? 0);
+        return r instanceof Brute && r.wear(form === 2 && !o.dex ? [2, -1] : [form]);
+      }),
+    );
     await Promise.all([one, two].map((r, i) => (o.forms?.[i] ?? 0) < 0 && r.brood()));
     if (o.full || o.dex) await Promise.all([one, two, three].map((r) => r?.full()));
     return () => {
@@ -105,7 +118,7 @@ export class Troupe extends Scenery {
       [one, two].forEach((r, i) => {
         const form = o.forms?.[i] ?? 0;
         r.young(form < 0);
-        if (form > 0) r.show(form as 1 | 2);
+        if (form > 0 && !(r instanceof Brute)) r.show(form as 1 | 2);
         if (!form) return;
         r.greet();
       });

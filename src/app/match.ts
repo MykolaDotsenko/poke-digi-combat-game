@@ -3,7 +3,7 @@ import { $, call, coach, cut, game, hud, idle, input, live, menu, opt, sound, ti
 import { cfg, save, type Stage } from './settings';
 import { chapterOf, foeOf, open } from '../tale';
 import { ARENAS, COMMON, PLACES, type Place } from '../lands';
-import type { CharId, Form, Mods } from '../sim/types';
+import { BOSSES, isBoss, type CharId, type Form, type Mods } from '../sim/types';
 import { BEASTS } from '../cast';
 import { createWorld } from '../sim/world';
 import { ground } from './hazards';
@@ -56,6 +56,8 @@ function parley(a: CharId, b: CharId, grown: [Stage, Stage], guard?: string) {
   const armed = trip ? (plan().setup.mods[1].fixed ?? 0) + 1 : grown[1];
   return hail({ c: a, stage: grown[0] }, { c: b, stage: armed }, fell);
 }
+/** Who used to knock from below, once he has been fed. */
+export const guest = () => (cfg.done.some((d) => d.endsWith('/root')) ? BOSSES[0] : undefined);
 /** The fight begins once more without a look at the two. */
 let retry = false;
 /** Every wish to see somebody else gets a number: only the last one may change the picture. */
@@ -79,7 +81,9 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
         echo,
         dex: !!dex,
         full: !demo || meet || grown.some((s) => s > 1),
-        forms: [form(grown[0]), form(grown[1])],
+        // the giant brings his shape with him; everybody else grows on the way
+        forms: [form(grown[0]), next && isBoss(b) ? (next.setup.mods[1].fixed as Form) : form(grown[1])],
+        guest: guest(),
       }),
       travel(where),
     ]);

@@ -29,8 +29,13 @@ const CAMERA = {
     [0.42, 2.16, 3.6, 0.5, 0],
     [0.32, 2.08, 4.1, 0.5, 0],
   ],
-  // The giant has one body in this part of the tale: the same bust four times, measured from his head.
-  nadrohryz: Array(4).fill([0.25, 0.1, 5.4, 0.62, 0.25]),
+  // The giant is measured from his head; the first of the four is the little one who was inside.
+  nadrohryz: [
+    [0, -0.02, 1.7, 0.75, 0.2],
+    [0.25, 0.1, 5.4, 0.62, 0.25],
+    [0.2, 0.2, 5.6, 0.62, 0.3],
+    [0.15, 0.45, 6.2, 0.62, 0.3],
+  ],
   tykhovii: [
     [0.03, 0.52, 2.5, 0.6, 0.15],
     [0.2, 2.2, 3.2, 0.5, 0],
@@ -43,7 +48,7 @@ const MOODS = ['calm', 'rage', 'pain', 'weary', 'glad'];
 /** How far in front of the skull the middle of the head lies. */
 const MUZZLE = { zivra: 0.1, kordrak: 0.19, tykhovii: 0.21, vykhluna: 0.2, nadrohryz: 0.3 };
 /** Those who are met only in a chapter of the tale, and how many times larger their heads are. */
-const GIANTS = { nadrohryz: { chapter: 'below', head: 2.25 } };
+const GIANTS = { nadrohryz: { chapter: 'below', head: [0.72, 2.25, 2.25, 2.3] } };
 const [beast, address = 'http://localhost:4173/'] = process.argv.slice(2),
   shots = CAMERA[beast],
   giant = GIANTS[beast];
@@ -86,6 +91,7 @@ await page.evaluate(() =>
     (w) => w.phase === 'fight',
   ),
 );
+if (giant) await page.evaluate(() => globalThis.riftfang.view.rigs[1].wear([0, -1, 1, 2]));
 for (let i = 0; i < 4; i++) {
   const all = await page.evaluate(
     async ([i, cam, beast, moods, muzzle, big]) => {
@@ -104,6 +110,7 @@ for (let i = 0; i < 4; i++) {
           w.f[0].x = 2600;
         });
       else R.set((w) => Object.assign(w.f[0], { form: Math.max(0, i - 1), surge: i > 1 ? 1800 : 0, hp: 900 }));
+      if (big) v.rigs[1].show(i - 1);
       R.run([[0, !big && i > 1 ? 140 : 20]]);
       R.draw();
       // its young one sits among the spectators
@@ -169,7 +176,7 @@ for (let i = 0; i < 4; i++) {
       s.background = null;
       return urls;
     },
-    [i, shots[i], beast, ['calm', ...MOODS], MUZZLE[beast], giant?.head ?? 0],
+    [i, shots[i], beast, ['calm', ...MOODS], MUZZLE[beast], giant?.head[i] ?? 0],
   );
   all.forEach((url, n) => {
     names[n * 4 + i] = join(dir, `${n}-${i}.png`);

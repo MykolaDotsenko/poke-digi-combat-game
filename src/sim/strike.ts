@@ -4,7 +4,8 @@ import { charge, def, defends, hurtbox, invulnerable, maxHp, moveOf, overlap, st
 import { set } from './state';
 import { start } from './control';
 import { rulesOf } from './rules';
-import { drink, feed, jar } from './boss';
+import { drink, feed } from './boss';
+import { jar } from './giant';
 import { depth, knotsOf } from './strings';
 
 /** Blows and missiles: who is hit, what it costs, and how it is answered. */
@@ -279,7 +280,7 @@ export function attacks(w: World) {
 /** Does it reach the opponent? A knock in the floor rings only under the feet, so a jump carries over it. */
 const meets = (s: Shot, v: Fighter) =>
   waits(s) && s.move !== 'echo'
-    ? v.y < TREAD && Math.abs(v.x - s.x) < s.r + 40
+    ? (v.y < TREAD || s.move === 'quake') && Math.abs(v.x - s.x) < s.r + 40
     : overlap([s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r], hurtbox(v));
 export function shots(w: World) {
   const keep: Shot[] = [];
@@ -332,7 +333,7 @@ export function shots(w: World) {
         true,
       );
       if (waits(s)) {
-        if (s.move !== 'echo') w.events.push({ type: 'rung', by: s.owner, x: s.x, y: s.y });
+        if (s.move !== 'echo' && !(w.boss && s.owner)) w.events.push({ type: 'rung', by: s.owner, x: s.x, y: s.y });
         continue;
       }
       if (w.events[n]?.type === 'parry') {

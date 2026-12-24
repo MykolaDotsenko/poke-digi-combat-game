@@ -36,7 +36,7 @@ export interface Beast {
   /** paths inside a 48 × 48 picture */ emblem: string;
   /** what a player should know first */ hint: string;
   /** Names of the sculpts in assets/models. A beast without a sculpt of its own nanotech stage may name its body twice. */
-  sculpt: { body: string; nano: string; cub: string };
+  sculpt: { body: string; nano: string; cub: string; /** only if the divine stage has a body of its own */ divine?: string };
   def: CharDef;
   /** the first stage as a fighter */ cub: Kid;
   strings: readonly Str[];

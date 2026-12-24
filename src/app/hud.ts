@@ -7,7 +7,7 @@ import { stringsOf } from '../sim/strings';
 import { keysOf } from './help';
 import { BURST, GUARD_MAX, METER, SUPER, SURGE_TICKS } from '../sim/constants';
 import { maxHp } from '../sim/fighter';
-import { FULL, open } from '../sim/boss';
+import { FULL, open } from '../sim/giant';
 import { DEX } from '../story';
 import { again } from './calls';
 import { heated, kindle, type Heat } from './faces';
@@ -70,6 +70,7 @@ function drawTip() {
 const told = new Map<string, number>();
 let saying = '',
   till = 0;
+/** what she says only of his later shapes */
 const WORDS: Record<string, readonly [string, string]> = {
   feed: ['Вихлуна: «Годуй без перерви!»', 'Удари ситять його. Багато підряд, і він переїсть'],
   soft: ['Вихлуна: «Зараз!»', 'Черево відкрите: бий усім, що маєш'],
@@ -78,12 +79,35 @@ const WORDS: Record<string, readonly [string, string]> = {
   surface: ['Вихлуна: «Відскоч!»', 'Він вирине там, де світиться підлога'],
   wave: ['Вихлуна: «Стрибай!»', 'Хвиля біжить підлогою'],
   bite: ['Вихлуна: «Блок!»', 'Світиться черево, отже вкусить'],
+  cords: ['Вихлуна: «Їжу п’ють дроти!»', 'Поки вони цілі, ситість росте повільно. Рви їх, коли він пускає струм'],
+  current: ['Вихлуна: «Дроти натягнуті, рви!»', 'Зійди зі світла на підлозі й бий сильним ударом'],
+  lash: ['Вихлуна: «Пригнись!»', 'Дріт летить на висоті голови'],
+  plug: ['Вихлуна: «Тягнеться по нові дроти»', 'Встигни нагодувати його, поки вільний'],
+  quake: ['Вихлуна: «Стеля!»', 'Каміння падає туди, де він тебе почув. Замани його впритул і відскоч'],
+  gnaw: ['Вихлуна: «П’є з Ядра! Годуй!»', 'Рот у нього повний: ще трохи, і переїсть'],
+  shed: ['Вихлуна: «Світло йде додому»', 'Не бий. Подивися'],
+  little: ['Вихлуна: «Не бійся його. Він просто голодний»', 'Підійди й дай йому один легкий удар: це остання ложка'],
 };
 function whisper(w: World): [string, string] {
   const f = w.f[1],
     b = w.boss!,
     at = f.state === 'attack' ? f.move : '',
-    now = open(f) ? 'soft' : at === 'knock' ? 'wave' : at in WORDS ? at : at || b.belly > 260 ? '' : 'feed';
+    now =
+      b.stage === 3
+        ? at
+          ? ''
+          : 'little'
+        : open(f)
+          ? 'soft'
+          : at === 'knock'
+            ? 'wave'
+            : at in WORDS
+              ? at
+              : at || b.belly > 260
+                ? ''
+                : b.cords
+                  ? 'cords'
+                  : 'feed';
   if (w.tick < 60) told.clear();
   if (now && now !== saying && (told.get(now) ?? 0) < (live.trip?.falls ? 5 : 3)) {
     told.set(now, (told.get(now) ?? 0) + 1);
@@ -169,14 +193,15 @@ export function drawHud(dt: number) {
     m.classList.toggle('half', !full && f.meter >= SUPER);
     if (i && live.world.boss) {
       // His bar is his belly: full to the brim, he has to sit down.
-      const { belly, might } = live.world.boss,
+      const { belly, might, cords, stage } = live.world.boss,
         soft = open(f);
       m.classList.remove('divine', 'half');
       m.classList.toggle('full', soft);
       m.classList.toggle('fed', soft);
       $('i', m).style.transform = `scaleX(${soft ? 1 : belly / FULL})`;
       $('u', m).style.transform = 'scaleX(0)';
-      const word = soft ? 'Бий зараз!' : `Ситість${might ? `, сила +${might}` : ''}`;
+      const word =
+        stage === 3 ? 'Ще ложечку' : soft ? 'Бий зараз!' : `Ситість${cords ? `, дротів ${cords}` : ''}${might ? `, сила +${might}` : ''}`;
       if ($('b', m).textContent !== word) $('b', m).textContent = word;
     } else $('i', m).style.transform = `scaleX(${f.form === 2 && !f.mods.fixed ? 1 : f.meter / METER})`;
     if (!(i && live.world.boss))

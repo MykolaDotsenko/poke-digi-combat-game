@@ -139,6 +139,52 @@ const def: CharDef = {
       pass: true,
     }),
     m('turn', quiet(16, 8)),
+    // Wound in wires: he pulls them taut, and the floor lights up in places before it strikes.
+    m('current', {
+      startup: 46,
+      active: 3,
+      recovery: 46,
+      damage: 62,
+      hitstun: 26,
+      blockstun: 16,
+      push: 40,
+      level: 'mid',
+      box: [0, 0, 0, 0],
+      hitstop: 9,
+      heavy: true,
+    }),
+    // One wire comes round like a whip, at the height of a head.
+    m('lash', {
+      startup: 34,
+      active: 6,
+      recovery: 32,
+      damage: 70,
+      hitstun: 24,
+      blockstun: 16,
+      push: 92,
+      level: 'mid',
+      box: [500, 1720, 3700, 3000],
+      hitstop: 10,
+      heavy: true,
+    }),
+    m('plug', quiet(54, 14)),
+    // Grown together with the Core: three knocks, and the ceiling answers.
+    m('quake', {
+      startup: 58,
+      active: 3,
+      recovery: 40,
+      damage: 78,
+      hitstun: 26,
+      blockstun: 18,
+      push: 60,
+      level: 'mid',
+      box: [0, 0, 0, 0],
+      hitstop: 11,
+      knockdown: true,
+      heavy: true,
+    }),
+    m('gnaw', quiet(160, 18)),
+    m('shed', { ...quiet(150, 1), invuln: [0, 999] }),
     // Too much at once: he sits down, hiccups, and his soft belly is there for everybody.
     m('gorge', quiet(250, 1)),
     m('belch', {
@@ -157,6 +203,15 @@ const def: CharDef = {
     }),
   ]),
 };
+/** What was inside all the time. It taps, it comes closer, it yawns. */
+const pup: CharDef = {
+  ...def,
+  hp: 1,
+  walk: 11,
+  width: 700,
+  height: 1400, // half of it is air: a blow at any height is meant for him
+  moves: Object.fromEntries([m('shed', { ...quiet(150, 1), invuln: [0, 999] }), m('yawn', { ...quiet(92, 1), invuln: [0, 999] })]),
+};
 const none = { path: [], score: [] } as unknown as Beast['grab'];
 
 /** The giant from under the very bottom of Kodria. Not evil: hungry, blind and very lonely. */
@@ -170,15 +225,15 @@ export const nadrohryz: Beast = {
   emblem:
     '<path fill="currentColor" d="M3 31c0-11 9-18 20-18 9 0 15 4 19 11l3 5-6 3h-5l1 4h-6l-2-3c-3 2-8 2-11 1l-2 3H8l1-5c-4 0-6-1-6-1z"/><path fill="none" stroke="currentColor" stroke-width="2.500" d="M38 33v8M42 32v8"/>',
   hint: 'Надрогриз сліпий і голодний. Він чує кроки, а звичайні удари лише ситять його.',
-  sculpt: { body: 'nadrohryz', nano: 'nadrohryz', cub: 'nadrohryz' },
+  sculpt: { body: 'nadrohryz', nano: 'drotohryz', divine: 'pershostuk', cub: 'slipko' },
   def,
   cub: {
-    whom: 'Надрогриза',
-    title: 'Голод із-під дна',
-    stats: [2, 10, 10],
+    whom: 'Сліпка',
+    title: 'Той, хто стукав',
+    stats: [1, 1, 1],
     strings: [],
     great: { super: '', comet: '' },
-    def,
+    def: pup,
     grab: none,
   } as unknown as Kid,
   strings: [],
@@ -193,8 +248,8 @@ export const nadrohryz: Beast = {
     stages: [
       { name: 'Сліпко', when: 'Колись він вміщався в долоні' },
       { name: 'Надрогриз', when: 'Доїдав за грозами зайвий струм, поки струму не стало' },
-      { name: 'Надрогриз', when: '' },
-      { name: 'Надрогриз', when: '' },
+      { name: 'Дротогриз', when: 'Старі дроти Кодрії обплутали його й потягли вгору, до Ядра' },
+      { name: 'Першостук', when: 'Вчепився в корінь Ядра й на мить згадав, ким був спочатку' },
     ],
   },
   banter: {

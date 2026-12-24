@@ -1,78 +1,47 @@
-import type { Element, Fighter, Move, World } from './types';
+import type { Fighter, Move, World } from './types';
 import { FORM_POWER, GUARD_MAX } from './constants';
-import { charge, def, moveOf, rim, stageOf } from './fighter';
+import { charge, def, maxHp, moveOf, rim, stageOf } from './fighter';
 import { start } from './control';
 import { set } from './state';
+import {
+  BURST_AT,
+  CORDS,
+  DIGEST,
+  DRAUGHT,
+  DROP,
+  FULL,
+  HEAL,
+  HIDE,
+  HOLD,
+  PATIENCE,
+  PAUSE,
+  PLAIN,
+  RICH,
+  SILENCE,
+  SIPS,
+  SOFT,
+  STEP,
+  STRONGER,
+  TASTE,
+  THIRST,
+  WARN,
+  below,
+  chance,
+  falling,
+  grow,
+  jar,
+  lay,
+  open,
+  strength,
+  tear,
+  tell,
+  WALL,
+  type Boss,
+} from './giant';
 
-/**
- * The one who lives under the very bottom. He is no fighter: he cannot be thrown, lifted or frightened, and he plays by two
- * rules of his own. He feeds on blows: what strikes his hide fills his belly, and only when he has eaten too much at once, or
- * has run his teeth into the wall, does a blow really hurt. And he is blind: he goes for the place where he last heard you.
- */
-export interface Boss {
-  level: 0 | 1 | 2;
-  /** How full he is, 0..FULL, and ticks since the last mouthful. What is not followed by more is digested into strength. */
-  belly: number;
-  fed: number;
-  gut: number;
-  might: number;
-  /** Where he last heard the player, and how many ticks ago. */
-  heard: number;
-  since: number;
-  /** ticks until he makes up his mind again; what he did last, and how often in a row */ wait: number;
-  last: string;
-  row: number;
-  /** the player was off the floor a moment ago */ up: boolean;
-  seed: number;
-}
-/** What he does, for the picture and the ear: `k` = how much of it. */
-export type Deed =
-  'hear' | 'gulp' | 'grow' | 'glut' | 'hiccup' | 'belch' | 'shrug' | 'drain' | 'rap' | 'crash' | 'sink' | 'crack' | 'surface' | 'sleep';
-
-export const FULL = 1000;
-/** Per cent of a blow that goes through the hide, and through the soft belly. */
-const HIDE = 14,
-  SOFT = 125;
-/** How much a point of damage feeds: a plain blow, one made of an element. */
-const PLAIN = 21,
-  RICH = 34;
-/** Lightning is a snack, embers lie heavy: how filling each element is, per cent. */
-const TASTE: Partial<Record<Element, number>> = { storm: 78, frost: 100, hum: 122, ember: 138 };
-/** Ticks he keeps a mouthful before he digests it, how fast that goes, and how much makes him stronger. */
-const HOLD = 150,
-  DIGEST = 3,
-  STRONGER = 800,
-  MOST = 3;
-/** Silence after which he goes looking for a sound himself. */
-const SILENCE = 170;
-const PAUSE = [50, 32, 20] as const,
-  POWER = [72, 92, 112] as const;
+/** His mind: what he hears, what he decides, how he eats. What he is and what the others need to know of him is in giant.ts. */
 /** How fast he swims through the ground, and how near the middle of the ring he has to come up. */
 const SWIM = 118;
-
-export const boss = (level: 0 | 1 | 2, seed: number, heard: number): Boss => ({
-  level,
-  belly: 0,
-  fed: 0,
-  gut: 0,
-  might: 0,
-  heard,
-  since: 0,
-  wait: 40,
-  last: '',
-  row: 0,
-  up: false,
-  seed: (Math.abs(Math.trunc(seed)) % 2147483646) + 1,
-});
-const chance = (b: Boss) => (b.seed = (b.seed * 16807) % 2147483647);
-const tell = (w: World, what: Deed, x: number, y = 0, k = 1) => w.events.push({ type: 'boss', what, x, y, k });
-
-/** His belly is up, his teeth are in the wall, or he reels: now every blow counts. */
-export const open = (f: Fighter) => (f.state === 'attack' && (f.move === 'gorge' || f.move === 'stuck')) || f.state === 'hit';
-/** Under the floor nobody is in his way, and nobody can touch him. */
-export const below = (f: Fighter) =>
-  f.state === 'attack' &&
-  ((f.move === 'sink' && f.t >= def(f).moves.sink.invuln![0]) || (f.move === 'surface' && f.t < def(f).moves.surface.startup));
 
 /** Steps, leaps, landings and blows are sounds. Whoever stands, crouches or holds a guard makes none. */
 function listen(w: World, b: Boss) {
@@ -100,14 +69,6 @@ function digest(w: World, b: Boss, f: Fighter) {
   b.gut += n;
   if (b.gut >= STRONGER) grow(w, b, f);
 }
-function grow(w: World, b: Boss, f: Fighter) {
-  b.gut = 0;
-  if (b.might >= MOST) return;
-  b.might++;
-  strength(b, f);
-  tell(w, 'grow', f.x, 900, b.might);
-}
-const strength = (b: Boss, f: Fighter) => (f.mods.power = POWER[b.level] + 10 * b.might);
 
 /** One tick of his mind; it stands where a player's buttons would be. */
 export function mind(w: World, live: boolean) {
@@ -121,7 +82,11 @@ export function mind(w: World, live: boolean) {
     return;
   }
   if (f.state === 'taunt') set(f, 'idle');
+  if (b.stage === 3) return little(w, b, f);
   listen(w, b);
+  falling(w, f);
+  if (b.thirst) b.thirst--;
+  if (b.stage === 1 && !b.cords && b.bare) b.bare--;
   digest(w, b, f);
   if (f.state === 'attack') return act(w, b, f);
   if (f.state !== 'idle' && f.state !== 'walk') return;
@@ -140,13 +105,46 @@ export function mind(w: World, live: boolean) {
   decide(w, b, f, dx);
 }
 
+/** There was somebody in there. It taps, comes closer, and cannot hurt anybody. */
+function little(w: World, b: Boss, f: Fighter) {
+  const p = w.f[0],
+    dx = p.x - f.x,
+    m = moveOf(f);
+  f.combo = f.comboDamage = 0;
+  if (m) {
+    f.vx = 0;
+    if (f.move === 'yawn' && f.t === m.startup) {
+      tell(w, 'doze', f.x, 300);
+      f.hp = 0;
+      set(f, 'ko');
+      f.vx = 0;
+    }
+    return;
+  }
+  b.nap++;
+  if (f.state !== 'idle' && f.state !== 'walk') set(f, 'idle');
+  f.facing = dx >= 0 ? 1 : -1;
+  const near = Math.abs(dx) < 1100;
+  if (b.nap % 96 === 30) tell(w, 'tap', f.x + f.facing * 300);
+  if (near && b.nap > PATIENCE) return start(w, 1, 'yawn', '');
+  const go = !near && b.nap % 96 > 44;
+  if (go !== (f.state === 'walk')) set(f, go ? 'walk' : 'idle');
+  f.vx = go ? f.facing * def(f).walk : 0;
+}
+
 function decide(w: World, b: Boss, f: Fighter, dx: number) {
   const dist = Math.abs(dx),
     behind = dx * f.facing < 0,
     room = rim(w) - f.x * Math.sign(dx || f.facing);
   if (behind && dist > 500) return go(w, b, dist < 2700 && chance(b) % 3 ? 'kick' : 'turn');
+  // Too long without the wires: he reaches up for new ones.
+  if (b.stage === 1 && !b.cords && !b.bare) return go(w, b, 'plug');
+  if (b.stage === 2 && !b.thirst && b.belly < 420) {
+    b.thirst = THIRST;
+    return go(w, b, 'gnaw');
+  }
   // Nothing to be heard: three knocks, and the echo tells him where you are.
-  if (b.since > SILENCE) return go(w, b, 'knock');
+  if (b.since > SILENCE && b.last !== 'quake') return go(w, b, b.stage === 2 ? 'quake' : 'knock');
   // Lighter after a belch, and angry: he comes back teeth first.
   if (b.last === 'gorge' && room > 2600) return go(w, b, 'rush');
   const list: (readonly [string, number])[] =
@@ -171,6 +169,8 @@ function decide(w: World, b: Boss, f: Fighter, dx: number) {
             ['wave', 3],
             ['walk', 1],
           ];
+  if (b.stage === 1) list.push(['current', b.cords ? 6 : 2], ['lash', b.cords && dist < 3900 ? 4 : 0]);
+  if (b.stage === 2) list.push(['quake', 6], ['lash', dist < 3900 ? 2 : 0]);
   // Never the same thing three times running.
   const can = list.filter(([id, n]) => n && !(id === b.last && b.row > 1));
   let n = chance(b) % can.reduce((s, [, k]) => s + k, 0);
@@ -187,6 +187,7 @@ function go(w: World, b: Boss, id: string) {
   b.row = id === b.last ? b.row + 1 : 1;
   b.last = id;
   b.wait = PAUSE[b.level] - 6 * b.might;
+  b.pulled = false;
   start(w, 1, id, '');
 }
 
@@ -228,6 +229,7 @@ function act(w: World, b: Boss, f: Fighter) {
         f.vx = 0;
         start(w, 1, 'stuck', '');
         tell(w, 'crash', f.x + f.facing * 1500, 500);
+        tear(w, CORDS);
       }
       break;
     }
@@ -258,20 +260,62 @@ function act(w: World, b: Boss, f: Fighter) {
     case 'belch':
       if (t === m.startup) tell(w, 'belch', f.x, 900);
       break;
+    // Every other place in the floor lights up, the first one where you were heard.
+    case 'current':
+      if (t === 8)
+        for (let i = 0; i < 3 + b.level * 2; i++) {
+          const x = b.heard + STEP * (i % 2 ? 1 : -1) * ((i + 1) >> 1);
+          if (Math.abs(x) < rim(w) + 400) lay(w, 'current', x, WARN + ((i + 1) >> 1) * 10);
+        }
+      break;
+    case 'plug':
+      if (t === m.startup) {
+        b.cords = CORDS;
+        tell(w, 'plug', f.x, 1500);
+      }
+      break;
+    // Three knocks; each one looses a stone over the last sound.
+    case 'quake':
+      if (t === 20 || t === 38 || t === m.startup) {
+        tell(w, 'rap', f.x + f.facing * 900, 0, t === m.startup ? 1 : 0.6);
+        lay(w, 'quake', b.heard, DROP);
+        if (b.level && t === m.startup) lay(w, 'quake', b.heard + (chance(b) % 2 ? 1 : -1) * (1500 + (chance(b) % 900)), DROP + 12);
+      }
+      break;
+    case 'gnaw':
+      if (t < 26 || t >= m.startup) {
+        if (t === m.startup) {
+          b.belly = 0;
+          f.hp = Math.min(maxHp(f), f.hp + HEAL);
+          tell(w, 'sated', f.x, 1200);
+          grow(w, b, f);
+        }
+        break;
+      }
+      b.fed = 0;
+      b.belly += DRAUGHT;
+      if (t % 16 === 0) tell(w, 'sip', f.x, 1500);
+      if (b.belly >= FULL) burst(w, b, f);
+      break;
+    case 'shed':
+      if (t === BURST_AT) {
+        b.stage = 3;
+        f.form = -1;
+        tell(w, 'shed', f.x, 700);
+      }
+      break;
   }
 }
-/** His teeth reach this far ahead of the middle of his body. */
-export const WALL = 700;
 
-/** He is brought out of what he is doing: his bite was turned aside, or came back to him. */
-export function jar(w: World, ticks: number) {
-  const f = w.f[1];
-  if (below(f)) return;
-  set(f, 'hit');
-  f.stun = ticks;
-  f.vx = 0;
-  f.armor = 0;
-  w.boss!.wait = 16;
+/** Too much at once: down he sits. */
+function burst(w: World, b: Boss, f: Fighter) {
+  b.belly = FULL;
+  b.last = 'gorge';
+  b.wait = 26;
+  start(w, 1, 'gorge', '');
+  w.shots = w.shots.filter((s) => s.owner === 0);
+  w.hitstop = Math.max(w.hitstop, 16);
+  tell(w, 'glut', f.x, 900);
 }
 
 /** A blow that lands on him. Answers whether it was one, or only a try to lift him. */
@@ -282,6 +326,16 @@ export function feed(w: World, m: Move, base: number, x: number, y: number, dir:
     el = def(a).element;
   b.heard = shot ? b.heard : a.x;
   if (!shot) b.since = 0;
+  if (b.stage === 3) {
+    // The last blow is the last mouthful.
+    if (m.id === 'throw') set(a, 'idle');
+    f.vx = 0;
+    start(w, 1, 'yawn', '');
+    w.hitstop = Math.max(w.hitstop, 10);
+    w.shots = [];
+    tell(w, 'fed', f.x, 350);
+    return false;
+  }
   if (m.id === 'throw') {
     set(a, 'hit');
     a.stun = 16;
@@ -298,7 +352,7 @@ export function feed(w: World, m: Move, base: number, x: number, y: number, dir:
   // What is made of an element goes down whole; a claw at least leaves a scratch.
   const hurt = soft ? dmg : rich ? 0 : Math.max(1, Math.trunc((dmg * HIDE) / 100)),
     // a hail of small bites goes down half chewed
-    meal = Math.trunc((dmg * (rich ? RICH : PLAIN) * (b.fed < 12 ? 6 : 10) * (TASTE[el] ?? 100)) / 10000);
+    meal = Math.trunc((dmg * (rich ? RICH : PLAIN) * (b.fed < 12 ? 6 : 10) * (TASTE[el] ?? 100) * (100 - SIPS * b.cords)) / 1000000);
   f.hp = Math.max(0, f.hp - hurt);
   f.combo++;
   f.comboDamage += hurt;
@@ -318,6 +372,17 @@ export function feed(w: World, m: Move, base: number, x: number, y: number, dir:
     dir,
     counter: false,
   });
+  if (f.hp === 0 && b.stage === 2) {
+    // The light he has gnawed out of the Core goes home, and leaves somebody behind.
+    f.hp = 1;
+    f.armor = 0;
+    f.combo = f.comboDamage = 0;
+    w.shots = [];
+    w.hitstop = 24;
+    b.belly = 0;
+    start(w, 1, 'shed', '');
+    return false;
+  }
   if (f.hp === 0) {
     set(f, 'ko');
     f.vx = f.vy = f.y = 0;
@@ -326,14 +391,16 @@ export function feed(w: World, m: Move, base: number, x: number, y: number, dir:
   }
   if (f.move === 'gorge' && f.state === 'attack') return true;
   if (!soft) tell(w, 'gulp', x, y, rich ? 1 : 0.4);
+  if (f.state === 'attack' && f.move === 'current' && !b.pulled && (m.heavy || m.cost || rich)) {
+    b.pulled = true;
+    if (tear(w, 1)) {
+      jar(w, 100);
+      return true;
+    }
+  }
   b.belly = Math.min(FULL, b.belly + (soft ? meal >> 1 : meal));
   if (b.belly >= FULL && !below(f)) {
-    b.last = 'gorge';
-    b.wait = 26;
-    start(w, 1, 'gorge', '');
-    w.shots = w.shots.filter((s) => s.owner === 0);
-    w.hitstop = Math.max(w.hitstop, 16);
-    tell(w, 'glut', f.x, 900);
+    burst(w, b, f);
   }
   return true;
 }

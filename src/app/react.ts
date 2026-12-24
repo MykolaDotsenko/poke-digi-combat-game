@@ -6,8 +6,8 @@ import { hush, speak } from './speech';
 import { DEX, ECHO, VOW } from '../story';
 import { KIND, NAME, stageName } from './words';
 import { maxHp } from '../sim/fighter';
-import type { World } from '../sim/types';
-import type { Deed } from '../sim/boss';
+import { isBoss, type World } from '../sim/types';
+import type { Deed } from '../sim/giant';
 import { cfg, save } from './settings';
 import { warn } from './hazards';
 import { BEASTS } from '../cast';
@@ -22,7 +22,7 @@ import { CHARS } from '../sim/chars';
 function page() {
   const { f } = live.world,
     on = opt.focus > 1 ? 1 : 0;
-  f[1].surge = 300;
+  if (!isBoss(f[1].char)) f[1].surge = 300;
   f[1].form = 1;
   if (f[on].state === 'idle') f[on].x = Math.abs(f[on].x) > 900 ? 0 : Math.round(f[on].x * 0.88);
   f[1 - on].x = f[on].x + 7000;
@@ -49,11 +49,21 @@ const DEEDS: Partial<Record<Deed, readonly [by: 0 | 1, text: string]>> = {
   shrug: [1, 'Заважкий'],
   drain: [1, 'Випив силу'],
   sink: [1, 'Під землею'],
+  loose: [0, 'Вільний від дротів!'],
+  tear: [0, 'Дріт луснув'],
+  plug: [1, 'Знову на дротах'],
+  bonk: [0, 'По власній голові!'],
+  sated: [1, 'Напився світла'],
+  fed: [0, 'Наївся'],
 };
 function deed(what: Deed) {
   const d = DEEDS[what];
+  if (what === 'shed') {
+    banner(1, DEX[live.world.f[1].char].stages[0].name, 'Ось хто стукав');
+    if (opt.flash) flash.animate([{ opacity: 0.85 }, { opacity: 0 }], 900);
+  }
   if (d) note(d[0], d[1], true, d[0] === 0);
-  if (what === 'surface' || what === 'belch') input.buzz(60, 0.8);
+  if (/^(surface|belch|stone|loose|shed)$/.test(what)) input.buzz(60, 0.8);
   else if (what === 'rap') input.buzz(20, 0.5);
 }
 export function react() {
@@ -99,10 +109,12 @@ export function react() {
         note(1 - e.on, e.ground === 'forge' ? 'У лаву' : 'Під розряд', true);
       }
     } else if (e.type === 'ko') {
-      say(live.world.winner < 0 ? 'Нічия!' : 'Нокаут!', true);
+      // nobody has knocked the little one out: he is asleep
+      const asleep = live.world.boss?.stage === 3 && !live.world.winner;
+      say(asleep ? 'Заснув' : live.world.winner < 0 ? 'Нічия!' : 'Нокаут!', true);
       if (live.world.winner >= 0) acclaim(live.world);
       live.slowmo = live.world.f.some((f) => f.rounds >= live.world.wins) ? 1.9 : 0.9;
-      if (opt.flash) flash.animate([{ opacity: 0.75 }, { opacity: 0 }], 260);
+      if (opt.flash && !asleep) flash.animate([{ opacity: 0.75 }, { opacity: 0 }], 260);
     } else if (e.type === 'timeup') say('Час!', true);
     else if (e.type === 'super') {
       banner(
