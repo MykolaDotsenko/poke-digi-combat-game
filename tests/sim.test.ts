@@ -11,7 +11,7 @@ import { climb } from '../src/audio/score';
 import { gather, offer, sum, wave } from '../src/journey';
 import { chapterOf, chaptersOf, foeOf, mark, open, read, roadOf } from '../src/tale';
 import { layer } from '../src/cast/aspect';
-import { ARENAS, PLACES, groundOf } from '../src/lands';
+import { ARENAS, COMMON, PLACES, groundOf } from '../src/lands';
 import { STRINGS } from '../src/sim/strings';
 import { DANGER, GROUNDS, STRIP, type Ground } from '../src/sim/hazard';
 import { ASCEND, BURST, HUSH, SUPER, GUARD_MAX, METER, STAGE } from '../src/sim/constants';
@@ -173,11 +173,11 @@ describe('combat rules', () => {
     expect(rite(nano)).toBe(0);
   });
   it('the road and survival lead through every arena', () => {
-    const road = new Set(CAST.flatMap((c) => roadOf(c).map((t) => t.place))),
+    const road = new Set(CAST.flatMap((c) => chaptersOf(c).flatMap((t) => t.trials.map((r) => r.place)))),
       waves = new Set(Array.from({ length: PLACES.length * 2 }, (_, i) => wave(i, 'zivra', 1).place));
     for (const p of PLACES) {
       expect(road.has(p), p).toBe(true);
-      expect(waves.has(p), p).toBe(true);
+      expect(waves.has(p), p).toBe(COMMON.includes(p)); // nobody falls into the cave by accident
     }
   });
   it('every move has a sound of its own', () => {
@@ -1487,7 +1487,8 @@ describe('a story that can grow', () => {
           const s = read(text, me);
           expect(s.length, `${where}: ${s}`).toBeGreaterThan(3);
           expect(s.length, `too long for a phone: ${s}`).toBeLessThan(190);
-          if (who !== '' && who !== 'me' && who !== 'foe') expect([me, foeOf(me, t)], `${where}: ${who} is not on the ring`).toContain(who);
+          if (who !== '' && who !== 'me' && who !== 'foe')
+            expect([me, foeOf(me, t), c.guide], `${where}: ${who} is not on the ring`).toContain(who);
         }
     }
   });

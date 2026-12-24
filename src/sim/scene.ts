@@ -1,10 +1,11 @@
 import type { Fighter, World } from './types';
-import { ASCEND, FORM_POWER, MAX_GAP, PARRY, SPACE, STAGE } from './constants';
+import { WALL, below } from './boss';
+import { ASCEND, DEN_GAP, FORM_POWER, MAX_GAP, PARRY, SPACE, STAGE } from './constants';
 import { carry, grabScore, grabSide } from './grip';
 import { SCORE, place } from './finale';
 import { rulesOf } from './rules';
 import { set } from './state';
-import { charge, def, defends, invulnerable, maxHp, moveOf, stageOf } from './fighter';
+import { charge, def, defends, invulnerable, maxHp, moveOf, rim, stageOf } from './fighter';
 import { DANGER, brew, inStrip } from './hazard';
 
 /** What happens to both at once: throws and finales, the ascension, bodies that must not overlap. */
@@ -90,23 +91,28 @@ export function separate(w: World) {
       const m = moveOf(f);
       return !!m?.pass && stageOf(m, f.t) === 1;
     };
-  const solid = (f: Fighter) => f.state !== 'down' && f.state !== 'ko' && f.state !== 'launched';
+  // The giant is a hill even when he sleeps.
+  const solid = (f: Fighter) => (w.boss && f === w.f[1]) || (f.state !== 'down' && f.state !== 'ko' && f.state !== 'launched');
   if (solid(a) && solid(b) && !through(a) && !through(b) && Math.abs(a.y - b.y) < 1500) {
     const need = ((def(a).width + def(b).width) >> 1) + SPACE,
       gap = b.x - a.x,
       dist = Math.abs(gap);
-    if (dist < need) {
+    if (dist < need && !(w.boss && below(b))) {
       const push = (need - dist + 1) >> 1,
         dir = gap > 0 || (gap === 0 && a.facing > 0) ? 1 : -1;
       a.x -= dir * push;
       b.x += dir * push;
     }
   }
-  for (const f of w.f) f.x = Math.max(-STAGE, Math.min(STAGE, f.x));
+  const most = w.boss ? DEN_GAP : MAX_GAP,
+    edge = rim(w);
+  a.x = Math.max(-edge, Math.min(edge, a.x));
+  const far = w.boss ? edge - WALL : edge;
+  b.x = Math.max(-far, Math.min(far, b.x));
   // Keep both on screen.
-  if (Math.abs(a.x - b.x) > MAX_GAP) {
+  if (Math.abs(a.x - b.x) > most) {
     const mid = (a.x + b.x) >> 1,
-      h = MAX_GAP >> 1;
+      h = most >> 1;
     if (a.x < b.x) {
       a.x = mid - h;
       b.x = mid + h;

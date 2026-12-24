@@ -15,6 +15,7 @@ import type { World } from './sim/types';
 import { statue } from './render/sculpt';
 import { MM } from './render/units';
 import { CHARS } from './sim/chars';
+import { early } from './tale';
 
 let seen = 0,
   clock = 0;
@@ -87,6 +88,13 @@ function frame(now: number) {
 }
 /** Hooks for the automated browser check: `run` plays exact inputs tick by tick, `draw` paints the result. */
 let manual = location.hash === '#manual';
+/** A link straight to the one under the bottom, for those who have not walked all four roads yet. */
+if (location.hash === '#core') {
+  early.add('below');
+  cfg.mode = 'road';
+  cfg.chapter[cfg.me] = 'below';
+  if (cfg.trip?.chapter !== 'below') cfg.trip = null;
+}
 const run = (seq: [number, number, number?][], until?: (w: World) => boolean) => {
   manual = true;
   for (const [a, n, b = 0] of seq)

@@ -145,6 +145,42 @@ export const TONES: Readonly<Record<Place, Tone>> = {
     },
   },
 
+  /** Under the bottom: a room too large to hear its walls, drops, and wires that hum when something passes. */
+  heart: {
+    bed: (b) => {
+      b.wind({ kind: 'lowpass', f: 150, vol: 0.34, sway: 0.3, gust: 0.6, slow: 12 });
+      b.wind({ f: 340, q: 4, vol: 0.36, sway: 0.5, gust: 0.85, slow: 9, pan: 0.4 });
+      b.hum({ f: 34.6, vol: 0.05, beat: 0.2, slow: 10 });
+      b.hum({ type: 'triangle', f: 69.3, vol: 0.022, beat: 0.5, slow: 7, pan: -0.5 });
+      b.hum({ type: 'triangle', f: 103.8, vol: 0.014, beat: 0.9, slow: 5, pan: 0.6 });
+    },
+    life: [
+      [1.6, (d) => blob(d, any(900, 1700), 0, any(0.04, 0.09), 0.05)], // drops into a pool
+      [4.5, (d) => d.air('spark', 'highpass', [2400, 3800], 0, any(0.05, 0.16), any(0.08, 0.18), 0.8, 0.06)],
+      [7, (d) => trickle(d, 0, 5, 700, 0.16)],
+      // a loose wire touches another one
+      [
+        6,
+        (d) => {
+          const f = any(130, 240);
+          d.tone('triangle', f, f * 0.99, 0, 1.1, 0.05, 0.004);
+          d.tone('sine', f * 2.76, f * 2.74, 0, 0.7, 0.025, 0.004);
+        },
+      ],
+    ],
+    step: (d, k) => {
+      d.air('stone', 'lowpass', [620, 240], 0, 0.12, 0.34 * k, 0.8, 0.08);
+      d.tone('sine', 104, 52, 0, 0.09, 0.26 * k);
+    },
+    struck: (d, k) => {
+      // the cave answers late, and the current in the roots wakes up
+      d.tone('sine', 52, 31, 0.02, 1.1 + k * 0.5, 0.5 * k, 0.01);
+      d.air('stone', 'lowpass', [540, 160], 0.04, 0.8 * k, 0.6 * k, 0.8, 0.14);
+      d.air('spark', 'bandpass', [1400, 4200, 1800], 0.03, 0.34, 0.3 * k, 0.8, 0.12);
+      trickle(d, 0.3, Math.round(7 * k), 640, 0.4 * k);
+    },
+  },
+
   /** Dark water under a roof of ice: everything is near, and nothing is clear. */
   underice: {
     bed: (b) => {

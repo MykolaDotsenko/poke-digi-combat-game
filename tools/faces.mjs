@@ -29,6 +29,8 @@ const CAMERA = {
     [0.42, 2.16, 3.6, 0.5, 0],
     [0.32, 2.08, 4.1, 0.5, 0],
   ],
+  // The giant has one body in this part of the tale: the same bust four times, measured from his head.
+  nadrohryz: Array(4).fill([0.25, 0.1, 5.4, 0.62, 0.25]),
   tykhovii: [
     [0.03, 0.52, 2.5, 0.6, 0.15],
     [0.2, 2.2, 3.2, 0.5, 0],
@@ -39,9 +41,12 @@ const CAMERA = {
 /** Rows of the second sheet, in the order of HEAT in src/app/faces.ts. */
 const MOODS = ['calm', 'rage', 'pain', 'weary', 'glad'];
 /** How far in front of the skull the middle of the head lies. */
-const MUZZLE = { zivra: 0.1, kordrak: 0.19, tykhovii: 0.21, vykhluna: 0.2 };
+const MUZZLE = { zivra: 0.1, kordrak: 0.19, tykhovii: 0.21, vykhluna: 0.2, nadrohryz: 0.3 };
+/** Those who are met only in a chapter of the tale, and how many times larger their heads are. */
+const GIANTS = { nadrohryz: { chapter: 'below', head: 2.25 } };
 const [beast, address = 'http://localhost:4173/'] = process.argv.slice(2),
-  shots = CAMERA[beast];
+  shots = CAMERA[beast],
+  giant = GIANTS[beast];
 if (!shots) throw new Error(`No camera for “${beast}” in tools/faces.mjs`);
 const browser = await chromium.launch(),
   page = await browser.newPage({ viewport: { width: 640, height: 800 } }),
@@ -53,10 +58,24 @@ await page.addInitScript((m) => localStorage.setItem('riftfang', JSON.stringify(
   me: beast,
   foe: beast === 'kordrak' ? 'zivra' : 'kordrak',
   gfx: 'high',
+  ...(giant
+    ? {
+        mode: 'road',
+        me: 'zivra',
+        chapter: { zivra: giant.chapter },
+        done: ['zivra', 'kordrak', 'tykhovii', 'vykhluna'].map((c) => `${c}/road`),
+      }
+    : {}),
 });
 await page.goto(address + '#manual');
 await page.waitForSelector('#go', { state: 'visible' });
 await page.evaluate(() => document.querySelector('#go').click());
+if (giant)
+  // past the talk and the page about the trial
+  while (await page.evaluate(() => globalThis.riftfang.screen !== 'play')) {
+    await page.evaluate(() => (document.querySelector('.talk #back:not([hidden])') ?? document.querySelector('#on'))?.click());
+    await page.waitForTimeout(400);
+  }
 await page.waitForFunction(() => globalThis.riftfang.screen === 'play', null, { timeout: 60000, polling: 100 });
 await page.evaluate(() =>
   globalThis.riftfang.run(
@@ -69,7 +88,7 @@ await page.evaluate(() =>
 );
 for (let i = 0; i < 4; i++) {
   const all = await page.evaluate(
-    async ([i, cam, beast, moods, muzzle]) => {
+    async ([i, cam, beast, moods, muzzle, big]) => {
       const R = globalThis.riftfang,
         v = R.view,
         s = v.scene,
@@ -78,19 +97,27 @@ for (let i = 0; i < 4; i++) {
         H = 800,
         wait = (t) => new Promise((ok) => setTimeout(ok, t));
       for (const o of s.children) o.visible = true;
-      R.set((w) => Object.assign(w.f[0], { form: Math.max(0, i - 1), surge: i > 1 ? 1800 : 0, hp: 900 }));
-      R.run([[0, i > 1 ? 140 : 20]]);
+      if (big)
+        R.set((w) => {
+          Object.assign(w.f[1], { x: -1500, facing: 1, state: 'idle', t: 0 });
+          Object.assign(w.boss, { wait: 9999, belly: 420 });
+          w.f[0].x = 2600;
+        });
+      else R.set((w) => Object.assign(w.f[0], { form: Math.max(0, i - 1), surge: i > 1 ? 1800 : 0, hp: 900 }));
+      R.run([[0, !big && i > 1 ? 140 : 20]]);
       R.draw();
       // its young one sits among the spectators
-      const who = i ? v.rigs[0] : v.cubs.find((c) => c.char === beast),
-        g = who.group;
+      const who = big ? v.rigs[1].body : i ? v.rigs[0] : v.cubs.find((c) => c.char === beast),
+        g = big ? v.rigs[1].group : who.group;
       for (const o of s.children) if (o !== g && !o.isLight) o.visible = false;
-      if (!i) g.rotation.y = -0.35;
-      const [x, y, far, turn, lift] = cam;
+      if (!i && !big) g.rotation.y = -0.35;
+      const [x, up, far, turn, lift] = cam,
+        skull = big ? who.bones.get('head').b.getWorldPosition(v.look.clone()) : g.position,
+        y = up + (big ? skull.y : 0);
       v.cam.clearViewOffset();
       v.cam.aspect = W / H;
-      v.cam.position.set(g.position.x + x + far * Math.sin(turn), y + lift, g.position.z + far * Math.cos(turn));
-      v.cam.lookAt(g.position.x + x, y, g.position.z);
+      v.cam.position.set(skull.x + x + far * Math.sin(turn), y + lift, skull.z + far * Math.cos(turn));
+      v.cam.lookAt(skull.x + x, y, skull.z);
       v.cam.updateProjectionMatrix();
       const Color = v.col.constructor,
         pen = () => Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d');
@@ -112,14 +139,14 @@ for (let i = 0; i < 4; i++) {
         who.face.play(mood, 0, 200);
         for (let t = 0; t < 4 && Math.max(lid(t), lid(t + 0.1)) - lid(t + 0.05) > 0.01; t += 0.31);
         const drop = -who.face.gape;
-        if (i) who.rotate('jaw', drop, 0, 0);
-        else who.aim('jaw', drop * 0.65, 0, 0);
+        if (i && !big) who.rotate('jaw', drop, 0, 0);
+        else who.aim('jaw', big ? [0, 0, -24, -30, -9, -15][n] : drop * 0.65, 0, 0); // without eyes the jaws must tell it all
         if (n === 1) {
           // from here on only the head, in a square
           const at = who.bones.get('head').b.getWorldPosition(v.look.clone()),
-            small = i ? 1 : 0.95;
+            small = big || (i ? 1 : 0.95);
           at.x += muzzle * small;
-          at.y += i ? 0.12 : 0.13;
+          at.y += big ? 0 : i ? 0.12 : 0.13;
           v.cam.fov = 30;
           v.cam.position.set(at.x + 1.62 * small * Math.sin(0.6), at.y + 0.06, at.z + 1.62 * small * Math.cos(0.6));
           v.cam.lookAt(at);
@@ -142,7 +169,7 @@ for (let i = 0; i < 4; i++) {
       s.background = null;
       return urls;
     },
-    [i, shots[i], beast, ['calm', ...MOODS], MUZZLE[beast]],
+    [i, shots[i], beast, ['calm', ...MOODS], MUZZLE[beast], giant?.head ?? 0],
   );
   all.forEach((url, n) => {
     names[n * 4 + i] = join(dir, `${n}-${i}.png`);

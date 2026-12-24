@@ -1,5 +1,8 @@
+import type { Deed } from './sim/boss';
 import type { GameEvent, World } from './sim/types';
 
+/** What the giant from under the bottom does to the floor. */
+const HEAVY: Partial<Record<Deed, number>> = { rap: 0.6, crash: 1.3, sink: 0.6, surface: 1.3, glut: 1, belch: 1.2 };
 /** Where an event shakes the floor and how hard: the arena answers to it, the picture and the sound alike. A step is .35, a fall .8, the end of a finale 1.6. */
 export function weight(w: World, e: GameEvent): [x: number, power: number] {
   switch (e.type) {
@@ -19,6 +22,8 @@ export function weight(w: World, e: GameEvent): [x: number, power: number] {
       return e.id === 'crash' ? [e.x, 1.6] : e.id === 'slam' ? [e.x, 1] : [0, 0];
     case 'hit':
       return e.heavy ? [e.x, 0.6] : [0, 0];
+    case 'boss':
+      return [e.x, HEAVY[e.what] ?? 0];
     default:
       return [0, 0];
   }

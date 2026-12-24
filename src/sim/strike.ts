@@ -4,6 +4,7 @@ import { charge, def, defends, hurtbox, invulnerable, maxHp, moveOf, overlap, st
 import { set } from './state';
 import { start } from './control';
 import { rulesOf } from './rules';
+import { drink, feed, jar } from './boss';
 import { depth, knotsOf } from './strings';
 
 /** Blows and missiles: who is hit, what it costs, and how it is answered. */
@@ -49,7 +50,8 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     w.hitstop = Math.max(w.hitstop, isShot ? 8 : 15);
     charge(v, 60);
     if (!isShot) {
-      if (a.y > 0) {
+      if (w.boss && by) jar(w, 54);
+      else if (a.y > 0) {
         set(a, 'launched');
         a.vx = 0;
         a.vy = 24;
@@ -59,12 +61,18 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
         a.vx = 0;
       }
       a.armor = 0;
-      frost(w, a, by, x, y);
+      if (!w.boss) frost(w, a, by, x, y);
       v.facing = a.x >= v.x ? 1 : -1;
       v.bufT = 0;
       start(w, (1 - by) as 0 | 1, glass.mirror, '');
     }
     return;
+  }
+  if (w.boss && !by) {
+    if (!isShot) a.touched = true;
+    if (!feed(w, m, baseDamage, x, y, dir, isShot)) return;
+    resound(w, v, by, m, baseDamage, y - v.y);
+    return praise(w, by, m, x, y, isShot);
   }
   const guarding = defends(v);
   const blocked = guarding && !m.unblockable && !(m.level === 'low' && !v.crouching) && !(m.level === 'high' && v.crouching);
@@ -78,7 +86,8 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     a.hp = Math.max(1, a.hp - (isShot ? 0 : v.mods.riposte));
     v.guard = Math.min(GUARD_MAX, v.guard + 25);
     if (!isShot) {
-      if (a.y > 0) {
+      if (w.boss && by) jar(w, m.id === 'rush' ? 90 : 60);
+      else if (a.y > 0) {
         set(a, 'launched');
         a.vx = -dir * 40;
         a.vy = 60;
@@ -223,7 +232,13 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     counter,
   });
   resound(w, v, by, m, baseDamage, y - v.y);
-  const knot = isShot ? undefined : knotsOf(a)[a.path],
+  praise(w, by, m, x, y, isShot);
+}
+/** The last blow of a whole string. */
+function praise(w: World, by: 0 | 1, m: Move, x: number, y: number, isShot: boolean) {
+  const a = w.f[by],
+    v = w.f[1 - by],
+    knot = isShot ? undefined : knotsOf(a)[a.path],
     long = depth(a.path);
   if (knot && knot.ends >= 0 && knot.move === m.id && v.combo >= long) {
     charge(a, 40);
@@ -250,9 +265,13 @@ export function attacks(w: World) {
     const x = Math.trunc((Math.max(box[0], h[0]) + Math.min(box[2], h[2])) / 2);
     const y = Math.trunc((Math.max(box[1], h[1]) + Math.min(box[3], h[3])) / 2);
     a.lastHit = a.t;
-    const dir = a.facing;
+    // a kick with the hind legs shoves the other way
+    const dir = b[2] < 0 ? (-a.facing as 1 | -1) : a.facing;
     const blow = m.multi && m.last && a.nth === m.multi[0] - 1 ? { ...m, ...m.last, multi: undefined } : m;
-    pending.push(() => strike(w, i, blow, blow.damage, x, y, dir, false));
+    pending.push(() => {
+      strike(w, i, blow, blow.damage, x, y, dir, false);
+      if (w.boss && i) drink(w, blow);
+    });
   }
   for (const p of pending) p();
 }

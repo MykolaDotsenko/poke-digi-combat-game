@@ -2,11 +2,12 @@ import { cfg } from './settings';
 import { $, coach, input, live, sound, tip } from './desk';
 import { LESSONS } from '../ui/coach';
 import { SIGN } from './hazards';
-import { GUARD, HEAVY, LIGHT, SPECIAL, SURGE } from '../sim/types';
+import { GUARD, HEAVY, LIGHT, SPECIAL, SURGE, type World } from '../sim/types';
 import { stringsOf } from '../sim/strings';
 import { keysOf } from './help';
 import { BURST, GUARD_MAX, METER, SUPER, SURGE_TICKS } from '../sim/constants';
 import { maxHp } from '../sim/fighter';
+import { FULL, open } from '../sim/boss';
 import { DEX } from '../story';
 import { again } from './calls';
 import { heated, kindle, type Heat } from './faces';
@@ -22,7 +23,9 @@ function drawTip() {
     row = cfg.mode === 'train' && live.world.phase === 'fight' && (coach.resting || !live.hint) ? coach.string(live.world) : undefined;
   let head = '',
     text = '';
-  if (l && live.world.phase === 'fight') {
+  if (live.world.boss) {
+    if (live.world.phase === 'fight') [head, text] = whisper(live.world);
+  } else if (l && live.world.phase === 'fight') {
     head = coach.resting ? 'Є!' : `${coach.i + 1}/${LESSONS.length}. ${l.task}${coach.progress()}`;
     text = coach.resting ? l.task : l.how(n);
   } else if (live.sign > 0 && live.world.hazard && live.world.phase === 'fight') {
@@ -62,6 +65,33 @@ function drawTip() {
   delete s.dataset.row;
   if (b.textContent !== head) b.textContent = head;
   if (s.textContent !== text) s.textContent = text;
+}
+/** Vykhluna whispers what matters now. She says every thing a few times, then trusts the player. */
+const told = new Map<string, number>();
+let saying = '',
+  till = 0;
+const WORDS: Record<string, readonly [string, string]> = {
+  feed: ['Вихлуна: «Годуй без перерви!»', 'Удари ситять його. Багато підряд, і він переїсть'],
+  soft: ['Вихлуна: «Зараз!»', 'Черево відкрите: бий усім, що маєш'],
+  rush: ['Вихлуна: «Шкребе лапою!»', 'Перестрибни його, і він застрягне в стіні'],
+  sink: ['Вихлуна: «Завмри!»', 'Він чує кроки. Хай вирине, де тебе нема'],
+  surface: ['Вихлуна: «Відскоч!»', 'Він вирине там, де світиться підлога'],
+  wave: ['Вихлуна: «Стрибай!»', 'Хвиля біжить підлогою'],
+  bite: ['Вихлуна: «Блок!»', 'Світиться черево, отже вкусить'],
+};
+function whisper(w: World): [string, string] {
+  const f = w.f[1],
+    b = w.boss!,
+    at = f.state === 'attack' ? f.move : '',
+    now = open(f) ? 'soft' : at === 'knock' ? 'wave' : at in WORDS ? at : at || b.belly > 260 ? '' : 'feed';
+  if (w.tick < 60) told.clear();
+  if (now && now !== saying && (told.get(now) ?? 0) < (live.trip?.falls ? 5 : 3)) {
+    told.set(now, (told.get(now) ?? 0) + 1);
+    saying = now;
+    till = w.tick + 110;
+  } else if (now !== saying && w.tick > till) saying = '';
+  if (w.tick > till + 60) saying = '';
+  return saying ? [...WORDS[saying]] : ['', ''];
 }
 /** The frame beside the bar shows one of a few faces, and a blow stays on it long enough to be seen. */
 const HEATS: Partial<Record<Mood, Heat>> = {
@@ -133,11 +163,24 @@ export function drawHud(dt: number) {
     if (row.textContent !== won) row.textContent = won;
     const m = $(`.meter.${p}`),
       full = ((f.form > 0 || (!!f.mods.cub && f.surge > 0)) && !f.mods.fixed) || f.meter >= METER;
+    m.classList.remove('fed');
     m.classList.toggle('full', full);
     m.classList.toggle('divine', f.form === 2);
     m.classList.toggle('half', !full && f.meter >= SUPER);
-    $('i', m).style.transform = `scaleX(${f.form === 2 && !f.mods.fixed ? 1 : f.meter / METER})`;
-    $('u', m).style.transform = `scaleX(${f.mods.fixed ? 0 : Math.min(1, f.surge / ((SURGE_TICKS * f.mods.form) / 100))})`;
+    if (i && live.world.boss) {
+      // His bar is his belly: full to the brim, he has to sit down.
+      const { belly, might } = live.world.boss,
+        soft = open(f);
+      m.classList.remove('divine', 'half');
+      m.classList.toggle('full', soft);
+      m.classList.toggle('fed', soft);
+      $('i', m).style.transform = `scaleX(${soft ? 1 : belly / FULL})`;
+      $('u', m).style.transform = 'scaleX(0)';
+      const word = soft ? 'Бий зараз!' : `Ситість${might ? `, сила +${might}` : ''}`;
+      if ($('b', m).textContent !== word) $('b', m).textContent = word;
+    } else $('i', m).style.transform = `scaleX(${f.form === 2 && !f.mods.fixed ? 1 : f.meter / METER})`;
+    if (!(i && live.world.boss))
+      $('u', m).style.transform = `scaleX(${f.mods.fixed ? 0 : Math.min(1, f.surge / ((SURGE_TICKS * f.mods.form) / 100))})`;
     const lbl = f.mods.fixed
       ? f.meter >= METER
         ? 'Фінал готовий'
@@ -162,7 +205,7 @@ export function drawHud(dt: number) {
                 ? 'Супер-удар'
                 : '';
     const who = !lbl || (i && cfg.mode !== 'duo') ? lbl : `${lbl}: ${input.name(SURGE, i)}`;
-    if ($('b', m).textContent !== who) $('b', m).textContent = who;
+    if (!(i && live.world.boss) && $('b', m).textContent !== who) $('b', m).textContent = who;
     const c = $(`.combo.p${2 - i}`);
     live.comboT[i] -= dt * 60;
     if (f.combo > 1) {
@@ -177,7 +220,7 @@ export function drawHud(dt: number) {
     }
     if (!f.combo) c.dataset.n = '';
   });
-  const s = cfg.mode === 'train' ? '∞' : String(Math.max(0, Math.ceil(live.world.clock / 60)));
+  const s = cfg.mode === 'train' || live.world.boss ? '∞' : String(Math.max(0, Math.ceil(live.world.clock / 60)));
   if ($('#clock').textContent !== s) $('#clock').textContent = s;
   sound.intense = live.world.f.some((f) => f.surge > 0 || f.hp < maxHp(f) * 0.28);
 }

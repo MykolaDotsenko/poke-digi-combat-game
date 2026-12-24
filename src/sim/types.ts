@@ -10,16 +10,22 @@ export const L = 1,
   SURGE = 256,
   DASH = 512;
 
+import type { Boss, Deed } from './boss';
 import type { Hazard } from './hazard';
 
 /** Everyone who can be chosen, in the order of the menu. */
-export const CAST = ['zivra', 'kordrak', 'tykhovii', 'vykhluna'] as const;
-export type CharId = (typeof CAST)[number];
+const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna'] as const;
+/** Those one meets on the road and cannot be. */
+export const BOSSES = ['nadrohryz'] as const;
+export type CharId = (typeof HEROES)[number] | (typeof BOSSES)[number];
+/** Everybody one can play as. */
+export const CAST: readonly CharId[] = HEROES;
+export const isBoss = (c: CharId) => (BOSSES as readonly CharId[]).includes(c);
 /** What a beast is built like: its kin lends it movements, sounds and armour (see src/cast). */
-export type Kin = 'lynx' | 'drake' | 'crane' | 'desman';
+export type Kin = 'lynx' | 'drake' | 'crane' | 'desman' | 'mole';
 export type Form = -1 | 0 | 1 | 2;
 export type Level = 'mid' | 'low' | 'high';
-export type Element = 'storm' | 'ember' | 'frost' | 'hum';
+export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'amber';
 
 /** [left, bottom, right, top] in millimetres, relative to the feet, facing right. */
 export type Box = readonly [number, number, number, number];
@@ -249,6 +255,8 @@ export type GameEvent =
   /** An arena shows its teeth: the warning, the outbreak, and a fighter caught in it. `side` 0 means both edges. */
   | { type: 'omen' | 'erupt'; ground: 'forge' | 'rift'; side: -1 | 0 | 1 }
   | { type: 'scald'; ground: 'forge' | 'rift'; on: 0 | 1; x: number; y: number; damage: number; blocked: boolean }
+  /** What the one under the bottom hears, swallows and does; see boss.ts. */
+  | { type: 'boss'; what: Deed; x: number; y: number; k: number }
   | { type: 'super'; by: 0 | 1; move: string }
   | { type: 'ko' | 'round' | 'fight' | 'timeup' | 'matchEnd' };
 
@@ -286,5 +294,7 @@ export interface World {
   entry?: Entry;
   /** Danger of the arena, if it has one and the players want it. */
   hazard?: Hazard;
+  /** The second of the two is no fighter but the one from under the bottom. */
+  boss?: Boss;
   events: GameEvent[];
 }

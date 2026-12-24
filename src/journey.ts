@@ -1,4 +1,4 @@
-import { PLACES, type Place } from './lands';
+import { COMMON, type Place } from './lands';
 import { CAST, type CharId, type Mods } from './sim/types';
 import type { Level } from './sim/ai';
 import { PLAIN } from './sim/constants';
@@ -45,7 +45,7 @@ export function wave(n: number, me: CharId, level: Level): { foe: CharId; level:
   return {
     foe: n % 3 === 2 ? me : all[(n - Math.floor(n / 3)) % all.length],
     level: Math.min(2, Math.floor((n + level * 3) / 4)) as Level,
-    place: PLACES[(Math.floor(n / 2) + 1) % PLACES.length],
+    place: COMMON[(Math.floor(n / 2) + 1) % COMMON.length],
     mods: { hp: -45 + grow, power: -15 + Math.floor(grow / 2), ...(armed ? { fixed: n % 10 === 9 ? 2 : 1 } : {}) },
     name: armed ? 'Вартовий хвилі' : undefined,
   };

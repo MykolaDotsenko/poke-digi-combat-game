@@ -1,6 +1,6 @@
 import type { Desk } from './desk';
 import type { CharId, Fighter, GameEvent, Move, World } from '../sim/types';
-import type { Rig } from './rig';
+import type { Actor } from './brute';
 import type * as THREE from 'three/webgpu';
 import { aspect } from '../cast/aspect';
 import { CHARS } from '../sim/chars';
@@ -9,6 +9,7 @@ import { lynx } from '../kin/lynx/show';
 import { desman } from '../kin/desman/show';
 import { drake } from '../kin/drake/show';
 import { crane } from '../kin/crane/show';
+import { mole } from '../kin/mole/show';
 
 /** One tick of a move. `n` counts from the first active tick, `st` is 0 startup, 1 active, 2 recovery; places are in metres. */
 export interface Act {
@@ -21,7 +22,7 @@ export interface Act {
   x: number;
   y: number;
   d: 1 | -1;
-  rig: Rig;
+  rig: Actor;
   /** end of the striking limb or tail */ tip: THREE.Vector3;
   /** place this fighter may remember between ticks */ memo: { x: number };
 }
@@ -35,7 +36,7 @@ export interface Scene {
   ax: number;
   ay: number;
   vx: number;
-  rig: Rig;
+  rig: Actor;
 }
 /** Where the camera wants to be. `turn` walks around the fighters, `up` lifts it, `rate` is how fast it gets there. */
 export interface Shot {
@@ -90,6 +91,6 @@ export const showFor = (f: Pick<Fighter, 'char' | 'form'>): Show => {
   return s;
 };
 export const showOf = aspect<Show>(
-  { lynx, drake, crane, desman },
+  { lynx, drake, crane, desman, mole },
   import.meta.glob('../cast/*/show.ts', { eager: true, import: 'default' }),
 );

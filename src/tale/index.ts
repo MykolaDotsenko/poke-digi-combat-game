@@ -25,12 +25,14 @@ export interface Trial {
   mods?: Partial<Mods>;
   both?: Partial<Mods>;
   wins?: number;
+  /** the foe follows rules of his own: src/sim/boss.ts */ boss?: boolean;
   before?: Talk;
   after?: Talk;
 }
 export interface Chapter {
   /** unique among the chapters a beast can play; kept in saved games, so never rename it */ id: string;
   name: string;
+  /** who comes along and speaks, though not on the ring */ guide?: CharId;
   trials: readonly Trial[];
   /** the last talk, and the words on the last page */ farewell?: Talk;
   ending: Text;
@@ -49,8 +51,10 @@ export const chaptersOf = (me: CharId): readonly Chapter[] => [
 ];
 export const chapterOf = (me: CharId, id?: string): Chapter => chaptersOf(me).find((c) => c.id === id) ?? chaptersOf(me)[0];
 export const mark = (me: CharId, c: Chapter) => `${me}/${c.id}`;
+/** Chapters that a link of its own has opened before their time. */
+export const early = new Set<string>();
 export const open = (me: CharId, c: Chapter, done: readonly string[]) =>
-  (c.needs ?? []).every((n) => done.includes(n.includes('/') ? n : `${me}/${n}`));
+  early.has(c.id) || (c.needs ?? []).every((n) => done.includes(n.includes('/') ? n : `${me}/${n}`));
 
 export const foeOf = (me: CharId, t: Trial): CharId => {
   const others = CAST.filter((c) => c !== me);

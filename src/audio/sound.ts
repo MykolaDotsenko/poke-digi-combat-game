@@ -285,6 +285,10 @@ export class Sound extends Throat {
           this.hurt(whoIs(w.f[e.on]), e.damage * 1.6);
         }
         break;
+      case 'boss':
+        this.body(w.f[1].char, e.what, e.x);
+        if (e.what === 'glut' || e.what === 'crash') this.dip(0.6, 0.4);
+        break;
       case 'surgeEnd':
         this.tone('triangle', 700, 180, t, 0.35, 0.2);
         break;

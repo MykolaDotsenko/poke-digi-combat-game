@@ -8,6 +8,7 @@ import { load } from './unpack';
 import { features } from './skin/features';
 import { furry, scaly } from './skin/hide';
 import { down } from './skin/pelt';
+import { clay } from './skin/clay';
 import { plume } from './skin/plume';
 import { nap, velvet } from './skin/velvet';
 import type { Power } from './skin/parts';
@@ -74,6 +75,7 @@ export class Cub {
       tint: uniform(new THREE.Color()),
       glow: uniform(0),
       time: c.clock,
+      belly: uniform(0),
       line: uniform(0.003),
       lids: lidsOf(parts.eye, c.face, how),
       ...(how.echo ? { ghost: uniform(1), gone: uniform(-1) } : {}),
@@ -108,11 +110,15 @@ export class Cub {
         continue;
       }
       const look = lookOf(char),
-        furred = look.coat === 'velvet',
-        bare = () => (furred ? velvet(pw, look, !!how.alt) : plume(pw, !!how.alt));
-      m.material = bare();
+        furred = look.coat === 'velvet';
       m.receiveShadow = true;
       c.parts.push(new Part(m));
+      if (look.coat === 'clay') {
+        m.material = clay(pw);
+        continue;
+      }
+      const bare = () => (furred ? velvet(pw, look, !!how.alt) : plume(pw, !!how.alt));
+      m.material = bare();
       // a chick is mostly down, a little desman mostly fur: the same skin once more, in layers of fine hair
       const o = new THREE.SkinnedMesh(m.geometry, furred ? nap(bare(), pw, 0.7) : down(plume(pw, !!how.alt), pw, true));
       o.bind(m.skeleton, m.bindMatrix);

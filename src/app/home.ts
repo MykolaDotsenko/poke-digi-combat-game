@@ -6,10 +6,10 @@ import { crowd } from './words';
 import { CAST, type CharId } from '../sim/types';
 import { BEASTS } from '../cast';
 import { $, live, menu, sound } from './desk';
-import { begin, chapter, fight, free, saved, scene, show, wander } from './match';
+import { begin, chapter, fight, free, saved, scene, show, shown, wander } from './match';
 import { soundLabel, steps, toggleSound } from './parts';
 import { perilLabel, togglePeril } from './hazards';
-import { ARENAS, PLACES } from '../lands';
+import { ARENAS } from '../lands';
 import { onward } from './trip';
 import { help } from './help';
 import { beasts, tale } from './lore';
@@ -46,7 +46,7 @@ const roster = () =>
       }),
   ).join('')}</div></div>`;
 const places = () =>
-  `<fieldset class="places${PLACES.length > 8 ? ' crowd' : ''}"><legend>Арена</legend>${[...PLACES, 'random' as const].map((p) => `<label${p === 'random' ? ' class="any"' : ` style="${sight(p)}"`}><input type="radio" name="place" id="place-${p}" value="${p}" ${cfg.place === p ? 'checked' : ''}><span>${p === 'random' ? 'Будь-яка' : ARENAS[p].name}</span></label>`).join('')}</fieldset>`;
+  `<fieldset class="places${shown().length > 8 ? ' crowd' : ''}"><legend>Арена</legend>${[...shown(), 'random' as const].map((p) => `<label${p === 'random' ? ' class="any"' : ` style="${sight(p)}"`}><input type="radio" name="place" id="place-${p}" value="${p}" ${cfg.place === p ? 'checked' : ''}><span>${p === 'random' ? 'Будь-яка' : ARENAS[p].name}</span></label>`).join('')}</fieldset>`;
 /** Keeps the chosen ones in sight when the lists are long. */
 const reveal = () => {
   for (const e of menu.querySelectorAll<HTMLElement>('.places.crowd input:checked,.roster.crowd input:checked')) {
@@ -105,6 +105,7 @@ export function home() {
   $('#haz').onclick = togglePeril;
   if (matchMedia('(pointer:fine)').matches) $('#go').focus({ preventScroll: true });
 }
+const DEEP = 'Один бій. Звичайні правила внизу не діють: слухай Вихлуну.';
 const ABOUT: Record<Mode, string> = {
   road: 'Випробування й бос наприкінці. Після кожної перемоги Ядро дає дар.',
   waves: 'Хвилі без кінця, одне здоров’я на всіх. Скільки витримаєш?',
@@ -121,7 +122,7 @@ const pages = () => {
     : '';
 };
 const about = () =>
-  `${cfg.mode === 'road' ? `${pages()}<h3>${chapter().trials[saved()?.at ?? 0].title}</h3>${steps(saved()?.at ?? 0)}` : cfg.mode === 'waves' ? `<h3>Рекорд: ${cfg.record}</h3>` : cfg.mode === 'train' ? '<h3>Уроки</h3>' : ''}<p>${ABOUT[cfg.mode]}</p>`;
+  `${cfg.mode === 'road' ? `${pages()}<h3>${chapter().trials[saved()?.at ?? 0].title}</h3>${steps(saved()?.at ?? 0)}` : cfg.mode === 'waves' ? `<h3>Рекорд: ${cfg.record}</h3>` : cfg.mode === 'train' ? '<h3>Уроки</h3>' : ''}<p>${cfg.mode === 'road' && chapter().trials[0].boss ? DEEP : ABOUT[cfg.mode]}</p>`;
 const goLabel = () =>
   saved() ? `${cfg.mode === 'road' ? 'Випробування' : 'Хвиля'} ${saved()!.at + 1}` : cfg.mode === 'road' ? 'У дорогу!' : 'До бою!';
 export function listen() {

@@ -269,7 +269,8 @@ h2,
     font-size: 10px;
   }
 }
-.meter.divine b {
+.meter.divine b,
+.meter.p2.fed b {
   color: #2a1400;
   text-shadow: none;
 }

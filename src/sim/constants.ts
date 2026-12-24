@@ -25,6 +25,9 @@ export const ECHO = 25,
 export const FORM_POWER = [100, 115, 130] as const;
 /** Fighters stand at arm's length, so a blow has room to straighten. */
 export const SPACE = 700;
+/** The cave at the bottom of the world is narrower, and two may stand farther apart in it. */
+export const DEN = 4700,
+  DEN_GAP = 8800;
 export const MAX_GAP = 7600,
   BUFFER = 12,
   AIM = L | R | D | GUARD,

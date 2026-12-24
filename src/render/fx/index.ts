@@ -2,6 +2,8 @@ import { Blows } from './blows';
 import type { Shot } from '../../sim/types';
 import { Orb, PALETTE, hot, type Kind } from './pool';
 import * as THREE from 'three/webgpu';
+import { float } from 'three/tsl';
+import { heap } from '../skin/clay';
 import { MM } from '../units';
 
 /** All effects of the game. The upper layer looks after fire that travels: breath, the small sun, missiles; and lets time pass for the rest. */
@@ -220,9 +222,39 @@ export class Fx extends Blows {
       });
     if (Math.random() < 0.5) this.debris(x, 2);
   }
+  private clod?: THREE.Material;
+  private lump = new THREE.IcosahedronGeometry(1, 0);
+  /** Not a shot at all: the floor itself rises and runs, slabs on edge with light between them. */
+  private earthShot(s: Shot): Orb {
+    const o = new Orb(),
+      side = Math.sign(s.vx),
+      mat = (this.clod ??= heap(float(1.5)));
+    for (let i = 0; i < 7; i++) {
+      const m = new THREE.Mesh(this.lump, mat),
+        u = (i % 4) / 3 - 0.35;
+      m.position.set(-side * u * 0.62, -s.y * MM, ((i * 0.618) % 1) * 1.5 - 0.75);
+      m.scale.set(0.15, 0.5 - Math.abs(u) * 0.34, 0.3);
+      m.rotation.set(i * 0.7, i * 1.9, side * -0.5);
+      m.castShadow = true;
+      o.group.add(m);
+    }
+    const lamp = new THREE.PointLight(PALETTE.amber.mid, 12, 6, 1.8);
+    lamp.position.z = 0.7;
+    o.group.add(lamp);
+    let n = 0;
+    o.live = () => {
+      n++;
+      o.group.children.forEach((c, i) => {
+        if (i < 7) c.position.y = -s.y * MM + 0.09 * Math.sin(n * 0.7 + i * 2);
+      });
+    };
+    this.group.add(o.group);
+    return o;
+  }
   protected makeOrb(s: Shot): Orb {
     if (s.element === 'frost') return this.quillShot(s);
     if (s.element === 'hum') return this.toneShot(s);
+    if (s.element === 'amber') return this.earthShot(s);
     const o = new Orb(),
       p = PALETTE[s.element],
       r = s.r * MM,

@@ -3,6 +3,7 @@ import { crane } from '../kin/crane/voice';
 import { desman } from '../kin/desman/voice';
 import { drake } from '../kin/drake/voice';
 import { lynx } from '../kin/lynx/voice';
+import { mole } from '../kin/mole/voice';
 import type { Desk, Surface } from './foley';
 import type { CharId, Fighter } from '../sim/types';
 
@@ -36,7 +37,10 @@ export interface Voice {
   on?: Record<string, string>;
   dips?: Record<string, readonly [number, number]>;
 }
-const grown = aspect<Voice>({ lynx, drake, crane, desman }, import.meta.glob('../cast/*/voice.ts', { eager: true, import: 'default' }));
+const grown = aspect<Voice>(
+  { lynx, drake, crane, desman, mole },
+  import.meta.glob('../cast/*/voice.ts', { eager: true, import: 'default' }),
+);
 
 /** Whose throat: a beast, or the cub it once was. */
 export type Who = CharId | `${CharId} cub`;

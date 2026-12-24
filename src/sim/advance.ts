@@ -1,5 +1,5 @@
 import { U, type World } from './types';
-import { def, drag, moveOf, own, slick, stageOf } from './fighter';
+import { def, drag, moveOf, own, rim, slick, stageOf } from './fighter';
 import { AIM, BUFFER, GUARD_MAX, LISTEN, METER, PRESS, SPACE, STAGE } from './constants';
 import { set } from './state';
 import { start } from './control';
@@ -171,12 +171,12 @@ export function advance(w: World, i: 0 | 1) {
   }
 
   f.x += f.vx;
-  if (f.state === 'launched' && !f.bounced && Math.abs(f.x) >= STAGE && Math.abs(f.vx) >= 45) {
+  if (f.state === 'launched' && !f.bounced && Math.abs(f.x) >= rim(w) && Math.abs(f.vx) >= 45) {
     // The barrier at the edge throws a flying body back into reach.
     f.bounced = true;
     f.vx = -Math.trunc((f.vx * 4) / 10);
     f.vy = 105;
-    f.x = Math.sign(f.x) * STAGE;
+    f.x = Math.sign(f.x) * rim(w);
     w.hitstop = Math.max(w.hitstop, 9);
     w.events.push({ type: 'wall', x: f.x, y: f.y + 700, by: i });
   }

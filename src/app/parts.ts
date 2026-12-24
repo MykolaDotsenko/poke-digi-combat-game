@@ -27,7 +27,15 @@ export function toggleSound(e: Event) {
 export const MARK = { S: 'Бездоганно', A: 'Блискуче', B: 'Впевнено', C: 'На характері' };
 /** "Once more?": nine seconds to decide, then back to the menu. */
 /** After a defeat: what helps against the one who has just won. */
-export const advice = () => `<p class="rule">${temperOf(live.world.f[1].char).answer}</p>`;
+export const advice = () => `<p class="rule">${live.world.boss ? lore() : temperOf(live.world.f[1].char).answer}</p>`;
+/** Vykhluna has listened to him longer than anybody: with every defeat she tells a little more. */
+const LORE = [
+  'Вихлуна: «Він сліпий. Не ступай, коли він слухає, і вдарить туди, де тебе вже нема».',
+  'Вихлуна: «Годуй його без перерви: удар, сила, стихія. Відпочинеш, і він усе перетравить та стане дужчим».',
+  'Вихлуна: «Шкребе лапою, отже побіжить. Перестрибни, і він застрягне зубами в стіні. Тоді бий!»',
+  'Вихлуна: «Хвилю в підлозі перестрибуй. А коли він пірнув, завмри: вирине там, де чув останній крок».',
+];
+const lore = () => LORE[Math.max(0, (live.trip?.falls ?? 1) - 1) % LORE.length];
 export const COUNT = '<p class="count" role="timer" aria-label="Секунд на роздуми"><span>Ще бій?</span><b id="count">9</b></p>';
 export function countdown() {
   const el = $('#count'),

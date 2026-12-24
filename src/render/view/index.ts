@@ -2,6 +2,7 @@ import { Report } from './report';
 import * as THREE from 'three/webgpu';
 import type { World } from '../../sim/types';
 import type { Rig } from '../rig';
+import { Brute } from '../brute';
 import { BREAK } from '../../sim/constants';
 import { LANDS } from '../lands';
 import type { Instant } from './camera';
@@ -61,8 +62,10 @@ export class View extends Report {
       const f = w.f[i];
       // In the finale freeze only the attacker keeps moving, into its charge pose.
       const own = w.freeze > 0 && w.freezeBy === i;
-      this.rigs[i].group.rotation.y = 0;
-      this.rigs[i].update(
+      const r = this.rigs[i];
+      if (r instanceof Brute) r.boss = w.boss;
+      r.group.rotation.y = 0;
+      r.update(
         f,
         own || holy ? ticks : run,
         time,
@@ -71,7 +74,7 @@ export class View extends Report {
         w.f[1 - i],
         own && holy ? holy : cinema && w.sceneBy === i ? w.scene : 0,
         hold && { ...hold, t: w.scene, by: w.sceneBy === i, char: w.f[w.sceneBy].char },
-        this.rigs[1 - i],
+        this.rigs[1 - i] as Rig,
       );
       const blow = this.rigs[i].blade(this.root, this.tip);
       this.fx.swipe(i, blow, this.root, this.tip, CHARS[f.char].element, ticks);

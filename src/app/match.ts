@@ -2,7 +2,7 @@ import { CUB } from '../sim/constants';
 import { $, call, coach, cut, game, hud, idle, input, live, menu, opt, sound, tip, touch, view } from './desk';
 import { cfg, save, type Stage } from './settings';
 import { chapterOf, foeOf, open } from '../tale';
-import { ARENAS, PLACES, type Place } from '../lands';
+import { ARENAS, COMMON, PLACES, type Place } from '../lands';
 import type { CharId, Form, Mods } from '../sim/types';
 import { BEASTS } from '../cast';
 import { createWorld } from '../sim/world';
@@ -34,7 +34,7 @@ export const last = () => live.trip?.kind === 'road' && live.trip.at === chapter
 const score = () => {
   sound.settle(live.place);
   sound.play(
-    live.screen === 'play' && last() ? 'boss' : ARENAS[live.place].tune,
+    live.screen === 'play' && last() && !live.world.boss ? 'boss' : ARENAS[live.place].tune,
     live.screen !== 'play' && live.screen !== 'pause',
     ARENAS[live.place].echo,
   );
@@ -113,9 +113,10 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
     live.world.f[1].form = 1;
     live.world.f[1].surge = 300;
   }
-  live.ai = demo
-    ? [idle, idle]
-    : [undefined, next || cfg.mode === 'cpu' ? new Ai(1, next?.level ?? cfg.level, seed) : cfg.mode === 'train' ? coach : undefined];
+  live.ai =
+    demo || live.world.boss // the one from under the bottom has a mind of his own
+      ? [demo ? idle : undefined, idle]
+      : [undefined, next || cfg.mode === 'cpu' ? new Ai(1, next?.level ?? cfg.level, seed) : cfg.mode === 'train' ? coach : undefined];
   coach.start(!demo && cfg.mode === 'train' && !cfg.taught);
   live.hint = 0;
   if (!demo && (next || cfg.mode === 'cpu') && cfg.fights < 3) {
@@ -220,9 +221,11 @@ export function show(s: 'menu' | 'play' | 'pause' | 'over') {
     for (const e of [call, cut]) e.classList.remove('on', 'long');
   }
 }
+/** Arenas one may choose: the cave opens for those who have been there. */
+export const shown = () => PLACES.filter((p) => COMMON.includes(p) || cfg.done.some((d) => d.endsWith('/below')));
 /** A random arena, never the one just seen. */
 const elsewhere = () => {
-  const o = PLACES.filter((p) => p !== live.place);
+  const o = shown().filter((p) => p !== live.place);
   return o[Math.floor(Math.random() * o.length)];
 };
 /** Where the menu and free fights take place: the road shows its next stop. */
@@ -267,6 +270,10 @@ export function plan() {
     level: Math.max(0, Math.min(2, r.level + cfg.level - 1)) as Level,
     place: r.place,
     name: r.name,
-    setup: { mods: [sum(mine, r.both), sum(sum({}, r.mods), r.both)] as [Mods, Mods], wins: r.wins },
+    setup: {
+      mods: [sum(mine, r.both), sum(sum({}, r.mods), r.both)] as [Mods, Mods],
+      wins: r.wins,
+      ...(r.boss ? { boss: cfg.level } : {}),
+    },
   };
 }

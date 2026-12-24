@@ -1,7 +1,8 @@
 import { Scenery } from './scenery';
 import { Rig } from '../rig';
 import { Cub } from '../cub';
-import { CAST, type CharId, type Form } from '../../sim/types';
+import { Brute, type Actor } from '../brute';
+import { CAST, isBoss, type CharId, type Form } from '../../sim/types';
 import { forget } from '../sculpt';
 import type { Mood } from '../face/mood';
 import type { Ground } from '../../sim/hazard';
@@ -9,9 +10,9 @@ import type { Stage } from '../stage';
 
 /** Who is on the set: the fighters, the young, those who wait for a rematch. */
 export class Troupe extends Scenery {
-  protected rigs: Rig[] = [];
+  protected rigs: Actor[] = [];
   protected cubs: Cub[] = [];
-  protected crown: Rig | null = null;
+  protected crown: Actor | null = null;
   protected slow = 0;
   protected auto = true;
   onslow = (_: number) => {};
@@ -48,13 +49,13 @@ export class Troupe extends Scenery {
     for (const r of [...this.rigs, this.crown, ...this.cubs]) if (r) r.face.pose = m;
   }
   /** Beasts that have been on screen wait here for a rematch; only the last few, so that a long evening with dozens of them does not fill the memory. */
-  protected rested = new Map<string, Promise<Rig>>();
+  protected rested = new Map<string, Promise<Actor>>();
   protected young = new Map<CharId, Promise<Cub>>();
   protected rig(c: CharId, alt: boolean, echo: boolean, copy = '') {
     const k = `${c}${alt ? ' alt' : ''}${echo ? ' echo' : ''}${copy}`;
-    let r = this.rested.get(k);
+    let r: Promise<Actor> | undefined = this.rested.get(k);
     if (!r) {
-      r = Rig.create(c, alt, echo);
+      r = isBoss(c) ? Brute.create(c) : Rig.create(c, alt, echo);
       r.catch(() => this.rested.delete(k));
     }
     this.rested.delete(k);
@@ -79,7 +80,7 @@ export class Troupe extends Scenery {
       seats = o.dex
         ? [a]
         : [...new Set([a, b, ...CAST])]
-            .filter((c) => !busy.includes(c))
+            .filter((c) => !busy.includes(c) && !isBoss(c))
             .slice(0, 3)
             .sort((x, y) => CAST.indexOf(x) - CAST.indexOf(y));
     const [cubs, one, two, three] = await Promise.all([

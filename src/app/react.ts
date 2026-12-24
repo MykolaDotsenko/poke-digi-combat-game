@@ -7,6 +7,7 @@ import { DEX, ECHO, VOW } from '../story';
 import { KIND, NAME, stageName } from './words';
 import { maxHp } from '../sim/fighter';
 import type { World } from '../sim/types';
+import type { Deed } from '../sim/boss';
 import { cfg, save } from './settings';
 import { warn } from './hazards';
 import { BEASTS } from '../cast';
@@ -39,6 +40,21 @@ function acclaim(w: World) {
     sound.hail('winner', name, { good: !w.winner || cfg.mode === 'duo', clean: f.hp >= maxHp(f) });
     if (f.hp >= maxHp(f)) note(w.winner, 'Ані подряпини!', true, true);
   }, 2100);
+}
+/** What the giant from under the bottom does, in a word: praise for the player on the left, a warning on the right. */
+const DEEDS: Partial<Record<Deed, readonly [by: 0 | 1, text: string]>> = {
+  glut: [0, 'Переїв! Бий!'],
+  crash: [0, 'Застряг! Бий!'],
+  grow: [1, 'Стає сильнішим'],
+  shrug: [1, 'Заважкий'],
+  drain: [1, 'Випив силу'],
+  sink: [1, 'Під землею'],
+};
+function deed(what: Deed) {
+  const d = DEEDS[what];
+  if (d) note(d[0], d[1], true, d[0] === 0);
+  if (what === 'surface' || what === 'belch') input.buzz(60, 0.8);
+  else if (what === 'rap') input.buzz(20, 0.5);
 }
 export function react() {
   if (live.screen === 'menu' && opt.dex) page();
@@ -131,7 +147,8 @@ export function react() {
     } else if (e.type === 'parry') {
       note(e.by, 'Відбито');
       if (!e.by) live.tally.parries++;
-    } else if (e.type === 'breath') note(e.by, 'Другий подих', true);
+    } else if (e.type === 'boss') deed(e.what);
+    else if (e.type === 'breath') note(e.by, 'Другий подих', true);
     else if (e.type === 'break') note(e.by, 'Блок пробито', true);
     else if (e.type === 'string') {
       note(e.by, stringsOf(live.world.f[e.by])[e.n].name, true, true);

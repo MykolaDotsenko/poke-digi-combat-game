@@ -6,6 +6,8 @@ import { inStrip } from '../../sim/hazard';
 import { ASCEND, BOUND, BREAK, HUSH, STAGE } from '../../sim/constants';
 import { MM } from '../units';
 import { weight } from '../../weight';
+import { deeds } from '../../kin/mole/show';
+import type { Brute } from '../brute';
 import { LANDS } from '../lands';
 import { showFor, showOf, type Beat } from '../show';
 import { PALETTE } from '../fx/pool';
@@ -55,6 +57,10 @@ export class Report extends Camera {
         )
           fx.skid(f.x * MM, f.vx);
     for (const e of w.events) {
+      if (e.type === 'boss') {
+        deeds[e.what]?.(this, e.x * MM, e.y * MM, e.k);
+        if (e.what === 'gulp') (this.rigs[1] as Brute).swallow(e.k);
+      }
       const [at, hard] = weight(w, e);
       if (hard) {
         this.stage.strike(at * MM, hard);

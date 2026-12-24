@@ -63,6 +63,9 @@ export function quote(by: 0 | 1, name: string): string {
     as = (x: typeof f): { c: CharId; stage: number } => ({ c: x.char, stage: x.form + 1 }),
     left = f.hp / maxHp(f),
     text = crow(as(f), as(o), left, left >= 1 && live.world.wins === 1);
+  // He has no words, only knocks.
+  if (live.world.boss && by)
+    return `<blockquote class="quote" style="--c:${COLOR[f.char]}"><p>Стук. Стук. Стук.</p><cite>${name}</cite></blockquote>`;
   voice(by, text, 0.35);
   return `<blockquote class="quote" style="--c:${COLOR[f.char]}"><p>${text}</p><cite>${name}</cite></blockquote>`;
 }

@@ -9,16 +9,18 @@ export function layer<T extends object>(base: T, own?: object): T {
   for (const [k, v] of Object.entries(own)) out[k] = plain(v) && plain(out[k]) ? { ...out[k], ...v } : v;
   return out as T;
 }
+/** The one from under the bottom is no fighter, so only what shows him, sounds him or lights him knows his kin. */
+type Kins<T> = Record<Exclude<Kin, 'mole'>, T> & { mole?: T };
 /**
  * One side of a beast (its rules, movement, show, voice, look): what its kin does, with the beast's own file on top.
  * `files` are the modules found in src/cast/<name>/, so a new file is picked up by itself.
  */
-export function aspect<T extends object>(kins: Record<Kin, T>, files: Record<string, unknown>): (c: CharId) => T {
+export function aspect<T extends object>(kins: Kins<T>, files: Record<string, unknown>): (c: CharId) => T {
   const own = new Map(Object.entries(files).map(([path, v]) => [path.split('/').at(-2)!, v as object])),
     made = new Map<CharId, T>();
   return (c) => {
     let t = made.get(c);
-    if (!t) made.set(c, (t = layer(kins[kin(c)], own.get(c))));
+    if (!t) made.set(c, (t = layer(kins[kin(c)]!, own.get(c))));
     return t;
   };
 }

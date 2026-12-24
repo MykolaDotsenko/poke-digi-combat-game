@@ -162,7 +162,7 @@ const common: Record<string, Frames> = {
 };
 const hops = (time: number) => Math.abs(Math.sin(time * 6));
 
-const MANNERS: Record<Kin, Manners> = {
+const MANNERS: Record<Exclude<Kin, 'mole'>, Manners> = {
   // A kitten: springy, all spine, ends every blow a little sideways.
   lynx: {
     size: 1.26,

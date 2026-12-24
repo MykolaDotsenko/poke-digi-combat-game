@@ -40,6 +40,7 @@ export interface Power {
   /** 1 = an echo from the Rift */ ghost?: N;
   /** everything below this height has turned to sparks */ gone?: N;
   /** the lids of its eyes */ lids?: Lids;
+  /** how full a belly of light is, 0..1 */ belly?: N;
 }
 /** Echoes fall apart cell by cell from the ground up. */
 export function scatter(m: THREE.MeshStandardNodeMaterial, p: N, pw: Power) {

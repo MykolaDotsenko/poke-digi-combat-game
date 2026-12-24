@@ -70,6 +70,7 @@ export const PALETTE: Record<Element, { core: string; mid: string; deep: string 
   ember: { core: '#fff6cf', mid: '#ffa22e', deep: '#ff4326' },
   frost: { core: '#ffffff', mid: '#8fdcff', deep: '#4a7dff' },
   hum: { core: '#fff3fa', mid: '#ff9fd2', deep: '#b06bff' },
+  amber: { core: '#fff4d0', mid: '#ffb43c', deep: '#c0581e' },
 };
 
 interface Bit {

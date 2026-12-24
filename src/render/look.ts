@@ -3,6 +3,7 @@ import { crane } from '../kin/crane/look';
 import { desman } from '../kin/desman/look';
 import { drake } from '../kin/drake/look';
 import { lynx } from '../kin/lynx/look';
+import { mole } from '../kin/mole/look';
 import type { Loose } from './rig/strand';
 import type { Smith } from './smith';
 import type { Features } from './face/muscles';
@@ -65,7 +66,7 @@ export interface Look {
     clasp: readonly { limb: string; to: string; when: readonly [number, number, number, number]; gap?: number }[];
   };
   /** What grows on the painted sculpt. Feathered bodies are real blades and need no choice; `velvet` bodies carry their colour in every point. */
-  coat: 'fur' | 'scale' | 'velvet';
+  coat: 'fur' | 'scale' | 'velvet' | 'clay';
   /** Body of an echo from the Rift: its darks, its lights, and the light at its edge. */
   echo: { dark: RGB; pale: RGB; glow: RGB; rim: number };
   gold: { deep: RGB; bright: RGB; engraving: 'wave' | 'net' };
@@ -77,6 +78,6 @@ export interface Look {
   regalia(s: Smith): void;
 }
 export const lookOf = aspect<Look>(
-  { lynx, drake, crane, desman },
+  { lynx, drake, crane, desman, mole },
   import.meta.glob('../cast/*/look.ts', { eager: true, import: 'default' }),
 );

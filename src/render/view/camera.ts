@@ -45,7 +45,10 @@ export class Camera extends Troupe {
       ty = 1.86 + Math.max(0, top - 0.5) * 0.3,
       tz = Math.max(FAR, FAR + (top - 1.6) * 0.5);
     // Classic framing: fighters under half the screen height, camera distance almost constant.
-    tz = Math.max(tz, (gap + 2.9) / (0.536 * this.cam.aspect));
+    // Whoever is three metres long needs room behind him, too.
+    const bulk = w.boss ? 1.7 : 0;
+    if (bulk) tx += Math.sign(b.x - a.x || 1) * bulk * 0.3;
+    tz = Math.max(tz + bulk * 0.5, (gap + 2.9 + bulk) / (0.536 * this.cam.aspect));
     let rate = 6,
       turn = this.look.x * 0.018;
     let up = 0.42;
@@ -157,7 +160,7 @@ export class Camera extends Troupe {
         k = Math.min(1, (w.phaseT - (second ? enter.t[0] : 0)) / long);
       tx = f.x * MM + f.facing * (0.5 - k * 0.3);
       ty = 1.45;
-      tz = (this.cam.aspect < 1 ? 10 : 5.6) - k * 0.6;
+      tz = ((this.cam.aspect < 1 ? 10 : 5.6) - k * 0.6) * (w.boss && f === b ? 1.5 : 1);
       rate = 11;
       turn = f.facing * (-0.42 + k * 0.3);
     } else if (w.phase === 'ko' && w.phaseT < 34 && w.winner >= 0) {

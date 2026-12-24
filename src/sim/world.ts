@@ -1,5 +1,6 @@
 import { HEAVY, LIGHT, SPECIAL, SURGE, type CharId, type Entry, type Mods, type World } from './types';
 import { calm, glide, hazard, type Ground } from './hazard';
+import { boss, mind } from './boss';
 import { ENTRY, FREE, PLAIN, PRESS, ROUND_TICKS, STAGE, WINS } from './constants';
 import { fighter, maxHp, slick } from './fighter';
 import { set } from './state';
@@ -14,6 +15,7 @@ export interface Setup {
   hp?: number;
   /** arena with a danger of its own, and the number that decides when it strikes */ ground?: Ground;
   seed?: number;
+  /** the foe is the one from under the bottom: how hard he is */ boss?: 0 | 1 | 2;
   /** who comes out first, and how many ticks each of the two takes */ entry?: Entry;
 }
 export function createWorld(a: CharId, b: CharId, o: Setup = {}): World {
@@ -43,6 +45,7 @@ export function createWorld(a: CharId, b: CharId, o: Setup = {}): World {
     shots: [],
     events: [],
     ...(o.entry && { entry: o.entry }),
+    ...(o.boss !== undefined && { boss: boss(o.boss, o.seed ?? 1, p.x) }),
     ...(o.ground && { hazard: hazard(o.ground, o.seed) }),
   };
 }
@@ -125,7 +128,8 @@ export function step(w: World, a: number, b: number): World {
     const f = w.f[i],
       ice = slick(w, f),
       was = f.vx;
-    control(w, i, live ? input[i] : 0);
+    if (i && w.boss) mind(w, live);
+    else control(w, i, live ? input[i] : 0);
     // Clear ice: feet pick up speed and lose it slowly.
     if (ice && FREE.has(f.state))
       f.vx =
@@ -139,7 +143,7 @@ export function step(w: World, a: number, b: number): World {
     attacks(w);
     shots(w);
     if (!w.sceneOn) outbreak(w);
-    w.clock--;
+    if (!w.boss) w.clock--;
     const [p, q] = w.f;
     if (p.hp <= 0 || q.hp <= 0) {
       w.events.push({ type: 'ko' });
