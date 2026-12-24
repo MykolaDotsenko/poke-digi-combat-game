@@ -8,7 +8,7 @@ export const vykhluna: Beast = {
   whom: 'Вихлуну',
   title: 'Підлідна вихухоль',
   color: '#ff9fce',
-  home: 'mere',
+  home: 'underice',
   /** speed, strength, toughness out of ten */
   stats: [4, 7, 10],
   emblem:

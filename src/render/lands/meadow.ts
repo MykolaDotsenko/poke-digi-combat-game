@@ -295,6 +295,9 @@ export const meadow: Land = {
     shine: 3.4,
     wet: 0.16,
     warm: '#ff5a28',
+    glare: [7, 6, 0.85, '#ffdc9c'],
+    mist: ['#d8b27c', 0.55],
+    tone: { dark: '#e6ecff', light: '#fff5e0', punch: 1.07, rich: 1.06 },
   },
   lamp: (_, power, time, storm) => power + Math.sin(time * 13) * Math.sin(time * 7.3) * 4 + storm * 30,
   weather: (fx, at) => {

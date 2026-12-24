@@ -250,6 +250,9 @@ export const mere: Land = {
     shine: 2.1,
     wet: 0.75,
     warm: '#ffb08a',
+    glare: [-17, 5, 0.8, '#ffd0a8'],
+    mist: ['#f0cfd6', 0.6],
+    tone: { dark: '#e2e6ff', light: '#fff6ec', punch: 1.05, rich: 1.06 },
   },
   weather: (fx, at) => {
     fx.mote(at, false);

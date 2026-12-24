@@ -105,6 +105,7 @@ export class Scenery {
     c(this.rims[1], a.kick);
     (this.scene.fog as THREE.Fog).color.set(a.fog);
     this.scene.environment = this.skies[p]!.texture;
+    this.lens.dress(a);
   }
   /** Reflections for metal and wet hide, painted from the same sky. */
   protected environment(p: Place, back: THREE.Texture) {

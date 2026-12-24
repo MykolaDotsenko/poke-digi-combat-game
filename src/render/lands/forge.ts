@@ -224,6 +224,9 @@ export const forge: Land = {
     shine: 3.2,
     wet: 0.3,
     warm: '#ff4a18',
+    glare: [0, 1.5, 0.4, '#ff8a3c'],
+    mist: ['#ff6a2c', 0.4],
+    tone: { dark: '#ece2ff', light: '#fff2e0', punch: 1.07, rich: 1.04 },
   },
   lamp: (i, power, time) => power + flame(i, time) * 1.4,
   weather: (fx, at) => {

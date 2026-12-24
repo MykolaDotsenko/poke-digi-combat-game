@@ -320,6 +320,9 @@ export const temple: Land = {
     shine: 3.4,
     wet: 0.3,
     warm: '#ff5a28',
+    glare: [5, 7, 0.8, '#ffb070'],
+    mist: ['#c9809a', 0.5],
+    tone: { dark: '#ece6ff', light: '#fff4e4', punch: 1.06, rich: 1.05 },
   },
   lamp: (i, power, time) => power + flame(i, time),
   weather: (fx, at) => {

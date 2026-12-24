@@ -231,6 +231,9 @@ export const rift: Land = {
     shine: 3.2,
     wet: 0.42,
     warm: '#a050ff',
+    glare: [-5.6, 12.5, 0.2, '#9cfff0'],
+    mist: ['#6a4ce0', 0.45],
+    tone: { dark: '#ece4ff', light: '#f2fffb', punch: 1.06, rich: 1.05 },
   },
   weather: (fx, at) => {
     fx.mote(at, true);

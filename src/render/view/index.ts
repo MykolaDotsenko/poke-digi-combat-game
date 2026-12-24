@@ -28,7 +28,9 @@ export class View extends Report {
     this.watch(dt, time);
     this.follow(this.shot(w, m), dt, time);
     this.lamps(w, m, dt);
-    this.stage.update(time, dt, this.look.x, this.orbit);
+    const [p, q] = w.f;
+    this.stage.update(time, dt, this.look.x, this.orbit, [p.x * MM, p.y * MM, q.x * MM, q.y * MM]);
+    this.lens.aim(this.cam, this.stage.slide);
     this.lens.split.value = this.opt.shake ? this.punch * 0.022 : 0;
     this.lens.frame(this.cam.aspect, this.pos.z, 1, LANDS[this.stage.place!].air.wet);
     this.cool -= dt;

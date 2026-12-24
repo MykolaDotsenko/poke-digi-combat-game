@@ -397,6 +397,17 @@ legend {
 .places label.any {
   background: var(--grain), radial-gradient(#3b6f78, #1d1723 80%);
 }
+/* alone in its row it becomes a low bar */
+.places:not(.crowd) label.any:nth-of-type(3n + 1) {
+  grid-column: 1 / -1;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+.places:not(.crowd) label.any:nth-of-type(3n + 1) span {
+  padding: 6px 2px;
+  background: none;
+}
 .places span {
   padding: 9px 2px 3px;
   background: linear-gradient(#0c091200, #0c0912e0 55%);
@@ -646,7 +657,10 @@ legend {
     display: none;
   }
   .places label {
-    min-height: 50px;
+    min-height: clamp(36px, 4.6vh, 50px);
+  }
+  .places:not(.crowd) label.any:nth-of-type(3n + 1) span {
+    padding: 3px 2px;
   }
   .roster.crowd {
     grid-auto-columns: 86px;

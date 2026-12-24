@@ -5,6 +5,7 @@ import {
   Fn,
   If,
   Loop,
+  exp,
   float,
   fract,
   getScreenPosition,
@@ -13,6 +14,7 @@ import {
   length,
   luminance,
   mix,
+  mx_noise_float,
   perspectiveDepthToViewZ,
   screenCoordinate,
   sin,
@@ -23,10 +25,12 @@ import {
   vec3,
   vec4,
   renderOutput,
+  rtt,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import type { N } from '../skin/parts';
+import type { Air } from '../lands/kit';
 
 /** The way of one striking limb across the picture during the latest tick. */
 export interface Smear {
@@ -50,6 +54,16 @@ export class Lens {
   /** Thickness of the drawn line, in points of the picture. */
   readonly ink = uniform(1.6);
   private shape = uniform(16 / 9);
+  /** The far light: its place in the picture, its colour with the strength in it. */
+  private lamp = uniform(new THREE.Vector2(0.5, 0.6));
+  private beam = uniform(new THREE.Color(0, 0, 0));
+  private mist = uniform(new THREE.Color(0, 0, 0));
+  private fog = uniform(0);
+  private dark = uniform(new THREE.Color(1, 1, 1));
+  private light = uniform(new THREE.Color(1, 1, 1));
+  private punch = uniform(1);
+  private depthOfColour = uniform(1);
+  private glare = new THREE.Vector3();
   private smears = [0, 1].map(() => ({ tip: uniform(new THREE.Vector2()), way: uniform(new THREE.Vector2()), wide: uniform(0.05) }));
   private outputs: { rich: N; plain: N };
   private shadows: ReturnType<typeof ao>;
@@ -123,6 +137,68 @@ export class Lens {
       });
       return seen;
     });
+    // Beams: every point looks towards the far light and gathers what is bright on the way. Whatever stands between throws a shaft of shade.
+    // A sixth of the size is enough, since beams have no small parts.
+    const beams: N = rtt(
+      Fn(() => {
+        const at: N = uv().toVar(),
+          step: N = this.lamp.sub(at).div(18).toVar(),
+          start: N = fract(sin(screenCoordinate.x.mul(12.9898).add(screenCoordinate.y.mul(78.233))).mul(43758.5453)),
+          sum: N = vec3(0, 0, 0).toVar();
+        Loop({ start: int(0), end: int(18), type: 'int', condition: '<' }, ({ i }: N) => {
+          const k: N = float(i).add(start),
+            q: N = at.add(step.mul(k)),
+            open: N = smoothstep(24, 40, away(q)),
+            c: N = color.sample(q).rgb.min(vec3(1.4, 1.4, 1.4));
+          sum.addAssign(
+            c
+              .mul(smoothstep(0.3, 0.9, luminance(c)))
+              .mul(open)
+              // the source itself counts most, so that every silhouette in front of it cuts out a shaft
+              .mul(smoothstep(0.42, 0.02, length(q.sub(this.lamp).mul(vec2(this.shape, 1)))).add(0.06)),
+          );
+        });
+        const far: N = length(at.sub(this.lamp).mul(vec2(this.shape, 1)));
+        return vec4(
+          sum
+            .div(18)
+            .mul(smoothstep(1.35, 0.15, far))
+            .mul(2.6),
+          1,
+        );
+      })(),
+      null as unknown as number,
+      null as unknown as number,
+      { resolutionScale: 1 / 6 } as object,
+    );
+    const shafts = (at: N): N => {
+      let sum: N = vec3(0, 0, 0);
+      const px: N = vec2(1, 1).div(vec2(beams.size(0)));
+      for (const [x, y] of [
+        [-0.75, -0.35],
+        [0.35, -0.75],
+        [0.75, 0.35],
+        [-0.35, 0.75],
+      ])
+        sum = sum.add(beams.sample(at.add(px.mul(vec2(x, y)))).rgb);
+      return sum.mul(0.25).mul(this.beam);
+    };
+    /** Mist on the ground: thick near the floor, thicker with distance, drifting; none between the camera and the fighters. */
+    const haze = (at: N, here: N): N => {
+      const p: N = world.mul(vec4(getViewPosition(at, depth.sample(at).r, back), 1)).xyz.toVar(),
+        drift: N = mx_noise_float(vec3(p.x.mul(0.22).add(this.time.mul(0.07)), p.y.mul(0.55), p.z.mul(0.16)))
+          .add(mx_noise_float(vec3(p.x.mul(0.6).sub(this.time.mul(0.1)), p.y.mul(1.3), p.z.mul(0.4))).mul(0.5))
+          .mul(smoothstep(44, 26, here)) // the painted world is too far away for its own drift
+          .mul(0.55)
+          .add(0.62)
+          .clamp(0, 1.2);
+      return smoothstep(this.focus.add(1.6), this.focus.add(13), here)
+        .mul(exp(p.y.max(0).mul(-0.5)))
+        .mul(smoothstep(60, 24, here).mul(0.65).add(0.35))
+        .mul(drift)
+        .mul(this.fog)
+        .clamp(0, 0.85);
+    };
     /** How far out of focus a point is, 0..1. */
     const blur = (z: N): N => smoothstep(this.focus.add(3.2), this.focus.add(15), z).mul(this.soft);
     const rich: N = Fn(() => {
@@ -142,6 +218,22 @@ export class Lens {
       const fringe: N = at.sub(0.5).mul(this.split),
         sharp: N = color.sample(at).rgb.toVar();
       sharp.assign(vec3(color.sample(at.add(fringe)).r, sharp.g, color.sample(at.sub(fringe)).b));
+      If(coc.lessThan(0.3), () => {
+        // small things stand out a little from what is around them: fur, seams of armour, carved stone
+        const px: N = vec2(1.35, 1.35).div(vec2(color.size(0))),
+          soft: N = vec3(0, 0, 0).toVar();
+        for (const [x, y] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ])
+          soft.addAssign(color.sample(at.add(px.mul(vec2(x, y)))).rgb.min(vec3(1.5, 1.5, 1.5)));
+        const gain: N = luminance(sharp)
+          .add(0.04)
+          .div(luminance(soft.mul(0.25)).add(0.04));
+        sharp.mulAssign(mix(float(1), gain.clamp(0.75, 1.3), 0.42));
+      });
       If(coc.lessThan(0.95), () => {
         sharp.mulAssign(mix(contact(at, here), float(1), smoothstep(0.55, 1.5, luminance(sharp)).max(coc)));
       });
@@ -162,7 +254,10 @@ export class Lens {
           sum.addAssign(vec4(color.sample(q).rgb.min(vec3(1.6, 1.6, 1.6)), 1).mul(w));
         });
       });
-      return sum.div(sum.a).rgb;
+      const picture: N = sum.div(sum.a).rgb.toVar();
+      picture.assign(mix(picture, this.mist, haze(at, here)));
+      // the air in front of the fighters is lit as well, only less
+      return picture.add(shafts(at).mul(smoothstep(this.focus.sub(1), this.focus.add(9), here).mul(0.86).add(0.14)));
     })();
     /** A drawn line where a body ends: only around what stands between the camera and the far side of the ring. */
     const inked: N = Fn(([picture]: [N]) => {
@@ -200,7 +295,10 @@ export class Lens {
       grain: N = fract(sin(u.x.mul(1270).add(u.y.mul(3110)).add(this.time.mul(61))).mul(43758.5))
         .sub(0.5)
         .mul(0.014);
-    return mix(sum.mul(vec3(0.93, 0.92, 1.1)), sum.mul(vec3(1.05, 1, 0.93)), smoothstep(0.02, 0.5, lum))
+    const deep: N = sum.mul(lum.max(0.002).div(0.2).pow(this.punch.sub(1))),
+      grey: N = deep.dot(vec3(0.25, 0.6, 0.15)),
+      full: N = mix(vec3(grey, grey, grey), deep, this.depthOfColour).max(0);
+    return mix(full.mul(this.dark), full.mul(this.light), smoothstep(0.02, 0.5, lum))
       .mul(grain.add(1))
       .add(grain.mul(0.12));
   }
@@ -210,6 +308,24 @@ export class Lens {
     this.post.outputNode = out;
     this.post.needsUpdate = true;
   }
+  /** Takes over the far light, the mist and the colours of an arena. */
+  dress({ glare, mist, tone }: Air) {
+    this.glare.set(glare[0], glare[1], -60);
+    this.beam.value.set(glare[3]).multiplyScalar(glare[2]);
+    this.mist.value.set(mist[0]);
+    this.fog.value = mist[1];
+    // written as plain shares, so that white means “leave it”
+    this.dark.value.setStyle(tone.dark, THREE.LinearSRGBColorSpace);
+    this.light.value.setStyle(tone.light, THREE.LinearSRGBColorSpace);
+    this.punch.value = tone.punch;
+    this.depthOfColour.value = tone.rich;
+  }
+  /** `slide` = how far the painted world has moved along with the camera. */
+  aim(cam: THREE.Camera, slide: number) {
+    const p = this.spot.set(this.glare.x + slide, this.glare.y, this.glare.z).project(cam);
+    this.lamp.value.set(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
+  }
+  private spot = new THREE.Vector3();
   frame(aspect: number, focus: number, soft: number, wet: number) {
     this.wet.value = wet;
     this.shape.value = aspect;

@@ -19,6 +19,10 @@ export interface Kit {
   horizon: (m: THREE.Material, g: THREE.Group) => void;
   /** grass and the like, thinned on weak devices: 1 = all of it */
   lush: ((share: number) => void)[];
+  /** where both fighters stand, in metres: x and height of the first, x and height of the second; it follows them with a slight delay */
+  feet: N;
+  /** the latest heavy blow on the floor: its x, seconds since then, strength */
+  thud: N;
   /** called on every frame while the land is on screen; `x` and `orbit` belong to the camera */
   live: ((time: number, x: number, orbit: number) => void)[];
 }
@@ -34,6 +38,12 @@ export interface Air {
   /** how much of a mirror the floor is: 0 = dry earth, 1 = still water */
   wet: number;
   warm: string;
+  /** where the light of the far world comes from: metres on the painted plane, its strength and colour; it breaks into beams around everything in its way */
+  glare: [x: number, y: number, power: number, tint: string];
+  /** mist lying on the ground behind the fighters: colour and thickness */
+  mist: [string, number];
+  /** the colours of the finished picture: its darks, its lights, contrast and depth of colour (1 = as it is) */
+  tone: { dark: string; light: string; punch: number; rich: number };
 }
 export interface Land {
   air: Air;

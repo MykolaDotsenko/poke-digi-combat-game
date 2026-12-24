@@ -39,6 +39,15 @@ export class Report extends Camera {
     const holy = rite(w);
     if (holy) this.ascend(w, holy);
   }
+  /** Where an event shakes the floor and how hard; a floor of ice shows it as a ring. */
+  private weight(w: World, e: World['events'][number]): [number, number] {
+    if (e.type === 'land') return [w.f[e.by].x, w.f[e.by].move === 'dive' && w.f[e.by].state === 'attack' ? 1 : 0.35];
+    if (e.type === 'fall') return [w.f[e.by].x, 0.8];
+    if (e.type === 'laid' || e.type === 'rung' || e.type === 'string') return [e.x, 1];
+    if (e.type === 'wall') return [e.x, 0.8];
+    if (e.type === 'hit' && e.heavy) return [e.x, 0.6];
+    return [0, 0];
+  }
   /** Turns this tick's simulation events into pictures. */
   protected happen(w: World) {
     const { fx } = this;
@@ -53,6 +62,8 @@ export class Report extends Camera {
         )
           fx.skid(f.x * MM, f.vx);
     for (const e of w.events) {
+      const [at, hard] = this.weight(w, e);
+      if (hard) this.stage.strike(at * MM, hard);
       if (e.type === 'hit' && w.f[e.by].move === 'super' && w.f[e.by].state === 'attack') showFor(w.f[e.by]).chain?.(this, e, w.f[e.by]);
       else if (e.type === 'rimed') {
         fx.shock(e.x * MM, e.y * MM, PALETTE.frost.core, 1.5, 0.3);

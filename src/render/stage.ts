@@ -56,6 +56,9 @@ export class Stage {
   readonly dramaColor = uniform(new THREE.Color('#4dffc3'));
   /** Brightness of distant lightning. */
   readonly storm = uniform(0);
+  /** Where both fighters stand, for floors that answer to their steps. */
+  private feet = uniform(new THREE.Vector4(-1, 0, 1, 0));
+  private thud = uniform(new THREE.Vector3(0, 99, 0));
   private lines: THREE.Mesh;
   private rock!: THREE.Texture;
   private ring: THREE.Texture[] = [];
@@ -201,6 +204,8 @@ export class Stage {
       horizon: (m, o) => this.horizon(m, o, far),
       live,
       lush,
+      feet: this.feet,
+      thud: this.thud,
     });
     weld(g);
     // Stone answers only to the key light and the lamps of its own place; the rim lights belong to the fighters.
@@ -253,8 +258,20 @@ export class Stage {
       );
   }
 
-  update(time: number, dt: number, camX: number, orbit: number) {
+  /** A blow that shakes the floor at `x`; a weak one does not drown a fresh strong one. */
+  strike(x: number, power: number) {
+    const v = this.thud.value;
+    if (power >= v.z * Math.max(0, 1 - v.y * 2)) v.set(x, 0, power);
+  }
+  /** How far the painted world slides along with the camera: mountains hundreds of metres away hardly move. */
+  slide = 0;
+  update(time: number, dt: number, camX: number, orbit: number, stand: readonly [number, number, number, number]) {
     this.time.value = time;
+    this.slide = camX * 0.72 - Math.tan(orbit) * 44;
+    this.thud.value.y += dt;
+    const near = 1 - Math.exp(-dt * 9),
+      { x, y, z, w } = this.feet.value;
+    this.feet.value.set(x + (stand[0] - x) * near, y + (stand[1] - y) * near, z + (stand[2] - z) * near, w + (stand[3] - w) * near);
     this.next -= dt;
     if (this.next < 0) {
       this.storm.value = 0.5 + Math.random() * 0.5;
@@ -273,8 +290,8 @@ export class Stage {
     });
     for (const f of here.live) f(time, camX, orbit);
     for (const f of here.far) {
-      f.position.x = camX * 0.72 - Math.tan(orbit) * 44;
+      f.position.x = this.slide;
       f.rotation.y = orbit * 0.7;
-    } // mountains hundreds of metres away hardly move
+    }
   }
 }

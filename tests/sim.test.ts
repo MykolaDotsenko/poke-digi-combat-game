@@ -174,7 +174,7 @@ describe('combat rules', () => {
   });
   it('the road and survival lead through every arena', () => {
     const road = new Set(CAST.flatMap((c) => roadOf(c).map((t) => t.place))),
-      waves = new Set(Array.from({ length: 10 }, (_, i) => wave(i, 'zivra', 1).place));
+      waves = new Set(Array.from({ length: PLACES.length * 2 }, (_, i) => wave(i, 'zivra', 1).place));
     for (const p of PLACES) {
       expect(road.has(p), p).toBe(true);
       expect(waves.has(p), p).toBe(true);

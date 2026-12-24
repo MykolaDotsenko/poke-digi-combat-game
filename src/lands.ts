@@ -11,6 +11,7 @@ export interface Arena {
 export const ARENAS = {
   temple: { name: 'Храм', tune: 'temple', echo: 0.3 },
   meadow: { name: 'Луки', tune: 'meadow', echo: 0.13 },
+  underice: { name: 'Спідлід', tune: 'underice', echo: 0.5 },
   forge: { name: 'Тераси', tune: 'forge', echo: 0.22, ground: 'forge' },
   mere: { name: 'Плесо', tune: 'mere', echo: 0.34, ground: 'mere' },
   rift: { name: 'Розлом', tune: 'rift', echo: 0.42, ground: 'rift' },
