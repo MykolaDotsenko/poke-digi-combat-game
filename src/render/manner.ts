@@ -86,6 +86,7 @@ export interface Manner {
     feet: number;
     turn(t: number): number;
     flat: readonly [from: number, over: number];
+    /** in a fight it springs up in one leap; when all is over it gets up like everybody else */ leap?: true;
   };
   taunt(x: Omit<Play, 'm'>): Cue;
   win(x: Omit<Play, 'm'>): Cue;

@@ -720,3 +720,41 @@ export function stock(own: Build): Poses {
     all[n].push ??= v;
   return all;
 }
+/** Back to the feet without a hurry: sitting up on one hand, then over one knee. */
+export const SIT_UP = P(
+    {
+      hips: [0, 0, 26],
+      spine: [-24],
+      chest: [-18, 0, 20],
+      head: [-14, 0, -16],
+      jaw: [-12],
+      armN: [-46, 34],
+      foreN: [10],
+      armF: [50, 24],
+      foreF: [60],
+      legN: [44, 20],
+      shinN: [-46],
+      legF: [78, 14],
+      shinF: [-104],
+    },
+    { free: true, squint: 0.6 },
+  ),
+  PUSH_OFF = P(
+    {
+      hips: [-40, 0, 24],
+      spine: [-20],
+      chest: [-12, 0, 20],
+      head: [44, 0, -20],
+      jaw: [-18],
+      armN: [56, 20],
+      foreN: [4],
+      handN: [-20],
+      armF: [44, 34],
+      foreF: [72],
+      legN: [16, 20],
+      shinN: [-118],
+      legF: [108, 14],
+      shinF: [-104],
+    },
+    { free: true, lift: -0.3 },
+  );

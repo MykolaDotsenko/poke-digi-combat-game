@@ -6,6 +6,7 @@ import { finishLessons, react, train } from './app/react';
 import { binding } from './app/help';
 import { pause } from './app/pause';
 import { hurried } from './app/speech';
+import { parted } from './app/parting';
 import { calm, door, knock, parade, title } from './app/title';
 import { aim, exit, play, press, reelDoor, roll, screen, seek } from './app/film';
 import { step } from './sim/world';
@@ -28,7 +29,7 @@ function wire() {
     cfg.slow = l;
     save();
   };
-  view.onhabit = (who, what, x) => sound.habit(who, what, x / MM, opt.dex ? 0.9 : 0.4);
+  view.onhabit = (who, what, x) => sound.habit(who, what, x / MM, opt.dex || !opt.menu ? 0.9 : 0.4);
   view.onsign = (what, x, k) => sound.sign(what, x / MM, k);
   watchFiles();
   reelDoor();
@@ -65,6 +66,7 @@ function tick() {
   if (live.screen === 'menu') live.world.clock = 3600;
   parade();
   react();
+  parted();
 }
 function frame(now: number) {
   requestAnimationFrame(frame);
@@ -112,6 +114,7 @@ const run = (seq: [number, number, number?][], until?: (w: World) => boolean) =>
       step(live.world, a, live.ai[1] ? live.ai[1].think(live.world) : b);
       train();
       react();
+      parted();
       clock += 1 / 60;
       view.frame(live.world, 1, 1 / 60, clock, false);
       drawHud(1 / 60);

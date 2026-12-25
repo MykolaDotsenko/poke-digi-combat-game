@@ -26,6 +26,7 @@ import {
 import { mannerOf, type Manner, type Cue } from './manner';
 import { footed } from './moves';
 import type { Pose, Poses } from './poses';
+import { PUSH_OFF, SIT_UP } from './poses';
 
 export { JOINTS, PARENT, Shape } from './body';
 
@@ -221,8 +222,22 @@ function fallen(f: Fighter, b: Blow, t: number, p: Poses, k: Manner, time: numbe
   out.plant[0] = out.plant[1] = 0;
   return { key: 'lie', soft: 1.6 };
 }
+/** The "move" of somebody who gets up when all is over. */
+export const WAKE = 'wake';
+const SLOWLY: Manner['rise'] = {
+  keys: [
+    [0, 'lie'],
+    [5, 'riseA'],
+    [11, 'riseB'],
+    [13, 'riseB'],
+  ],
+  feet: 13,
+  turn: (t) => (t < 5 ? 90 - 46 * ease(t / 5) : 44 * (1 - ease(clamp((t - 5) / 6)))),
+  flat: [3, 8],
+};
 function arise(f: Fighter, p: Poses, k: Manner, out: Shape): Cue {
-  const { keys, feet, turn, flat } = k.rise,
+  const own = k.rise.leap && f.move === WAKE,
+    { keys, feet, turn, flat } = own ? SLOWLY : k.rise,
     t = f.t;
   if (t >= feet) {
     out.copy(grounded(p.settle));
@@ -233,7 +248,7 @@ function arise(f: Fighter, p: Poses, k: Manner, out: Shape): Cue {
   }
   through(
     t,
-    keys.map(([at, name]) => [at, p[name]] as const),
+    keys.map(([at, name]) => [at, name === 'riseA' && own ? SIT_UP : name === 'riseB' && own ? PUSH_OFF : p[name]] as const),
     false,
     out,
   );

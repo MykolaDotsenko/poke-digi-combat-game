@@ -6,10 +6,13 @@ import { chapter, fight, last, show } from './match';
 import { afterTrial, hear } from './trip';
 import { stageName } from './words';
 import { quote } from './speech';
+import { part } from './parting';
 
 /** The page after a match. */
 
-export function over() {
+/** First the two of them, then the numbers. In survival the next wave is waiting: there they do it behind the page. */
+export const over = () => part(results, live.trip?.kind === 'waves');
+function results() {
   const i = live.world.f[0].rounds >= live.world.f[1].rounds ? 0 : 1,
     f = live.world.f[i],
     who = stageName(f.char, f.form + 1),

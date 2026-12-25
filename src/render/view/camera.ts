@@ -195,6 +195,16 @@ export class Camera extends Troupe {
       rate = 12;
       turn = v.facing * 0.4;
     }
+    const { parting } = this;
+    if (parting) {
+      const small = w.f[0].form < 0 && w.f[1].form < 0;
+      tx = parting.middle;
+      ty = small ? 0.75 : 1.2;
+      tz = Math.max(small ? 5.4 : 7.2, ((parting.apart + (small ? 2 : 3)) * 1.8) / this.cam.aspect);
+      turn = 0;
+      up = 0.3;
+      rate = this.cam.aspect < 1 ? 5 : 2.6;
+    }
     if (this.opt.dex) {
       // One beast at a time, as large as its stage allows.
       const wide = this.cam.aspect > 1;
@@ -222,6 +232,10 @@ export class Camera extends Troupe {
   /** somebody fell asleep at the feet of the winner: the words must not cover him */ private pair = false;
   private raised = 0;
   /** 1 = the menu lies over the lower part of a tall screen */ private lifted = 1;
+  /** The match is over and the two have something to settle: where that is, m. */
+  protected get parting(): { middle: number; apart: number } | null {
+    return null;
+  }
   /** Do the two behind the menu play a scene that somebody watches? */
   protected get staged() {
     return false;

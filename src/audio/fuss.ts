@@ -31,6 +31,8 @@ const thud = (d: Desk) => {
 
 /** What every beast can say, small or grown. */
 const all: Noises = {
+  // somebody large, heard through the floor
+  heart: (d) => d.tone('sine', 74, 44, 0, 0.16, 0.5, 0.006),
   thud,
   sniff,
   sneeze,

@@ -13,6 +13,7 @@ export const gestures = (e: Pose) => {
     shinF: [-96],
   } as const;
   return {
+    ease: e,
     /** leans in to see better */
     peer: mix(e, {
       hips: [-10, 0, 26],
@@ -146,6 +147,7 @@ export const gestures = (e: Pose) => {
     kneeDeaf: mix(e, { ...low, head: [-16, 0, -4], armN: [112, 46], foreN: [138], armF: [112, 46], foreF: [138] }, { squint: 1 }),
   };
 };
+export type Gestures = ReturnType<typeof gestures>;
 /** Where the feet stand on one knee. */
 export const KNEEL = [0.34, -0.3] as const;
 

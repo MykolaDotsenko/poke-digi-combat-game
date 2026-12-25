@@ -372,6 +372,7 @@ export const lynx: Manner = {
     feet: 12,
     turn: (t) => (t < 5 ? 90 + 34 * ease(t / 5) : 124 - 130 * ease(clamp((t - 5) / 7))),
     flat: [5, 6],
+    leap: true,
   },
   taunt: ({ f, p, out }) => {
     out.copy(fromPose(f.t < 12 ? p.crouch : p.surge));

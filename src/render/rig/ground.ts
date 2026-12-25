@@ -65,7 +65,7 @@ export class Ground extends Poser {
   protected place(p: Moment) {
     const { f, time, stopped } = p,
       { shown } = this;
-    this.group.position.set(f.x * MM, 0, 0);
+    this.group.position.set(f.x * MM, 0, this.aside);
     this.group.scale.setScalar(1);
     this.body.rotation.y = this.yaw;
     this.body.position.set(0, 0, 0);
@@ -262,6 +262,7 @@ export class Ground extends Poser {
   }
   /** Whoever plays with it now. */
   mate?: Spots;
+  aside = 0;
   private caress: Record<'armN' | 'armF', { touch?: Touch; t: number; w: number }> = { armN: { t: 0, w: 0 }, armF: { t: 0, w: 0 } };
   /** Height above the floor during the ascension. */
   protected hover(f: Fighter, scene: number, time: number) {

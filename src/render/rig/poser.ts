@@ -55,7 +55,7 @@ export class Poser extends Wardrobe {
       { aim } = this;
     const { leisure } = this;
     const walks = leisure.led && (f.state === 'walk' || f.state === 'back');
-    leisure.tick(ticks, this.calm && this.free && (f.state === 'idle' || walks));
+    leisure.tick(ticks, this.calm && this.free && (f.state === 'idle' || leisure.led));
     this.face.whim = leisure.mood;
     if (walks && leisure.now) return this.stroll(f, time);
     if (f.state !== 'idle') {

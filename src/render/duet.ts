@@ -1,25 +1,15 @@
 import type { Fighter, World } from '../sim/types';
 import type { Act, Habit, Leisure, Spots, Whim } from './habit';
 import { duetOf } from '../duets';
-import type { Way } from '../duets/score';
+import { gone } from './units';
 
 /** Little scenes for two, played in the menu when nobody asks anything of them. What happens in them is told in src/duets. */
-
-const ease = (u: number) => u * u * (3 - 2 * u);
-/** Metres walked by tick `t`. */
-export function gone(way: Way | undefined, t: number) {
-  if (!way) return 0;
-  let i = 0;
-  while (i < way.length - 1 && t >= way[i + 1][0]) i++;
-  const [t0, a] = way[i],
-    [t1, b] = way[Math.min(way.length - 1, i + 1)];
-  return t1 > t0 && t > t0 ? a + (b - a) * ease(Math.min(1, (t - t0) / (t1 - t0))) : a;
-}
 
 /** One of the two as the director sees it. */
 export interface Player extends Spots {
   readonly idler: Leisure<Habit> | Leisure<Whim>;
   mate?: Spots;
+  /** a step towards the viewer, m */ aside: number;
 }
 const FIRST = 40,
   /** ticks between two scenes, long enough for the habits of both */ LATER = 1200,

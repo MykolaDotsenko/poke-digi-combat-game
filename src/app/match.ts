@@ -163,6 +163,8 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
 }
 /** Starts the next fight behind the picture of the two (`again`: at once), or stays in the menu if its files did not come. */
 export const fight = async (again = false) => {
+  // the picture of the two is up: a second press must not start a second fight behind it
+  if ($('#versus').className === 'on') return;
   retry = again;
   if (!again) live.fell = undefined;
   const next = live.trip ? plan() : null,

@@ -368,7 +368,7 @@ export class Pup extends Cub {
     const dx = (f.x - this.wasX) * MM * dir;
     this.wasX = f.x;
     if (Math.abs(dx) < 1) this.gait += dx / k.stride;
-    this.leisure.tick(ticks, this.free && (f.state === 'idle' || (this.leisure.led && (f.state === 'walk' || f.state === 'back'))));
+    this.leisure.tick(ticks, this.free && (f.state === 'idle' || this.leisure.led));
     this.face.whim = this.leisure.mood;
     const [key, soft] = this.act(b, want);
     if (key !== this.key) {

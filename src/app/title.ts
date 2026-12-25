@@ -1,6 +1,7 @@
 import { $, input, live, menu, opt, sound } from './desk';
 import { begin } from './match';
 import { playlet, watching } from './playlet';
+import { hasten } from './parting';
 import { first, newcomer, screen } from './film';
 import { Ai } from '../sim/ai';
 import { CHARS } from '../sim/chars';
@@ -55,7 +56,7 @@ export function door() {
   const wake = () => (touched = performance.now());
   // The touch that calls the menu back must not press whatever comes back under the finger.
   let deaf = false;
-  addEventListener('pointerdown', () => ((deaf = watching()), wake()), true);
+  addEventListener('pointerdown', () => ((deaf = watching() || hasten()), wake()), true);
   addEventListener(
     'click',
     (e) => {
@@ -72,6 +73,11 @@ export function door() {
     'keydown',
     (e) => {
       wake();
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && hasten()) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return input.clear();
+      }
       // the first key only calls the menu back
       if (watching() && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
@@ -92,6 +98,7 @@ export function door() {
 /** The gamepad opens the door too. */
 export const knock = () => {
   touched = performance.now();
+  if (hasten()) return true;
   if (watching()) {
     calm();
     return true;

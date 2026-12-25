@@ -14,6 +14,7 @@ import { rite } from '../../sim/scene';
 import { PALETTE } from '../fx/pool';
 import { CHARS } from '../../sim/chars';
 import { MM } from '../units';
+import { Coda } from '../coda';
 import { Duo, type Player } from '../duet';
 
 /** The whole picture, frame by frame. */
@@ -111,6 +112,7 @@ export class View extends Report {
   private direct(w: World, ticks: number) {
     const { menu, dex, film } = this.opt,
       [a, b] = this.rigs;
+    if (this.coda.on(w)) return this.coda.direct(w, this.rigs as unknown as [Player, Player], ticks);
     return this.duo.direct(
       w,
       a instanceof Rig && b instanceof Rig ? ([a, b] as [Player, Player]) : null,
@@ -120,12 +122,21 @@ export class View extends Report {
     );
   }
   readonly duo = new Duo();
+  private readonly coda = new Coda();
+  /** The match is over: plays what happens between the two, if they have something to play, and answers with its length in ticks. */
+  epilogue(w: World) {
+    if (w.winner < 0 || w.boss || this.rigs.some((r) => !(r instanceof Rig) || r.echo)) return 0;
+    return this.coda.begin(w, this.rigs as unknown as [Player, Player]);
+  }
   /** The name of the scene that is being played now. */
   get playing() {
-    return this.duo.now?.name ?? '';
+    return this.coda.now?.name ?? this.duo.now?.name ?? '';
   }
   protected get staged() {
     return this.opt.quiet && !!this.duo.now;
+  }
+  protected get parting() {
+    return this.coda.now ? this.coda.spot : null;
   }
   private cast!: readonly [Fighter, Fighter];
   /** Begins the scene of this pair now; for the checks. */
@@ -134,7 +145,7 @@ export class View extends Report {
   }
   /** Nobody asks anything of this one: the menu, the bestiary, and the entrance of the other. */
   private idle(w: World, i: 0 | 1) {
-    if (this.opt.menu || this.opt.dex) return true;
+    if (this.opt.menu || this.opt.dex || this.coda.now) return true;
     const { first, t } = w.entry ?? ENTRY;
     return w.phase === 'intro' && w.round === 1 && w.phaseT < 10 + (i === first ? 0 : t[0]);
   }
@@ -146,7 +157,7 @@ export class View extends Report {
       const r = i > 1 ? this.crown : this.rigs[i];
       if (!(r instanceof Rig) || !r.group.visible) return;
       const at = this.part(i ? 1 : 0, r),
-        mate = this.duo.now && i < 2 ? this.part(i ? 0 : 1, this.rigs[1 - i] as Rig) : undefined;
+        mate = (this.duo.now || this.coda.now) && i < 2 ? this.part(i ? 0 : 1, this.rigs[1 - i] as Rig) : undefined;
       this.fuss(r.idler, { ...at, mate }, !dex && at.size < 1 ? `${r.char} cub` : r.char);
     });
     const [c] = this.cubs;

@@ -125,7 +125,7 @@ export class Rig extends Ground {
     } else if (f.form < 0 && this.swell) this.swell = Math.max(0, this.swell - ticks);
     if (!this.small) return false;
     p.grown = f.form >= 0 ? this.swell / SWELL : this.swell / SHRINK;
-    this.group.position.set(0, 0, 0);
+    this.group.position.set(0, 0, this.aside);
     this.group.scale.setScalar(1);
     p.play({ f, ticks, time, stopped, foe, hold, blow: this.blow }, element);
     if (!p.point('legF' + near(f), this.hand)) p.point('wing' + near(f), this.hand);
