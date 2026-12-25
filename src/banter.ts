@@ -1,4 +1,5 @@
 import { BEASTS } from './cast';
+import type { Standing } from './cast/banter';
 import type { CharId } from './sim/types';
 
 /** Who says what before a fight and after it. Knows nothing about the page. */
@@ -71,6 +72,13 @@ export function crow(me: Voice, foe: Voice, left: number, clean: boolean, dice: 
   const own = w.over[foe.c];
   return own ? draw(`${me.c} over ${foe.c}`, own, dice) : w.any;
 }
+/** Between two rounds: `won` = rounds of the speaker and of the other one. */
+export function mutter(me: Voice, won: readonly [number, number], dice: Dice = Math.random): string {
+  const how = standing(...won),
+    b = BEASTS[me.c].banter;
+  return draw(`${me.c} ${how}${me.stage ? '' : ' young'}`, (me.stage ? b.between : b.young)[how], dice);
+}
+export const standing = (mine: number, theirs: number): Standing => (mine < theirs ? 'behind' : mine > theirs ? 'ahead' : 'even');
 /** Ticks one needs to read a line without hurry. */
 export const spell = (text: string) => Math.max(84, Math.round(46 + text.length * 2.7));
 /** Ticks the mouth moves for it. */

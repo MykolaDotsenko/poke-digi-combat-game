@@ -2,7 +2,7 @@ import { coach, flash, input, live, opt, sound, tip, view } from './desk';
 import { rite } from '../sim/scene';
 import { BREAK, METER } from '../sim/constants';
 import { again, banner, note, say } from './calls';
-import { hush, speak } from './speech';
+import { hush, speak, rest } from './speech';
 import { DEX, ECHO, VOW } from '../story';
 import { KIND, NAME, stageName } from './words';
 import { maxHp } from '../sim/fighter';
@@ -32,9 +32,10 @@ function page() {
 }
 /** After the fall the winner is named, and one without a scratch gets a word more. */
 function acclaim(w: World) {
-  const f = w.f[w.winner];
+  const f = w.f[w.winner],
+    { round } = w;
   setTimeout(() => {
-    if (live.screen !== 'play' || live.world !== w || w.phase === 'fight') return;
+    if (live.screen !== 'play' || live.world !== w || w.round !== round || w.phase === 'fight') return;
     const name = (w.winner && live.guest) || stageName(f.char, f.form + 1);
     say(`${name} перемагає`, true);
     sound.hail('winner', name, { good: !w.winner || cfg.mode === 'duo', clean: f.hp >= maxHp(f) });
@@ -81,7 +82,8 @@ export function react() {
     if (cfg.mode !== 'duo' && !by) input.buzz(120, 1);
   }
   for (const e of live.world.events) {
-    if (e.type === 'round') {
+    if (e.type === 'rest') rest(e.by);
+    else if (e.type === 'round') {
       hush();
       say(
         live.world.wins > 1 && live.world.f.every((f) => f.rounds === live.world.wins - 1)

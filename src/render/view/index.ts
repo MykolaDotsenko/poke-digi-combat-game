@@ -6,6 +6,7 @@ import { Pup } from '../pup';
 import type { Fuss, Habit, Leisure, Whim } from '../habit';
 import type { Who } from '../../audio/voice';
 import { Brute } from '../brute';
+import { Breather } from '../breather';
 import { BREAK, ENTRY } from '../../sim/constants';
 import { LANDS } from '../lands';
 import type { Instant } from './camera';
@@ -61,6 +62,7 @@ export class View extends Report {
   }
   /** Moves both fighters, whatever flies between them, and all effects. */
   protected figures(w: World, { cinema, hold, holy }: Instant, ticks: number, dt: number, time: number) {
+    if (this.breather.direct(w, this.rigs.map((r) => (r instanceof Rig ? r : null)) as [Rig | null, Rig | null])) this.jump = true;
     const cast = (this.cast = this.direct(w, ticks)),
       b = w.f[1], // Poses keep snapping to the contact frame during hitstop; that is what sells the blow.
       run = w.freeze > 0 ? 0 : ticks;
@@ -122,6 +124,10 @@ export class View extends Report {
     );
   }
   readonly duo = new Duo();
+  private readonly breather = new Breather();
+  protected resting(w: World) {
+    return this.breather.on(w) ? this.breather.turn(w) : null;
+  }
   private readonly coda = new Coda();
   /** The match is over: plays what happens between the two, if they have something to play, and answers with its length in ticks. */
   epilogue(w: World) {
@@ -145,7 +151,7 @@ export class View extends Report {
   }
   /** Nobody asks anything of this one: the menu, the bestiary, and the entrance of the other. */
   private idle(w: World, i: 0 | 1) {
-    if (this.opt.menu || this.opt.dex || this.coda.now) return true;
+    if (this.opt.menu || this.opt.dex || this.coda.now || this.breather.on(w)) return true;
     const { first, t } = w.entry ?? ENTRY;
     return w.phase === 'intro' && w.round === 1 && w.phaseT < 10 + (i === first ? 0 : t[0]);
   }

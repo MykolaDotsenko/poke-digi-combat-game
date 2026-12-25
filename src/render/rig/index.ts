@@ -37,7 +37,7 @@ export class Rig extends Ground {
   private pup?: Pup;
   private litter?: Promise<Pup>;
   /** A cub stands in the ring in place of its elder. */
-  private small = false;
+  small = false;
   private swell = 0;
   override get tiny() {
     return this.small ? this.core : null;
@@ -63,6 +63,23 @@ export class Rig extends Ground {
   /** Whoever stands here now, with its habits. */
   get idler(): Leisure<Habit> | Leisure<Whim> {
     return this.small ? this.pup!.leisure : this.leisure;
+  }
+  /** A new round: it has been standing here for a while, whatever the last one has done to it. */
+  settle() {
+    this.cue = '';
+    this.since = 99;
+    this.rest.forEach((v) => v.set(0, 0, 0));
+    this.swing0.forEach((v) => v.set(0, 0, 0));
+    this.carry = { push: 0, lift: 0, jaw: 0, squint: 0 };
+    this.jerk = this.jerkV = this.bend = this.bendV = this.speed = this.sway = this.jolt = 0;
+    this.air = false;
+    this.touch = 99;
+    this.flight = -1;
+    this.eased = 1;
+    this.leisure.rest();
+    this.strands.forEach((s) => s.rest());
+    Object.values(this.drags).forEach((d) => d.rest());
+    this.pup?.rest();
   }
   /** Starts a fight as a cub, or as itself. */
   young(on: boolean) {

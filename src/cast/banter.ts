@@ -1,5 +1,8 @@
 import type { CharId } from '../sim/types';
 
+/** How the match goes for somebody. */
+export type Standing = 'behind' | 'ahead' | 'even';
+
 /** Two lines before a fight: the opening and the answer. */
 export type Exchange = readonly [open: string, answer: string];
 
@@ -16,6 +19,9 @@ export interface Banter {
   /** grown, before its own childhood: it opens, the young one answers */ past: Exchange;
   /** Once more: whoever lost opens, whoever won answers. */
   again: { lost: readonly string[]; won: readonly string[]; youngLost: string; youngWon: string };
+  /** Between two rounds, a breath each: it has lost the last one, has won it, or everything is still open. */
+  between: Record<Standing, readonly string[]>;
+  /** the same from a young one */ young: Record<Standing, readonly string[]>;
   /** after a victory */
   win: {
     over: Partial<Record<CharId, readonly string[]>>;

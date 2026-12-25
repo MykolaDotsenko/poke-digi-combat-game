@@ -10,6 +10,9 @@ import { outbreak, scene, separate } from './scene';
 import { advance } from './advance';
 import { attacks, shots } from './strike';
 
+const NOTHING: Entry = { first: 0, t: [0, 0] },
+  /** Whoever still hammers the buttons after a knockout has not asked to skip anything, ticks. */ DEAF = 24;
+
 export interface Setup {
   mods?: [Partial<Mods>, Partial<Mods>];
   wins?: number;
@@ -71,18 +74,21 @@ export function step(w: World, a: number, b: number): World {
 
   if (w.phase === 'intro') {
     // Round one opens with both entrances; any attack button skips them.
-    const { first, t } = w.entry ?? ENTRY,
-      show = w.round === 1 ? t[0] + t[1] + 6 : 0;
+    // Between two rounds both are looked at once more, if somebody has asked for it.
+    const opening = w.round === 1,
+      { first, t } = opening ? (w.entry ?? ENTRY) : (w.breather ?? NOTHING),
+      show = opening ? t[0] + t[1] + 6 : t[0] + t[1];
     for (const i of [0, 1] as const) {
       const f = w.f[i];
       f.t++;
-      if (w.phaseT < show && input[i] & ~f.prev & PRESS) w.phaseT = show;
+      if (w.phaseT < show && input[i] & ~f.prev & PRESS && (opening || w.phaseT > DEAF)) w.phaseT = show;
       f.prev = input[i];
     }
     for (const i of [0, 1] as const) {
       const f = w.f[i],
-        at = 10 + (i === first ? 0 : t[0]);
-      if (show && w.phaseT === at) {
+        at = (opening ? 10 : 1) + (i === first ? 0 : t[0]);
+      if (show && w.phaseT === at && !opening) w.events.push({ type: 'rest', by: i });
+      else if (show && w.phaseT === at) {
         set(f, 'taunt');
         w.events.push({ type: 'roar', by: i });
       }
@@ -175,6 +181,8 @@ export function step(w: World, a: number, b: number): World {
         w.f = [fighter(x.char, 0, x.mods, x.rounds, x.meter), fighter(y.char, 1, y.mods, y.rounds, y.meter)];
         w.phase = 'intro';
         w.phaseT = 0;
+        const n = w.entry?.pause;
+        if (n) w.breather = { first: w.winner === 0 ? 1 : 0, t: [n, n] };
         w.round++;
         w.clock = ROUND_TICKS;
         w.winner = -1;

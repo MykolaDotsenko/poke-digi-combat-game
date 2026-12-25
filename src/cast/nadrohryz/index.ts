@@ -259,6 +259,8 @@ export const nadrohryz: Beast = {
     big: ['', ''],
     past: ['', ''],
     again: { lost: [], won: [], youngLost: '', youngWon: '' },
+    between: { behind: [], ahead: [], even: [] },
+    young: { behind: [], ahead: [], even: [] },
     win: { over: {}, any: '', small: '', clean: '', close: '', young: [] },
   },
   vow: '«Стук. Стук. Стук»',

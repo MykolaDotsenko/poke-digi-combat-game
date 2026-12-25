@@ -34,6 +34,18 @@ const all: Noises = {
   // somebody large, heard through the floor
   heart: (d) => d.tone('sine', 74, 44, 0, 0.16, 0.5, 0.006),
   thud,
+  // out of breath: in through the teeth, out through the whole chest, twice
+  pant: (d) => {
+    for (const t of [0, 0.3]) {
+      d.air('hiss', 'bandpass', [900, 1900], t, 0.11, 0.2, 1.2, 0.6);
+      d.air('hiss', 'bandpass', [1300, 520], t + 0.13, 0.15, 0.3, 1, 0.2);
+    }
+  },
+  // toes on the floor
+  hop: (d) => {
+    d.tone('sine', 128, 66, 0, 0.07, 0.2);
+    d.air('hiss', 'lowpass', [1100, 400], 0, 0.06, 0.18, 0.8, 0.05);
+  },
   sniff,
   sneeze,
   snooze,
@@ -70,6 +82,15 @@ const lynx: Noises = {
     d.air('hiss', 'bandpass', [700, 1500, 500], 0.1, 0.9, 0.16, 1.2, 0.4);
   },
   ruffle: ruffle(900, 7, 0.062, 0.3),
+  // a cat that has had enough
+  spit: (d) => {
+    d.air('hiss', 'highpass', [1900, 4200, 2600], 0, 0.42, 0.34, 0.8, 0.12);
+    d.cry([1.2, 1.5, 0.9], 0.02, 0.2, 0.2);
+  },
+  crackle: (d) => {
+    for (let i = 0; i < 5; i++) d.air('spark', 'highpass', [2600, 5400], i * 0.07, 0.06, 0.3 - i * 0.04, 0.8, 0.05);
+    d.tone('sine', 90, 48, 0, 0.3, 0.4, 0.01);
+  },
   mew: (d) => d.cry([1.5, 2, 1.7], 0, 0.14, 0.26),
 };
 const drake: Noises = {
@@ -84,6 +105,12 @@ const drake: Noises = {
   },
   scratch: (d) => {
     for (let i = 0; i < 3; i++) d.air('stone', 'bandpass', [1700, 2500], i * 0.11, 0.09, 0.26, 1.6, 0.4);
+  },
+  // a fist on a chest with a furnace in it
+  drum: (d) => {
+    d.tone('sine', 118, 52, 0, 0.2, 0.6, 0.002);
+    d.air('stone', 'lowpass', [900, 260], 0, 0.09, 0.4, 0.8, 0.02);
+    d.air('fire', 'bandpass', [500, 1200], 0.05, 0.25, 0.22, 0.8, 0.2);
   },
   puff: (d) => d.air('hiss', 'lowpass', [500, 1500, 300], 0, 0.42, 0.34, 0.8, 0.2),
   grumble: (d) => d.cry([0.7, 0.85, 0.6], 0, 0.55, 0.2),
@@ -129,6 +156,11 @@ const desman: Noises = {
     d.tone('sine', 104, 58, 0, 0.42, 0.5, 0.012);
     d.tone('sine', 312, 300, 0.01, 0.8, 0.07, 0.03);
     d.air('hiss', 'lowpass', [420, 130], 0, 0.3, 0.3, 1.4, 0.1);
+  },
+  // one drop out of an ear
+  plop: (d) => {
+    d.tone('sine', 420, 980, 0.02, 0.06, 0.2, 0.004);
+    d.tone('sine', 190, 120, 0, 0.05, 0.2, 0.002);
   },
   shake: (d) => {
     ruffle(760, 9, 0.066, 0.32)(d);

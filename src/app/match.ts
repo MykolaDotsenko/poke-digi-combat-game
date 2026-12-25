@@ -114,7 +114,7 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
   live.world = createWorld(a, b, {
     mods: [mods(grown[0]), mods(grown[1])],
     ...next?.setup,
-    entry: rehearse(demo ? undefined : parley(a, b, grown, next?.name)),
+    entry: rehearse(demo ? undefined : parley(a, b, grown, next?.name), !demo && cfg.mode !== 'train' && !isBoss(b)),
     ground: demo ? undefined : ground(where),
     seed,
   });

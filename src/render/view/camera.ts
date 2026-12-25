@@ -195,6 +195,19 @@ export class Camera extends Troupe {
       rate = 12;
       turn = v.facing * 0.4;
     }
+    const rest = this.resting(w);
+    if (rest) {
+      // Between two rounds: from the one who has to think to the one who does not.
+      const f = w.f[rest.who],
+        small = f.form < 0,
+        tall = this.cam.aspect < 1;
+      tx = f.x * MM + f.facing * (small ? 0.16 : 0.34 - rest.k * 0.14);
+      ty = small ? 0.4 : f.form === 2 ? 1.6 : 1.46;
+      tz = (small ? (tall ? 6.8 : 4.9) : (tall ? 9.8 : 6.5) + (f.form === 2 ? 1 : 0)) - rest.k * 0.5;
+      turn = f.facing * (-0.36 + rest.k * 0.2);
+      up = 0.24;
+      rate = this.jump ? Infinity : 10;
+    }
     const { parting } = this;
     if (parting) {
       const small = w.f[0].form < 0 && w.f[1].form < 0;
@@ -236,6 +249,12 @@ export class Camera extends Troupe {
   protected get parting(): { middle: number; apart: number } | null {
     return null;
   }
+  /** The pause between two rounds: who is looked at, and for how long already, 0..1. */
+  protected resting(_w: World): { who: 0 | 1; k: number } | null {
+    return null;
+  }
+  /** The next picture is a cut, not a movement. */
+  protected jump = false;
   /** Do the two behind the menu play a scene that somebody watches? */
   protected get staged() {
     return false;
@@ -244,9 +263,11 @@ export class Camera extends Troupe {
   protected follow({ x: tx, y: ty, z: tz, turn, up, rate }: Aim, dt: number, time: number) {
     const film = !!this.opt.film,
       k = rate === Infinity ? 1 : 1 - Math.exp(-rate * dt);
-    this.sharp = false;
-    this.rise += (up - this.rise) * (film ? k : 1 - Math.exp(-8 * dt));
-    this.orbit += (turn - this.orbit) * (film ? k : k * 0.7);
+    const cut = this.jump;
+    this.sharp = this.jump = false;
+    if (cut) this.shake = this.punch = 0;
+    this.rise += (up - this.rise) * (film || cut ? k : 1 - Math.exp(-8 * dt));
+    this.orbit += (turn - this.orbit) * (film || cut ? k : k * 0.7);
     this.look.x += (tx - this.look.x) * k;
     this.look.y += (ty - this.look.y) * k;
     this.pos.z += (tz - this.pos.z) * k;

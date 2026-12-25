@@ -258,12 +258,14 @@ export type GameEvent =
   /** What the one under the bottom hears, swallows and does; see boss.ts. */
   | { type: 'boss'; what: Deed; x: number; y: number; k: number }
   | { type: 'super'; by: 0 | 1; move: string }
+  | { type: 'rest'; by: 0 | 1 }
   | { type: 'ko' | 'round' | 'fight' | 'timeup' | 'matchEnd' };
 
 /** The entrance: who comes out first and how many ticks each of the two has, in the order they come. */
 export interface Entry {
   first: 0 | 1;
   t: readonly [number, number];
+  /** how long each of the two is looked at between two rounds; nothing = the next round is called at once */ pause?: number;
 }
 
 export interface World {
@@ -292,6 +294,7 @@ export interface World {
   shots: Shot[];
   /** Entrances of a length of their own; without it both are short. */
   entry?: Entry;
+  /** the pause before this round: whoever has lost the last one comes first */ breather?: Entry;
   /** Danger of the arena, if it has one and the players want it. */
   hazard?: Hazard;
   /** The second of the two is no fighter but the one from under the bottom. */
