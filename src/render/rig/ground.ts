@@ -9,7 +9,7 @@ import type { Fighter } from '../../sim/types';
 import { ASCEND, BREAK } from '../../sim/constants';
 import * as THREE from 'three/webgpu';
 import type { Hold } from '../motion';
-import type { Touch } from '../habit';
+import type { Spots, Touch } from '../habit';
 
 /** The way of a paw through one stride: `g` 0..π on the floor, π..2π in the air; 1 = in front, -1 = behind. */
 const pace = (g: number) => {
@@ -25,7 +25,6 @@ const STRETCH = ['foreL', 'handL', 'foreR', 'handR', 'shinL', 'footL', 'shinR', 
 /** Where the body stands and what it touches: weight behind a blow, paws on the floor, limbs that reach their target. */
 export class Ground extends Poser {
   protected plant = { L: 1, R: 1 };
-  protected gait = 0;
   protected based = 0;
   protected base = [0, 0];
   protected heel = [0, 0];
@@ -247,7 +246,11 @@ export class Ground extends Poser {
       if (!c.w || !c.touch) continue;
       const [x, y, z] = c.touch.at(c.t),
         at = this.target.set(x, y, right ? z : -z);
-      if (c.touch.to === 'floor') at.set(this.group.position.x + x * f.facing, y, z);
+      if (c.touch.to === 'mate') {
+        if (!this.mate) continue;
+        const m = this.mate[c.touch.on ?? 'core'];
+        at.set(m.x + x * f.facing, m.y + y, m.z + z);
+      } else if (c.touch.to === 'floor') at.set(this.group.position.x + x * f.facing, y, z);
       else {
         const b = this.bones.get(c.touch.to === 'eyes' ? 'head' : 'chest')!;
         if (c.touch.to === 'eyes') at.add(this.bodies[this.worn].brow).multiplyScalar(this.look.toon.head);
@@ -257,6 +260,8 @@ export class Ground extends Poser {
       this.reachFor(`arm${(limb === 'armN') === right ? 'R' : 'L'}`, at, c.w);
     }
   }
+  /** Whoever plays with it now. */
+  mate?: Spots;
   private caress: Record<'armN' | 'armF', { touch?: Touch; t: number; w: number }> = { armN: { t: 0, w: 0 }, armF: { t: 0, w: 0 } };
   /** Height above the floor during the ascension. */
   protected hover(f: Fighter, scene: number, time: number) {

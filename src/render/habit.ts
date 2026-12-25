@@ -12,17 +12,21 @@ import { desman } from '../kin/desman/habits';
 
 /** What a beast does when nobody asks anything of it. Times are ticks from the beginning of the habit. */
 
-/** One tick of a habit, for its light and dust: `d` is the way it faces, places are in metres. */
-export interface Fuss {
-  t: number;
-  x: number;
-  d: 1 | -1;
-  /** 1 for a grown beast, less for a cub */ size: number;
+/** Places on a body where light, dust and the paws of others arrive, in metres. */
+export interface Spots {
   mouth: Point;
   hand: Point;
   core: Point;
 }
-interface Act {
+/** One tick of a habit, for its light and dust: `d` is the way it faces, places are in metres. */
+export interface Fuss extends Spots {
+  t: number;
+  x: number;
+  d: 1 | -1;
+  /** 1 for a grown beast, less for a cub */ size: number;
+  /** the other one, when two of them play together */ mate?: Fuss;
+}
+export interface Act {
   /** As the button of the bestiary calls it. */
   name: string;
   time: number;
@@ -32,10 +36,11 @@ interface Act {
   sounds: readonly (readonly [at: number, what: string])[];
   show?(k: Desk, s: Fuss): void;
 }
-/** A paw that has to find a place: `x` ahead, `y` up, `z` to the camera, metres from the middle between the eyes, from the chest, or on the floor before it. */
+/** A paw that has to find a place: `x` ahead, `y` up, `z` to the camera, metres from the middle between the eyes, from the chest, on the floor before it, or from a place on the other one (`on`). */
 export interface Touch {
   limb: 'armN' | 'armF';
-  to: 'eyes' | 'chest' | 'floor';
+  to: 'eyes' | 'chest' | 'floor' | 'mate';
+  on?: keyof Spots;
   at(t: number): readonly [x: number, y: number, z: number];
   /** begins, holds, still holds, lets go */ when: readonly [number, number, number, number];
 }
@@ -46,6 +51,8 @@ export interface Habit extends Act {
   /** Small life on top of the poses. */
   move?(t: number, out: Shape): void;
   touch?: readonly Touch[];
+  /** How firmly it looks straight ahead, at the other one: 0..1. */
+  gaze?(t: number): number;
 }
 /** The same for the young, in the rows of pup/pose.ts. `move` is added to the frames. */
 export interface Whim extends Act {
@@ -71,6 +78,10 @@ export class Leisure<H extends Act> {
   private wait = 0;
   private side = 0;
   private turn: number;
+  /** Plays its part of a scene for two and is not disturbed by walking. */
+  led = false;
+  /** Finishes what it does, but begins nothing new. */
+  hush = false;
   constructor(
     private list: readonly H[],
     private seat: number,
@@ -78,7 +89,14 @@ export class Leisure<H extends Act> {
     this.turn = seat;
     this.rest();
   }
+  lead(h: H) {
+    this.now = h;
+    this.t = 0;
+    this.was = -1;
+    this.led = true;
+  }
   rest() {
+    this.led = this.hush = false;
     this.now = null;
     this.wait = 80 + this.side * 210;
   }
@@ -93,6 +111,7 @@ export class Leisure<H extends Act> {
     this.now = this.list[n];
     this.t = 0;
     this.was = -1;
+    this.led = false;
     return this.now;
   }
   tick(ticks: number, free: boolean) {
@@ -102,12 +121,13 @@ export class Leisure<H extends Act> {
     }
     if (!this.now) {
       this.wait -= ticks;
-      if (this.wait <= 0 && ticks) this.ask();
+      if (this.wait <= 0 && ticks && !this.hush) this.ask();
       return;
     }
     this.t += ticks;
     if (this.t < this.now.time) return;
     this.now = null;
+    this.led = false;
     this.wait = 190 + ((this.turn * 97 + this.seat * 61) % 5) * 45;
   }
   /** How much of the body the habit has: it takes over and lets go softly. */

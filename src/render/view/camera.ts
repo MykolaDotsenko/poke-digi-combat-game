@@ -164,6 +164,13 @@ export class Camera extends Troupe {
       tz = wide ? FAR : 23.5;
       ty = wide ? 0.62 : 1;
       tx = 0;
+      if (this.staged) {
+        // The menu is out of the way: come closer, but keep both of them in the picture.
+        const small = w.f[0].form < 0 && w.f[1].form < 0;
+        tz = Math.max(small ? 6.6 : 8.4, 9.6 / this.cam.aspect);
+        ty = small ? 0.8 : 1.15;
+        rate = 1.7;
+      }
     } else if (w.phase === 'intro' && w.round === 1 && w.phaseT < enter.t[0] + enter.t[1] + 6) {
       // Entrances: low, close, one fighter at a time.
       const second = w.phaseT >= enter.t[0] + 6,
@@ -214,6 +221,11 @@ export class Camera extends Troupe {
   }
   /** somebody fell asleep at the feet of the winner: the words must not cover him */ private pair = false;
   private raised = 0;
+  /** 1 = the menu lies over the lower part of a tall screen */ private lifted = 1;
+  /** Do the two behind the menu play a scene that somebody watches? */
+  protected get staged() {
+    return false;
+  }
   /** Brings the camera there, softly, and shakes it. */
   protected follow({ x: tx, y: ty, z: tz, turn, up, rate }: Aim, dt: number, time: number) {
     const film = !!this.opt.film,
@@ -236,12 +248,13 @@ export class Camera extends Troupe {
     this.cam.position.set(this.pos.x + Math.sin(this.orbit) * far + sx, this.pos.y + sy, Math.cos(this.orbit) * far);
     this.cam.lookAt(this.look.x + sx * 0.6, this.look.y + sy * 0.6, 0);
     // Tall screens: slide the picture up, clear of the menu, without sinking the camera.
+    this.lifted += ((this.staged ? 0 : 1) - this.lifted) * (1 - Math.exp(-(this.staged ? 1.7 : 6) * dt));
     const tall = this.opt.menu && this.cam.aspect <= 1,
       asp = this.cam.aspect;
     // The beast of the bestiary stands beside its page, or above it on a tall screen.
     if (this.opt.dex) this.cam.setViewOffset(asp, 1, asp > 1 ? asp * 0.2 : 0, asp > 1 ? 0.045 : 0.2, asp, 1);
     else if (this.raised > 0.002) this.cam.setViewOffset(asp, 1, 0, 0.2 * this.raised, asp, 1);
-    else if (tall) this.cam.setViewOffset(asp, 1, 0, 0.215, asp, 1);
+    else if (tall) this.cam.setViewOffset(asp, 1, 0, 0.215 * this.lifted, asp, 1);
     else if (this.cam.view?.enabled) this.cam.clearViewOffset();
   }
 }

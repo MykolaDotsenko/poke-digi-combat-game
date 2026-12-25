@@ -54,8 +54,10 @@ export class Poser extends Wardrobe {
     const { f, ticks, time } = p,
       { aim } = this;
     const { leisure } = this;
-    leisure.tick(ticks, this.calm && this.free && f.state === 'idle');
+    const walks = leisure.led && (f.state === 'walk' || f.state === 'back');
+    leisure.tick(ticks, this.calm && this.free && (f.state === 'idle' || walks));
     this.face.whim = leisure.mood;
+    if (walks && leisure.now) return this.stroll(f, time);
     if (f.state !== 'idle') {
       this.eased = this.calm ? 1 : 0; // the change of movement softens this by itself
       return;
@@ -88,8 +90,25 @@ export class Poser extends Wardrobe {
     }
     under.copy(aim);
     blend(under, this.loose, ease(k), aim);
-    aim.look = 1 - own;
+    aim.look = 1 - own * (1 - (h?.gaze?.(leisure.t) ?? 0));
     if (k > 0.5 || under.captured) aim.captured = true;
+  }
+  /** Where the legs are in their round. */
+  protected gait = 0;
+  /** Goes somewhere without a fight in mind: the legs step as always, everything above them is at ease. */
+  private stroll(f: Fighter, time: number) {
+    const { aim } = this,
+      loose = grounded(mannerOf(f.char).poses.ease ?? EASE),
+      a = Math.sin(this.gait);
+    this.eased = 1;
+    bend(loose, 4, 15 * a);
+    bend(loose, 7, -15 * a);
+    bend(loose, 3, 1.5 * Math.sin(time * 3), 0);
+    twist(loose, 2, 5 * a);
+    for (let i = 1; i < 10; i++) aim.q[i].slerp(loose.q[i], 0.92);
+    aim.q[0].slerp(loose.q[0], 0.6);
+    aim.root.y += (loose.root.y - aim.root.y) * 0.55;
+    aim.jaw = aim.squint = 0;
   }
   /** Its habits, and whether it has the time for them now. */
   readonly leisure = new Leisure<Habit>(habitsOf(this.char).grown, CAST.indexOf(this.char));

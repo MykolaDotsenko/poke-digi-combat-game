@@ -1,6 +1,6 @@
 import { Report } from './report';
 import * as THREE from 'three/webgpu';
-import type { World } from '../../sim/types';
+import type { Fighter, World } from '../../sim/types';
 import { Rig } from '../rig';
 import { Pup } from '../pup';
 import type { Fuss, Habit, Leisure, Whim } from '../habit';
@@ -14,6 +14,7 @@ import { rite } from '../../sim/scene';
 import { PALETTE } from '../fx/pool';
 import { CHARS } from '../../sim/chars';
 import { MM } from '../units';
+import { Duo, type Player } from '../duet';
 
 /** The whole picture, frame by frame. */
 export class View extends Report {
@@ -59,11 +60,12 @@ export class View extends Report {
   }
   /** Moves both fighters, whatever flies between them, and all effects. */
   protected figures(w: World, { cinema, hold, holy }: Instant, ticks: number, dt: number, time: number) {
-    const b = w.f[1], // Poses keep snapping to the contact frame during hitstop; that is what sells the blow.
+    const cast = (this.cast = this.direct(w, ticks)),
+      b = w.f[1], // Poses keep snapping to the contact frame during hitstop; that is what sells the blow.
       run = w.freeze > 0 ? 0 : ticks;
     // The held body moves first, so that the hands can find it.
     for (const i of (hold && w.sceneBy === 0 ? [1, 0] : [0, 1]) as (0 | 1)[]) {
-      const f = w.f[i];
+      const f = cast[i];
       // In the finale freeze only the attacker keeps moving, into its charge pose.
       const own = w.freeze > 0 && w.freezeBy === i;
       const r = this.rigs[i];
@@ -76,7 +78,7 @@ export class View extends Report {
         time,
         this.col.set(f.form === 2 ? '#ffd884' : PALETTE[CHARS[f.char].element].mid),
         w.hitstop > 0,
-        w.f[1 - i],
+        cast[1 - i],
         own && holy ? holy : cinema && w.sceneBy === i ? w.scene : 0,
         hold && { ...hold, t: w.scene, by: w.sceneBy === i, char: w.f[w.sceneBy].char },
         this.rigs[1 - i] as Rig,
@@ -105,6 +107,31 @@ export class View extends Report {
     this.fx.shots(w.shots);
     this.fx.update(w.hitstop > 0 ? dt * 0.35 : dt, time);
   }
+  /** In the menu the two of them play little scenes; then they are not where the rules left them. */
+  private direct(w: World, ticks: number) {
+    const { menu, dex, film } = this.opt,
+      [a, b] = this.rigs;
+    return this.duo.direct(
+      w,
+      a instanceof Rig && b instanceof Rig ? ([a, b] as [Player, Player]) : null,
+      ticks,
+      menu && !dex && !film && w.phase === 'fight',
+      this.opt.quiet,
+    );
+  }
+  readonly duo = new Duo();
+  /** The name of the scene that is being played now. */
+  get playing() {
+    return this.duo.now?.name ?? '';
+  }
+  protected get staged() {
+    return this.opt.quiet && !!this.duo.now;
+  }
+  private cast!: readonly [Fighter, Fighter];
+  /** Begins the scene of this pair now; for the checks. */
+  playlet(w: World) {
+    return this.duo.play(w, this.rigs as unknown as [Player, Player]);
+  }
   /** Nobody asks anything of this one: the menu, the bestiary, and the entrance of the other. */
   private idle(w: World, i: 0 | 1) {
     if (this.opt.menu || this.opt.dex) return true;
@@ -118,17 +145,23 @@ export class View extends Report {
     ([0, 1, 2] as const).forEach((i) => {
       const r = i > 1 ? this.crown : this.rigs[i];
       if (!(r instanceof Rig) || !r.group.visible) return;
-      const f = w.f[i ? 1 : 0],
-        cub = !dex && f.form < 0;
-      this.fuss(r.idler, r, cub ? `${f.char} cub` : f.char, f.x * MM, f.facing, cub ? 0.6 : 1);
+      const at = this.part(i ? 1 : 0, r),
+        mate = this.duo.now && i < 2 ? this.part(i ? 0 : 1, this.rigs[1 - i] as Rig) : undefined;
+      this.fuss(r.idler, { ...at, mate }, !dex && at.size < 1 ? `${r.char} cub` : r.char);
     });
     const [c] = this.cubs;
-    if (dex && !focus && c instanceof Pup) this.fuss(c.leisure, c.spots(), `${dex} cub`, 0, 1, 0.45);
+    if (dex && !focus && c instanceof Pup) this.fuss(c.leisure, { ...c.spots(), t: 0, x: 0, d: 1, size: 0.45 }, `${dex} cub`);
   }
-  private fuss(l: Leisure<Habit> | Leisure<Whim>, at: Pick<Fuss, 'mouth' | 'hand' | 'core'>, who: Who, x: number, d: 1 | -1, size: number) {
+  /** Where one of the two is and where light and dust begin on it. */
+  private part(i: 0 | 1, r: Rig): Fuss {
+    const f = this.cast[i];
+    return { t: 0, x: f.x * MM, d: f.facing, size: f.form < 0 && !this.opt.dex ? 0.6 : 1, mouth: r.mouth, hand: r.hand, core: r.core };
+  }
+  private fuss(l: Leisure<Habit> | Leisure<Whim>, at: Fuss, who: Who) {
     (l as Leisure<Habit>).each((t, h) => {
-      h.show?.(this, { t, x, d, size, mouth: at.mouth, hand: at.hand, core: at.core });
-      for (const [when, what] of h.sounds) if (when === t) this.onhabit(who, what, x);
+      at.t = t;
+      h.show?.(this, at);
+      for (const [when, what] of h.sounds) if (when === t) this.onhabit(who, what, at.x);
     });
   }
   onhabit = (_who: Who, _what: string, _x: number) => {};

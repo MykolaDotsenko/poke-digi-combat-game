@@ -1,5 +1,6 @@
 import { $, input, live, menu, opt, sound } from './desk';
 import { begin } from './match';
+import { playlet, watching } from './playlet';
 import { first, newcomer, screen } from './film';
 import { Ai } from '../sim/ai';
 import { CHARS } from '../sim/chars';
@@ -36,6 +37,8 @@ function leave() {
   if (sparring) void begin(true);
   sparring = false;
 }
+/** Every frame: is the player only watching? */
+export const calm = () => playlet(box.hidden ? performance.now() - touched : 0);
 /** Every tick of the menu: the show goes on, nobody ever falls. */
 export function parade() {
   if (live.screen !== 'menu' || opt.dex) return;
@@ -50,13 +53,32 @@ export function parade() {
 }
 export function door() {
   const wake = () => (touched = performance.now());
-  addEventListener('pointerdown', wake);
+  // The touch that calls the menu back must not press whatever comes back under the finger.
+  let deaf = false;
+  addEventListener('pointerdown', () => ((deaf = watching()), wake()), true);
+  addEventListener(
+    'click',
+    (e) => {
+      if (!deaf) return;
+      deaf = false;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    true,
+  );
   addEventListener('pointermove', wake);
   addEventListener('change', wake);
   addEventListener(
     'keydown',
     (e) => {
       wake();
+      // the first key only calls the menu back
+      if (watching() && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        input.clear();
+        return calm();
+      }
       if (box.hidden || e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab') return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -70,6 +92,10 @@ export function door() {
 /** The gamepad opens the door too. */
 export const knock = () => {
   touched = performance.now();
+  if (watching()) {
+    calm();
+    return true;
+  }
   if (box.hidden) return false;
   leave();
   return true;

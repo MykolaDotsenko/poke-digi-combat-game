@@ -137,6 +137,45 @@ legend {
   opacity: 0;
 }
 
+/* ---- the two behind the menu play a scene: the menu steps aside until somebody touches something ---- */
+#menu.pick {
+  transition: opacity 0.22s;
+}
+#game[data-scene] #menu.pick {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.1s 0.15s;
+}
+#scene {
+  position: absolute;
+  inset: auto 0 max(6vh, env(safe-area-inset-bottom));
+  margin: 0;
+  padding: 0 16px;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s;
+  text-shadow:
+    0 2px 0 #240806,
+    0 0 14px #000,
+    0 0 34px #000;
+}
+#scene small {
+  display: block;
+  font-size: clamp(14px, 1.7vw, 20px);
+  color: #f3e6cf;
+}
+#scene b {
+  display: block;
+  margin-top: 6px;
+  font: 400 clamp(26px, 4vw, 52px)/1.05 var(--display);
+  color: #ffd884;
+}
+#game[data-scene] #scene {
+  opacity: 1;
+  transition: opacity 1s 0.9s;
+}
+
 /* ---- the choice of fighters ---- */
 .panel.pick {
   background: linear-gradient(#0c0912d9 0, #0c091266 17%, #0c091200 30%, #0c091200 52%, #0c0912d9 78%, #0c0912f2);

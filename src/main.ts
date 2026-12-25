@@ -6,7 +6,7 @@ import { finishLessons, react, train } from './app/react';
 import { binding } from './app/help';
 import { pause } from './app/pause';
 import { hurried } from './app/speech';
-import { door, knock, parade, title } from './app/title';
+import { calm, door, knock, parade, title } from './app/title';
 import { aim, exit, play, press, reelDoor, roll, screen, seek } from './app/film';
 import { step } from './sim/world';
 import { note } from './app/speed';
@@ -74,6 +74,7 @@ function frame(now: number) {
   seen = now;
   if (live.loading || manual || !live.awake) return;
   padMenu((all) => press(all) || knock());
+  calm();
   let n = 0;
   if (live.screen !== 'pause') {
     live.slowmo = Math.max(0, live.slowmo - dt);

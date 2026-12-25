@@ -29,7 +29,20 @@ const thud = (d: Desk) => {
     d.air('hiss', 'lowpass', [620, 240], 0.85, 0.9, 0.18, 1.2, 0.25);
   };
 
+/** What every beast can say, small or grown. */
+const all: Noises = {
+  thud,
+  sniff,
+  sneeze,
+  snooze,
+  ruffle: ruffle(760, 7, 0.06, 0.3),
+  peep: (d) => d.cry([1.4, 1.95, 1.7], 0, 0.13, 0.28),
+  giggle: (d) => {
+    for (let i = 0; i < 4; i++) d.cry([1.75 - i * 0.07, 2.1 - i * 0.07, 1.6 - i * 0.07], i * 0.115, 0.08, 0.26 - i * 0.03);
+  },
+};
 const lynx: Noises = {
+  ...all,
   lick: (d) => d.air('hiss', 'bandpass', [900, 2600, 1500], 0, 0.15, 0.2, 1.8, 0.45),
   // a motor behind the ribs, in and out
   purr: (d) => {
@@ -56,9 +69,9 @@ const lynx: Noises = {
   },
   ruffle: ruffle(900, 7, 0.062, 0.3),
   mew: (d) => d.cry([1.5, 2, 1.7], 0, 0.14, 0.26),
-  thud,
 };
 const drake: Noises = {
+  ...all,
   warm: (d) => {
     d.air('hiss', 'bandpass', [380, 900, 460], 0, 0.75, 0.34, 0.9, 0.3);
     d.air('fire', 'lowpass', [900, 1400], 0.12, 0.7, 0.3, 0.7, 0.3);
@@ -78,19 +91,21 @@ const drake: Noises = {
     d.tone('sine', 1150, 1480, 0.08, 0.7, 0.035, 0.3);
   },
   ruffle: ruffle(420, 5, 0.1, 0.32),
-  sniff,
-  sneeze,
   coo: (d) => d.cry([1.1, 1.35, 1], 0, 0.32, 0.18),
-  thud,
 };
 const crane: Noises = {
+  ...all,
   // a beak going down a quill
   preen: (d) => {
     for (let i = 0; i < 6; i++) d.air('hiss', 'bandpass', [2600 + i * 160, 3800], i * 0.075, 0.045, 0.16, 2.6, 0.3);
     d.tone('triangle', 1300, 900, 0.46, 0.03, 0.09, 0.002);
   },
   ruffle: ruffle(620, 8, 0.055, 0.32),
-  snooze,
+  // a beak on the ice
+  peck: (d) => {
+    d.tone('triangle', 1250, 700, 0, 0.035, 0.22, 0.001);
+    d.tone('sine', 420, 260, 0, 0.09, 0.26, 0.001);
+  },
   startle: (d) => {
     d.cry([1.6, 2.2, 1.7], 0, 0.18, 0.34);
     for (let i = 0; i < 4; i++) d.air('hiss', 'bandpass', [300, 1100, 400], 0.05 + i * 0.14, 0.16, 0.42 - i * 0.08, 0.9, 0.4);
@@ -100,9 +115,9 @@ const crane: Noises = {
     for (let i = 0; i < 5; i++) d.air('hiss', 'bandpass', [500, 1500, 700], i * 0.06, 0.07, 0.26, 1, 0.4);
     d.cry([1.5, 1.9, 1.6], 0.1, 0.1, 0.2);
   },
-  thud,
 };
 const desman: Noises = {
+  ...all,
   tap: (d) => {
     d.tone('triangle', 390, 250, 0, 0.05, 0.22, 0.001);
     d.tone('sine', 205, 96, 0, 0.15, 0.42, 0.001);
@@ -113,12 +128,9 @@ const desman: Noises = {
     d.tone('sine', 312, 300, 0.01, 0.8, 0.07, 0.03);
     d.air('hiss', 'lowpass', [420, 130], 0, 0.3, 0.3, 1.4, 0.1);
   },
-  sniff,
-  sneeze,
   shake: (d) => {
     ruffle(760, 9, 0.066, 0.32)(d);
     for (let i = 0; i < 9; i++) d.tone('sine', 900 + ((i * 7) % 5) * 210, 1500, 0.1 + i * 0.07, 0.03, 0.05, 0.004);
   },
-  thud,
 };
 export const fuss = { lynx, drake, crane, desman };

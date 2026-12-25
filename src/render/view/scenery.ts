@@ -18,6 +18,7 @@ export interface ViewOptions {
   /** which growth line the bestiary shows */ dex: CharId | null;
   /** stage of growth on show in the bestiary */ focus: number;
   /** how far the visitor has turned the beast */ spin: number;
+  /** nobody has touched the menu for a while: the two behind it may play */ quiet: boolean;
   /** a film moves the camera itself */ film: Pose | null;
   /** and may have a third one stand behind the two, so many metres away */ third: { f: Fighter; z: number } | null;
 }
