@@ -1,10 +1,29 @@
-import { U, type World } from './types';
+import { U, type Move, type World } from './types';
 import { def, drag, moveOf, own, rim, slick, stageOf } from './fighter';
 import { AIM, BUFFER, GUARD_MAX, LISTEN, METER, PRESS, SPACE, STAGE } from './constants';
 import { set } from './state';
 import { start } from './control';
+import { cloud } from './strike';
 
 /** What a tick does to a body: moves run on, falls end, gravity pulls. */
+
+/** The flight of a super strike: up over the opponent, a breath there, and down on the place where he was at the end of that breath. */
+function soar(w: World, i: 0 | 1, s: NonNullable<Move['soar']>, k: number) {
+  const f = w.f[i],
+    foe = w.f[1 - i],
+    top = s.up + s.hang,
+    // gravity is taken off again below, so this is the way of the tick itself
+    way = (dy: number) => (f.vy = dy + def(f).gravity);
+  if (!f.y) f.y = 1;
+  if (k < s.up) way(Math.trunc((s.height * (2 * (s.up - k) - 1)) / (s.up * s.up)));
+  else way(k < top ? 0 : -Math.trunc(s.height / s.down) - 1);
+  if (k <= top) f.mark = foe.x;
+  if (k < top) {
+    const side = foe.x >= f.x ? 1 : -1;
+    f.facing = side;
+    f.vx = Math.max(-150, Math.min(150, Math.trunc((foe.x - side * 1500 - f.x) / 6)));
+  } else f.vx = Math.trunc((f.mark - f.facing * 500 - f.x) / Math.max(1, s.down - (k - top)));
+}
 
 export function advance(w: World, i: 0 | 1) {
   const f = w.f[i];
@@ -99,6 +118,7 @@ export function advance(w: World, i: 0 | 1) {
         f.vy = f.move === 'comet' ? 26 : 12;
         f.vx = 0;
       }
+      if (m.soar && f.t >= m.startup) soar(w, i, m.soar, f.t - m.startup);
       if (m.volley) {
         // Hanging among her own lightning.
         f.vx = 0;
@@ -133,6 +153,14 @@ export function advance(w: World, i: 0 | 1) {
         if (m.rise) {
           f.vy = m.rise;
           if (f.y === 0 && m.rise > 0) f.y = 1;
+        }
+        if (m.march) {
+          // It walks away from him, one cloud after another.
+          const [n, first, step, wait, gap] = m.march;
+          for (let k = 0; k < n; k++) {
+            const x = f.x + f.facing * (first + step * k);
+            if (Math.abs(x) <= STAGE + 200) cloud(w, i, x, wait + gap * k, m.damage);
+          }
         }
         if (m.projectile) {
           // A knock is left in the floor, one at a time.

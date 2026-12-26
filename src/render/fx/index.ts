@@ -255,6 +255,8 @@ export class Fx extends Blows {
   protected makeOrb(s: Shot): Orb {
     if (s.element === 'frost') return this.quillShot(s);
     if (s.element === 'hum') return this.toneShot(s);
+    if (s.move === 'thunder') return this.cloudShot(s);
+    if (s.element === 'thunder') return this.wheelShot(s);
     if (s.move === 'current' || s.move === 'quake') {
       const o = s.move === 'quake' ? stoneShot(s) : currentSpot(s);
       this.group.add(o.group);

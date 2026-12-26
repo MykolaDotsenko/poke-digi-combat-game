@@ -415,7 +415,19 @@ export class Marks extends Paints {
       const a = Math.random() * 6.28,
         v = 3.5 + Math.random() * 7;
       this.rock.add(
-        new THREE.Color(i % 3 ? '#2c2f44' : el === 'storm' ? '#59466f' : el === 'frost' ? '#5b7796' : el === 'hum' ? '#7d5468' : '#6b3a20'),
+        new THREE.Color(
+          i % 3
+            ? '#2c2f44'
+            : el === 'storm'
+              ? '#59466f'
+              : el === 'frost'
+                ? '#5b7796'
+                : el === 'hum'
+                  ? '#7d5468'
+                  : el === 'thunder'
+                    ? '#7a5a34'
+                    : '#6b3a20',
+        ),
         {
           x: x + Math.cos(a) * 0.35,
           y: y + Math.sin(a) * 0.7,
@@ -449,13 +461,17 @@ export class Marks extends Paints {
             ? Math.random() < 0.6
               ? '#ffc4e2'
               : '#d3ecff'
-            : storm
+            : el === 'thunder'
               ? Math.random() < 0.6
-                ? '#9affe0'
-                : '#c9b8ff'
-              : Math.random() < 0.6
-                ? '#ffb347'
-                : '#ff6a24',
+                ? '#ffe9a8'
+                : '#fff8e2'
+              : storm
+                ? Math.random() < 0.6
+                  ? '#9affe0'
+                  : '#c9b8ff'
+                : Math.random() < 0.6
+                  ? '#ffb347'
+                  : '#ff6a24',
         1.1,
       ),
       {

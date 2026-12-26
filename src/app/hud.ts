@@ -156,7 +156,10 @@ export function drawHud(dt: number) {
       box = $(`.side.${p} .hp`);
     const nm = (i && live.guest) || DEX[f.char].stages[f.form + 1].name,
       ne = $(`.side.${p} .name`);
-    if (ne.textContent !== nm) ne.textContent = nm;
+    if (ne.textContent !== nm) {
+      ne.textContent = nm;
+      ne.classList.toggle('long', nm.length > 13);
+    }
     const mug = $(`.side.${p} .mug`),
       heat = heatOf(i, now),
       look = `${f.char} ${f.form} ${heat} ${kindle(f.char)}`;

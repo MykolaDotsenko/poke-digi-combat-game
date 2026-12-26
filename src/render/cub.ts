@@ -10,6 +10,7 @@ import { furry, scaly } from './skin/hide';
 import { down } from './skin/pelt';
 import { clay } from './skin/clay';
 import { plume } from './skin/plume';
+import { robe } from './skin/robe';
 import { nap, velvet } from './skin/velvet';
 import type { Power } from './skin/parts';
 import { lidsOf } from './skin/lids';
@@ -123,6 +124,10 @@ export class Cub {
       c.parts.push(new Part(m));
       if (look.coat === 'clay') {
         m.material = clay(pw, how.as?.form ?? -1);
+        continue;
+      }
+      if (look.coat === 'robe') {
+        m.material = robe(pw, look, !!how.alt);
         continue;
       }
       const bare = () => (furred ? velvet(pw, look, !!how.alt) : plume(pw, !!how.alt));

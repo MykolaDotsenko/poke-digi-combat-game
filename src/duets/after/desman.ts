@@ -298,4 +298,68 @@ export const desman: Endings['over'] = {
       };
     },
   },
+  /** She has knocked over a god and does not know where one apologizes for that. */
+  god: {
+    name: 'Перепрошую, боже',
+    time: 400,
+    up: 90,
+    gap: 1.7,
+    winner: (g) => ({
+      mood: [
+        [0, 'awe'],
+        [40, 'dread'],
+        [180, 'awe'],
+        [246, 'glad'],
+      ],
+      sounds: [
+        [44, 'tap'],
+        [60, 'tap'],
+        [190, 'heart'],
+        [262, 'giggle'],
+      ],
+      keys: [
+        [0, g.ease],
+        [30, g.jolt],
+        [58, g.bow],
+        [78, g.nod],
+        [98, g.bow],
+        [118, g.nod],
+        [140, g.bow],
+        [168, g.peer],
+        [222, g.peer],
+        [264, g.laugh],
+        [304, g.laugh],
+        [350, g.nod],
+        [400, g.ease],
+      ],
+      move: (t, out) => bend(out, 2, 2.5 * span(t, [262, 270, 296, 306]) * Math.sin(t * 0.8)),
+      gaze: (t) => span(t, [150, 168, 360, 384]) * 0.8,
+    }),
+    loser: (g) => ({
+      mood: [
+        [128, 'awe'],
+        [186, 'keen'],
+        [246, 'glad'],
+      ],
+      sounds: [
+        [140, 'cough'],
+        [204, 'far'],
+        [262, 'hum'],
+      ],
+      keys: [
+        [0, g.ease],
+        [126, g.peer],
+        [160, g.shy],
+        [186, g.lift],
+        [216, g.lift],
+        [262, g.laugh],
+        [304, g.laugh],
+        [334, g.offer],
+        [360, g.offer],
+        [400, g.ease],
+      ],
+      move: (t, out) => bend(out, 2, 3 * span(t, [260, 268, 296, 306]) * Math.sin(t * 0.7 + 1)),
+      gaze: (t) => span(t, [130, 150, 370, 390]) * 0.7,
+    }),
+  },
 };

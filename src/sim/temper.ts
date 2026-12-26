@@ -1,6 +1,7 @@
 import { aspect } from '../cast/aspect';
 import { crane } from '../kin/crane/temper';
 import { desman } from '../kin/desman/temper';
+import { god } from '../kin/god/temper';
 import { drake } from '../kin/drake/temper';
 import { lynx } from '../kin/lynx/temper';
 import type { Ploy, Sight } from './ploys';
@@ -39,6 +40,6 @@ export interface Temper {
   stopped(s: Sight): Table;
 }
 export const temperOf = aspect<Temper>(
-  { lynx, drake, crane, desman },
+  { lynx, drake, crane, desman, god },
   import.meta.glob('../cast/*/temper.ts', { eager: true, import: 'default' }),
 );

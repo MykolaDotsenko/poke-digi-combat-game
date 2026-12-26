@@ -9,6 +9,7 @@ import { lynx } from '../kin/lynx/habits';
 import { drake } from '../kin/drake/habits';
 import { crane } from '../kin/crane/habits';
 import { desman } from '../kin/desman/habits';
+import { god } from '../kin/god/habits';
 
 /** What a beast does when nobody asks anything of it. Times are ticks from the beginning of the habit. */
 
@@ -64,7 +65,7 @@ export interface Habits {
   cub: readonly Whim[];
 }
 export const habitsOf = aspect<Habits>(
-  { lynx, drake, crane, desman },
+  { lynx, drake, crane, desman, god },
   import.meta.glob('../cast/*/habits.ts', { eager: true, import: 'default' }),
 );
 

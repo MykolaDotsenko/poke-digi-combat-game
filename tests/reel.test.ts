@@ -42,7 +42,7 @@ describe('the last scenes', () => {
 
 describe('the opening', () => {
   it('is short, and everybody who can be played has a shot of his own', () => {
-    expect(REEL.reduce((n, s) => n + s.long, 0)).toBeLessThan(50);
+    expect(REEL.reduce((n, s) => n + s.long, 0)).toBeLessThan(55);
     expect(REEL.filter((s) => s.named !== undefined).map((s) => s.cast![0])).toEqual([...CAST]);
   });
   it('does not name who knocks: that is for the player to find out', () => {

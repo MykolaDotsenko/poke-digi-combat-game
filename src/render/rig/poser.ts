@@ -280,6 +280,12 @@ export class Poser extends Wardrobe {
     const { f, ticks, time } = p,
       { aim } = this,
       make = this.look.body;
+    // What only hangs starts every frame from its place, otherwise its bends would pile up.
+    for (const { bones } of make.loose)
+      for (const n of bones) {
+        const b = this.bones.get(n);
+        b?.b.quaternion.copy(b.rest);
+      }
     // Loose parts trail behind the motion.
     const dx = (p.dx = (f.x - this.lastX) * MM * f.facing);
     this.lastX = f.x;
@@ -305,14 +311,14 @@ export class Poser extends Wardrobe {
       ((lash && (aim.loose || (f.y > 0 && moveOf(f)?.id === 'dive')) ? 1 : 0) - this.ball) * Math.min(1, ticks * (aim.loose ? 0.5 : 0.3));
     const wrap = this.ball * 46; // rolled up, the tail closes the wheel
     // A heavy tail slides over the floor, never through it.
-    const tip = this.bones.get('tail3')!.b.getWorldPosition(this.tmp).y;
+    const tip = this.bones.get('tail3')?.b.getWorldPosition(this.tmp).y ?? 1;
     if (ticks) this.tailUp = Math.max(0, Math.min(40, this.tailUp + Math.max(-1.2, (0.3 - tip) * 26) * (c > 0.2 ? -1 : 1)));
     const u = this.tailUp,
       bend = (this.whip += (aim.tail * f.facing - this.whip) * Math.min(1, ticks * 0.55)),
       whirl = ['sweep', 'tail'].includes(moveOf(f)?.id ?? '') && lash ? Math.min(1, Math.abs(bend) / 14) : 0;
     for (const n of ['tail2', 'tail3']) {
-      const b = this.bones.get(n)!;
-      b.b.position.copy(b.pos).multiplyScalar(1 + 0.3 * whirl);
+      const b = this.bones.get(n);
+      b?.b.position.copy(b.pos).multiplyScalar(1 + 0.3 * whirl);
     } // at full speed the tail draws out
     if (make.plumed) this.wing(f, ticks, time, s, c, u);
     else {
@@ -331,7 +337,7 @@ export class Poser extends Wardrobe {
     const grow = Math.max(0.001, Math.min(this.wake, 1.2) * (1 + Math.sin(time * 9) * 0.015));
     this.rotate('wake1', w(0.5, 2) + s * 6, 0, 0);
     this.rotate('wake2', 0, 0, 0);
-    for (const n of ['wake1', 'wake2']) this.bones.get(n)?.b.scale.setScalar(grow);
+    for (const n of ['wake1', 'wake2', 'wakeL', 'wakeR']) this.bones.get(n)?.b.scale.setScalar(grow);
     const { cape } = make;
     this.rotate('cloth1', cape ? -8 - s * 44 + w(0.4, 9) : -s * 26 + w(0.4, 4), 0, cape ? w(0, 12) : 0);
     this.rotate('cloth2', cape ? -4 - s * 22 + w(-0.7, 14) : -s * 18 + w(-0.7, 6), 0, cape ? w(-1, 18) : 0);

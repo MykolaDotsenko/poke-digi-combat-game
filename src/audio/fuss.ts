@@ -167,4 +167,41 @@ const desman: Noises = {
     for (let i = 0; i < 9; i++) d.tone('sine', 900 + ((i * 7) % 5) * 210, 1500, 0.1 + i * 0.07, 0.03, 0.05, 0.004);
   },
 };
-export const fuss = { lynx, drake, crane, desman };
+const god: Noises = {
+  ...all,
+  // thunder in the next valley; it has heard its name
+  far: (d) => {
+    d.air('hiss', 'lowpass', [80, 220, 60], 0, 1.6, 0.8, 0.6, 0.2);
+    d.tone('sine', 50, 30, 0.05, 1.2, 0.4, 0.2);
+  },
+  hum: (d) => d.cry([0.9, 1.05, 0.85], 0, 0.5, 0.2),
+  cough: (d) => {
+    for (const t of [0, 0.19]) {
+      d.cry([1.2, 1.35, 0.9], t, 0.09, 0.3);
+      d.air('hiss', 'bandpass', [900, 500], t, 0.08, 0.2, 1, 0.1);
+    }
+  },
+  // stone on whetstone
+  whet: (d) => {
+    d.air('stone', 'bandpass', [1800, 3200], 0, 0.3, 0.32, 1.8, 0.5);
+    d.tone('triangle', 1500, 1850, 0.04, 0.2, 0.04, 0.1);
+  },
+  toss: (d) => d.air('hiss', 'bandpass', [300, 1000, 400], 0, 0.3, 0.3, 1.2, 0.5),
+  catch: (d) => {
+    d.tone('triangle', 300, 220, 0, 0.08, 0.34, 0.002);
+    d.air('hiss', 'lowpass', [1400, 400], 0, 0.06, 0.3, 0.9, 0.03);
+  },
+  // a small wooden body
+  tock: (d) => {
+    d.tone('triangle', 620, 520, 0, 0.05, 0.3, 0.001);
+    d.tone('sine', 300, 240, 0, 0.08, 0.28, 0.001);
+  },
+  creak: (d) => {
+    for (let i = 0; i < 5; i++) d.tone('sawtooth', 150 + i * 9, 170 + i * 11, i * 0.055, 0.05, 0.05, 0.01);
+  },
+  rumble: (d) => {
+    d.air('hiss', 'lowpass', [140, 320, 90], 0, 0.5, 0.45, 0.7, 0.2);
+    d.tone('sine', 92, 60, 0, 0.35, 0.3, 0.05);
+  },
+};
+export const fuss = { lynx, drake, crane, desman, god };

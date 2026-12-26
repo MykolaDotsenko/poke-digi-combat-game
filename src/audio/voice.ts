@@ -1,6 +1,7 @@
 import { aspect } from '../cast/aspect';
 import { crane } from '../kin/crane/voice';
 import { desman } from '../kin/desman/voice';
+import { god } from '../kin/god/voice';
 import { drake } from '../kin/drake/voice';
 import { lynx } from '../kin/lynx/voice';
 import { mole } from '../kin/mole/voice';
@@ -38,7 +39,7 @@ export interface Voice {
   dips?: Record<string, readonly [number, number]>;
 }
 const grown = aspect<Voice>(
-  { lynx, drake, crane, desman, mole },
+  { lynx, drake, crane, desman, god, mole },
   import.meta.glob('../cast/*/voice.ts', { eager: true, import: 'default' }),
 );
 

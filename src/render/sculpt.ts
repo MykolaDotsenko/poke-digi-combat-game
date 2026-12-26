@@ -35,6 +35,26 @@ function keep<T>(m: Map<string, Promise<T>>, k: string, make: () => Promise<T>) 
   }
   return p;
 }
+/** The same body, larger as a whole: skin, joints and the pose they were bound in. */
+function enlarge(scene: THREE.Group, k: number) {
+  const skins = new Set<THREE.BufferGeometry>(),
+    frames = new Set<THREE.Skeleton>(),
+    e = new THREE.Vector3();
+  scene.traverse((o) => {
+    if ((o as THREE.Bone).isBone) o.position.multiplyScalar(k);
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh) return;
+    if (!skins.has(m.geometry)) {
+      skins.add(m.geometry);
+      const p = m.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k);
+    }
+    if (!frames.has(m.skeleton)) {
+      frames.add(m.skeleton);
+      for (const b of m.skeleton.boneInverses) b.setPosition(e.setFromMatrixPosition(b).multiplyScalar(k));
+    }
+  });
+}
 /** Stretches limbs along their bones in the resting pose, skin and skeleton together, and lifts the body so the soles stay on the ground. */
 function lengthen(scene: THREE.Group, by: { arm: number; leg: number }) {
   scene.updateMatrixWorld(true);
@@ -201,6 +221,7 @@ export const source = (char: CharId, form: number) =>
   keep(cache, sculpt(char, form), () =>
     load(`models/${sculpt(char, form)}.glb.gz`).then((m) => {
       const { limbs, toon, face } = lookOf(char);
+      if (limbs.all) enlarge(m.scene, limbs.all);
       lengthen(m.scene, limbs);
       exaggerate(m.scene, toon, form === 1 ? 1 : 0);
       lay(m.scene, (form === 1 ? face.nano : face.body).muscles);

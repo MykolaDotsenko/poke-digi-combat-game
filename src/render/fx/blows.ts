@@ -1,11 +1,11 @@
-import { Hum } from './hum';
+import { Thunder } from './thunder';
 import type { Element } from '../../sim/types';
 import { PALETTE, hot, type N } from './pool';
 import * as THREE from 'three/webgpu';
 import { mix, mx_noise_float, positionLocal, smoothstep, vec3 } from 'three/tsl';
 
 /** What a blow looks like where it lands, and what the strongest moves do to the ring. */
-export class Blows extends Hum {
+export class Blows extends Thunder {
   impact(x: number, y: number, el: Element, power: number, dir: number) {
     const p = PALETTE[el],
       z = 0.75,
@@ -142,7 +142,7 @@ export class Blows extends Hum {
         rot: (Math.random() - 0.5) * 0.3,
       });
     }
-    if (el === 'storm' && Math.random() < (strong ? 0.6 : 0.14)) {
+    if ((el === 'storm' || el === 'thunder') && Math.random() < (strong ? 0.6 : 0.14)) {
       const a = new THREE.Vector3(x + (Math.random() - 0.5), y + Math.random() * h, 0.55);
       this.bolt(a, a.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 1.1, 0)), 0.009, p.core, 0.1, 1);
     }
@@ -418,7 +418,7 @@ export class Blows extends Hum {
   /** The last blow of either finale: the floor opens, light and stone go up together. */
   crash(x: number, el: Element) {
     const p = PALETTE[el],
-      storm = el === 'storm';
+      storm = el === 'storm' || el === 'thunder';
     this.temp(
       this.disc,
       hot(p.mid, 2),

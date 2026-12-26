@@ -7,6 +7,7 @@ import { lynx } from '../kin/lynx/breather';
 import { drake } from '../kin/drake/breather';
 import { crane } from '../kin/crane/breather';
 import { desman } from '../kin/desman/breather';
+import { god } from '../kin/god/breather';
 
 /** What a beast does with a breath between two rounds: it has lost the last one, has won it, or everything is still open. */
 export interface Breathers {
@@ -14,7 +15,7 @@ export interface Breathers {
   cub: Record<Standing, Whim>;
 }
 export const breatherOf = aspect<Breathers>(
-  { lynx, drake, crane, desman },
+  { lynx, drake, crane, desman, god },
   import.meta.glob('../cast/*/breather.ts', { eager: true, import: 'default' }),
 );
 /** Ticks before the camera comes to it, the second one is already at it. */

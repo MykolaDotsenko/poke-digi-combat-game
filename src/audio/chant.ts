@@ -81,11 +81,14 @@ export function chant(name: string, slow = 1): Plan | undefined {
     top = stress(l);
   if (top < 0) return;
   const p: Plan = { dur: 0, mouth: [], level: [{ t: 0, v: 0 }], pitch: [], noise: [], peak: [0, 0] };
+  // two words still have to fit into one breath
+  const breath = Math.min(1, 10 / l.length);
   let t = 0.01;
   l.forEach((c, i) => {
     const s = CONSONANTS[c];
     if (s) {
-      const { dur, air } = s;
+      const { air } = s,
+        dur = s.dur * breath;
       p.mouth.push({ t: t + dur * 0.5, f: s.f });
       if (s.roll)
         for (const [k, v] of [[0.12, 0.7], [0.3, 0.12], [0.46, 0.75], [0.64, 0.12], [0.82, 0.8]]) p.level.push({ t: t + dur * k, v }); // prettier-ignore
@@ -97,7 +100,7 @@ export function chant(name: string, slow = 1): Plan | undefined {
     const held = i === top,
       after = i > top,
       last = !l.slice(i + 1).some((x) => x in VOWELS),
-      dur = (held ? (last ? 0.62 : 0.46) : last ? 0.34 : 0.15) * (held || last ? slow : 1),
+      dur = (held ? (last ? 0.62 : 0.46) : last ? 0.34 : 0.15) * (held || last ? slow : 1) * breath,
       f = VOWELS[c];
     p.mouth.push({ t: t + 0.045, f }, { t: t + dur - 0.02, f });
     p.level.push({ t: t + 0.04, v: held ? 1 : 0.78 }, { t: t + dur * (last ? 0.55 : 0.92), v: held ? 0.95 : 0.7 });

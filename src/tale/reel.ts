@@ -1,7 +1,7 @@
 import type { Pose, Shot } from './shot';
 
 const still: Pose = { x: 0, y: 1, z: 10, turn: 0, up: 0 };
-/** The opening of the game: six shots. */
+/** The opening of the game: seven shots. */
 export const REEL: readonly Shot[] = [
   {
     cast: ['zivra', 'kordrak'],
@@ -95,6 +95,23 @@ export const REEL: readonly Shot[] = [
       [2.4, { move: 'trick' }, 0],
       [4.6, { move: 'trick' }, 0],
       [7, { mood: 'dread' }, 0],
+    ],
+  },
+  {
+    cast: ['perun', 'zivra'],
+    at: [0],
+    look: 1,
+    place: 'temple',
+    long: 5.8,
+    from: { x: 0.2, y: 1.3, z: 6.6, turn: -0.5, up: -0.7 },
+    to: { x: 0.2, y: 1.75, z: 6.2, turn: 0, up: -0.4 },
+    aside: 1.1,
+    tall: 1.5,
+    lines: [[1.2, 5.7, 'Спав триста років. Прокинувся, а грому нема.']],
+    named: 0.7,
+    cues: [
+      [0.6, { roar: true }, 0],
+      [3, { move: 'heavy' }, 0],
     ],
   },
   {

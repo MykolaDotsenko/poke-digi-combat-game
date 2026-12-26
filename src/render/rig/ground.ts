@@ -115,7 +115,7 @@ export class Ground extends Poser {
           L = this.span(this.limb) * 1.0,
           y = tip.y - this.off * (f.y > 0 ? 0 : 1) + f.y * MM,
           dy = Math.min(L * 0.8, Math.abs(tip.y - S.y));
-        const tail = leg ? 0.1 : 0.15;
+        const tail = this.look.body.tool?.reach[mv.id] ?? (leg ? 0.1 : 0.15);
         lunge = end - tail - (S.x - f.x * MM) * dir - Math.sqrt(L * L - dy * dy);
         lunge = Math.max(leg ? (mv.id === 'sweep' ? -0.6 : -0.32) : mv.id === 'low' ? -0.85 : -0.6, Math.min(leg ? 0.42 : 0.6, lunge));
         this.target.set(
@@ -263,7 +263,7 @@ export class Ground extends Poser {
   /** Whoever plays with it now. */
   mate?: Spots;
   aside = 0;
-  private caress: Record<'armN' | 'armF', { touch?: Touch; t: number; w: number }> = { armN: { t: 0, w: 0 }, armF: { t: 0, w: 0 } };
+  protected caress: Record<'armN' | 'armF', { touch?: Touch; t: number; w: number }> = { armN: { t: 0, w: 0 }, armF: { t: 0, w: 0 } };
   /** Height above the floor during the ascension. */
   protected hover(f: Fighter, scene: number, time: number) {
     if (f.state !== 'surging' || !scene) return 0;

@@ -262,4 +262,75 @@ export const lynx: Endings['over'] = {
       gaze: (t) => span(t, [250, 262, 282, 292]),
     }),
   },
+  /** Of all the thunder in the world, his is the loudest. She has just beaten it. */
+  god: {
+    name: 'Я не боюся. Майже',
+    time: 390,
+    up: 76,
+    gap: 1.7,
+    winner: (g) => ({
+      mood: [
+        [0, 'proud'],
+        [128, 'dread'],
+        [190, 'keen'],
+        [230, 'proud'],
+        [300, 'glad'],
+      ],
+      sounds: [
+        [30, 'ruffle'],
+        [130, 'mew'],
+        [216, 'static'],
+        [232, 'crackle'],
+        [310, 'purr'],
+      ],
+      keys: [
+        [0, g.ease],
+        [30, g.aloof],
+        [118, g.aloof],
+        [130, g.jolt],
+        [156, g.deaf],
+        [186, g.deaf],
+        [212, g.peer],
+        [232, mix(g.lift, { armN: [160, 14], foreN: [10], jaw: [-20] })],
+        [264, mix(g.lift, { armN: [160, 14], foreN: [10], jaw: [-20] })],
+        [300, g.shy],
+        [344, g.shy],
+        [390, g.ease],
+      ],
+      gaze: (t) => span(t, [186, 204, 280, 296]) * 0.8,
+      show(k, { t, x, d }) {
+        if (t !== 232) return;
+        k.fx.shock(x + d * 0.2, 2.4, '#7dffe0', 1.2, 0.4);
+        k.bolt = Math.max(k.bolt, 0.4);
+      },
+    }),
+    loser: (g) => ({
+      mood: [
+        [112, 'proud'],
+        [150, 'awe'],
+        [234, 'awe'],
+        [264, 'glad'],
+      ],
+      sounds: [
+        [126, 'far'],
+        [164, 'cough'],
+        [276, 'hum'],
+      ],
+      keys: [
+        [0, g.ease],
+        [112, g.lift],
+        [134, g.lift],
+        [160, g.shy],
+        [206, g.shy],
+        [234, g.jolt],
+        [262, g.laugh],
+        [296, g.laugh],
+        [326, g.bow],
+        [350, g.bow],
+        [390, g.ease],
+      ],
+      move: (t, out) => bend(out, 2, 3 * span(t, [260, 268, 288, 298]) * Math.sin(t * 0.8)),
+      gaze: (t) => span(t, [200, 220, 360, 380]) * 0.8,
+    }),
+  },
 };

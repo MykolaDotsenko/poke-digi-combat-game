@@ -42,7 +42,7 @@ const roster = () =>
       STAGES.map((s) => {
         const name = stageName(c, s),
           on = (w: 'me' | 'foe') => cfg[w] === c && grown(w) === s;
-        return `<div class="tile s${s}" style="--c:${COLOR[c]}">${face(c, s)}<b>${name}</b>${(['me', 'foe'] as const).map((w) => `<label class="${w}"><input type="radio" name="${w}" id="${tile(w, c, s)}" value="${c}:${s}" ${on(w) ? 'checked' : ''} aria-label="${w === 'me' ? 'Твій боєць' : 'Суперник'}: ${name}, ${KIND[s].toLowerCase()}"><em aria-hidden="true">${w === 'me' ? 1 : 2}</em></label>`).join('')}${s === 1 && cfg.done.includes(`${c}/road`) ? '<small aria-hidden="true">★</small><span class="sr">шлях пройдено</span>' : ''}</div>`;
+        return `<div class="tile s${s}" style="--c:${COLOR[c]}">${face(c, s)}<b${name.length > 14 ? ' class="long"' : ''}>${name.split(' ').at(-1)}</b>${(['me', 'foe'] as const).map((w) => `<label class="${w}"><input type="radio" name="${w}" id="${tile(w, c, s)}" value="${c}:${s}" ${on(w) ? 'checked' : ''} aria-label="${w === 'me' ? 'Твій боєць' : 'Суперник'}: ${name}, ${KIND[s].toLowerCase()}"><em aria-hidden="true">${w === 'me' ? 1 : 2}</em></label>`).join('')}${s === 1 && cfg.done.includes(`${c}/road`) ? '<small aria-hidden="true">★</small><span class="sr">шлях пройдено</span>' : ''}</div>`;
       }),
   ).join('')}</div></div>`;
 const places = () =>

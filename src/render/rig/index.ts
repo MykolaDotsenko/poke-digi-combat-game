@@ -90,6 +90,7 @@ export class Rig extends Ground {
   private swap(small: boolean) {
     this.small = small;
     this.body.visible = this.halo.group.visible = this.wings.group.visible = !small;
+    this.guise?.hide();
     if (this.pup) this.pup.group.visible = small;
   }
   private fine: 0 | 1 | 2 = 0;
@@ -119,7 +120,7 @@ export class Rig extends Ground {
     if (this.small) this.pup!.flash(v);
   }
   override blade(root: THREE.Vector3, tip: THREE.Vector3) {
-    return this.small ? this.pup!.sweep(root, tip) : super.blade(root, tip);
+    return this.small ? this.pup!.sweep(root, tip) : !this.guise?.on && super.blade(root, tip);
   }
   /** The cub's share of a frame; false once the elder has taken over. */
   private little(f: Fighter, ticks: number, time: number, element: THREE.Color, stopped: boolean, foe?: Fighter, hold?: Hold) {
@@ -156,6 +157,7 @@ export class Rig extends Ground {
   /** A rig that has fought before starts its next fight with nothing left of the last one. */
   reset() {
     this.show(0);
+    if (this.guise?.on) this.swap(this.small);
     this.cue = '';
     this.soft = 1;
     this.since = 99;
@@ -187,6 +189,7 @@ export class Rig extends Ground {
       m.skeleton?.dispose();
     });
     this.group.removeFromParent();
+    this.guise?.dispose();
     this.halo.free();
     this.wings.free();
   }
@@ -220,6 +223,38 @@ export class Rig extends Ground {
     this.dangle(p);
     this.flex(p);
     this.shine(p, element);
+    this.arm(f);
+    this.become(f, scene, time);
+  }
+  /** A tool is modelled in both hands, because the body turns round with the fighter; only the nearer one is there. Whoever is stroked, is stroked by an empty hand. */
+  private arm(f: Fighter) {
+    const { tool } = this.look.body;
+    if (!tool) return;
+    const { touch, w } = this.caress.armN,
+      held = touch?.to === 'mate' ? Math.max(0.001, 1 - w * 1.6) : 1;
+    for (const s of ['L', 'R']) this.bones.get(tool.bones + s)?.b.scale.setScalar(s === near(f) ? held : 0.001);
+  }
+  /** The other body of a god takes the place of his own for a moment. */
+  private become(f: Fighter, scene: number, time: number) {
+    const { guise } = this;
+    if (!guise) return;
+    const was = guise.on,
+      on = guise.play(f, scene, time, this.worn, !!this.detail);
+    if (on !== was) {
+      this.flash.value = 1.5;
+      this.body.visible = this.halo.group.visible = this.wings.group.visible = !on;
+    }
+    if (on) {
+      // these two show themselves again with every frame
+      this.halo.group.visible = this.wings.group.visible = false;
+      this.group.position.set(f.x * MM, 0, this.aside);
+      this.group.scale.setScalar(1);
+      this.group.updateMatrixWorld(true);
+      guise.at('chest', this.core);
+      guise.at('head', this.mouth);
+      guise.at(`claw${near(f)}`, this.foot);
+      this.hand.copy(this.foot);
+    }
   }
   /** Light on the body, the halo, the wings, and the points where effects are attached. */
   protected shine(p: Moment, element: THREE.Color) {

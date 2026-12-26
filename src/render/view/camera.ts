@@ -1,4 +1,5 @@
 import { grip } from '../../sim/grip';
+import { moveOf } from '../../sim/fighter';
 import { Troupe } from './troupe';
 import * as THREE from 'three/webgpu';
 import { isBoss, type World } from '../../sim/types';
@@ -52,7 +53,8 @@ export class Camera extends Troupe {
     const [a, b] = w.f;
     const mid = ((a.x + b.x) / 2) * MM,
       gap = Math.abs(a.x - b.x) * MM,
-      top = Math.max(a.y, b.y) * MM;
+      // whoever flies up as something with wings needs room above
+      top = Math.max(...w.f.map((f) => f.y * MM + (f.y > 0 && moveOf(f)?.soar ? 1.7 : 0)));
     let tx = Math.max(-4.2, Math.min(4.2, mid)),
       ty = 1.86 + Math.max(0, top - 0.5) * 0.3,
       tz = Math.max(FAR, FAR + (top - 1.6) * 0.5);

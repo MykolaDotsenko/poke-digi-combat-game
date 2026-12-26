@@ -8,7 +8,8 @@ import { KEYS, clock, put, rest, through, type Full, type Pose } from './pose';
 import { Leisure, habitsOf, type Whim } from '../habit';
 import { CAST } from '../../sim/types';
 import { PLAIN } from '../../sim/constants';
-import { mannersOf, type Manners } from './moves';
+import type { Manners } from './common';
+import { mannersOf } from './moves';
 
 const RAD = Math.PI / 180,
   /** how far the body turns to the camera, so that both eyes are seen */ OPEN = 0.42,

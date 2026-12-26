@@ -328,4 +328,71 @@ export const drake: Endings['over'] = {
       move: (t, out) => bend(out, 2, 2.5 * span(t, [236, 244, 284, 296]) * Math.sin(t * 0.8 + 1)),
     }),
   },
+  /** Three hundred years without dinner. That can be helped. */
+  god: {
+    name: 'Триста років без обіду',
+    time: 400,
+    up: 80,
+    gap: 1.6,
+    winner: (g) => ({
+      mood: [
+        [0, 'calm'],
+        [128, 'awe'],
+        [184, 'glad'],
+      ],
+      sounds: [
+        [30, 'grumble'],
+        [190, 'rub'],
+        [226, 'warm'],
+        [330, 'coo'],
+      ],
+      keys: [
+        [0, g.ease],
+        [34, g.peer],
+        [84, g.nod],
+        [130, g.lift],
+        [168, g.peer],
+        [196, g.give],
+        [282, g.give],
+        [320, g.nod],
+        [356, g.nod],
+        [400, g.ease],
+      ],
+      move: (t, out) => bend(out, 2, 1.2 * Math.sin(t * 0.06)),
+      gaze: (t) => span(t, [12, 30, 370, 390]) * 0.7,
+      show(k, { t, hand }) {
+        if (t > 196 && t < 284 && t % 7 === 0) k.fx.wisp({ x: hand.x, y: hand.y + 0.08, z: hand.z }, 1, '#ffb066', 0, 0.7, 0.08);
+      },
+    }),
+    loser(g) {
+      const belly = mix(g.ease, { head: [-26, 0, -4], armN: [18, 10], foreN: [84], armF: [18, 10], foreF: [84] });
+      return {
+        mood: [
+          [116, 'proud'],
+          [130, 'awe'],
+          [220, 'glad'],
+        ],
+        sounds: [
+          [127, 'far'],
+          [150, 'cough'],
+          [250, 'hum'],
+          [310, 'hum'],
+        ],
+        keys: [
+          [0, g.ease],
+          [116, g.lift],
+          [134, belly],
+          [168, g.shy],
+          [198, g.shy],
+          [232, g.give],
+          [282, g.give],
+          [312, g.laugh],
+          [340, g.laugh],
+          [400, g.ease],
+        ],
+        move: (t, out) => bend(out, 2, 3 * span(t, [310, 318, 332, 342]) * Math.sin(t * 0.8)),
+        gaze: (t) => span(t, [196, 214, 370, 390]) * 0.8,
+      };
+    },
+  },
 };

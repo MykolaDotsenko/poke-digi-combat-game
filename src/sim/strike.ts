@@ -1,5 +1,5 @@
 import type { Fighter, Move, Shot, World } from './types';
-import { BOUND, ECHO, ECHOES, FORM_POWER, GUARD_MAX, PARRY, RIME, STAGE, TREAD } from './constants';
+import { BOUND, CLOUD, ECHO, ECHOES, FIXED, FORM_POWER, GUARD_MAX, PARRY, RIME, STAGE, TREAD } from './constants';
 import { charge, def, defends, hurtbox, invulnerable, maxHp, moveOf, overlap, stageOf, waits } from './fighter';
 import { set } from './state';
 import { start } from './control';
@@ -19,6 +19,8 @@ function frost(w: World, v: Fighter, by: 0 | 1, x: number, y: number) {
 
 /** A blow that repeats itself: it hangs on the opponent and lands again, weaker. One at a time, and never late in a combo. */
 function resound(w: World, v: Fighter, by: 0 | 1, m: Move, damage: number, y: number) {
+  if (m.thunder && v.combo <= ECHOES && v.hp > 0 && !w.shots.some((s) => s.owner === by && s.lock))
+    cloud(w, by, v.x, CLOUD, Math.trunc((damage * m.thunder) / 100), FIXED);
   if (!m.echo || v.combo > ECHOES || v.hp <= 0 || w.shots.some((s) => s.owner === by && s.move === 'echo')) return;
   const { element } = def(w.f[by]);
   w.shots.push({
@@ -38,11 +40,44 @@ function resound(w: World, v: Fighter, by: 0 | 1, m: Move, damage: number, y: nu
   w.events.push({ type: 'echo', by, x: v.x, y });
 }
 
+/** Late thunder: a cloud over the opponent, which stops a moment before it lets go. Whoever steps aside then is not hit. */
+export function cloud(w: World, by: 0 | 1, x: number, wait: number, damage: number, lock?: number) {
+  w.shots.push({
+    owner: by,
+    x,
+    y: 1000,
+    vx: 0,
+    vy: 0,
+    r: 260,
+    life: wait + 3,
+    damage,
+    element: def(w.f[by]).element,
+    move: 'thunder',
+    hits: 1,
+    wait,
+    lock,
+  });
+  w.events.push({ type: 'cloud', by, x, y: 0 });
+}
+const THUNDER: Move = {
+  id: 'thunder',
+  startup: 1,
+  active: 1,
+  recovery: 1,
+  damage: 40,
+  hitstun: 24,
+  blockstun: 11,
+  push: 16,
+  level: 'mid',
+  box: [0, 0, 0, 0],
+  hitstop: 7,
+};
+
 function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: number, dir: number, isShot: boolean) {
   const a = w.f[by],
     v = w.f[1 - by],
     el = def(a).element,
-    solid = !!m.heavy || (isShot && m.id !== 'echo');
+    solid = !!m.heavy || (isShot && m.id !== 'echo' && m.id !== 'thunder');
   if (!isShot) a.nth++;
   const glass = moveOf(v);
   if (glass?.mirror && stageOf(glass, v.t) === 1 && !m.unblockable && m.id !== 'finale') {
@@ -278,7 +313,8 @@ export function attacks(w: World) {
 }
 
 /** Does it reach the opponent? A knock in the floor rings only under the feet, so a jump carries over it. */
-const meets = (s: Shot, v: Fighter) =>
+const meets = (s: Shot, v: Fighter) => (s.move === 'thunder' ? Math.abs(v.x - s.x) < s.r + (def(v).width >> 1) : flies(s, v));
+const flies = (s: Shot, v: Fighter) =>
   waits(s) && s.move !== 'echo'
     ? (v.y < TREAD || s.move === 'quake') && Math.abs(v.x - s.x) < s.r + 40
     : overlap([s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r], hurtbox(v));
@@ -288,7 +324,8 @@ export function shots(w: World) {
     if (s.wait > 0) s.wait--;
     s.x += s.wait ? s.vx >> 2 : s.vx;
     s.y -= s.vy;
-    if (s.move === 'echo') s.x = w.f[1 - s.owner].x;
+    if (s.move === 'echo' || (s.lock && s.wait > s.lock)) s.x = w.f[1 - s.owner].x;
+    if (s.move === 'thunder' && s.wait === 0 && s.life > 2) w.events.push({ type: 'thunder', by: s.owner, x: s.x, y: 0 });
     s.life--; // a great fire slows down inside the one it burns
     const v = w.f[1 - s.owner];
     const other = w.shots.find(
@@ -319,7 +356,7 @@ export function shots(w: World) {
     }
     if (!s.wait && !invulnerable(v) && meets(s, v)) {
       const n = w.events.length;
-      const src = def(w.f[s.owner]).moves[s.move] ?? def(w.f[s.owner]).moves.shot,
+      const src = s.move === 'thunder' ? THUNDER : (def(w.f[s.owner]).moves[s.move] ?? def(w.f[s.owner]).moves.shot),
         end = s.hits <= 1,
         m = end && src.last ? { ...src, ...src.last, multi: undefined } : src;
       strike(
@@ -333,7 +370,7 @@ export function shots(w: World) {
         true,
       );
       if (waits(s)) {
-        if (s.move !== 'echo' && !(w.boss && s.owner)) w.events.push({ type: 'rung', by: s.owner, x: s.x, y: s.y });
+        if (s.move !== 'echo' && s.move !== 'thunder' && !(w.boss && s.owner)) w.events.push({ type: 'rung', by: s.owner, x: s.x, y: s.y });
         continue;
       }
       if (w.events[n]?.type === 'parry') {

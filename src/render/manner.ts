@@ -1,5 +1,6 @@
 import { crane } from '../kin/crane/motion';
 import { desman } from '../kin/desman/motion';
+import { god } from '../kin/god/motion';
 import { drake } from '../kin/drake/motion';
 import { lynx } from '../kin/lynx/motion';
 import { aspect } from '../cast/aspect';
@@ -92,6 +93,6 @@ export interface Manner {
   win(x: Omit<Play, 'm'>): Cue;
 }
 export const mannerOf = aspect<Manner>(
-  { lynx, drake, crane, desman },
+  { lynx, drake, crane, desman, god },
   import.meta.glob('../cast/*/motion.ts', { eager: true, import: 'default' }),
 );

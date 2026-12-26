@@ -21,6 +21,9 @@ export const RIME = 420,
 export const ECHO = 25,
   ECHOES = 5,
   LISTEN = 18;
+/** Ticks until thunder falls from a cloud, and how many of them before it the cloud stops following. */
+export const CLOUD = 32,
+  FIXED = 17;
 /** Damage in per cent for each form. */
 export const FORM_POWER = [100, 115, 130] as const;
 /** Fighters stand at arm's length, so a blow has room to straighten. */

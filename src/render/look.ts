@@ -2,12 +2,14 @@ import { aspect } from '../cast/aspect';
 import { crane } from '../kin/crane/look';
 import { desman } from '../kin/desman/look';
 import { drake } from '../kin/drake/look';
+import { god } from '../kin/god/look';
 import { lynx } from '../kin/lynx/look';
 import { mole } from '../kin/mole/look';
 import type { Loose } from './rig/strand';
 import type { Smith } from './smith';
 import type { Features } from './face/muscles';
 import type { Temper } from './face/mood';
+import type { Guise } from './avatar';
 
 export type RGB = readonly [number, number, number];
 /** One row of feathers or blades: how many, how long each (0..1 along the arm), how wide, and the gap at the root. */
@@ -24,7 +26,7 @@ export interface Vanes {
  */
 export interface Look {
   /** Factors that give the arms and legs of the sculpt a fighter's reach. */
-  limbs: { arm: number; leg: number };
+  limbs: { arm: number; leg: number; /** and of the whole body */ all?: number };
   /**
    * What makes the sculpt a drawn character: a larger head and paws, and larger eyes. `eyes` holds, for the living body and
    * for the nanotech one, where the right eye is (metres, after the limbs were stretched); the left one mirrors it.
@@ -57,6 +59,8 @@ export interface Look {
     plumed?: boolean;
     /** What follows by its own weight. A tail that strikes is held by the pose for that moment. */
     loose: readonly Loose[];
+    /** How much further than the hand a tool strikes, metres, by move; and what is held in both hands but shown only in the nearer one. */
+    tool?: { bones: string; reach: Partial<Record<string, number>> };
     /** Loose cloth hangs as a cape. */
     cape?: boolean;
     /** Between the shoulder blades, and the ears or crest from which ribbons of light trail (metres from chest and head). */
@@ -66,18 +70,20 @@ export interface Look {
     clasp: readonly { limb: string; to: string; when: readonly [number, number, number, number]; gap?: number }[];
   };
   /** What grows on the painted sculpt. Feathered bodies are real blades and need no choice; `velvet` bodies carry their colour in every point. */
-  coat: 'fur' | 'scale' | 'velvet' | 'clay';
+  coat: 'fur' | 'scale' | 'velvet' | 'robe' | 'clay';
   /** Body of an echo from the Rift: its darks, its lights, and the light at its edge. */
   echo: { dark: RGB; pale: RGB; glow: RGB; rim: number };
   gold: { deep: RGB; bright: RGB; engraving: 'wave' | 'net' };
   jewel: { low: RGB; high: RGB };
-  halo: { rays: 'bolts' | 'snow' | 'sun' | 'pearl'; heart: RGB; rim: RGB };
+  halo: { rays: 'bolts' | 'snow' | 'sun' | 'pearl' | 'rosette'; heart: RGB; rim: RGB };
   /** `sky`: colours of feathers from the root to the tip and their shaft; blades of the forge need none. */
   wings: { kind: 'feather' | 'blade'; rows: readonly Vanes[]; sky?: readonly [RGB, RGB, RGB]; shaft?: RGB; ribbons?: boolean };
+  /** Another body, worn for a few moments of a super strike and of the finale: see avatar.ts. */
+  avatar?: Guise;
   /** Armour of the divine stage, forged to the body: see smith.ts. */
   regalia(s: Smith): void;
 }
 export const lookOf = aspect<Look>(
-  { lynx, drake, crane, desman, mole },
+  { lynx, drake, crane, desman, god, mole },
   import.meta.glob('../cast/*/look.ts', { eager: true, import: 'default' }),
 );

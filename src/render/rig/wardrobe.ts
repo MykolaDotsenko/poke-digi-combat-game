@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { Skeleton, type Bone } from './skeleton';
 import { Halo } from '../halo';
 import { Wings } from '../wings';
+import { Avatar } from '../avatar';
 import { uniform } from 'three/tsl';
 import { forge } from '../regalia';
 import { contour, gilded, jewel } from '../skin/regalia';
@@ -9,6 +10,7 @@ import { features } from '../skin/features';
 import { hide } from '../skin/hide';
 import { down, layered, pelt } from '../skin/pelt';
 import { plume } from '../skin/plume';
+import { robe } from '../skin/robe';
 import { nap, velvet } from '../skin/velvet';
 import { type Power } from '../skin/parts';
 import { lidsOf } from '../skin/lids';
@@ -41,6 +43,8 @@ export class Wardrobe extends Skeleton {
   protected bodies: Body[] = [];
   protected halo = new Halo(this.char);
   protected wings!: Wings;
+  /** The other body of a god, and whether it is worn right now. */
+  protected guise?: Avatar;
   protected worn = 0;
   protected goal = 0;
   echo = false;
@@ -84,10 +88,13 @@ export class Wardrobe extends Skeleton {
   protected whole?: Promise<void>;
   /** Everything it can turn into. Must be ready before a fight, so that no evolution waits for the network. */
   full() {
-    return (this.whole ??= this.dress(1, this.alt).then(
-      (b) => {
+    const { avatar } = this.look;
+    return (this.whole ??= Promise.all([this.dress(1, this.alt), avatar && Avatar.create(avatar, this.look, this.pw, this.alt)]).then(
+      ([b, guise]) => {
         this.bodies[1] = b;
         this.armour();
+        this.guise = guise;
+        if (guise) this.group.add(guise.group);
         this.wear(this.worn);
       },
       (e) => {
@@ -165,7 +172,8 @@ export class Wardrobe extends Skeleton {
       };
     // Sculpts without a picture carry their colour in every point: feathers or dense fur.
     const furred = r.look.coat === 'velvet',
-      bare = (form: number) => (furred ? velvet(pw, r.look, alt, form) : plume(pw, alt, form));
+      clad = r.look.coat === 'robe',
+      bare = (form: number) => (clad ? robe(pw, r.look, alt, form) : furred ? velvet(pw, r.look, alt, form) : plume(pw, alt, form));
     for (const m of meshes) {
       const std = m.material as THREE.MeshStandardMaterial;
       m.castShadow = std.name !== 'white';
@@ -208,7 +216,7 @@ export class Wardrobe extends Skeleton {
     let hair: Body['hair'];
     const [skin] = parts,
       std = skin.m.userData.std as THREE.MeshStandardMaterial | undefined;
-    if (std && !form && (!map || r.look.coat === 'fur')) {
+    if (std && !form && !clad && (!map || r.look.coat === 'fur')) {
       const o = new THREE.SkinnedMesh(
         skin.m.geometry,
         map
@@ -284,6 +292,7 @@ export class Wardrobe extends Skeleton {
   }
   /** Everything this beast can ever wear, for one hidden picture that prepares all of it before the fight. */
   reveal(all: boolean) {
+    this.guise?.reveal(all);
     if (!all) return this.wear(this.worn);
     for (const o of [...this.bodies.map((b) => b.model), ...this.regalia, this.wings.group, this.halo.group]) o.visible = true;
   }

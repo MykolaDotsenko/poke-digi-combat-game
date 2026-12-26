@@ -7,7 +7,14 @@ import { MM } from '../render/units';
 /** What happens in a film besides the beasts: the Core, lightning, fire, a light that takes somebody away. */
 
 const GLOW = '#ffe2a0';
-const TINT: Record<Element, string> = { storm: '#4dffc3', ember: '#ff8a26', frost: '#8fdcff', hum: '#ff9fd2', amber: '#ffb43c' };
+const TINT: Record<Element, string> = {
+  storm: '#4dffc3',
+  ember: '#ff8a26',
+  frost: '#8fdcff',
+  hum: '#ff9fd2',
+  amber: '#ffb43c',
+  thunder: '#ffe27a',
+};
 /** Seconds of light before the beast in it is gone. */
 const TAKEN = 1.15;
 interface Going {

@@ -11,6 +11,12 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 /** Per stage: where the camera looks (across, up), how far it stands, how far round, how much higher. */
 const CAMERA = {
+  perun: [
+    [0.02, 0.5, 2.1, 0.6, 0.12],
+    [0.06, 1.9, 2.9, 0.5, 0],
+    [0.06, 2.0, 3.2, 0.5, 0],
+    [0.02, 2.02, 3.7, 0.5, 0],
+  ],
   vykhluna: [
     [0.14, 0.25, 1.85, 0.6, 0.12],
     [0.18, 1.14, 2.5, 0.5, 0],
@@ -46,7 +52,7 @@ const CAMERA = {
 /** Rows of the second sheet, in the order of HEAT in src/app/faces.ts. */
 const MOODS = ['calm', 'rage', 'pain', 'weary', 'glad'];
 /** How far in front of the skull the middle of the head lies. */
-const MUZZLE = { zivra: 0.1, kordrak: 0.19, tykhovii: 0.21, vykhluna: 0.2, nadrohryz: 0.3 };
+const MUZZLE = { zivra: 0.1, kordrak: 0.19, tykhovii: 0.21, vykhluna: 0.2, perun: 0.06, nadrohryz: 0.3 };
 /** Those who are met only in a chapter of the tale, and how many times larger their heads are. */
 const GIANTS = { nadrohryz: { chapter: 'below', head: [0.72, 2.25, 2.25, 2.3] } };
 const [beast, address = 'http://localhost:4173/'] = process.argv.slice(2),

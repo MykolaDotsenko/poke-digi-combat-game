@@ -326,4 +326,79 @@ export const crane: Endings['over'] = {
       };
     },
   },
+  /** The loudest one of all has nothing to say. It lasts for four seconds. */
+  god: {
+    name: 'Нарешті тихо',
+    time: 390,
+    up: 74,
+    gap: 1.8,
+    winner: (g) => ({
+      mood: [
+        [0, 'calm'],
+        [210, 'awe'],
+        [252, 'weary'],
+        [290, 'glad'],
+      ],
+      sounds: [
+        [24, 'ruffle'],
+        [120, 'preen'],
+        [214, 'unfold'],
+        [300, 'giggle'],
+      ],
+      keys: [
+        [0, g.ease],
+        [40, g.bow],
+        [66, g.bow],
+        [100, g.lift],
+        [204, g.lift],
+        [214, g.jolt],
+        [240, g.deaf],
+        [272, g.deaf],
+        [304, g.laugh],
+        [336, g.laugh],
+        [390, g.ease],
+      ],
+      move: (t, out) => bend(out, 2, 2 * span(t, [302, 310, 328, 338]) * Math.sin(t * 0.8)),
+      gaze: (t) => span(t, [206, 218, 340, 360]) * 0.7,
+    }),
+    loser(g) {
+      const lips = mix(g.ease, { chest: [6, 0, 12], head: [6, 0, -6], armN: [70, 4], foreN: [120] });
+      return {
+        mood: [
+          [112, 'keen'],
+          [160, 'pain'],
+          [210, 'glad'],
+          [244, 'awe'],
+          [300, 'glad'],
+        ],
+        sounds: [
+          [130, 'hum'],
+          [210, 'far'],
+          [218, 'rumble'],
+          [262, 'cough'],
+        ],
+        keys: [
+          [0, g.ease],
+          [112, lips],
+          [160, lips],
+          [202, mix(lips, { hips: [-8, 0, 24], chest: [16, 0, 12], head: [14, 0, -6] })],
+          [211, mix(g.laugh, { armN: [120, 40], armF: [110, 40], head: [28, 0, -6] })],
+          [234, mix(g.laugh, { armN: [120, 40], armF: [110, 40], head: [28, 0, -6] })],
+          [262, g.shy],
+          [294, g.shy],
+          [316, g.bow],
+          [346, g.bow],
+          [390, g.ease],
+        ],
+        move: (t, out) => bend(out, 3, 2 * span(t, [130, 196, 204, 212]) * Math.sin(t * 2.1)),
+        gaze: (t) => span(t, [260, 280, 360, 380]) * 0.7,
+        show(k, { t, mouth: m }) {
+          if (t !== 211) return;
+          k.fx.shock(m.x, m.y, '#ffe27a', 1.4, 0.4);
+          k.shake = Math.max(k.shake, 0.14);
+          k.bolt = Math.max(k.bolt, 0.4);
+        },
+      };
+    },
+  },
 };

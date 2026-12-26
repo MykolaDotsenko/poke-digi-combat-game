@@ -80,6 +80,11 @@ export class Report extends Camera {
         fx.bell(e.x * MM, 1, 0.7);
         this.punch = Math.max(this.punch, 0.5);
         this.shake = Math.max(this.shake, 0.16);
+      } else if (e.type === 'thunder') {
+        fx.thunder(e.x * MM, 1);
+        this.bolt = Math.max(this.bolt, 0.6);
+        this.shake = Math.max(this.shake, 0.17);
+        this.punch = Math.max(this.punch, 0.22);
       } else if (e.type === 'bind') {
         const v = w.f[1 - e.by];
         fx.shackle(v.x * MM, v.y * MM, (BOUND + 8) / 60);

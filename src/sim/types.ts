@@ -14,7 +14,7 @@ import type { Boss, Deed } from './giant';
 import type { Hazard } from './hazard';
 
 /** Everyone who can be chosen, in the order of the menu. */
-const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna'] as const;
+const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna', 'perun'] as const;
 /** Those one meets on the road and cannot be. */
 export const BOSSES = ['nadrohryz'] as const;
 export type CharId = (typeof HEROES)[number] | (typeof BOSSES)[number];
@@ -22,10 +22,10 @@ export type CharId = (typeof HEROES)[number] | (typeof BOSSES)[number];
 export const CAST: readonly CharId[] = HEROES;
 export const isBoss = (c: CharId) => (BOSSES as readonly CharId[]).includes(c);
 /** What a beast is built like: its kin lends it movements, sounds and armour (see src/cast). */
-export type Kin = 'lynx' | 'drake' | 'crane' | 'desman' | 'mole';
+export type Kin = 'lynx' | 'drake' | 'crane' | 'desman' | 'god' | 'mole';
 export type Form = -1 | 0 | 1 | 2;
 export type Level = 'mid' | 'low' | 'high';
-export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'amber';
+export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'amber';
 
 /** [left, bottom, right, top] in millimetres, relative to the feet, facing right. */
 export type Box = readonly [number, number, number, number];
@@ -80,6 +80,12 @@ export interface Move {
   seek?: readonly [number, number, number];
   /** The blow comes back a moment later by itself, with this share of its damage, per cent. */
   echo?: number;
+  /** A cloud gathers over whoever was struck, and a moment later thunder falls where he stood, with this share of the damage, per cent. */
+  thunder?: number;
+  /** Clouds in a row ahead of him: how many, distance of the first and between them, ticks to the first and between them. */
+  march?: readonly [number, number, number, number, number];
+  /** Turned into another body: climbs to this height in so many ticks, hangs there, and falls on the opponent. */
+  soar?: { height: number; up: number; hang: number; down: number };
   /** Swims under the floor while winding up: nothing stops it on the way, and it comes up right in front of the opponent. */
   under?: boolean;
   /** What the landing turns into. */
@@ -220,6 +226,7 @@ export interface Shot {
   vy: number;
   hits: number;
   wait: number;
+  /** a cloud follows the opponent until so few ticks are left */ lock?: number;
 }
 
 export type Phase = 'intro' | 'fight' | 'ko' | 'end';
@@ -247,7 +254,7 @@ export type GameEvent =
   /** A whole string has landed without a gap. */
   | { type: 'string'; by: 0 | 1; n: number; x: number; y: number }
   /** Hum: the floor remembers a knock, somebody has stepped on it, a blow comes back. */
-  | { type: 'laid' | 'rung' | 'echo'; by: 0 | 1; x: number; y: number }
+  | { type: 'laid' | 'rung' | 'echo' | 'cloud' | 'thunder'; by: 0 | 1; x: number; y: number }
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }
   | { type: 'jump' | 'land' | 'dash' | 'fall' | 'surge' | 'finale' | 'throw' | 'surgeEnd' | 'roar'; by: 0 | 1 }
   /** Cues of a finale or a throw. */
