@@ -1,9 +1,11 @@
 import type { Move, World } from './types';
 import { BITE, COOL, HOT, PACK, STAGE, WHITE } from './constants';
-import { def } from './fighter';
+import { def, rim } from './fighter';
 
 /** What moves leave in the ring to strike by itself: late thunder, fire on the track, a flock, a pack. */
 
+/** Where things that run may still be: the ring is as wide for the giant as for everybody, the open country has no end. */
+const far = (w: World) => (w.open ? rim(w) : STAGE);
 /** Late thunder: a cloud over the opponent, which stops a moment before it lets go. Whoever steps aside then is not hit. */
 export function cloud(w: World, by: 0 | 1, x: number, wait: number, damage: number, lock?: number) {
   w.shots.push({
@@ -25,7 +27,7 @@ export function cloud(w: World, by: 0 | 1, x: number, wait: number, damage: numb
 }
 /** A fire under the hoofs. It takes a moment to rise, burns whoever stands in it once, and goes out by itself. */
 export function kindle(w: World, by: 0 | 1, x: number, [, life, damage]: NonNullable<Move['trail']>) {
-  if (Math.abs(x) > STAGE + 300) return;
+  if (Math.abs(x) > far(w) + 300) return;
   w.shots.push({
     owner: by,
     x,
@@ -46,7 +48,7 @@ export function kindle(w: World, by: 0 | 1, x: number, [, life, damage]: NonNull
 export function drive(w: World, by: 0 | 1, k: number, [many, , damage]: NonNullable<Move['flock']>) {
   const a = w.f[by],
     ram = k === many - 1,
-    x = Math.max(-STAGE - 800, Math.min(STAGE + 800, a.x - a.facing * 1900));
+    x = Math.max(-far(w) - 800, Math.min(far(w) + 800, a.x - a.facing * 1900));
   w.shots.push({
     owner: by,
     x,
@@ -97,7 +99,7 @@ export function chase(w: World, by: 0 | 1, k: number, [, , damage]: NonNullable<
     v = w.f[1 - by],
     way = (k % 2 ? -a.facing : a.facing) as 1 | -1,
     from = k % 2 ? v.x : a.x,
-    x = Math.max(-STAGE - 800, Math.min(STAGE + 800, from - way * 1900));
+    x = Math.max(-far(w) - 800, Math.min(far(w) + 800, from - way * 1900));
   w.shots.push({
     owner: by,
     x,

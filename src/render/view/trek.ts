@@ -1,0 +1,314 @@
+import { View } from '.';
+import * as THREE from 'three/webgpu';
+import type { Quest, QuestEvent } from '../../quest';
+import type { Fighter, World } from '../../sim/types';
+import { REACH } from '../../kin/wolf/run';
+import { Rig } from '../rig';
+import { Country } from '../quest/country';
+import { HEART, airOf, front, origin, weatherAt } from '../quest/climate';
+import { here, steppe } from '../lands/steppe';
+import { MM } from '../units';
+import type { Ground } from '../fx/soil';
+import type { Instant } from './camera';
+
+const SNOW: Ground = { dust: '#dce4fa', crumbs: ['#c9d6f4', '#8d97b8'] },
+  CHAFF: Ground = { dust: '#d8b26a', crumbs: ['#c9962e', '#8a5f24'] };
+
+/** The picture of the adventure: the same stage, but it goes with the one who walks. */
+export class Trek extends View {
+  private country?: Country;
+  private quest?: Quest;
+  private floor = 0;
+  private stride = 0;
+  private lead = 0;
+  /** height of the ground the camera believes in, metres from the zero of the level */ private base = 0;
+  private seen = '';
+  /** metres that spring has run since the end, or -1 */ private thaw = -1;
+  /** somebody is being talked to: metres the camera comes closer, and where it looks */
+  close: { x: number; z: number; y?: number } | null = null;
+
+  /** Builds the country of this chapter; the figures must be on the set already. */
+  async roam(q: Quest) {
+    if (!this.country) {
+      this.country = await Country.create(q.level, this.stage.lent);
+      this.stage.shine(this.country.group);
+      this.country.lush(this.level < 2 ? 1 : this.level < 4 ? 0.5 : 0.25);
+      this.scene.add(this.country.group);
+    }
+    this.quest = q;
+    this.country.group.visible = true;
+    this.stage.bare(true);
+    origin.value = 0;
+    if (q.phase !== 'done') this.thaw = -1;
+    front.value = this.thaw < 0 ? -20 : this.thaw;
+    this.floor = q.floor;
+    this.base = q.floor * MM;
+    this.stride = 0;
+    this.seen = '';
+    this.close = null;
+    this.lead = q.look * 1.6;
+    this.look.set(q.w.f[0].x * MM + this.lead, 1.8, 0);
+    this.pos.set(this.look.x, 2.3, 13.5);
+    this.orbit = 0;
+    this.leap();
+    for (const c of this.cubs) c.group.visible = false;
+    this.wind(q, 0);
+  }
+  /** Back into the ring, wherever that is. */
+  leave() {
+    if (!this.quest) return;
+    this.quest = undefined;
+    this.clear(0);
+    this.stage.pan = null;
+    this.stage.bare(false);
+    if (this.country) this.country.group.visible = false;
+    for (const r of this.rigs) if (r instanceof Rig) r.strides = undefined;
+  }
+  /** The chapter is over: its country leaves the memory. */
+  abandon() {
+    this.leave();
+    this.country?.dispose();
+    this.country = undefined;
+  }
+  /** Spring breaks out of the middle of the field. */
+  spring() {
+    this.thaw = 0;
+  }
+  quality(level: number, auto: boolean) {
+    super.quality(level, auto);
+    this.country?.lush(level < 2 ? 1 : level < 4 ? 0.5 : 0.25);
+  }
+  rouse(on: boolean) {
+    this.country?.rouse(on);
+  }
+
+  /** Where a place of the country is on the screen, in its pixels; `up` counts from the ground under the hero. */
+  point(x: number, up: number): [number, number] {
+    this.at.set(x, up, -1.5).project(this.cam);
+    return [((this.at.x + 1) / 2) * innerWidth, ((1 - this.at.y) / 2) * innerHeight];
+  }
+  private at = new THREE.Vector3();
+  /** Light and air of the place where the camera is. */
+  private wind(q: Quest, dt: number) {
+    const x = this.look.x;
+    here.value = x;
+    if (this.thaw >= 0) {
+      this.thaw += dt * (6 + this.thaw * 0.32);
+      front.value = Math.min(1e4, this.thaw);
+    }
+    const w = weatherAt(x),
+      heat = this.country!.heat(q),
+      key = Object.values(w)
+        .map((v) => v.toFixed(2))
+        .join();
+    // the painted sky slides a little as he goes; a wide screen sees more of it at once, so there it slides less
+    this.stage.pan = x - Math.max(3, 16 - 16 * Math.max(0, this.cam.aspect - 1.6)) * ((x / HEART) * 2 - 1);
+    if (key !== this.seen) {
+      this.seen = key;
+      this.daylight('steppe', airOf(w));
+      this.fx.ground = w.frost > 0.5 ? SNOW : w.noon > 0.5 ? CHAFF : steppe.ground;
+    }
+    this.sultry += (heat - this.sultry) * Math.min(1, dt * 4);
+  }
+  /** On a tall screen the camera stands farther off; the air begins to thicken just as far behind him as on a wide one. */
+  private clear(more: number) {
+    const fog = this.scene.fog as THREE.Fog;
+    fog.near = 13 + more;
+    fog.far = 40 + more;
+  }
+  private sultry = 0;
+  frame(w: World, ticks: number, dt: number, time: number, draw = true) {
+    const { quest: q, country } = this;
+    if (!q || !country) return super.frame(w, ticks, dt, time, draw);
+    const f = q.w.f[0],
+      r = this.rigs[0];
+    // the ground under him is always zero, so the rest of the world moves instead
+    const d = (this.floor - q.floor) * MM;
+    if (d) {
+      this.floor = q.floor;
+      this.look.y += d;
+      this.pos.y += d;
+      this.fx.lift(d);
+      if (r instanceof Rig) r.shift(d);
+    }
+    if (r instanceof Rig) {
+      if (f.state === 'walk' && ticks) this.stride += (Math.abs(q.pace) * MM * ticks) / REACH;
+      r.strides = this.stride;
+      r.group.visible = !(q.safe && q.phase !== 'dead' && q.safe % 10 > 6);
+    }
+    if (this.rigs[1]) this.rigs[1].group.visible = false;
+    this.wind(q, dt);
+    this.clear(Math.max(0, this.pos.z - 13.8));
+    country.update(q, time, dt, this.look.x, this.pos.z * 0.536 * this.cam.aspect);
+    super.frame(q.w, ticks, dt, time, draw);
+  }
+  protected watch(dt: number, time: number) {
+    if (!this.quest) super.watch(dt, time);
+  }
+  protected shot(w: World, m: Instant) {
+    const { quest: q } = this;
+    if (!q || this.opt.film) return super.shot(w, m);
+    const f: Fighter = q.w.f[0],
+      tall = this.cam.aspect < 1,
+      x = f.x * MM,
+      // over a ravine there is no ground, so the camera remembers the last one
+      high = (q.floor + f.y) * MM;
+    if (f.y === 0) this.base = q.floor * MM;
+    else if (high < this.base) this.base = Math.max(high, this.base - 0.09);
+    const low = this.base - q.floor * MM,
+      y = Math.max(-1.5, high - this.base);
+    if (q.w.freeze > 0) return { x: x + f.facing * 0.4, y: low + 1.5 + y, z: tall ? 9 : 6.4, turn: f.facing * -0.3, up: 0.1, rate: 12 };
+    if (q.phase === 'dead') return { x, y: low + 1.1 + y * 0.6, z: tall ? 11 : 8.4, turn: 0.12, up: 0.6, rate: 2.4 };
+    if (this.close)
+      return {
+        x: tall ? x + (this.close.x - x) * 0.3 : this.close.x,
+        y: low + (tall ? 0.7 : 0.95) + (this.close.y ?? 0),
+        z: this.close.z * (tall ? 1.6 : 1),
+        turn: 0.1,
+        up: 0.2,
+        rate: 2.6,
+      };
+    if (q.locked) {
+      // her field: both of them, and room above for her
+      const her = q.foes.find((e) => e.kind === 'lady' && !e.stray),
+        hx = her ? her.x * MM : x,
+        hy = her ? (her.y - q.floor) * MM : 0,
+        gap = Math.abs(hx - x);
+      return {
+        x: x + (hx - x) * 0.4,
+        // while she asks, her words hang above her head
+        y: low + 2 + Math.max(y, hy) * 0.3 + (q.riddle ? 1 : 0),
+        z: Math.max(tall ? 20 : 13.8, (gap * 1.15 + 5) / (0.536 * this.cam.aspect), 13.8 + hy * 0.9) + (q.riddle ? 2.2 : 0),
+        turn: 0,
+        up: 0.45,
+        rate: 3.4,
+      };
+    }
+    // he sees farther ahead than behind, and in the fall what is below
+    this.lead += (q.look * (tall ? 0.7 : 1.9) + q.pace * 0.004 - this.lead) * 0.035;
+    const fall = f.y > 0 ? Math.max(0, Math.min(1, -f.vy / 260)) : 0;
+    return { x: x + this.lead, y: low + 2.05 + y * 0.66 - fall * 0.8, z: tall ? 18.5 : 13.6, turn: 0, up: 0.5, rate: 5.2 };
+  }
+  protected lamps(w: World, m: Instant, dt: number) {
+    super.lamps(w, m, dt);
+    if (!this.quest) return;
+    this.sun.intensity *= 1 + this.sultry * 0.9;
+    this.rims[1].intensity *= 1 + this.sultry * 1.5;
+  }
+  /** What happened out there in this tick, as light and dust. */
+  tell(q: Quest) {
+    this.events(q.w);
+    for (const e of q.events) this.sight(e);
+    if (this.quest && q.w.tick % 5 === 0) this.breeze(q);
+  }
+  private sight(e: QuestEvent) {
+    const { fx, country } = this,
+      down = this.floor * MM;
+    if (!('x' in e)) {
+      if (e.type === 'fallen') this.punch = 0.8;
+      if (e.type === 'back') this.leap();
+      if (e.type === 'noon' && e.what === 'burn') this.punch = Math.max(this.punch, 0.5);
+      return;
+    }
+    const x = e.x * MM,
+      y = e.y * MM - down;
+    switch (e.type) {
+      case 'grain':
+        fx.fleck({ x, y }, 7, '#ffd060', 1.8, 2, 0.035);
+        break;
+      case 'feather':
+        fx.shock(x, y, '#ffd98a', 2.6, 0.6);
+        fx.fleck({ x, y }, 26, '#ffe9a8', 3.2, 1.5, 0.05);
+        fx.down(x, y, 8, 2);
+        break;
+      case 'baba':
+        fx.shock(x, y + 0.05, '#ffb347', 3.2, 0.8, true);
+        fx.fleck({ x, y: y + 1.4 }, 18, '#ffc45a', 1.6, -1, 0.04);
+        break;
+      case 'crumble':
+        fx.crumble(x, y, 0, 14);
+        fx.powder(x, y - 0.2, 0, 10, 0.8, '#a89a8c', true);
+        break;
+      case 'spark':
+        fx.fleck({ x, y: y + 0.2 }, 10, '#7affe8', 2.4, 5, 0.03);
+        break;
+      case 'sweat':
+        fx.wisp({ x, y }, 5, '#ffb060', 0.2, 1.5, 0.12);
+        fx.fleck({ x, y }, 4, '#ffcf70', 1.2, -2, 0.03);
+        break;
+      case 'lost':
+        fx.fleck({ x, y: Math.max(y, -3) }, 12, '#ffd060', 3, 4, 0.04);
+        break;
+      case 'burst':
+        fx.fleck({ x, y }, 30, '#ffd070', 3, 0, 0.05);
+        fx.wisp({ x, y }, 10, '#ffd9a0', 0, 1, 0.3);
+        break;
+      case 'howl':
+        fx.shock(x, 1.6, '#9db8ff', 9, 1.1);
+        break;
+      case 'answer':
+        country?.ring(e.n, false);
+        fx.shock(x, y + 1.9, ['#8fd0ff', '#ffc45a', '#c79aff'][e.n % 3], 2.6, 0.8);
+        break;
+      case 'right':
+        country?.ring(e.n, true);
+        fx.shock(x, y + 1.6, '#ffe9b0', 2.4, 0.5);
+        fx.fleck({ x, y: y + 1.6 }, 16, '#ffd98a', 3, 1, 0.045);
+        break;
+      case 'wrong':
+        country?.ring(e.n, true);
+        fx.powder(x, y + 1.2, 0, 8, 1, '#8d8a92');
+        this.shake = Math.max(this.shake, 0.06);
+        break;
+      case 'warn':
+        fx.shock(x, y + 0.6, e.kind === 'magpie' ? '#8fdcff' : '#ffb347', 1.3, 0.32);
+        break;
+      case 'deed':
+        if (e.kind === 'mound') {
+          fx.debris(x + e.dir * 0.9, 12);
+          fx.dust(x + e.dir * 0.9, 12, 1.6);
+          this.shake = Math.max(this.shake, 0.2);
+        } else if (e.kind === 'straw') fx.wisp({ x, y: y - 0.8 }, 3, '#b8aa8c', 0, 0.3, 0.12);
+        break;
+      case 'clank':
+        fx.block(x + e.dir * -0.7, y);
+        break;
+      case 'hurt':
+        country?.struck(e.id);
+        this.chaff(e.kind, x, y, e.dir, e.heavy ? 14 : 6);
+        break;
+      case 'fell':
+        country?.struck(e.id);
+        this.chaff(e.kind, x, y, e.dir, 30);
+        fx.shock(x, y, '#ffcf80', 2.2, 0.4);
+        this.punch = Math.max(this.punch, 0.35);
+        break;
+      case 'lady':
+        fx.shock(x, y, '#ffd070', e.what === 'kneel' ? 7 : 3.6, e.what === 'kneel' ? 1.6 : 0.6);
+        fx.fleck({ x, y }, 24, '#ffdc80', 4, 0, 0.05);
+        if (e.what === 'kneel') this.punch = 1;
+        break;
+    }
+  }
+  /** What everybody is stuffed with. */
+  private chaff(kind: string, x: number, y: number, dir: number, n: number) {
+    const { fx } = this;
+    if (kind === 'mound') fx.crumble(x, y, 0, n);
+    else if (kind === 'magpie') fx.feathers(x, y, n, 2.2);
+    else if (kind === 'lady') fx.fleck({ x, y }, n, '#ffd070', 3.4, 2, 0.045);
+    else fx.straw(x, y, n, dir);
+  }
+  /** Small life in the air of each kind of weather. */
+  private breeze(q: Quest) {
+    const { fx } = this,
+      w = weatherAt(this.look.x),
+      x = this.look.x + (Math.random() - 0.3) * 22;
+    if (Math.random() < w.frost) fx.flake(x, 6 + Math.random() * 3);
+    if (Math.random() < w.noon * 0.7) fx.wisp({ x, y: 0.2, z: -2 - Math.random() * 6 }, 1, '#ffdf9a', 0.2, 0.9, 0.12);
+    if (w.wires > 0.4 && q.w.tick % 45 === 0) fx.fleck({ x, y: 4 + Math.random() * 3, z: -9 }, 5, '#8affe8', 1.2, 5, 0.03);
+    if (w.spring > 0.4) {
+      fx.blades(x, 1, 0.6, -2 - Math.random() * 4, ['#ffffff', '#ffd9e6', '#ff6a5a', '#8fb4ff']);
+      if (Math.random() < 0.3) fx.firefly(x);
+    }
+  }
+}

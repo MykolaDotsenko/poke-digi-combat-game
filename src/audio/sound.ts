@@ -8,6 +8,7 @@ import { hz } from './mixer';
 import type { Place } from '../lands';
 import { weight } from '../weight';
 import { TONES, type Sign } from './places';
+import { WAY } from './way';
 
 /** What each event of a fight sounds like. */
 export class Sound extends Throat {
@@ -47,7 +48,7 @@ export class Sound extends Throat {
     } else if (this.free('struck', k, 0.4)) tone.struck(this.desk(this.seat(x)), k);
   }
   private spot(x: number) {
-    return this.spots[Math.max(0, Math.min(4, Math.round(2 + x / 2200)))];
+    return this.spots[Math.max(0, Math.min(4, Math.round(2 + (x - this.ear) / 2200)))];
   }
   /** The picture has shown something that one also hears: `x` = where, `k` = how much. */
   sign(what: Sign, x: number, k: number) {
@@ -74,8 +75,12 @@ export class Sound extends Throat {
       if (t < this.due[i]) return;
       // never the same pause twice, but never two at once either
       this.due[i] = t + every * (0.45 + Math.random() * 1.1);
-      play(this.desk(this.spot((Math.random() - 0.5) * 9000)));
+      play(this.desk(this.spot(this.ear + (Math.random() - 0.5) * 9000)));
     });
+  }
+  /** Something of the adventure is heard: `x` = where it is, `n` = which one of a row. */
+  way(what: string, x = this.ear, n = 0) {
+    if (this.sfxOn && this.ctx?.state === 'running') WAY[what]?.(this.desk(this.seat(x)), n);
   }
   /** Whether the last victory was good news for those who listen. */
   private proud = true;

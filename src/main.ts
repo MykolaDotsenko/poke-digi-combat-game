@@ -7,12 +7,14 @@ import { binding } from './app/help';
 import { pause } from './app/pause';
 import { hurried } from './app/speech';
 import { parted } from './app/parting';
+import { gates, hinges } from './app/gates';
 import { calm, door, knock, parade, title } from './app/title';
 import { aim, exit, play, press, reelDoor, roll, screen, seek } from './app/film';
 import { step } from './sim/world';
 import { note } from './app/speed';
 import { padMenu } from './app/pad';
 import { drawHud } from './app/hud';
+import { SCRIPTS, display, quest, setOut, walk } from './app/outing';
 import type { CharId, World } from './sim/types';
 import { statue } from './render/sculpt';
 import { MM } from './render/units';
@@ -22,7 +24,15 @@ import { chapterOf, early } from './tale';
 let seen = 0,
   clock = 0;
 function wire() {
-  Object.assign(go, { home, menu: toHome });
+  Object.assign(go, {
+    home,
+    menu: toHome,
+    doors: async () => {
+      gates();
+      await begin(true);
+    },
+  });
+  hinges();
   if (cfg.keys) input.keys = cfg.keys;
   input.shake = cfg.shake;
   view.onslow = (l) => {
@@ -58,7 +68,7 @@ function wire() {
   addEventListener('resize', () => view.resize());
 }
 function tick() {
-  if (roll()) return;
+  if (roll() || walk()) return;
   const a = live.ai[0] ? live.ai[0].think(live.world) : hurried(input.read(0)),
     b = live.ai[1] ? live.ai[1].think(live.world) : cfg.mode === 'duo' ? input.read(1) : 0;
   step(live.world, a, b);
@@ -92,7 +102,7 @@ function frame(now: number) {
   }
   aim();
   view.frame(live.world, n, live.screen === 'pause' ? 0 : dt, clock);
-  if (live.screen !== 'menu') drawHud(dt);
+  if (!display(dt) && live.screen !== 'menu') drawHud(dt);
   if (live.screen === 'play') note(whole, performance.now() - begun);
 }
 /** Hooks for the automated browser check: `run` plays exact inputs tick by tick, `draw` paints the result. */
@@ -118,6 +128,12 @@ const run = (seq: [number, number, number?][], until?: (w: World) => boolean) =>
   manual = true;
   for (const [a, n, b = 0] of seq)
     for (let i = 0; i < n; i++) {
+      if (walk(a)) {
+        clock += 1 / 60;
+        view.frame(live.world, 1, 1 / 60, clock, false);
+        display(1 / 60);
+        continue;
+      }
       step(live.world, a, live.ai[1] ? live.ai[1].think(live.world) : b);
       train();
       react();
@@ -145,6 +161,12 @@ Object.assign(window, {
     },
     film: (c?: CharId) => (c ? play(chapterOf(c).film!, true, () => {}) : screen(() => void toHome())),
     seek,
+    /** The adventure: sets out, walks with exact presses, answers with the state of things. */
+    trek: (fresh = true) => setOut(SCRIPTS[0], fresh),
+    doors: gates,
+    get quest() {
+      return quest();
+    },
     get world() {
       return live.world;
     },
@@ -159,7 +181,9 @@ Object.assign(window, {
 async function start() {
   $('#again').hidden = true;
   $('#load').className = 'behind';
-  home();
+  // a link straight into the story leads past the doors
+  if (manual || early.size) home();
+  else gates();
   if (!manual) title();
   try {
     await Promise.all([view.ready.then(picture), begin(true)]);

@@ -168,8 +168,9 @@ export class Mixer {
     g.setTargetAtTime(1 - depth, t, 0.008);
     g.setTargetAtTime(1, t + hold, 0.16);
   }
+  /** where the listener stands: in the ring its middle, on the way the hero */ ear = 0;
   protected seat(x: number) {
-    return this.seats[Math.max(0, Math.min(6, Math.round(3 + x / 1900)))];
+    return this.seats[Math.max(0, Math.min(6, Math.round(3 + (x - this.ear) / 1900)))];
   }
   protected schedule() {
     if (this.ctx?.state === 'running' && this.score) {

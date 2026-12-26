@@ -7,7 +7,7 @@ import type { Pose } from '../tale/shot';
 import { Sound } from '../audio/sound';
 import { Input } from '../ui/input';
 import { Coach } from '../ui/coach';
-import { View } from '../render/view';
+import { Trek } from '../render/view/trek';
 
 /** The things every screen works with: the page, the sound, the controls, the picture, and what is going on. */
 
@@ -70,7 +70,7 @@ export const sound = new Sound(cfg.sfx, cfg.music),
   };
 export const coach = new Coach(),
   tip = $('#coach');
-export const view = new View($<HTMLCanvasElement>('#view'), opt);
+export const view = new Trek($<HTMLCanvasElement>('#view'), opt);
 /** Behind the menu the chosen fighters simply stand ready. */
 export const idle = { think: () => 0 };
 
@@ -84,4 +84,10 @@ interface Trip {
   /** defeats in the current trial: each one makes the Core burn a little hotter */ falls?: number;
 }
 /** Ways back to the menu, for pages that the menu itself opens. main.ts puts them here. */
-export const go = { home: () => {}, menu: async () => {} };
+export const go = {
+  home: () => {},
+  menu: async () => {},
+  /** the page with the two doors */ doors: async () => {},
+  /** set while a duel of the adventure is fought: who has won goes back there */ duel: null as ((won: boolean) => void) | null,
+  /** set while the adventure is on: what its pause offers */ quest: null as { again(): void; leave(): Promise<void> } | null,
+};

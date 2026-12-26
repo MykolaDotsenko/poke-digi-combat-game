@@ -19,6 +19,9 @@ const PAD: Record<number, number> = {
   14: L,
   15: R,
 };
+/** In the adventure: A jumps, X and Y strike, B howls. */
+const OPEN: Record<number, number> = { ...PAD, 0: U, 1: SPECIAL, 2: LIGHT, 3: HEAVY };
+const OPEN_NAME: Record<number, string> = { [U]: 'A', [SPECIAL]: 'B', [LIGHT]: 'X', [HEAVY]: 'Y', [SURGE]: 'LT' };
 const PAD_NAME: Record<number, string> = {
   [L]: '←',
   [R]: '→',
@@ -85,6 +88,7 @@ export class Input {
   private touch = 0;
   private stick = 0;
   private latch = [0, 0];
+  /** out in the open the first button of a gamepad jumps, as everywhere else */ open = false;
   private half = 1;
   private taps = new Map<number, HTMLElement>();
   private padWas = 0;
@@ -192,13 +196,14 @@ export class Input {
   private buttons() {
     const pad = this.root.querySelector<HTMLElement>('#pad')!,
       all = [...pad.querySelectorAll<HTMLElement>('[data-b]')];
-    const bits: Record<string, number> = { light: LIGHT, heavy: HEAVY, special: SPECIAL, guard: GUARD, surge: SURGE, dash: DASH };
+    const bits: Record<string, number> = { jump: U, light: LIGHT, heavy: HEAVY, special: SPECIAL, guard: GUARD, surge: SURGE, dash: DASH };
     const near = (e: PointerEvent) => {
       let best: HTMLElement | undefined,
         d = 26;
       for (const b of all) {
-        const r = b.getBoundingClientRect(),
-          g = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) - r.width / 2;
+        const r = b.getBoundingClientRect();
+        if (!r.width) continue;
+        const g = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) - r.width / 2;
         if (g < d) {
           d = g;
           best = b;
@@ -272,8 +277,8 @@ export class Input {
   }
   /** How the player reaches a button right now. */
   name(bit: number, player = 0) {
-    if (this.device === 'pad') return PAD_NAME[bit];
-    if (this.device === 'touch') return TOUCH_NAME[bit];
+    if (this.device === 'pad') return (this.open && OPEN_NAME[bit]) || PAD_NAME[bit];
+    if (this.device === 'touch') return this.open && bit === U ? 'Стрибок' : TOUCH_NAME[bit];
     const half = !this.solo ? player : bit & MOVES ? 0 : this.half;
     return keyName(Object.keys(this.keys[half]).find((c) => this.keys[half][c] === bit) ?? '?');
   }
@@ -295,7 +300,7 @@ export class Input {
     let v = 0;
     for (const p of navigator.getGamepads?.() ?? [])
       if (p) {
-        v |= this.padBits(p);
+        v |= this.padBits(p, PAD); // in menus and talks A always means yes
         if (p.buttons[9]?.pressed) v |= 1024;
       }
     const fresh = v & ~this.padWas;
@@ -303,9 +308,9 @@ export class Input {
     if (fresh) this.device = 'pad';
     return fresh;
   }
-  private padBits(p: Gamepad) {
+  private padBits(p: Gamepad, map = this.open ? OPEN : PAD) {
     let v = 0;
-    for (const [k, b] of Object.entries(PAD)) if (p.buttons[+k]?.pressed) v |= b;
+    for (const [k, b] of Object.entries(map)) if (p.buttons[+k]?.pressed) v |= b;
     const [x = 0, y = 0] = p.axes;
     if (Math.hypot(x, y) > 0.4) {
       if (Math.abs(x) > 0.38 * Math.hypot(x, y)) v |= x < 0 ? L : R;

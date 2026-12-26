@@ -360,6 +360,8 @@ export interface World {
   /** the pause before this round: whoever has lost the last one comes first */ breather?: Entry;
   /** Danger of the arena, if it has one and the players want it. */
   hazard?: Hazard;
+  /** No ring at all: the open country of an adventure, see src/quest. */
+  open?: true;
   /** The second of the two is no fighter but the one from under the bottom. */
   boss?: Boss;
   events: GameEvent[];

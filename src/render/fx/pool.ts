@@ -157,6 +157,10 @@ export class Pool {
     this.mesh.setColorAt(i, c);
     this.mesh.instanceColor!.needsUpdate = true;
   }
+  /** Everything in the air goes up or down together with the world. */
+  shift(dy: number) {
+    for (const b of this.bits) if (b) b.y += dy;
+  }
   update(dt: number) {
     for (let i = 0; i < this.n; i++) {
       const b = this.bits[i];
@@ -286,6 +290,12 @@ export class Ribbon {
     this.mesh = new THREE.Mesh(g, m);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 4;
+  }
+  shift(dy: number) {
+    for (const p of this.past) {
+      p.a.y += dy;
+      p.b.y += dy;
+    }
   }
   update(on: boolean, a: THREE.Vector3, b: THREE.Vector3, c: THREE.Color, ticks: number) {
     if (!ticks) return;

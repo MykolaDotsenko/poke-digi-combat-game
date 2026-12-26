@@ -28,6 +28,10 @@ class Bob {
   rest() {
     this.fresh = true;
   }
+  shift(dy: number) {
+    this.at.y += dy;
+    this.was.y += dy;
+  }
   move(bones: Map<string, Bone>, next: string | undefined, ticks: number, amount: number) {
     const b = bones.get(this.name)?.b;
     if (!b) return;
@@ -71,6 +75,10 @@ export class Strand {
   }
   rest() {
     for (const b of this.bobs) b.rest();
+  }
+  /** The whole world has been moved up or down: nothing hanging here has felt it. */
+  shift(dy: number) {
+    for (const b of this.bobs) b.shift(dy);
   }
   /** `amount`: 1 = hangs free, 0 = held in the pose (a tail that strikes). */
   move(bones: Map<string, Bone>, ticks: number, amount = 1) {

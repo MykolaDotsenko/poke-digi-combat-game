@@ -67,6 +67,8 @@ export class Shape {
   tail = 0;
   /** Turning over on the floor: the height comes from `lift` alone, not from the lowest foot. */
   loose = false;
+  /** On all fours: the lowest of the four paws stands on the floor, not the lowest of two. */
+  four = false;
   /** How far a loose body lies on the floor: 1 = flat on its back, 0 = hips at standing height. */
   flat = 0;
   /** Where the feet stand while the body moves over them: forward of the fighter, in leg lengths, and how firmly (0..1). */

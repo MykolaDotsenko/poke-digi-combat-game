@@ -13,6 +13,7 @@ import { part } from './parting';
 /** First the two of them, then the numbers. In survival the next wave is waiting: there they do it behind the page. */
 export const over = () => part(results, live.trip?.kind === 'waves');
 function results() {
+  if (go.duel) return go.duel(live.world.f[0].rounds > live.world.f[1].rounds);
   const i = live.world.f[0].rounds >= live.world.f[1].rounds ? 0 : 1,
     f = live.world.f[i],
     who = stageName(f.char, f.form + 1),

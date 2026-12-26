@@ -59,6 +59,34 @@ export class Soil extends Marks {
         spin: (Math.random() - 0.5) * 14,
       });
   }
+  /** Straw out of a torn sack. */
+  straw(x: number, y: number, n: number, dir: number) {
+    for (let i = 0; i < n; i++)
+      this.quill.add(new THREE.Color(['#f0c866', '#d9b25a', '#a8803c'][i % 3]), {
+        x: x + (Math.random() - 0.5) * 0.5,
+        y: y + (Math.random() - 0.4) * 0.8,
+        z: (Math.random() - 0.3) * 0.6,
+        vx: dir * (1 + Math.random() * 4) + (Math.random() - 0.5) * 3,
+        vy: 1 + Math.random() * 4.5,
+        g: 6,
+        drag: 0.95,
+        life: 0.7 + Math.random() * 0.8,
+        size: 0.05 + Math.random() * 0.07,
+        spin: (Math.random() - 0.5) * 20,
+      });
+  }
+  /** One flake of a slow snowfall. */
+  flake(x: number, y: number) {
+    this.streak.add(new THREE.Color('#dfe8ff').multiplyScalar(0.7), {
+      x,
+      y,
+      z: -5 + Math.random() * 7,
+      vx: -0.5 - Math.random() * 0.8,
+      vy: -0.8 - Math.random() * 0.6,
+      life: 6,
+      size: 0.022 + Math.random() * 0.03,
+    });
+  }
   /** Powder that stands in the air for a moment: snow, ash. */
   powder(x: number, y: number, z: number, n: number, k: number, c = '#f4f8ff', fall = false) {
     for (let i = 0; i < n; i++) {

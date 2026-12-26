@@ -81,6 +81,10 @@ export class Rig extends Ground {
     Object.values(this.drags).forEach((d) => d.rest());
     this.pup?.rest();
   }
+  /** The world is measured from another height now. */
+  shift(dy: number) {
+    this.strands.forEach((s) => s.shift(dy));
+  }
   /** Starts a fight as a cub, or as itself. */
   young(on: boolean) {
     this.pup?.rest();

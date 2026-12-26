@@ -521,6 +521,10 @@ legend {
   font-size: 7.6px;
 }
 @media (min-width: 1101px) and (max-width: 1400px) {
+  #menu.pick .wing .row .btn {
+    font-size: 14px;
+    padding-inline: 2px;
+  }
   .panel .roster.crowd .tile b:not(.long) {
     font-size: 9.2px;
   }

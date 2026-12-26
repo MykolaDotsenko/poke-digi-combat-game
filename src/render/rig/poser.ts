@@ -154,6 +154,7 @@ export class Poser extends Wardrobe {
       { aim, shown } = this,
       b = this.blow;
     b.landed = this.touch;
+    b.run = this.strides;
     const cue = direct(f, time, aim, b, scene, hold),
       key = cue.key + f.facing + this.whimsy(p);
     if (f.facing < 0) mirror(aim);
@@ -446,6 +447,8 @@ export class Poser extends Wardrobe {
     this.rotate('tail3', w(-1.6, 4) - sway * 10 - open, 0, w(-0.6, 5));
   }
   /** Where the last blow landed: 0 head, 1 body, 2 legs; 3 = slammed flat by a throw. */
+  /** Strides of a run through open country; undefined = in the ring. */
+  strides?: number;
   readonly blow: Blow = { zone: 1, hard: false, side: 1, turn: 0, landed: 99 };
   hitFlash(v: number, power = 0) {
     this.flash.value = v;

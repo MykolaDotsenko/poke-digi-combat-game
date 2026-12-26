@@ -310,6 +310,13 @@ export class Fx extends Blows {
         this.orbs.delete(s);
       }
   }
+  /** The ground under the hero is always zero: when he climbs, everything in the air goes down instead. */
+  lift(dy: number) {
+    for (const p of [this.streak, this.puff, this.flame, this.quill, this.rock, this.bubble, this.shard]) p.shift(dy);
+    for (const r of this.ribbons) r.shift(dy);
+    for (const e of this.timed) e.o.position.y += dy;
+    for (const s of this.spires) if (s) s.y += dy;
+  }
   update(dt: number, time: number) {
     this.growFangs(dt);
     this.growRoots(dt);

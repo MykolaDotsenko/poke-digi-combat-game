@@ -295,6 +295,42 @@ export const TONES: Readonly<Record<Place, Tone>> = {
     signs: { storm: (d, k) => thunder(d, k * 0.36, any(1.1, 1.9), 1.35) },
   },
 
+  /** Open country before the Oak: wind that has come a long way, dry stalks, and high up a lark that nobody has heard for a long time. */
+  steppe: {
+    bed: (b) => {
+      b.wind({ kind: 'lowpass', f: 210, vol: 0.32, gust: 0.8, slow: 11 });
+      b.wind({ f: 480, q: 5, vol: 0.4, sway: 0.4, gust: 0.95, slow: 9.5, pan: -0.5 });
+      b.wind({ f: 2900, q: 0.6, vol: 0.19, sway: 0.5, gust: 0.95, slow: 6.1, pan: 0.45 });
+      b.hum({ type: 'triangle', f: 98, vol: 0.014, beat: 0.5, slow: 9, pan: 0.6 });
+    },
+    life: [
+      // stalks rub against each other
+      [1.8, (d) => d.air('hiss', 'bandpass', [any(2600, 4200), any(1800, 3000)], 0, any(0.12, 0.35), any(0.05, 0.13), 1, 0.4)],
+      // the lark climbs and does not stop for breath
+      [
+        9,
+        (d) => {
+          const f = any(2300, 2900);
+          for (let i = 0, n = 9 + Math.floor(Math.random() * 8); i < n; i++)
+            d.tone('sine', f * one([1, 1.12, 1.26, 1.5]), f * one([1.05, 1.32, 0.94]), i * any(0.055, 0.08), 0.05, 0.03, 0.012);
+        },
+      ],
+      [7, (d) => d.tone('triangle', any(190, 260), any(180, 240), 0, 1.4, 0.03, 0.3)], // a wire of the old network
+    ],
+    step: (d, k) => {
+      d.air('hiss', 'bandpass', [2400, 3800, 1700], 0, 0.12, 0.24 * k, 0.8, 0.22);
+      d.tone('sine', 104, 55, 0, 0.08, 0.28 * k);
+    },
+    struck: (d, k) => {
+      // black earth is deep: a dull drum, then clods
+      d.tone('sine', 62, 36, 0, 0.6 + k * 0.3, 0.5 * k, 0.008);
+      d.air('stone', 'lowpass', [520, 170], 0.02, 0.45 * k, 0.5 * k, 0.8, 0.08);
+      d.air('hiss', 'bandpass', [1600, 3400, 1200], 0.04, 0.5, 0.3 * k, 0.8, 0.3);
+      trickle(d, 0.22, Math.round(6 * k), 520, 0.3 * k);
+    },
+    signs: { storm: (d, k) => thunder(d, k * 0.12, any(2.2, 3.4), 1.8), flock: wings },
+  },
+
   /** A frozen lake at dawn: thin wind, snow, and ice that talks to itself. */
   mere: {
     bed: (b) => {

@@ -3,6 +3,7 @@ import { PLACES, kept, type Place } from '../lands';
 import type { Level } from '../sim/ai';
 import type { Keys } from '../ui/input';
 import type { Ground } from '../sim/hazard';
+import type { Saved } from '../quest';
 import { chapterOf } from '../tale';
 
 /** Settings and progress: what a newcomer gets, what the last visit left, how it is kept. */
@@ -31,6 +32,7 @@ const FRESH = {
   gfx: 'auto' as 'auto' | 'high' | 'low',
   slow: 0,
   done: [] as string[],
+  /** the adventure: how far each chapter has been walked */ quest: {} as Record<string, Saved>,
   chapter: {} as Partial<Record<CharId, string>>,
   trip: null as null | {
     kind: 'road' | 'waves';
@@ -71,10 +73,20 @@ function recall(cfg: typeof FRESH) {
 export const cfg = recall({ ...FRESH });
 const settle = () => (kept.owl = cfg.done.some((d) => d.endsWith('/shrine')));
 settle();
+/** What the player has chosen, as long as the adventure borrows some of the settings for a fight of its own. */
+let own: Partial<typeof cfg> = {};
+export function borrow(now: Partial<typeof cfg>) {
+  own = Object.fromEntries(Object.keys(now).map((k) => [k, (own as Record<string, unknown>)[k] ?? cfg[k as keyof typeof cfg]]));
+  Object.assign(cfg, now);
+}
+export function giveBack() {
+  Object.assign(cfg, own);
+  own = {};
+}
 export const save = () => {
   settle();
   try {
-    localStorage.setItem('riftfang', JSON.stringify(cfg));
+    localStorage.setItem('riftfang', JSON.stringify({ ...cfg, ...own }));
   } catch {
     /* fine without it */
   }

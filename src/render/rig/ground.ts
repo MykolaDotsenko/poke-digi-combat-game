@@ -139,7 +139,7 @@ export class Ground extends Poser {
       make = this.look.body;
     const yL = this.y('footL'),
       yR = this.y('footR'),
-      low = Math.min(yL, yR),
+      low = aim.four ? Math.min(yL, yR, this.y('handL'), this.y('handR')) : Math.min(yL, yR),
       high = Math.max(yL, yR);
     p.lying = f.state === 'down' || f.state === 'ko' || f.state === 'launched';
     const walking = f.state === 'walk' || f.state === 'back';

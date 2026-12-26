@@ -70,6 +70,10 @@ export interface Manner {
   limb: Record<string, Limb>;
   /** After a throw: the pose while letting go, and the share of the recovery after which the stance returns. */
   release: { pose(u: number, p: Poses, out: Shape): void; from: number };
+  /** The run of an adventure, by the strides that lie behind it. Whoever has none goes there as in the ring. */
+  run?(strides: number, out: Shape): Cue;
+  /** Metres of ground under one stride. */
+  reach?: number;
   /** Turns over in a forward jump. */
   somersault?: boolean;
   /** The held body turns face down on the way (thrown behind) instead of lying on the hands. */

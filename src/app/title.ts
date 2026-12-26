@@ -2,7 +2,8 @@ import { $, input, live, menu, opt, sound } from './desk';
 import { begin } from './match';
 import { playlet, watching } from './playlet';
 import { hasten } from './parting';
-import { first, newcomer, screen } from './film';
+import { newcomer, screen } from './film';
+import { gates, greet } from './gates';
 import { Ai } from '../sim/ai';
 import { CHARS } from '../sim/chars';
 
@@ -31,10 +32,14 @@ function leave() {
   sound.ui(true);
   if (newcomer()) {
     sparring = false;
-    return screen(first);
+    return screen(() => {
+      touched = performance.now(); // whoever has just watched the film is still here
+      gates();
+      void begin(true);
+    });
   }
   opt.menu = true;
-  if (matchMedia('(pointer:fine)').matches) $('#go').focus({ preventScroll: true });
+  greet();
   if (sparring) void begin(true);
   sparring = false;
 }
@@ -50,7 +55,7 @@ export function parade() {
       live.ai = [new Ai(0, 1, seed), new Ai(1, 1, seed + 1)];
     }
     for (const f of live.world.f) f.hp = CHARS[f.char].hp;
-  } else if (performance.now() - touched > LONELY && menu.classList.contains('pick') && !document.hidden) title();
+  } else if (performance.now() - touched > LONELY && /\b(pick|gates)\b/.test(menu.className) && !document.hidden) title();
 }
 export function door() {
   const wake = () => (touched = performance.now());

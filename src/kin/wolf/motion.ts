@@ -23,6 +23,7 @@ import { swing } from '../god/motion';
 import { lynx, pivot, sky } from '../lynx/motion';
 import { poses } from './poses';
 import { BITES, CATCH, HOWL, VAULT } from './rules';
+import { REACH, run } from './run';
 
 const flies = (out: Shape) => {
   out.free = true;
@@ -304,6 +305,8 @@ export const wolf: Manner = {
     }),
   },
   release: { pose: (_u, p, out) => void out.copy(grounded(p.fling)), from: 0.3 },
+  run,
+  reach: REACH,
   somersault: false,
   heldTurned: false,
   mass: 1.02,

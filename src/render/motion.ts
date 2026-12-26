@@ -122,6 +122,7 @@ export interface Blow {
   side: number;
   turn: number;
   landed: number;
+  /** strides of a run in the open country */ run?: number;
 }
 const CALM: Blow = { zone: 1, hard: false, side: 1, turn: 0, landed: 99 };
 /** Struck on the feet. The body goes where the blow sends it, hangs there for a moment and gathers itself; a long stun leaves it swaying. */
@@ -286,7 +287,7 @@ function arise(f: Fighter, p: Poses, k: Manner, out: Shape): Cue {
 }
 /** What the body should do right now. `key` changes when a new movement begins; `soft` = ticks the change takes to settle. */
 export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, scene = 0, hold?: Hold): Cue {
-  out.loose = false;
+  out.loose = out.four = false;
   out.flat = 0;
   out.look = 1;
   out.tail = 0;
@@ -371,6 +372,7 @@ export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, 
     } else blend(fromPose(hit), fromPose(rest), ease(clamp((back - 0.12) / 0.88)), out);
     return { key, soft: Math.min(5, m.startup * 0.7) };
   }
+  if (f.state === 'walk' && blow.run !== undefined && k.run) return k.run(blow.run, out);
   switch (f.state) {
     case 'crouch': {
       const { rate, sway, tail } = k.crouch,

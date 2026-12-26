@@ -159,6 +159,23 @@ export class Stage {
     far.push(f);
   }
 
+  /** What a country outside of the ring needs from the workshop. */
+  get lent() {
+    return { t: this.time, rock: this.rock, feet: this.feet, blows: this.quake.blows };
+  }
+  /** Only the sun and the sky light the country, as they light every arena. */
+  shine(root: THREE.Object3D) {
+    const set = lights(this.keys);
+    root.traverse((o) => {
+      const m = (o as THREE.Mesh).material as any;
+      if (m?.isMeshStandardNodeMaterial) m.lightsNode = set;
+    });
+  }
+  /** Hides what stands near, so that only the painted horizon is left. */
+  bare(on: boolean) {
+    const n = this.here?.group.getObjectByName('near');
+    if (n) n.visible = !on;
+  }
   /** The painted sky of an arena that is in memory. */
   async sky(p: Place) {
     return (await this.grown.get(p)!).back;
@@ -282,7 +299,7 @@ export class Stage {
   /** A blow that shakes the floor at `x`; one that brings a body down hard also cracks it. */
   strike(x: number, power: number, crack = power >= 0.8) {
     this.quake.strike(x, power);
-    if (crack) this.cracks.open(x, power);
+    if (crack && this.pan === null) this.cracks.open(x, power);
     for (const f of this.here?.struck ?? []) f(x, power);
   }
   /** A new fight begins on a whole floor. */
@@ -292,9 +309,11 @@ export class Stage {
   }
   /** How far the painted world slides along with the camera: mountains hundreds of metres away hardly move. */
   slide = 0;
+  /** The painting follows an adventurer who walks for miles; null = the arena stands still. */
+  pan: number | null = null;
   update(time: number, dt: number, camX: number, orbit: number, stand: readonly [number, number, number, number]) {
     this.time.value = time;
-    this.slide = camX * 0.72 - Math.tan(orbit) * 44;
+    this.slide = (this.pan ?? camX * 0.72) - Math.tan(orbit) * 44;
     this.quake.update(dt);
     this.cracks.update(dt);
     const near = 1 - Math.exp(-dt * 9),

@@ -1,0 +1,458 @@
+/* The adventure: what one reads while walking. Carved plates as everywhere, but small and out of the way. */
+#game[data-quest] #hud > :not(#pause),
+#game[data-words] #hud {
+  display: none;
+}
+#game[data-quest] #pause {
+  left: auto;
+  right: max(12px, env(safe-area-inset-right));
+  top: max(10px, env(safe-area-inset-top));
+  translate: 0;
+  transform: none;
+}
+#dusk,
+#trek .veil {
+  position: absolute;
+  inset: 0;
+  background: #0c0912;
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+#dusk.on,
+#trek .veil.on {
+  opacity: 1;
+}
+#trek {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--bone);
+  transition: opacity 0.5s;
+}
+#trek.still,
+#game[data-words] #trek {
+  opacity: 0;
+}
+#trek .who {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  top: max(12px, env(safe-area-inset-top));
+  display: grid;
+  grid-template: auto auto 1fr / 74px clamp(170px, 25vw, 330px);
+  gap: 5px 10px;
+}
+#trek .mug {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  grid-row: 1/4;
+  overflow: hidden;
+  border: 3px solid;
+  border-color: var(--hewn);
+  background: radial-gradient(circle at 50% 36%, #6d6478, #241d2c 74%);
+}
+#trek .mug .face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+}
+#trek .hp,
+#trek .power,
+#trek .scent span {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  height: 22px;
+  border: 3px solid;
+  border-color: var(--hewn);
+  background: #17111a;
+}
+#trek .hp i,
+#trek .power i,
+#trek .scent i {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+}
+#trek .hp .now {
+  background: linear-gradient(#ffe39a, #f08a2c 45%, #b3260f);
+}
+#trek .hp .lag {
+  background: #fff3d8;
+  opacity: 0.75;
+}
+#trek .who.low .hp .now {
+  animation: beat 0.45s infinite alternate;
+}
+#trek .power {
+  height: 13px;
+  width: 78%;
+  border-width: 2px;
+}
+#trek .power i {
+  background: linear-gradient(#fff, var(--c) 60%);
+}
+#trek .who.full .power i {
+  background: linear-gradient(#fff, #ffd884 40%, #ff9a2c);
+  animation: beat 0.5s infinite alternate;
+}
+#trek .who > b {
+  font: 400 14px/1 var(--display);
+  color: #ffd884;
+  text-shadow: 0 1px 3px #000;
+}
+#trek .finds {
+  position: absolute;
+  right: calc(max(12px, env(safe-area-inset-right)) + 58px);
+  top: max(12px, env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 40px;
+}
+#trek .grain {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#trek .grain i {
+  width: 15px;
+  height: 25px;
+  border-radius: 60% 60% 52% 52% / 70% 70% 34% 34%;
+  rotate: 18deg;
+  background: linear-gradient(100deg, #fff0b0, #f0b53a 45%, #a8640f);
+  box-shadow: 0 0 12px #ffc45a99;
+}
+#trek .grain b {
+  font: 400 27px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 2px 0 #3a1a08,
+    0 0 8px #000;
+}
+#trek .grain.on b {
+  animation: hop 0.22s ease-out;
+}
+@keyframes hop {
+  30% {
+    transform: translateY(-4px) scale(1.14);
+  }
+}
+#trek .quills {
+  display: flex;
+  gap: 4px;
+}
+#trek .quills i {
+  width: 13px;
+  height: 32px;
+  rotate: 24deg;
+  border-radius: 92% 20% 60% 30% / 60% 20% 60% 20%;
+  background: #17111acc;
+  box-shadow: inset 0 0 0 2px #8d7f86aa;
+}
+#trek .quills i.on {
+  background: linear-gradient(160deg, #fffbe0, #ffc83e 55%, #c2700f);
+  box-shadow: 0 0 14px #ffd05a;
+}
+#trek .scent {
+  position: absolute;
+  left: 50%;
+  top: max(18px, env(safe-area-inset-top));
+  translate: -50%;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+#trek .scent b {
+  font: 400 17px/1 var(--display);
+  text-transform: uppercase;
+  color: #bcd0ff;
+  text-shadow: 0 0 12px #6a8cff;
+}
+#trek .scent span {
+  width: 150px;
+  height: 9px;
+  border-width: 2px;
+}
+#trek .scent i {
+  background: linear-gradient(90deg, #7d98ff, #e2ebff);
+}
+#trek .ruler {
+  position: absolute;
+  left: 50%;
+  bottom: max(26px, env(safe-area-inset-bottom));
+  translate: -50%;
+  width: min(620px, 62vw);
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+#trek .ruler b {
+  font: 400 clamp(19px, 2.2vw, 30px)/1 var(--display);
+  text-transform: uppercase;
+  color: #ffe2a0;
+  text-shadow:
+    0 2px 0 #5a2408,
+    0 0 16px #000;
+}
+#trek .ruler .hp {
+  width: 100%;
+}
+#trek .ruler .now {
+  background: linear-gradient(#fffbe2, #ffcf4a 45%, #d9820f);
+}
+#trek .place {
+  position: absolute;
+  inset: 30% 0 auto;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  text-align: center;
+  opacity: 0;
+}
+#trek .place.on {
+  animation: arrive 4.4s ease-in-out both;
+}
+@keyframes arrive {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  16%,
+  74% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+#trek .place b {
+  order: 2;
+  font: 400 clamp(34px, 6vw, 82px)/1 var(--display);
+  text-transform: uppercase;
+  color: #fff6e2;
+  text-shadow:
+    0 4px 0 #2a1420,
+    0 0 34px #0c0912;
+}
+#trek .place span {
+  font: 400 clamp(16px, 2vw, 26px)/1 var(--display);
+  color: #ffd884;
+  text-shadow: 0 2px 6px #000;
+}
+#trek .aside {
+  position: absolute;
+  inset: auto 0 max(11%, env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 22px 12%;
+  text-align: center;
+  background: linear-gradient(#0c091200, #0c0912b8 40%, #0c0912b8 68%, #0c091200);
+}
+#trek .aside.on {
+  animation: arise 0.25s ease-out;
+}
+@keyframes arise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+#trek .aside b {
+  font: 400 17px/1 var(--display);
+  text-transform: uppercase;
+  color: var(--c);
+}
+#trek .aside p {
+  margin: 0;
+  max-width: 34em;
+  font: 600 clamp(18px, 2.1vw, 29px)/1.3 system-ui;
+  color: #fff6e2;
+  text-wrap: balance;
+  text-shadow:
+    0 2px 0 #0c0912,
+    0 0 14px #000;
+}
+#trek kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  margin: 0 0.16em;
+  padding: 0.06em 0.44em 0.1em;
+  border: 2px solid;
+  border-color: var(--hewn);
+  background: linear-gradient(#5d525a, #2a232b);
+  font: 400 0.84em/1.3 var(--display);
+  color: #ffd884;
+}
+#trek .riddle {
+  position: absolute;
+  inset: 13% 0 auto;
+  display: grid;
+  justify-items: center;
+}
+#trek .riddle p {
+  margin: 0;
+  width: min(760px, 88vw);
+  padding: 14px 26px 16px;
+  text-align: center;
+  text-wrap: balance;
+  font: 600 clamp(17px, 2vw, 27px)/1.34 system-ui;
+  color: #3a1a08;
+  background: linear-gradient(#fff3cf, #f4cf7e);
+  clip-path: var(--chip);
+}
+#trek .answers b {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 7px 16px 8px;
+  font: 400 clamp(17px, 1.9vw, 26px)/1 var(--display);
+  color: #fff6e2;
+  background: #7a2c0ee8;
+  border: 2px solid #ffd884;
+  white-space: nowrap;
+}
+#trek .answers b.off {
+  opacity: 0.72;
+}
+.face.she {
+  background-size: cover;
+}
+.panel.over.outing-end {
+  justify-content: center;
+  background: radial-gradient(ellipse 62% 78% at 50% 50%, #0c0912e6 30%, #0c0912b0 62%, #0c091240);
+}
+.outing-end .visions {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  max-width: 640px;
+  list-style: none;
+  font-size: 15px;
+  color: #b9abb0;
+}
+.outing-end .visions .on {
+  color: #ffe2a0;
+}
+.outing-end .next {
+  font: 400 20px/1.2 var(--display);
+  color: #9db8ff;
+}
+#pad [data-b='jump'] {
+  display: none;
+}
+#game[data-quest] #pad {
+  width: 262px;
+  height: 236px;
+}
+#game[data-quest] #pad [data-b='jump'] {
+  --s: 88px;
+  display: grid;
+  right: 6px;
+  bottom: 4px;
+  font-size: 15px;
+  background: #3b62a8e0;
+}
+#game[data-quest] #pad [data-b='light'] {
+  --s: 76px;
+  right: 98px;
+  bottom: 10px;
+}
+#game[data-quest] #pad [data-b='heavy'] {
+  --s: 66px;
+  right: 88px;
+  bottom: 90px;
+}
+#game[data-quest] #pad [data-b='special'] {
+  --s: 66px;
+  right: 12px;
+  bottom: 98px;
+}
+#game[data-quest] #pad [data-b='dash'] {
+  --s: 62px;
+  right: 180px;
+  bottom: 22px;
+}
+#game[data-quest] #pad [data-b='guard'] {
+  --s: 56px;
+  right: 164px;
+  bottom: 90px;
+  font-size: 12px;
+}
+#game[data-quest] #pad [data-b='surge'] {
+  --s: 56px;
+  right: 60px;
+  bottom: 164px;
+}
+@media (pointer: coarse) {
+  #trek .aside {
+    inset: auto 22% 7%;
+    padding: 14px 4%;
+  }
+  #trek .ruler {
+    bottom: 8px;
+    width: 40vw;
+  }
+}
+@media (max-width: 700px) {
+  #trek .who {
+    grid-template-columns: 58px 44vw;
+  }
+  #trek .mug {
+    width: 58px;
+    height: 58px;
+  }
+  #trek .finds {
+    top: calc(max(12px, env(safe-area-inset-top)) + 72px);
+    right: 14px;
+  }
+  #trek .scent {
+    top: 96px;
+    left: 16px;
+    translate: 0;
+    justify-items: start;
+  }
+  #trek .aside {
+    inset: 15% 0 auto;
+  }
+  #trek .ruler {
+    top: calc(max(12px, env(safe-area-inset-top)) + 122px);
+    bottom: auto;
+    width: 84vw;
+  }
+  #trek:has(.ruler:not([hidden])) .aside {
+    inset: 25% 0 auto;
+  }
+  #trek .riddle {
+    inset: 24% 0 auto;
+  }
+}
+@media (max-height: 480px) {
+  #trek .mug {
+    width: 58px;
+    height: 58px;
+  }
+  #trek .who {
+    grid-template-columns: 58px 25vw;
+  }
+  #game[data-quest] #pad {
+    bottom: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #trek .place.on,
+  #trek .aside.on,
+  #trek .grain.on b {
+    animation-duration: 0.01s;
+  }
+  #trek .place.on {
+    animation: none;
+    opacity: 1;
+    transition: opacity 0.5s 3s;
+  }
+}

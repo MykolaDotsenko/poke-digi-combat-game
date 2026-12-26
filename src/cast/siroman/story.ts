@@ -28,7 +28,7 @@ export const story: Pick<Beast, 'vow' | 'chapters'> = {
           say: 'У високій траві хтось бігає колами. Може, вона теж це чула.',
           foe: 'zivra',
           level: 0,
-          place: 'meadow',
+          place: 'steppe',
           before: [
             ['zivra', 'Стій! Ти хто? Пес?'],
             ['me', 'Вовк. Межа за тобою. Відійди від неї.'],

@@ -5,7 +5,7 @@ import { face, sight } from './faces';
 import { crowd } from './words';
 import { CAST, type CharId } from '../sim/types';
 import { BEASTS } from '../cast';
-import { $, live, menu, sound } from './desk';
+import { $, go, live, menu, sound } from './desk';
 import { begin, chapter, fight, free, saved, scene, show, shown, wander } from './match';
 import { soundLabel, steps, toggleSound } from './parts';
 import { perilLabel, togglePeril } from './hazards';
@@ -79,7 +79,7 @@ export function home() {
       ['1', 'Середня'],
       ['2', 'Важка'],
     ],
-  )}<button class="btn go" id="go">${goLabel()}</button><div class="row"><button class="btn" id="dex">Звірі</button><button class="btn" id="tale">Історія</button><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="haz">${perilLabel()}</button></div></div></div>`;
+  )}<button class="btn go" id="go">${goLabel()}</button><div class="row"><button class="btn" id="back">Назад</button><button class="btn" id="dex">Звірі</button><button class="btn" id="tale">Історія</button><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="haz">${perilLabel()}</button></div></div></div>`;
   choose(both() ? side : 'me');
   reveal();
   menu.dataset.mode = cfg.mode;
@@ -98,6 +98,10 @@ export function home() {
   };
   $('#how').onclick = () => help(home);
   $('#tale').onclick = tale;
+  $('#back').onclick = () => {
+    sound.ui();
+    void go.doors();
+  };
   $('#dex').onclick = () => {
     sound.ui();
     beasts(cfg.me);

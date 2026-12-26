@@ -16,6 +16,7 @@ export const ARENAS = {
   forge: { name: 'Тераси', tune: 'forge', echo: 0.22, ground: 'forge' },
   mere: { name: 'Плесо', tune: 'mere', echo: 0.34, ground: 'mere' },
   rift: { name: 'Розлом', tune: 'rift', echo: 0.42, ground: 'rift' },
+  steppe: { name: 'Степ', tune: 'steppe', echo: 0.1 },
   heart: { name: 'Осердя', tune: 'heart', echo: 0.62, deep: 'below' },
   kapyshche: { name: 'Капище', tune: 'kapyshche', echo: 0.2, deep: 'shrine' },
 } as const satisfies Record<string, Arena>;

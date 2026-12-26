@@ -1,0 +1,226 @@
+import type { CharId, World } from '../sim/types';
+
+/**
+ * The adventure: one hero walks through open country. Everything here is plain numbers, thousandths of a metre and ticks,
+ * so that the same presses always lead to the same place; the picture, the sound and the page only read it.
+ */
+
+/** What stands in the way. */
+export type FoeKind = 'roller' | 'straw' | 'magpie' | 'mound' | 'lady';
+export type FoeState =
+  | 'sleep'
+  | 'wake'
+  | 'roam'
+  | 'aim'
+  | 'strike'
+  | 'rest'
+  | 'reel'
+  | 'fly'
+  | 'flee'
+  | 'dead'
+  // hers alone
+  | 'drift'
+  | 'reap'
+  | 'whirl'
+  | 'rise'
+  | 'blaze'
+  | 'sink'
+  | 'ask'
+  | 'split'
+  | 'kneel';
+export interface Foe {
+  id: number;
+  kind: FoeKind;
+  /** the middle of its feet; the height counts from the zero of the level, not from the ground */ x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  face: 1 | -1;
+  hp: number;
+  max: number;
+  state: FoeState;
+  t: number;
+  /** whatever this kind has to count */ n: number;
+  /** where it belongs */ home: number;
+  /** ticks until it can be struck by the same blow again */ hurt: number;
+  /** grains it carries away */ loot: number;
+  /** brought by the wind and gone with it */ stray?: boolean;
+}
+
+export type Shape = 'stone' | 'moon' | 'crumb' | 'lift' | 'rick';
+/** Something to stand on that is not the ground. One goes up through it and drops down through it. */
+export interface Plank {
+  /** left end, right end, height of the top */ x: number;
+  w: number;
+  y: number;
+  shape: Shape;
+  /** a lift: how far it goes and how many ticks one way takes */ dx: number;
+  dy: number;
+  span: number;
+  /** a lift that waits for a sign */ sign?: string;
+}
+/** What a plank is doing: for a crumbling one the ticks since a foot was on it; the place of a lift. */
+export interface PlankState {
+  t: number;
+  dx: number;
+  dy: number;
+  on: boolean;
+}
+
+/** A stone woman of the steppe: whoever touches her comes back to her. */
+export interface Baba {
+  x: number;
+  y: number;
+}
+/** Stones that repeat a howl, each in her own voice. Struck in the same order they open the gate named `sign`. */
+export interface Choir {
+  x: readonly number[];
+  y: number;
+  order: readonly number[];
+  sign: string;
+}
+/** Thorns and wire across the way, from the ground up, until the sign is given. */
+export interface Gate {
+  x: number;
+  h: number;
+  sign: string;
+}
+/** A cable on the ground that spits sparks: on for a while, off for a while. */
+export interface Cable {
+  x: number;
+  w: number;
+  y: number;
+  on: number;
+  off: number;
+  shift: number;
+}
+/** Where noon burns, and the places it cannot reach. */
+export interface Noon {
+  x: number;
+  w: number;
+  shade: readonly (readonly [from: number, to: number])[];
+}
+/** Something happens when the hero comes by. */
+export interface Trigger {
+  id: string;
+  x: number;
+  /** only if this has been done already */ after?: string;
+  /** words that stop everything, by their name in the script of the chapter */ talk?: string;
+  /** words said on the way */ aside?: string;
+  /** a real duel */ duel?: CharId;
+  /** a sign that is given at once */ sign?: string;
+  boss?: true;
+}
+export interface Spawn {
+  kind: FoeKind;
+  x: number;
+  /** height above the ground */ up: number;
+}
+/** Wind that brings rollers as long as the hero is between the two. */
+export interface Gust {
+  x: number;
+  w: number;
+  every: number;
+  /** where they come from */ from: 1 | -1;
+}
+export interface Spot {
+  x: number;
+  y: number;
+  /** seen and taken only while a howl still hangs in the air */ hidden?: boolean;
+}
+export interface Region {
+  x: number;
+  name: string;
+  /** the light and the weather, see src/render/quest */ mood: 'frost' | 'wires' | 'noon';
+}
+export interface Level {
+  id: string;
+  hero: CharId;
+  /** the ground: corners from left to right. Two with the same x are a wall; below `ABYSS` there is no bottom */ land: readonly (readonly [
+    number,
+    number,
+  ])[];
+  planks: readonly Plank[];
+  babas: readonly Baba[];
+  choirs: readonly Choir[];
+  gates: readonly Gate[];
+  cables: readonly Cable[];
+  noons: readonly Noon[];
+  gusts: readonly Gust[];
+  spawns: readonly Spawn[];
+  grains: readonly Spot[];
+  feathers: readonly Spot[];
+  triggers: readonly Trigger[];
+  regions: readonly Region[];
+  /** the field of the last meeting: from, to */ field: readonly [number, number];
+  start: number;
+}
+
+export type QuestEvent =
+  | { type: 'grain' | 'feather' | 'baba' | 'spark' | 'crumble' | 'bounce' | 'sweat' | 'lost' | 'burst'; x: number; y: number }
+  /** a foe is struck, falls, is about to strike, strikes; `kind` tells who */
+  | { type: 'hurt' | 'fell' | 'warn' | 'deed' | 'clank'; kind: FoeKind; id: number; x: number; y: number; dir: number; heavy: boolean }
+  /** a stone answers (`n` = its voice) or has been struck rightly or wrongly */
+  | { type: 'answer' | 'right' | 'wrong'; n: number; x: number; y: number }
+  | { type: 'sign'; id: string }
+  | { type: 'howl'; x: number; y: number }
+  | { type: 'talk' | 'aside'; id: string }
+  | { type: 'duel'; foe: CharId; id: string }
+  | { type: 'noon'; what: 'warn' | 'burn' | 'over' }
+  | { type: 'region'; n: number }
+  | { type: 'lady'; what: 'rise' | 'ask' | 'right' | 'wrong' | 'split' | 'one' | 'phase' | 'kneel'; x: number; y: number; n: number }
+  | { type: 'fallen' | 'back' | 'done' };
+
+/** A whirl of hot dust, a ridge that runs through the ground, a ball of light. */
+export interface Hazard {
+  kind: 'whirl' | 'ridge' | 'ray';
+  x: number;
+  y: number;
+  vx: number;
+  t: number;
+  life: number;
+}
+
+export interface Riddle {
+  /** where the three answers stand */ x: readonly [number, number, number];
+  right: number;
+  n: number;
+  t: number;
+}
+
+export interface Quest {
+  level: Level;
+  /** The hero is the first of the two; the second is nobody, only the place he looks at. */ w: World;
+  /** height of what is under his feet, from the zero of the level; his own `y` counts from here */ floor: number;
+  /** ticks since he last stood on something, and the plank he stands on */ aloft: number;
+  on: number;
+  /** drops through planks for so many ticks */ sink: number;
+  /** the way he looks, his speed along the ground, and ticks for which a wish to jump still counts */ look: 1 | -1;
+  pace: number;
+  leap: number;
+  /** buttons held a tick ago */ held: number;
+  /** the last good ground he stood on */ firm: number;
+  /** nobody can hurt him for so many ticks */ safe: number;
+  /** his howl still hangs in the air for so many ticks */ echo: number;
+  foes: Foe[];
+  hazards: Hazard[];
+  planks: PlankState[];
+  /** numbers of what has been taken */ grains: Set<number>;
+  feathers: Set<number>;
+  /** grains lost for good are paid back from here */ purse: number;
+  /** signs given and triggers done */ done: Set<string>;
+  baba: number;
+  /** what the stones have been told so far, and when they answer */ choir: { n: number; heard: number[]; t: number };
+  noonT: number;
+  shaded: boolean;
+  region: number;
+  phase: 'play' | 'talk' | 'duel' | 'dead' | 'done';
+  phaseT: number;
+  riddle: Riddle | null;
+  falls: number;
+  ticks: number;
+  seed: number;
+  next: number;
+  /** the hero cannot leave the field of the last meeting */ locked: boolean;
+  events: QuestEvent[];
+}

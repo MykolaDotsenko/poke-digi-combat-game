@@ -82,7 +82,7 @@ export function fighter(char: CharId, side: 0 | 1, mods: Mods, rounds = 0, meter
 export const waits = (s: Shot) => s.vx === 0;
 
 /** How far from the middle the ring reaches. He who digs has a smaller one, so that both stay in sight. */
-export const rim = (w: World) => (w.boss ? DEN : STAGE);
+export const rim = (w: World) => (w.open ? 1e9 : w.boss ? DEN : STAGE);
 
 /** Feet on the clear ice near the edge. */
 export const slick = (w: World, f: Fighter) => w.hazard?.ground === 'mere' && f.y === 0 && inStrip(w.hazard, f.x, STAGE);
