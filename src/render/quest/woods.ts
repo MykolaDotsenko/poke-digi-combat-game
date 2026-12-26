@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { color, float, mix, mx_fractal_noise_float, smoothstep, uniform, uv, vec3 } from 'three/tsl';
+import { float, mix, mx_fractal_noise_float, smoothstep, uniform, uv, vec3 } from 'three/tsl';
 import type { Quest } from '../../quest';
 import { watched } from '../../quest/land';
 import type { Gate, Level, Loop, Plank } from '../../quest/types';
@@ -9,6 +9,7 @@ import { MM } from '../units';
 import { herd } from './beasts';
 import { forestAir } from './climes/forest';
 import { Country, type Lent } from './country';
+import { Falls } from './falls';
 import { clamp, ease, near, type Company } from './puppets';
 import { mood, parts, type Mood, type Parts } from './stuff';
 import { lineAt, spot } from './terrain';
@@ -33,7 +34,7 @@ export class Woods extends Country {
   /** squash of each mushroom: 1 = just jumped on */
   private pressed: number[] = [];
   private heaps: { o: THREE.Mesh; k: Mood; light: THREE.Mesh; shine: N; up: number; jolt: number }[] = [];
-  private cones: { o: THREE.Mesh; shade: THREE.Mesh }[] = [];
+  private cones!: Falls;
   private ridges: THREE.Mesh[] = [];
 
   static async create(level: Level, lent: Lent) {
@@ -51,7 +52,7 @@ export class Woods extends Country {
     this.den();
   }
   protected rare() {
-    return [this.heaps[0].o, this.heaps[0].light, this.cones[0].o, this.cones[0].shade, this.ridges[0]];
+    return [this.heaps[0].o, this.heaps[0].light, ...this.cones.first, this.ridges[0]];
   }
   /** Things that never move need no new place on every frame. */
   private still(o: THREE.Object3D) {
@@ -282,18 +283,8 @@ export class Woods extends Country {
       o.rotation.y = -0.6;
       this.heaps.push({ o, k, light, shine, up: 0, jolt: 0 });
     }
-    const shade = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }),
-      d: N = uv().sub(0.5).length().mul(2);
-    shade.colorNode = color('#0a0c12');
-    shade.opacityNode = smoothstep(1, 0.35, d).mul(0.62);
     const quiet = mood('#ffb050');
-    for (let i = 0; i < 9; i++) {
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.1).rotateX(-Math.PI / 2), shade);
-      s.visible = false;
-      s.renderOrder = 1;
-      this.group.add(s);
-      this.cones.push({ o: add('cone', quiet), shade: s });
-    }
+    this.cones = new Falls(9, () => add('cone', quiet), this.group);
     for (let i = 0; i < 5; i++) this.ridges.push(add('root', quiet));
   }
   /** A heap that has been struck in vain. */
@@ -340,20 +331,7 @@ export class Woods extends Country {
       h.light.visible = h.shine.value > 0.02;
       h.light.position.set(h.o.position.x, h.o.position.y + 1, -0.75);
     });
-    const falls = q.hazards.filter((h) => h.kind === 'cone');
-    this.cones.forEach(({ o, shade }, i) => {
-      const h = falls[i];
-      o.visible = shade.visible = !!h;
-      if (!h) return;
-      const x = h.x * MM,
-        low = lineAt(this.land.line, x),
-        high = h.y * MM - low;
-      o.position.set(x, h.y * MM + 0.1, 0);
-      o.rotation.set(h.t * 0.13, h.t * 0.09 + i, Math.PI + 0.3 * Math.sin(h.t * 0.2));
-      o.scale.setScalar(1.05);
-      shade.position.set(x, low + 0.06, 0);
-      shade.scale.setScalar(1.15 - 0.6 * clamp(high / 9));
-    });
+    this.cones.show(q.hazards, (x) => lineAt(this.land.line, x));
     const runs = q.hazards.filter((h) => h.kind === 'ridge');
     this.ridges.forEach((o, i) => {
       const h = runs[i];

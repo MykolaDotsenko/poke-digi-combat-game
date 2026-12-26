@@ -20,9 +20,14 @@ export const SIZE: Record<FoeKind, readonly [half: number, tall: number]> = {
   weaver: [560, 800],
   boar: [820, 1300],
   leshy: [820, 3600],
+  cinder: [400, 820],
+  kite: [480, 700],
+  warden: [560, 2250],
+  toad: [640, 1050],
+  serpent: [820, 1350],
 };
 /** Those one meets only once, at the end. */
-export const RULERS: ReadonlySet<FoeKind> = new Set<FoeKind>(['lady', 'leshy']);
+export const RULERS: ReadonlySet<FoeKind> = new Set<FoeKind>(['lady', 'leshy', 'serpent']);
 const SMALL = new Set<Foe['state']>(['hide', 'found']);
 export const HP: Record<FoeKind, number> = {
   roller: 30,
@@ -35,6 +40,11 @@ export const HP: Record<FoeKind, number> = {
   weaver: 120,
   boar: 300,
   leshy: 2500,
+  cinder: 60,
+  kite: 80,
+  warden: 280,
+  toad: 140,
+  serpent: 2700,
 };
 export const boxOf = (e: Foe): [number, number, number, number] => {
   const [half, tall] = e.kind === 'leshy' && SMALL.has(e.state) ? [440, 1350] : SIZE[e.kind];
@@ -131,7 +141,28 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   if (e.state === 'dead') return false;
   if (e.kind === 'lady' && ['rise', 'blaze', 'sink', 'ask'].includes(e.state)) return false;
   if (e.kind === 'leshy' && ['sleep', 'sink', 'hide', 'grow', 'kneel'].includes(e.state)) return false;
+  if (e.kind === 'serpent' && ['sleep', 'wake', 'swap', 'kneel'].includes(e.state)) return false;
   e.hurt = shot ? 14 : 9;
+  if (e.kind === 'cinder') {
+    // nobody breaks a coal; one sends it to somebody else
+    enter(e, 'reel');
+    e.face = dir;
+    e.vx = dir * (heavy ? 150 : 105);
+    e.vy = m.launch ? 120 : 66;
+    say(q, 'hurt', e, dir, heavy);
+    w.hitstop = Math.max(w.hitstop, 5);
+    return true;
+  }
+  // The iron door stops everything. Weight pushes it aside, and then there is somebody behind it.
+  if (e.kind === 'warden' && (e.state === 'roam' || e.state === 'aim' || e.state === 'sleep') && dir === -e.face) {
+    say(q, 'clank', e, dir, heavy);
+    w.hitstop = Math.max(w.hitstop, 6);
+    if (heavy) {
+      enter(e, 'rest');
+      e.vx = dir * 40;
+    } else if (!shot) f.vx = -dir * 80;
+    return true;
+  }
   if (e.kind === 'lady' && e.stray) {
     // nothing but hot air
     enter(e, 'dead');
@@ -149,9 +180,11 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   let dmg = Math.trunc((damage * (100 + rage(f))) / 100);
   if (f.form > 0) dmg = Math.trunc((dmg * FORM_POWER[f.form as 1 | 2]) / 100);
   const ruler = RULERS.has(e.kind),
-    tired = ruler && (e.state === 'rest' || e.state === 'found');
+    tired = ruler && (e.state === 'rest' || e.state === 'found' || e.state === 'choke');
   // as tall as a pine he hardly feels a wolf at his ankles
   if (e.kind === 'leshy' && !tired) dmg = dmg >> 1;
+  // scales are thin only where he breathes
+  if (e.kind === 'serpent' && !tired) dmg = (dmg * 3) >> 2;
   if (tired) dmg = Math.trunc((dmg * 5) / 4);
   e.hp = Math.max(0, e.hp - dmg);
   f.meter = Math.min(METER, f.meter + 12 + (dmg >> 2));
@@ -170,7 +203,7 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   });
   say(q, 'hurt', e, dir, heavy);
   if (!ruler && f.pack && !shot) snatch(w, 0, e.x, y - q.floor);
-  if (e.kind === 'leshy') return true;
+  if (e.kind === 'leshy' || e.kind === 'serpent') return true;
   if (e.kind === 'lady') {
     if (e.hp === 0) return true;
     // she gives way only to weight, and not in the middle of what she does
@@ -180,11 +213,11 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   if (e.hp === 0) {
     enter(e, 'dead');
     e.vx = dir * (heavy ? 95 : 50);
-    e.vy = e.kind === 'magpie' || e.kind === 'wisp' || e.kind === 'weaver' ? 20 : 90;
+    e.vy = e.kind === 'magpie' || e.kind === 'wisp' || e.kind === 'weaver' || e.kind === 'kite' ? 20 : 90;
     say(q, 'fell', e, dir, heavy);
     q.purse += e.loot;
     e.loot = 0;
-    f.hp = Math.min(maxHp(f), f.hp + (e.kind === 'mound' ? 60 : 20));
+    f.hp = Math.min(maxHp(f), f.hp + (e.kind === 'mound' || e.kind === 'warden' ? 60 : 20));
   } else if ((e.kind !== 'mound' && e.kind !== 'boar') || heavy) {
     const busy = (e.kind === 'mound' || e.kind === 'boar') && e.state === 'strike';
     if (!busy) {

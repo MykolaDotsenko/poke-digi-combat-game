@@ -94,6 +94,31 @@ export function spot(line: Line, x: number, z: number, room = 1.2): THREE.Vector
   return y < -5 ? null : new THREE.Vector3(x + wander(x, z), y + relief(x, z), z);
 }
 
+/** Where the ground is not what it usually is, metres from left to right. */
+export interface Waters {
+  /** islands: here the ground lies in a river, so it ends a few steps behind the way and before it, and no ravine closes */ isles?: readonly (readonly [
+    from: number,
+    to: number,
+  ])[];
+  /** bridges: here is no ground at all, only a river; the bridge is built by the country */ decks?: readonly (readonly [
+    from: number,
+    to: number,
+  ])[];
+}
+/** The line of the ground without its bridges. */
+export function dry(line: Line, decks: Waters['decks'] = []): Line {
+  let all = line;
+  for (const [a, b] of decks)
+    all = [
+      ...all.filter(([x], i) => x < a || (x === a && i <= all.findIndex(([q]) => q === a))),
+      [a, DEEP - 0.5] as const,
+      [b, DEEP - 0.5] as const,
+      [b, lineAt(line, b + 0.001)] as const,
+      ...all.filter(([x]) => x > b),
+    ];
+  return all;
+}
+
 /** Steps of the way itself, without the ravines: where, and which side is the higher one. */
 export const steps = (line: Line): [x: number, up: 1 | -1][] =>
   line.flatMap(([x, y], i): [number, 1 | -1][] => {
@@ -115,7 +140,7 @@ export interface Relief {
   from: number;
   long: number;
 }
-export function survey(line: Line): Relief {
+export function survey(line: Line, isles: Waters['isles'] = []): Relief {
   const from = line[0][0],
     n = Math.ceil((line.at(-1)![0] - from) / CELL) + 1,
     data = new Uint16Array(n * 4),
@@ -130,7 +155,7 @@ export function survey(line: Line): Relief {
         half(Math.max(DEEP, y)),
         half(y < -5 || cliff > 0.5 ? 0 : 1),
         half(walls.some(([w, up]) => (x - w) * up > -0.5 && (x - w) * up < 6) ? 0 : 1),
-        half(1),
+        half(isles.some(([a, b]) => x >= a && x <= b) ? 0 : 1),
       ],
       i * 4,
     );
@@ -140,7 +165,7 @@ export function survey(line: Line): Relief {
   map.needsUpdate = true;
   return { map, from, long: n * CELL };
 }
-/** Height (x) of the ground at `x`, its cover (y) and the cover in front of the way (z), read on the graphics card. */
+/** Height (x) of the ground at `x`, its cover (y), the cover in front of the way (z), and whether it reaches far (w: 1) or is an island (0); read on the graphics card. */
 export const groundAt = ({ map, from, long }: Relief, x: N): N =>
   (
     texture(
@@ -153,7 +178,7 @@ export const groundAt = ({ map, from, long }: Relief, x: N): N =>
         0.5,
       ),
     ) as N
-  ).level(0).xyz;
+  ).level(0);
 
 /** Every place on the ground and what it is made of. */
 function earth(t: N, rock: THREE.Texture, clime: Climate): THREE.MeshStandardNodeMaterial {
@@ -257,8 +282,9 @@ export class Terrain {
     rock: THREE.Texture,
     clime: Climate,
     chunk = 36,
+    private readonly waters: Waters = {},
   ) {
-    this.relief = survey(line);
+    this.relief = survey(line, waters.isles);
     const mat = earth(t, rock, clime),
       from = line[0][0],
       to = line.at(-1)![0];
@@ -272,7 +298,7 @@ export class Terrain {
     under.receiveShadow = true;
     this.group.add(under);
     const mist = vapour(t, clime);
-    for (const [a, b] of this.pits())
+    for (const [a, b] of this.pits().filter(([a, b]) => !this.isle((a + b) / 2)))
       for (const [i, y] of [-3.4, -4.8, -6.4].entries()) {
         const q = new THREE.Mesh(new THREE.PlaneGeometry(b - a + 3, 26, 8, 1).rotateX(-Math.PI / 2).translate((a + b) / 2, y, -8), mist);
         q.renderOrder = 1 + i;
@@ -313,6 +339,9 @@ export class Terrain {
     g.computeVertexNormals();
     return g;
   }
+  private isle(x: number) {
+    return !!this.waters.isles?.some(([a, b]) => x >= a && x <= b);
+  }
   /** Left and right edge of every ravine. */
   pits(): [number, number][] {
     const all: [number, number][] = [];
@@ -349,10 +378,18 @@ export class Terrain {
     }
     if (cols.at(-1)![0] < b) add(b, lineAt(this.line, b));
     const walls = steps(this.line),
-      rims = this.pits().map(([p, q]) => [p, q, this.rim(p, -1), this.rim(q, 1)]),
+      rims = this.pits()
+        .filter(([p, q]) => !this.isle((p + q) / 2))
+        .map(([p, q]) => [p, q, this.rim(p, -1), this.rim(q, 1)]),
+      // an island goes under a few steps from the way
+      shore = (x: number, z: number) =>
+        this.isle(x) ? smooth(-3.4, -6.4, z + 0.8 * Math.sin(x * 0.9)) + smooth(2.3, 4.6, z + 0.4 * Math.sin(x * 1.3)) : 0,
       // the bottom rises to the level of both edges once the ravine is behind
       deep = (x: number, y: number, z: number) => {
-        if (y > DEEP + 0.1) return y + relief(x, z);
+        if (y > DEEP + 0.1) {
+          const s = shore(x, z);
+          return (y + relief(x, z)) * (1 - s) + DEEP * s;
+        }
         const c = z < BACK && rims.find(([p, q]) => x >= p && x <= q);
         return c ? c[2] + ((c[3] - c[2]) * (x - c[0])) / (c[1] - c[0]) + relief(x, z) : y + 0.4 * Math.sin(x * 1.3 + z);
       };

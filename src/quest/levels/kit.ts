@@ -24,3 +24,6 @@ export const PIT = -12;
 /** A tree that walks to and fro while nobody looks at it; one stands on its back. */
 export const strider = (x: number, y: number, dx: number, span: number, w = 2.6): Plank =>
   plank(x, y, w, 'strider', { dx: mm(dx), span, shy: true });
+/** A pan on two chains: it swings `dx` metres to each side and rises by `dy` there. `x` is its left end while it hangs still. */
+export const swing = (x: number, y: number, dx: number, dy: number, span: number, w = 2.6): Plank =>
+  plank(x, y, w, 'swing', { dx: mm(dx), dy: mm(dy), span });

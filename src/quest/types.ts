@@ -7,8 +7,9 @@ import type { CharId, World } from '../sim/types';
  */
 
 /** What stands in the way. */
-export type BossKind = 'lady' | 'leshy';
-export type FoeKind = 'roller' | 'straw' | 'magpie' | 'mound' | 'stump' | 'wisp' | 'weaver' | 'boar' | BossKind;
+export type BossKind = 'lady' | 'leshy' | 'serpent';
+export type FoeKind =
+  'roller' | 'straw' | 'magpie' | 'mound' | 'stump' | 'wisp' | 'weaver' | 'boar' | 'cinder' | 'kite' | 'warden' | 'toad' | BossKind;
 export type FoeState =
   | 'sleep'
   | 'wake'
@@ -38,7 +39,12 @@ export type FoeState =
   | 'hide'
   | 'found'
   | 'grow'
-  // both
+  // the one under the bridge
+  | 'inhale'
+  | 'choke'
+  | 'hail'
+  | 'swap'
+  // all of them
   | 'kneel';
 export interface Foe {
   id: number;
@@ -57,10 +63,14 @@ export interface Foe {
   /** ticks until it can be struck by the same blow again */ hurt: number;
   /** grains it carries away */ loot: number;
   /** brought by the wind and gone with it */ stray?: boolean;
+  /** whoever has three heads: the one that is awake */ head?: number;
 }
 
-/** `cap` = a mushroom that throws up whoever lands on it; `strider` = the back of a tree that walks */
-export type Shape = 'stone' | 'moon' | 'crumb' | 'lift' | 'rick' | 'root' | 'cap' | 'strider';
+/**
+ * `cap` = a mushroom that throws up whoever lands on it; `strider` = the back of a tree that walks;
+ * `crust` = the river of fire holds its breath and carries, but only while a howl rings; `swing` hangs on chains; `ember` = iron that grows hot underfoot
+ */
+export type Shape = 'stone' | 'moon' | 'crumb' | 'lift' | 'rick' | 'root' | 'cap' | 'strider' | 'crust' | 'swing' | 'ember';
 /** Something to stand on that is not the ground. One goes up through it and drops down through it. */
 export interface Plank {
   /** left end, right end, height of the top */ x: number;
@@ -73,7 +83,7 @@ export interface Plank {
   /** a lift that waits for a sign */ sign?: string;
   /** it moves only while nobody looks at it */ shy?: boolean;
 }
-/** What a plank is doing: for a crumbling one the ticks since a foot was on it; the place of a lift. */
+/** What a plank is doing: for a crumbling one the ticks since a foot was on it; how hot the iron is; the place of a lift. */
 export interface PlankState {
   t: number;
   dx: number;
@@ -119,6 +129,21 @@ export interface Cable {
   off: number;
   shift: number;
 }
+/** The river spits here: a column of fire from below up to `y`. It is quiet as long as a howl rings. */
+export interface Vent {
+  x: number;
+  w: number;
+  y: number;
+  on: number;
+  off: number;
+  shift: number;
+}
+/** Between the two the fire runs after him over the bridge. */
+export interface Chase {
+  x: number;
+  to: number;
+  speed: number;
+}
 /** Where noon burns, and the places it cannot reach. */
 export interface Noon {
   x: number;
@@ -156,7 +181,8 @@ export interface Spot {
 export interface Region {
   x: number;
   name: string;
-  /** the light and the weather, see src/render/quest */ mood: 'frost' | 'wires' | 'noon' | 'edge' | 'thicket' | 'heart';
+  /** the light and the weather, see src/render/quest */ mood:
+    'frost' | 'wires' | 'noon' | 'edge' | 'thicket' | 'heart' | 'ash' | 'river' | 'span';
 }
 export interface Level {
   id: string;
@@ -174,6 +200,9 @@ export interface Level {
   cables: readonly Cable[];
   noons: readonly Noon[];
   loops: readonly Loop[];
+  vents?: readonly Vent[];
+  chases?: readonly Chase[];
+  /** here the ground is a bridge: from, to */ decks?: readonly (readonly [number, number])[];
   gusts: readonly Gust[];
   spawns: readonly Spawn[];
   grains: readonly Spot[];
@@ -200,16 +229,22 @@ export type QuestEvent =
   /** what the master of the forest does; `n` = which of the three heaps */
   | { type: 'leshy'; what: 'rise' | 'small' | 'found' | 'wrong' | 'tall' | 'kneel'; x: number; y: number; n: number }
   /** the way has led him back; a tree has made a step behind him */
+  | { type: 'serpent'; what: 'rise' | 'inhale' | 'blaze' | 'choke' | 'head' | 'kneel'; x: number; y: number; n: number }
+  /** the river is about to spit, spits; pitch has come down */
+  | { type: 'seethe' | 'spout' | 'splash' | 'sear'; x: number; y: number }
+  /** the fire on the bridge */
+  | { type: 'chase'; what: 'start' | 'bite' | 'over'; x: number; y: number }
   | { type: 'astray'; x: number; y: number; by: number }
   | { type: 'tread'; x: number; y: number }
   | { type: 'fallen' | 'back' | 'done' };
 
-/** A whirl of hot dust, a ridge that runs through the ground, a ball of light. */
+/** A whirl of hot dust, a ridge that runs through the ground, a ball of light, something heavy from above, a lump of pitch, a place that burns. */
 export interface Hazard {
-  kind: 'whirl' | 'ridge' | 'ray' | 'cone';
+  kind: 'whirl' | 'ridge' | 'ray' | 'cone' | 'pitch' | 'flame';
   x: number;
   y: number;
   vx: number;
+  vy?: number;
   t: number;
   life: number;
 }
@@ -251,6 +286,7 @@ export interface Quest {
   phaseT: number;
   riddle: Riddle | null;
   /** three heaps of moss, and he is under one of them */ hiding: { x: readonly [number, number, number]; right: number; t: number } | null;
+  /** the fire that runs after him: which of them, and how far it has come */ chase: { n: number; x: number } | null;
   /** ticks he has had his back to each of the gates */ backs: number[];
   falls: number;
   ticks: number;

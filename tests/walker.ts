@@ -1,6 +1,7 @@
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, U } from '../src/sim/types';
 import type { Quest } from '../src/quest';
 import { SIZE } from '../src/quest/fray';
+import { vent } from '../src/quest/fire';
 import { firm, ground, left, top } from '../src/quest/land';
 
 /** Plays the adventure the way a patient newcomer would: looks a jump ahead, strikes what stands in the way, hides from the sun. */
@@ -22,6 +23,26 @@ export function walker() {
     if (hold > 0) hold--;
     const up = hold > 0 ? U : 0;
 
+    const worm = q.foes.find((e) => e.kind === 'serpent');
+    // ---- the one under the bridge ----
+    if (q.locked && worm) {
+      const d = Math.abs(worm.x - f.x),
+        ahead = worm.x > f.x === f.facing > 0,
+        cone = q.hazards.find((h) => h.kind === 'cone' && Math.abs(h.x - f.x) < 1000),
+        away = f.x < (level.field[0] + level.field[1]) / 2 ? R : L;
+      if (hold) return U;
+      if (worm.state === 'inhale') return f.y === 0 ? press(SPECIAL, 12) : 0;
+      if (worm.state === 'sweep' && d < 2600 && (f.x - worm.x) * worm.face > 0) hold = 14;
+      if (worm.state === 'aim') return worm.t > 24 ? away : 0;
+      if (cone) return cone.x > f.x ? L : R;
+      const flame = q.hazards.find((h) => h.kind === 'flame' && Math.abs(h.x - f.x) < 900);
+      if (flame) return flame.x > f.x ? L : R;
+      if (worm.state === 'rest' || worm.state === 'choke' || worm.state === 'drift') {
+        if (d > 1500) return worm.state === 'drift' ? 0 : go(worm.x);
+        return (ahead ? 0 : go(worm.x)) | press(tap % 50 < 25 ? LIGHT : HEAVY, 8);
+      }
+      return hold ? U : 0;
+    }
     const old = q.foes.find((e) => e.kind === 'leshy');
     // ---- the master of the forest ----
     if (q.locked && old) {
@@ -72,6 +93,13 @@ export function walker() {
     if (foe && f.y === 0 && !hold) {
       const d = Math.abs(foe.x - f.x),
         ahead = foe.x > f.x === f.facing > 0;
+      if (foe.kind === 'cinder') {
+        if (foe.state === 'reel') return d < 2600 ? (foe.x > f.x ? L : R) : 0;
+        if (d < 1500) return ahead ? press(LIGHT, 6) : go(foe.x);
+        if (d < 2600) return 0;
+      }
+      if (foe.kind === 'warden' && (foe.state === 'aim' || foe.state === 'strike') && d < 3300) return foe.x > f.x ? L : R;
+      if (foe.kind === 'warden' && d < 1900) return ahead ? press(foe.state === 'rest' ? LIGHT : HEAVY, 8) : go(foe.x);
       const wave = q.hazards.find((h) => Math.abs(h.x - f.x) < 1300);
       if (wave) {
         hold = 12;
@@ -123,6 +151,17 @@ export function walker() {
       if (next !== undefined && Math.abs(next - f.x) < 500 && q.noonT > 130) return 0;
     }
     if (hold) return R | up;
+    // ---- the river is about to spit ----
+    const spit = !q.chase && (level.vents ?? []).find((v) => v.x + v.w > f.x - 300 && v.x < f.x + 4200);
+    if (spit && f.y === 0 && q.on < 0) {
+      const t = (q.ticks + spit.shift) % (spit.on + spit.off),
+        need = Math.ceil((spit.x + spit.w + 700 - f.x) / 100);
+      if (spit.x > f.x + 500 && (vent(q, spit) > 0 || t + need > spit.off)) return spit.x < f.x + 1000 ? L : 0;
+    }
+    // ---- fire that has to hold its breath first ----
+    const skin = level.planks.find((p) => p.shape === 'crust' && p.x > f.x - 200 && p.x < f.x + 1900 && p.y < feet + 1500);
+    if (skin && f.y === 0 && level.planks[q.on]?.shape !== 'crust' && q.echo < 330 && ground(level, skin.x + 300) < -5000)
+      return q.echo > 250 ? 0 : press(SPECIAL, 20);
     // ---- a cable ----
     const c = level.cables.find((k) => k.x - f.x > 0 && k.x - f.x < 1500);
     if (c && f.y === 0) {
@@ -134,7 +173,14 @@ export function walker() {
       let best = ground(level, x);
       level.planks.forEach((p, i) => {
         const s = q.planks[i];
-        if (firm(q, p, s) && p.shape !== 'moon' && x > left(p, s) && x < left(p, s) + p.w && top(p, s) < feet + 2100)
+        if (
+          firm(q, p, s) &&
+          p.shape !== 'moon' &&
+          (p.shape !== 'crust' || ground(level, p.x + 200) < -5000) &&
+          x > left(p, s) &&
+          x < left(p, s) + p.w &&
+          top(p, s) < feet + 2100
+        )
           best = Math.max(best, top(p, s));
       });
       return best;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { create, resume, save, settle, step, type Quest } from '../src/quest';
 import { meadows } from '../src/quest/levels/meadows';
 import { forest } from '../src/quest/levels/forest';
+import { bridge } from '../src/quest/levels/bridge';
 import { ground, top } from '../src/quest/land';
 import { walker } from './walker';
 
@@ -131,6 +132,7 @@ describe('the walking forest', () => {
     for (const [level, kinds] of [
       [forest, ['stump', 'boar', 'weaver', 'leshy']],
       [meadows, ['roller', 'straw']],
+      [bridge, ['warden', 'toad', 'serpent']],
     ] as const)
       for (const kind of kinds) {
         const q = create(level),
@@ -175,5 +177,86 @@ describe('the walking forest', () => {
     for (let i = 0; i < 40; i++) back += step(k, 2).events.filter((e) => e.type === 'astray').length;
     expect(back).toBe(1);
     expect(f.x).toBeLessThan(l.x - l.back + 4000);
+  });
+});
+
+describe('the bridge over the river of fire', () => {
+  const q = create(bridge),
+    { seen } = walk(q, 80000, (k) => k.phase === 'done');
+  it('can be walked to the one who lives under it, and past him', () => {
+    if (process.env.V)
+      console.log(q.phase, q.w.f[0].x, q.floor, q.ticks / 3600, 'falls', q.falls, 'baba', q.baba, 'grains', q.grains.size, seen);
+    expect(q.phase).toBe('done');
+    expect(q.baba).toBe(bridge.babas.length - 1);
+  });
+  it('keeps everything on firm ground', () => {
+    for (const b of bridge.babas) expect(Math.abs(b.y - ground(bridge, b.x))).toBeLessThan(120);
+    for (const t of bridge.triggers) expect(ground(bridge, t.x)).toBeGreaterThan(-500);
+    for (const s of bridge.spawns) expect(ground(bridge, s.x)).toBeGreaterThan(-500);
+  });
+  /** Alone at one place, with nobody around but `kinds`. */
+  const alone = (x: number, ...kinds: string[]) => {
+    const k = create(bridge),
+      f = k.w.f[0];
+    for (const t of bridge.triggers) k.done.add(t.id);
+    k.foes = kinds.map((n) => k.foes.find((e) => e.kind === n)!);
+    f.x = k.firm = x;
+    k.floor = ground(bridge, x);
+    return { k, f };
+  };
+  it('has a river that listens to a howl', () => {
+    const v = bridge.vents![0],
+      spouts = (echo: number) => {
+        const { k } = alone(v.x - 3000);
+        let n = 0;
+        for (let i = 0; i < 400; i++) {
+          if (echo) k.echo = echo;
+          n += step(k, 0).events.filter((e) => e.type === 'spout').length;
+        }
+        return n;
+      };
+    expect(spouts(0)).toBeGreaterThan(0);
+    expect(spouts(400)).toBe(0);
+  });
+  it('lets a struck coal burst among its own', () => {
+    const { k, f } = alone(284000, 'cinder', 'warden'),
+      [coal, guard] = k.foes;
+    Object.assign(coal, { x: f.x + 1100, y: k.floor, state: 'roam' });
+    Object.assign(guard, { x: f.x + 4600, y: ground(bridge, f.x + 4600), state: 'roam', face: -1 });
+    k.look = f.facing = 1;
+    const before = guard.hp;
+    for (let i = 0; i < 90; i++) step(k, i < 2 ? 16 : 0);
+    expect(coal.state).toBe('dead');
+    expect(guard.hp).toBeLessThan(before);
+    expect(f.hp).toBeGreaterThan(900);
+  });
+  it('stops a plain blow at the iron door and gives way to a heavy one', () => {
+    const after = (button: number) => {
+      const { k, f } = alone(284000, 'warden'),
+        [e] = k.foes;
+      Object.assign(e, { x: f.x + 1200, y: k.floor, state: 'roam', face: -1, t: -200 });
+      k.look = f.facing = 1;
+      for (let i = 0; i < 40; i++) step(k, i < 2 ? button : 0);
+      return e;
+    };
+    expect(after(16)).toMatchObject({ state: 'roam', hp: 280 });
+    expect(after(32).state).toBe('rest');
+  });
+  it('chokes the breath of the serpent with a howl, and only then', () => {
+    const states = (howl: boolean) => {
+      const { k, f } = alone(415000, 'serpent'),
+        [e] = k.foes,
+        seen = new Set<string>();
+      k.locked = true;
+      Object.assign(e, { state: 'inhale', t: 0, x: f.x + 5000, y: k.floor + 700 });
+      for (let i = 0; i < 110; i++) {
+        step(k, howl && i > 20 && i < 23 ? 64 : 0);
+        seen.add(e.state);
+      }
+      return seen;
+    };
+    expect(states(true)).toContain('choke');
+    expect(states(true)).not.toContain('blaze');
+    expect(states(false)).toContain('blaze');
   });
 });

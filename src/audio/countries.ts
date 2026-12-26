@@ -1,0 +1,123 @@
+import { any, one, thunder, trickle, wings, type Tone } from './nature';
+
+/** Country one can walk through: the arenas the adventure leads across. */
+export const COUNTRIES = {
+  /** A forest that listens: leaves overhead, old wood that creaks as if it shifted its weight, an owl, and drops from the last rain. */
+  forest: {
+    bed: (b) => {
+      b.wind({ kind: 'lowpass', f: 320, vol: 0.3, gust: 0.7, slow: 12 });
+      b.wind({ f: 1900, q: 0.7, vol: 0.2, sway: 0.4, gust: 0.9, slow: 7.3, pan: -0.4 });
+      b.wind({ f: 3600, q: 0.8, vol: 0.12, sway: 0.5, gust: 0.9, slow: 5.2, pan: 0.5 });
+      b.hum({ type: 'sine', f: 82, vol: 0.02, beat: 0.3, slow: 13, pan: 0 });
+    },
+    life: [
+      [
+        5,
+        (d) => {
+          const f = any(130, 190);
+          d.tone('sawtooth', f, f * any(1.15, 1.4), 0, any(0.5, 1.1), 0.022, 0.2);
+          d.air('stone', 'bandpass', [any(500, 800), any(300, 420)], 0, 0.6, 0.08, 4, 0.3);
+        },
+      ],
+      [
+        11,
+        (d) => {
+          for (const [t, l] of [
+            [0, 0.3],
+            [0.55, 0.16],
+            [0.78, 0.5],
+          ])
+            d.tone('sine', 392, 370, t, l, 0.05, 0.06);
+        },
+      ],
+      [2.6, (d) => d.tone('sine', any(1500, 2400), any(900, 1300), 0, 0.07, 0.03)],
+    ],
+    step: (d, k) => {
+      d.air('hiss', 'bandpass', [1300, 2300, 900], 0, 0.13, 0.26 * k, 0.8, 0.25);
+      d.tone('sine', 92, 48, 0, 0.09, 0.3 * k);
+    },
+    struck: (d, k) => {
+      // roots carry the knock away and the crowns answer it
+      d.tone('sine', 84, 34, 0, 0.6, 0.55 * k);
+      d.air('stone', 'lowpass', [1500, 240], 0, 0.5, 0.5 * k);
+      d.air('hiss', 'bandpass', [1700, 3300, 1100], 0.18, 1.1, 0.3 * k, 0.7, 0.4);
+    },
+    signs: { storm: (d, k) => thunder(d, k * 0.2, any(1.4, 2.2), 0.8) },
+  },
+
+  /** A river that burns: it boils far below, iron ticks as it cools and warms, and now and then somebody under the planks clears his throat. */
+  bridge: {
+    bed: (b) => {
+      b.wind({ kind: 'lowpass', f: 150, vol: 0.5, gust: 0.4, slow: 5.5 });
+      b.wind({ f: 620, q: 1.4, vol: 0.22, sway: 0.5, gust: 0.9, slow: 3.1, pan: -0.4 });
+      b.wind({ f: 1500, q: 1, vol: 0.1, sway: 0.6, gust: 0.95, slow: 2.3, pan: 0.5 });
+      b.hum({ type: 'sine', f: 41, vol: 0.05, beat: 0.4, slow: 9, pan: 0 });
+    },
+    life: [
+      [
+        1.4,
+        (d) => {
+          const f = any(90, 170);
+          d.tone('sine', f, f * 2.3, 0, 0.12, 0.07, 0.02);
+          d.air('fire', 'bandpass', [any(700, 1300), 500], 0, 0.22, 0.07, 1.4);
+        },
+      ],
+      [3.4, (d) => d.tone('triangle', any(2100, 3300), any(1800, 2600), 0, 0.09, 0.022)],
+      [
+        17,
+        (d) => {
+          d.tone('sawtooth', 62, 48, 0, 0.7, 0.035, 0.15);
+          d.air('stone', 'lowpass', [380, 200], 0, 0.8, 0.14, 1, 0.3);
+        },
+      ],
+    ],
+    step: (d, k) => {
+      d.tone('triangle', 170, 96, 0, 0.09, 0.26 * k);
+      d.air('stone', 'bandpass', [900, 480], 0, 0.07, 0.3 * k, 1.6);
+    },
+    struck: (d, k) => {
+      // the planks boom, the chains answer
+      d.tone('sine', 92, 40, 0, 0.7, 0.7 * k);
+      d.tone('triangle', 184, 120, 0, 0.3, 0.2 * k);
+      for (let i = 0; i < 5; i++) d.tone('triangle', any(1300, 2600), any(1200, 2200), 0.05 + i * any(0.04, 0.08), 0.12, 0.05 * k);
+      d.air('fire', 'lowpass', [1200, 240], 0.05, 0.8, 0.4 * k);
+    },
+    signs: { storm: (d, k) => thunder(d, k * 0.24, any(1.4, 2.2), 0.8) },
+  },
+
+  /** Open country before the Oak: wind that has come a long way, dry stalks, and high up a lark that nobody has heard for a long time. */
+  steppe: {
+    bed: (b) => {
+      b.wind({ kind: 'lowpass', f: 210, vol: 0.32, gust: 0.8, slow: 11 });
+      b.wind({ f: 480, q: 5, vol: 0.4, sway: 0.4, gust: 0.95, slow: 9.5, pan: -0.5 });
+      b.wind({ f: 2900, q: 0.6, vol: 0.19, sway: 0.5, gust: 0.95, slow: 6.1, pan: 0.45 });
+      b.hum({ type: 'triangle', f: 98, vol: 0.014, beat: 0.5, slow: 9, pan: 0.6 });
+    },
+    life: [
+      // stalks rub against each other
+      [1.8, (d) => d.air('hiss', 'bandpass', [any(2600, 4200), any(1800, 3000)], 0, any(0.12, 0.35), any(0.05, 0.13), 1, 0.4)],
+      // the lark climbs and does not stop for breath
+      [
+        9,
+        (d) => {
+          const f = any(2300, 2900);
+          for (let i = 0, n = 9 + Math.floor(Math.random() * 8); i < n; i++)
+            d.tone('sine', f * one([1, 1.12, 1.26, 1.5]), f * one([1.05, 1.32, 0.94]), i * any(0.055, 0.08), 0.05, 0.03, 0.012);
+        },
+      ],
+      [7, (d) => d.tone('triangle', any(190, 260), any(180, 240), 0, 1.4, 0.03, 0.3)], // a wire of the old network
+    ],
+    step: (d, k) => {
+      d.air('hiss', 'bandpass', [2400, 3800, 1700], 0, 0.12, 0.24 * k, 0.8, 0.22);
+      d.tone('sine', 104, 55, 0, 0.08, 0.28 * k);
+    },
+    struck: (d, k) => {
+      // black earth is deep: a dull drum, then clods
+      d.tone('sine', 62, 36, 0, 0.6 + k * 0.3, 0.5 * k, 0.008);
+      d.air('stone', 'lowpass', [520, 170], 0.02, 0.45 * k, 0.5 * k, 0.8, 0.08);
+      d.air('hiss', 'bandpass', [1600, 3400, 1200], 0.04, 0.5, 0.3 * k, 0.8, 0.3);
+      trickle(d, 0.22, Math.round(6 * k), 520, 0.3 * k);
+    },
+    signs: { storm: (d, k) => thunder(d, k * 0.12, any(2.2, 3.4), 1.8), flock: wings },
+  },
+} satisfies Record<string, Tone>;

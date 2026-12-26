@@ -3,7 +3,9 @@ import { MM } from '../../render/units';
 import { season } from '../../render/quest/season';
 import { script as meadows } from '../../tale/quest/meadows';
 import { script as forest } from '../../tale/quest/forest';
+import { script as bridge } from '../../tale/quest/bridge';
 import type { Script, Words } from '../../tale/quest';
+import type { Place } from '../../lands';
 import { VILLAINS } from '../../sim/types';
 import { talk } from '../../ui/talk';
 import type { Talk } from '../../tale';
@@ -19,7 +21,7 @@ import '../../ui/outing.css';
 
 /** The adventure on the screen: it begins, somebody talks, somebody fights, somebody falls and gets up, and it ends. */
 
-export const SCRIPTS: readonly Script[] = [meadows, forest];
+export const SCRIPTS: readonly Script[] = [meadows, forest, bridge];
 let q: Quest | null = null,
   script: Script = meadows;
 /** Grains taken one right after another sound like steps of a scale. */
@@ -89,7 +91,7 @@ export async function setOut(s: Script, fresh: boolean) {
   curtain(true);
   await wait(live.awake ? 420 : 0);
   q = create(s.level, fresh ? undefined : old);
-  go.quest = { again, leave };
+  go.quest = { again, leave, from: s.shelter ? `Від останнього ${s.shelter}` : 'Від останньої баби' };
   try {
     if (!(await enter(q))) throw new Error('taken');
   } catch (e) {
@@ -217,6 +219,8 @@ async function back(here: Quest, won: boolean) {
   if (!won) mutter(script.beaten);
   store();
 }
+/** Who sings first when it is over. */
+const SONGS: Partial<Record<Place, string>> = { forest: 'cuckoo', bridge: 'water' };
 /** Whoever ruled here has found peace, and the country with him. */
 async function finale() {
   const here = q!;
@@ -235,7 +239,7 @@ async function finale() {
   if (opt.flash) flash.animate([{ opacity: 0.5 }, { opacity: 0 }], 1400);
   await wait(3200);
   if (q !== here) return;
-  sound.way(script.level.place === 'forest' ? 'cuckoo' : 'lark');
+  sound.way(SONGS[script.level.place] ?? 'lark');
   await wait(3400);
   if (q !== here) return;
   if (!(await speak(script.spring, { x, z: 9 }))) return;
@@ -280,6 +284,27 @@ function master(e: Extract<QuestEvent, { type: 'leshy' }>) {
   } else if (e.what === 'found' || e.what === 'wrong') mutter({ who: 'she', text: e.what === 'found' ? script.right : script.wrong }, 3);
   else if (e.what === 'kneel') bow();
 }
+/** The one under the bridge, and which of his heads has the word. */
+let warned = false;
+const HEADS = ['', 'Жар стомився. Тепер Дим!', 'Що? Де? Я не спала!'];
+function worm(e: Extract<QuestEvent, { type: 'serpent' }>) {
+  sound.way(`serpent ${e.what}`, e.x);
+  if (e.what === 'rise') {
+    warned = false;
+    say(script.boss, true);
+  } else if (e.what === 'inhale' && !warned) {
+    warned = true;
+    mutter({ text: 'Вдихає! На сковороди, або {special} виття, і він удавиться', hint: true }, 3.4);
+  } else if (e.what === 'choke') mutter({ who: 'she', text: 'Кха! Кха-кха! Стукніть хтось по спині!' }, 3);
+  else if (e.what === 'head') mutter({ who: 'she', text: HEADS[e.n] }, 3.5);
+  else if (e.what === 'kneel') bow();
+}
+/** The fire on the bridge. */
+function flee(what: Extract<QuestEvent, { type: 'chase' }>['what'], x: number) {
+  sound.way(`chase ${what}`, x);
+  if (what === 'start') mutter({ text: '{special} виття притримає вогонь', hint: true }, 4);
+  else if (what === 'over') mutter({ who: 'me', text: 'Відстав. Хвіст цілий.' }, 3.5);
+}
 /** The last blow of the chapter goes by slowly. */
 function bow() {
   riddle(null);
@@ -299,12 +324,14 @@ function react(here: Quest) {
   if (runT && !--runT) run = 0;
   for (const e of here.events) {
     if (e.type === 'warn' || e.type === 'deed' || e.type === 'hurt') sound.way(`${e.type} ${e.kind}`, e.x);
-    else if (e.type === 'fell' || e.type === 'clank') sound.way(e.type, e.x);
+    else if (e.type === 'fell') sound.way(e.kind === 'cinder' ? 'boom' : 'fell', e.x);
+    else if (e.type === 'clank') sound.way('clank', e.x);
     else if (e.type === 'answer' || e.type === 'right' || e.type === 'wrong') sound.way(e.type, e.x, e.n);
     else if (e.type === 'grain') {
       sound.way('grain', e.x, run++);
       runT = 42;
-    } else if ('x' in e && e.type !== 'howl' && e.type !== 'lady' && e.type !== 'leshy') sound.way(e.type, e.x);
+    } else if ('x' in e && e.type !== 'howl' && e.type !== 'lady' && e.type !== 'leshy' && e.type !== 'serpent' && e.type !== 'chase')
+      sound.way(e.type, e.x);
     if (e.type === 'hurt' && e.heavy) input.buzz(16, 0.4);
     if (e.type === 'feather') {
       say('Золоте перо');
@@ -341,6 +368,8 @@ function react(here: Quest) {
       } else if (e.what === 'split') mutter({ who: 'she', text: 'Котра з нас справжня? Подивись під ноги.' }, 4);
       else if (e.what === 'kneel') bow();
     } else if (e.type === 'leshy') master(e);
+    else if (e.type === 'serpent') worm(e);
+    else if (e.type === 'chase') flee(e.what, e.x);
     else if (e.type === 'fallen') {
       sound.way('fallen');
       riddle(null);
@@ -365,6 +394,6 @@ export function walk(press?: number): boolean {
 export const display = (dt: number) => {
   if (!q || go.duel) return false;
   refresh(q, dt);
-  sound.intense = q.locked || q.w.f[0].hp < 250;
+  sound.intense = q.locked || !!q.chase || q.w.f[0].hp < 250;
   return true;
 };

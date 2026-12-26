@@ -2,8 +2,10 @@ import { overlap } from '../sim/fighter';
 import { ABYSS, ground } from './land';
 import { RULERS, deed, enter, harm, heroBox, warn } from './fray';
 import { drop, near, touches, walk, way } from './gait';
+import { cinder, flame, kite, toad, warden } from './embers';
 import { lady } from './lady';
 import { leshy } from './leshy';
+import { serpent } from './serpent';
 import { boar, stump, weaver, wisp } from './woods';
 import type { Foe, Quest } from './types';
 
@@ -224,7 +226,7 @@ function mound(q: Quest, e: Foe) {
   }
 }
 
-const KINDS = { roller, straw, magpie, mound, lady, stump, wisp, weaver, boar, leshy };
+const KINDS = { roller, straw, magpie, mound, lady, stump, wisp, weaver, boar, leshy, cinder, kite, warden, toad, serpent };
 export function foes(q: Quest) {
   const x = q.w.f[0].x;
   for (const e of [...q.foes]) {
@@ -248,6 +250,22 @@ export function foes(q: Quest) {
 export function hazards(q: Quest) {
   for (const h of q.hazards) {
     h.t++;
+    if (h.kind === 'flame') {
+      if (h.t > 8 && h.t < h.life - 12 && overlap([h.x - 560, h.y, h.x + 560, h.y + 620], heroBox(q)))
+        harm(q, { damage: 42, dir: h.x < q.w.f[0].x ? 1 : -1 });
+      continue;
+    }
+    if (h.kind === 'pitch') {
+      const low = ground(q.level, h.x);
+      h.x += h.vx;
+      h.y += h.vy = (h.vy ?? 0) - 8;
+      const met = overlap([h.x - 300, h.y - 300, h.x + 300, h.y + 300], heroBox(q)) && harm(q, { damage: 52, dir: h.vx >= 0 ? 1 : -1 });
+      if (h.y > low + 200 && (!met || met === 'miss')) continue;
+      h.life = 0;
+      q.events.push({ type: 'splash', x: h.x, y: h.y });
+      if (h.y <= low + 200 && low > ABYSS) flame(q, h.x);
+      continue;
+    }
     if (h.kind === 'cone') {
       const low = ground(q.level, h.x);
       if (h.t > 44) h.y = Math.max(low, h.y - 210);

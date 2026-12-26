@@ -89,5 +89,5 @@ export const go = {
   menu: async () => {},
   /** the page with the two doors */ doors: async () => {},
   /** set while a duel of the adventure is fought: who has won goes back there */ duel: null as ((won: boolean) => void) | null,
-  /** set while the adventure is on: what its pause offers */ quest: null as { again(): void; leave(): Promise<void> } | null,
+  /** set while the adventure is on: what its pause offers */ quest: null as { again(): void; leave(): Promise<void>; from: string } | null,
 };

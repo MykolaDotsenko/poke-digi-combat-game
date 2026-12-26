@@ -23,7 +23,7 @@ import type { Climate } from './climate';
 import { Grass, type Breath } from './grass';
 import { near, type Company, type Puppet } from './puppets';
 import { mood, stuff, type Mood, type Parts } from './stuff';
-import { Terrain, lineAt } from './terrain';
+import { Terrain, dry, lineAt, type Line, type Waters } from './terrain';
 import { halo, release } from './works';
 
 /** The country of a chapter: its ground, whatever stands on it and whoever lives there. It only reads the quest. */
@@ -36,6 +36,7 @@ export interface Lent extends Breath {
 export abstract class Country {
   readonly group = new THREE.Group();
   protected land: Terrain;
+  /** the line he walks on, bridges and all */ protected readonly way: Line;
   protected grass: Grass;
   protected folk: Company = {};
   private babas: Mood[] = [];
@@ -53,10 +54,12 @@ export abstract class Country {
     protected readonly lent: Lent,
     protected readonly things: Parts,
     readonly clime: Climate,
+    waters: Waters = {},
   ) {
     const line = level.land.map(([x, y]) => [x * MM, y * MM] as const);
     this.frost = clime.plan.soil.cold ? clime.mask((positionWorld as N).x.add(clime.origin)).first : float(0);
-    this.land = new Terrain(line, lent.t, lent.rock, clime);
+    this.way = line;
+    this.land = new Terrain(dry(line, waters.decks), lent.t, lent.rock, clime, undefined, waters);
     this.grass = new Grass(lent, this.land.relief, clime);
     this.group.add(this.land.group, this.grass.group);
   }
@@ -119,7 +122,7 @@ export abstract class Country {
       const m = mood('#ff5a6a'),
         o = new THREE.Group();
       this.bar(g, o, m);
-      o.position.set(g.x * MM, lineAt(this.land.line, g.x * MM), 0);
+      o.position.set(g.x * MM, lineAt(this.way, g.x * MM), 0);
       this.group.add(o);
       this.gates.push({ m, o, sign: g.sign });
     }
@@ -152,7 +155,7 @@ export abstract class Country {
     return m;
   }
   private bridges() {
-    const quiet = mood(),
+    const quiet = mood(this.power),
       plain = stuff(this.lent.t, quiet, this.frost),
       moon = this.moonstone();
     for (const p of this.level.planks) {
@@ -166,19 +169,23 @@ export abstract class Country {
         o.renderOrder = 2;
         this.planks.push({ o });
       } else if (p.shape === 'crumb' || p.shape === 'lift') {
-        const m = mood('#6affe4'),
-          o = this.put(p.shape, stuff(this.lent.t, m, this.frost), x, y, 0);
-        o.scale.setScalar(p.shape === 'lift' ? 1 : w / 2);
+        const m = mood(this.power),
+          raft = p.shape === 'lift' && !this.things.has('lift'),
+          o = this.put(raft ? this.rock : p.shape === 'crumb' ? this.frail : p.shape, stuff(this.lent.t, m, this.frost), x, y, 0);
+        o.scale.setScalar(raft ? w / 2.8 : p.shape === 'lift' ? 1 : w / 2);
         this.planks.push({ o, m });
-      } else if (p.shape === 'root' || p.shape === 'cap' || p.shape === 'strider') this.planks.push(this.branch(p, x, y, w));
+      } else if (p.shape !== 'stone' && p.shape !== 'rick') this.planks.push(this.branch(p, x, y, w));
       else {
-        const o = this.put(p.shape === 'rick' ? 'shelter' : 'slab', plain, x, y, 0);
-        if (p.shape === 'stone') o.scale.setScalar(w / 3.2);
+        const o = this.put(p.shape === 'rick' ? 'shelter' : this.rock, plain, x, y, 0);
+        if (p.shape === 'stone') o.scale.setScalar(w / (this.rock === 'raft' ? 2.8 : 3.2));
         this.planks.push({ o });
       }
     }
   }
-  /** What a forest offers to stand on. */
+  /** colour of whatever lifts one up */ protected readonly power: string = '#6affe4';
+  /** what falls apart under the feet */ protected readonly frail: string = 'crumb';
+  /** what a solid slab is made of here */ protected readonly rock: string = 'slab';
+  /** What only this country offers to stand on. */
   protected branch(p: Plank, x: number, y: number, _w: number): { o: THREE.Object3D; m?: Mood } {
     return { o: this.put(p.shape, this.paint(mood()), x, y, 0) };
   }

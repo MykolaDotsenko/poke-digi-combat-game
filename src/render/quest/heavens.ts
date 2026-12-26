@@ -21,7 +21,8 @@ export async function heavens(
     ground: N = smoothstep(0.36, 0.3, u.y),
     ripple: N = mx_noise_float(vec3(u.x.mul(46).add(t.mul(0.5)), u.y.mul(150), t.mul(0.1))),
     // the sky goes slowly, the country stays where it is
-    at: N = u.add(vec2(ripple.mul(ground).mul(0.0006), ripple.mul(ground).mul(0.0008))),
+    // whoever climbs high sees more sky than was painted: it goes on as in a mirror
+    at: N = vec2(u.x, u.y.sub(1).abs().oneMinus()).add(vec2(ripple.mul(ground).mul(0.0006), ripple.mul(ground).mul(0.0008))),
     lit = all.map((q): N => (texture(q, at).rgb as N).pow(vec3(2.2, 2.2, 2.2)).mul(2.5)) as [N, N, N],
     [first, second, third, last] = grade(lit);
   m.colorNode = mix(mix(mix(second, first, w.first), third, w.third), last, w.last);

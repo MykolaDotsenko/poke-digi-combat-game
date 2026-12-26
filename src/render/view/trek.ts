@@ -180,14 +180,16 @@ export class Trek extends View {
     if (q.locked) {
       // her field: both of them, and room above for her
       const her = q.foes.find((e) => e.kind === q.level.boss && !e.stray),
-        big = her?.kind === 'leshy',
+        worm = her?.kind === 'serpent',
+        big = her?.kind === 'leshy' || worm,
         hx = her ? her.x * MM : x,
         hy = her ? (her.y - q.floor) * MM : 0,
         gap = Math.abs(hx - x);
       return {
-        x: x + (hx - x) * 0.4,
+        // the one under the bridge is everywhere, so there the picture stays nearer to the middle
+        x: x + (hx - x) * (worm ? 0.46 : 0.4),
         // while she asks, her words hang above her head
-        y: low + 2 + Math.max(y, hy) * 0.3 + (q.riddle ? 1 : big ? 0.5 : 0),
+        y: low + 2 + Math.max(y, worm ? hy * 0.7 : hy) * 0.3 + (q.riddle ? 1 : big ? 0.5 : 0),
         z: Math.max(tall ? 20 : 13.8, (gap * 1.15 + 5) / (0.536 * this.cam.aspect), 13.8 + hy * 0.9) + (q.riddle ? 2.2 : big ? 1.6 : 0),
         turn: 0,
         up: 0.45,
@@ -256,6 +258,29 @@ export class Trek extends View {
       case 'leshy':
         this.master(e.what, x, y, e.n);
         break;
+      case 'serpent':
+        this.worm(e.what, x, y);
+        break;
+      case 'seethe':
+        fx.embers(x, Math.max(y - 6, -3), 8, 0.8);
+        break;
+      case 'spout':
+        fx.embers(x, 1.5, 14, 0.9);
+        this.shake = Math.max(this.shake, 0.05);
+        break;
+      case 'splash':
+        fx.crumble(x, y, 0, 8);
+        fx.embers(x, y, 12, 0.7);
+        break;
+      case 'sear':
+        fx.embers(x, 0.1, 5, 0.6);
+        fx.wisp({ x, y: 0.1 }, 2, '#d8b8a8', 0, 1.2, 0.2);
+        break;
+      case 'chase':
+        if (e.what !== 'over') fx.embers(x, 1, 30, 2);
+        this.shake = Math.max(this.shake, e.what === 'start' ? 0.3 : 0.16);
+        this.punch = Math.max(this.punch, e.what === 'over' ? 0.2 : 0.5);
+        break;
       case 'crumble':
         fx.crumble(x, y, 0, 14);
         fx.powder(x, y - 0.2, 0, 10, 0.8, '#a89a8c', true);
@@ -295,7 +320,14 @@ export class Trek extends View {
         fx.shock(x, y + 0.6, e.kind === 'magpie' || e.kind === 'wisp' || e.kind === 'weaver' ? '#8fdcff' : '#ffb347', 1.3, 0.32);
         break;
       case 'deed':
-        if (e.kind === 'mound') {
+        if (e.kind === 'serpent') {
+          fx.debris(x, 10);
+          fx.embers(x, 0.2, 22, 2);
+          this.shake = Math.max(this.shake, 0.26);
+        } else if (e.kind === 'warden') {
+          fx.embers(x + e.dir * 2, 0.2, 14, 0.8);
+          this.shake = Math.max(this.shake, 0.1);
+        } else if (e.kind === 'mound') {
           fx.debris(x + e.dir * 0.9, 12);
           fx.dust(x + e.dir * 0.9, 12, 1.6);
           this.shake = Math.max(this.shake, 0.2);
@@ -318,6 +350,11 @@ export class Trek extends View {
       case 'fell':
         country?.struck(e.id);
         this.chaff(e.kind, x, y, e.dir, 30);
+        if (e.kind === 'cinder') {
+          fx.shock(x, y, '#ff8a2c', 3.4, 0.45);
+          fx.embers(x, y, 40, 1.6);
+          this.shake = Math.max(this.shake, 0.18);
+        }
         fx.shock(x, y, '#ffcf80', 2.2, 0.4);
         this.punch = Math.max(this.punch, 0.35);
         break;
@@ -347,6 +384,16 @@ export class Trek extends View {
     this.punch = Math.max(this.punch, what === 'kneel' ? 1 : 0.5);
     if (what === 'rise' || what === 'tall') this.shake = Math.max(this.shake, 0.3);
   }
+  /** What the one under the bridge does to it. */
+  private worm(what: Extract<QuestEvent, { type: 'serpent' }>['what'], x: number, y: number) {
+    const { fx } = this;
+    if (what === 'inhale') return void fx.shock(x, y, '#ffd8a0', 3, 0.9);
+    fx.shock(x, y, what === 'kneel' ? '#ffe2a0' : '#ff8a3c', what === 'kneel' ? 7 : 4, what === 'kneel' ? 1.6 : 0.6);
+    fx.embers(x, y, what === 'choke' ? 14 : 34, 1.6);
+    if (what === 'choke') fx.wisp({ x, y }, 8, '#4a4048', 0, 1.4, 0.4);
+    this.shake = Math.max(this.shake, what === 'rise' || what === 'head' ? 0.32 : what === 'blaze' ? 0.24 : 0.1);
+    this.punch = Math.max(this.punch, what === 'kneel' ? 1 : what === 'choke' ? 0.2 : 0.5);
+  }
   /** The leaves of this place, by its light. */
   private get tints() {
     const w = this.country!.clime.at(this.look.x);
@@ -356,6 +403,9 @@ export class Trek extends View {
   private chaff(kind: string, x: number, y: number, dir: number, n: number) {
     const { fx } = this;
     if (kind === 'mound') fx.crumble(x, y, 0, n);
+    else if (kind === 'cinder' || kind === 'kite' || kind === 'serpent') fx.embers(x, y, n, 0.7);
+    else if (kind === 'warden') fx.sparks(x, y, n, 4, dir);
+    else if (kind === 'toad') fx.fleck({ x, y }, n, '#5c4a6a', 3, 5, 0.06);
     else if (kind === 'magpie') fx.feathers(x, y, n, 2.2);
     else if (kind === 'boar' || kind === 'stump' || kind === 'leshy') {
       fx.crumble(x, y, 0, Math.ceil(n * 0.7));
@@ -373,6 +423,15 @@ export class Trek extends View {
       if (Math.random() < 0.55) fx.shed(x, 7, 1, 1, this.tints);
       if (Math.random() < w.second + w.third + w.last * 0.5) fx.firefly(x);
       if (Math.random() < 0.12) fx.wisp({ x, y: 0.4, z: -3 - Math.random() * 5 }, 1, w.first > 0.5 ? '#ffd0a0' : '#a8e8d8', 0.3, 0.15, 0.5);
+      return;
+    }
+    if (q.level.place === 'bridge') {
+      const hot = 1 - w.last;
+      if (Math.random() < hot) fx.embers(x, -1 + Math.random() * 3, 1, 2);
+      if (Math.random() < hot * 0.8) fx.ember(x);
+      if (Math.random() < w.first * 0.5) fx.wisp({ x, y: 0.3, z: -2 - Math.random() * 6 }, 1, '#5a4a50', 0.3, 0.9, 0.4);
+      if (q.chase && Math.random() < 0.9) fx.embers(q.chase.x * MM, 1 + Math.random() * 2, 3, 1.4);
+      if (Math.random() < w.last) fx.blades(x, 2, 0.7, -2 - Math.random() * 4, ['#ffffff', '#fff2f6', '#ffe0ea']);
       return;
     }
     if (Math.random() < w.first) fx.flake(x, 6 + Math.random() * 3);

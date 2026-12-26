@@ -106,10 +106,24 @@
     filter: none;
   }
 }
+.chapters .doors {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.chapters .door b {
+  font-size: clamp(24px, 3.4vw, 52px);
+}
 @media (max-aspect-ratio: 4/5) {
   .doors {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .chapters .doors {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+  .chapters .door b {
+    font-size: clamp(24px, 7vw, 52px);
   }
   .door {
     background-position: 50% 42%;

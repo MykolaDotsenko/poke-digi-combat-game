@@ -22,6 +22,7 @@ export interface Script {
   name: string;
   /** two lines under the name on the page of chapters */ about: string;
   boss: string;
+  /** what one comes back to, in the genitive: «чекає біля …»; a stone woman if nothing is said */ shelter?: string;
   /** where a feather that nobody has found still is */ lost: string;
   /** what he says when a sign has been given; the empty name stands for all others */ signs: Record<string, string>;
   /** whoever has won the duel in his place */ beaten: Aside;

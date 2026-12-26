@@ -1,60 +1,13 @@
 import type { Place } from '../lands';
-import type { Bed } from './air';
-import { crack, ring, type Desk } from './foley';
+import { COUNTRIES } from './countries';
+import { crack, ring } from './foley';
+import { any, blob, one, strain, thunder, trickle, wings, type Tone } from './nature';
 
-/** What the picture of an arena reports to the ear: lightning in the sky, the bell of the drowned town, birds or fish that flee. */
-export type Sign = 'storm' | 'toll' | 'flock';
-/** How an arena sounds. */
-export interface Tone {
-  /** its air */
-  bed: (b: Bed) => void;
-  /** small things that happen by themselves: seconds between two of them on average, and the sound */
-  life: readonly (readonly [every: number, play: (d: Desk) => void])[];
-  /** what the feet touch; `k` = weight, about 1 for a landing */
-  step: (d: Desk, k: number) => void;
-  /** what a heavy blow shakes loose, on top of the blow itself; `k` = .6 … 1.6 */
-  struck: (d: Desk, k: number) => void;
-  signs?: Partial<Record<Sign, (d: Desk, k: number) => void>>;
-}
+export type { Sign, Tone } from './nature';
 
-const any = (a: number, b: number) => a + Math.random() * (b - a),
-  one = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
-/** Air leaves a liquid: the smaller the bubble, the higher it rings. */
-const blob = (d: Desk, f: number, at: number, vol: number, dur = 0.09) => {
-  d.tone('sine', f, f * 2.2, at, dur, vol, dur * 0.25);
-  d.tone('sine', f * 2.1, f * 3.7, at + dur * 0.55, dur * 0.4, vol * 0.3, 0.004);
-};
-/** Small wings, quick at first: every beat is a puff of air. */
-const wings = (d: Desk, k: number) => {
-  const n = Math.round(5 + k * 6);
-  for (let bird = 0; bird < 3; bird++)
-    for (let i = 0; i < n; i++) {
-      const at = bird * 0.07 + i * (0.052 + i * 0.0022) + Math.random() * 0.012;
-      d.air('hiss', 'bandpass', [any(900, 1500), any(500, 700)], at, 0.045, 0.2 * (1 - i / n) ** 1.2 * (0.6 + k * 0.4), 1.2, 0.35);
-    }
-};
-/** Thunder: a long roll that comes in heaps; `far` = seconds after the flash. */
-const thunder = (d: Desk, k: number, far: number, dark = 1) => {
-  d.air('hiss', 'lowpass', [420 / dark, 90], far, 0.5, 0.42 * k, 0.7, 0.08);
-  for (let i = 0; i < 6; i++)
-    d.air('hiss', 'lowpass', [any(110, 210) / dark, 48], far + 0.12 + i * any(0.28, 0.42), any(0.7, 1.3), k * (0.95 - i * 0.13), 0.9, 0.3);
-  d.tone('sine', 58 / dark, 30, far, 2.2, 0.3 * k, 0.12);
-};
-/** Lake ice under strain. High notes run through a sheet faster than low ones, so far away a crack arrives as a falling whistle. */
-const strain = (d: Desk, at: number, vol: number, top = 2100, long = 0.42) => {
-  d.tone('sine', top, 130, at, long, vol, 0.004);
-  d.tone('sine', top * 0.62, 95, at + 0.012, long * 1.25, vol * 0.8, 0.006);
-  d.tone('triangle', 104, 61, at + long * 0.35, long * 1.6, vol * 0.5, 0.05);
-};
-/** Grains that keep falling after a blow, fewer and fewer. */
-const trickle = (d: Desk, from: number, n: number, f: number, vol: number) => {
-  for (let i = 0; i < n; i++) {
-    const at = from + 1.15 * (i / n) ** 1.6 + Math.random() * 0.05;
-    d.air('stone', 'bandpass', [f * any(0.8, 1.5), f * 0.7], at, any(0.05, 0.12), vol * (1 - (i / n) * 0.7), 1.4, 0.03);
-  }
-};
-
+/** How every arena sounds. */
 export const TONES: Readonly<Record<Place, Tone>> = {
+  ...COUNTRIES,
   /** High above the clouds: wind between pillars, two bowls of fire, cloth. */
   temple: {
     bed: (b) => {
@@ -293,85 +246,6 @@ export const TONES: Readonly<Record<Place, Tone>> = {
       d.air('hiss', 'highpass', [3400, 5600], 0.42, 0.9, 0.16 * k, 0.8, 0.12);
     },
     signs: { storm: (d, k) => thunder(d, k * 0.36, any(1.1, 1.9), 1.35) },
-  },
-
-  /** A forest that listens: leaves overhead, old wood that creaks as if it shifted its weight, an owl, and drops from the last rain. */
-  forest: {
-    bed: (b) => {
-      b.wind({ kind: 'lowpass', f: 320, vol: 0.3, gust: 0.7, slow: 12 });
-      b.wind({ f: 1900, q: 0.7, vol: 0.2, sway: 0.4, gust: 0.9, slow: 7.3, pan: -0.4 });
-      b.wind({ f: 3600, q: 0.8, vol: 0.12, sway: 0.5, gust: 0.9, slow: 5.2, pan: 0.5 });
-      b.hum({ type: 'sine', f: 82, vol: 0.02, beat: 0.3, slow: 13, pan: 0 });
-    },
-    life: [
-      [
-        5,
-        (d) => {
-          const f = any(130, 190);
-          d.tone('sawtooth', f, f * any(1.15, 1.4), 0, any(0.5, 1.1), 0.022, 0.2);
-          d.air('stone', 'bandpass', [any(500, 800), any(300, 420)], 0, 0.6, 0.08, 4, 0.3);
-        },
-      ],
-      [
-        11,
-        (d) => {
-          for (const [t, l] of [
-            [0, 0.3],
-            [0.55, 0.16],
-            [0.78, 0.5],
-          ])
-            d.tone('sine', 392, 370, t, l, 0.05, 0.06);
-        },
-      ],
-      [2.6, (d) => d.tone('sine', any(1500, 2400), any(900, 1300), 0, 0.07, 0.03)],
-    ],
-    step: (d, k) => {
-      d.air('hiss', 'bandpass', [1300, 2300, 900], 0, 0.13, 0.26 * k, 0.8, 0.25);
-      d.tone('sine', 92, 48, 0, 0.09, 0.3 * k);
-    },
-    struck: (d, k) => {
-      // roots carry the knock away and the crowns answer it
-      d.tone('sine', 84, 34, 0, 0.6, 0.55 * k);
-      d.air('stone', 'lowpass', [1500, 240], 0, 0.5, 0.5 * k);
-      d.air('hiss', 'bandpass', [1700, 3300, 1100], 0.18, 1.1, 0.3 * k, 0.7, 0.4);
-    },
-    signs: { storm: (d, k) => thunder(d, k * 0.2, any(1.4, 2.2), 0.8) },
-  },
-
-  /** Open country before the Oak: wind that has come a long way, dry stalks, and high up a lark that nobody has heard for a long time. */
-  steppe: {
-    bed: (b) => {
-      b.wind({ kind: 'lowpass', f: 210, vol: 0.32, gust: 0.8, slow: 11 });
-      b.wind({ f: 480, q: 5, vol: 0.4, sway: 0.4, gust: 0.95, slow: 9.5, pan: -0.5 });
-      b.wind({ f: 2900, q: 0.6, vol: 0.19, sway: 0.5, gust: 0.95, slow: 6.1, pan: 0.45 });
-      b.hum({ type: 'triangle', f: 98, vol: 0.014, beat: 0.5, slow: 9, pan: 0.6 });
-    },
-    life: [
-      // stalks rub against each other
-      [1.8, (d) => d.air('hiss', 'bandpass', [any(2600, 4200), any(1800, 3000)], 0, any(0.12, 0.35), any(0.05, 0.13), 1, 0.4)],
-      // the lark climbs and does not stop for breath
-      [
-        9,
-        (d) => {
-          const f = any(2300, 2900);
-          for (let i = 0, n = 9 + Math.floor(Math.random() * 8); i < n; i++)
-            d.tone('sine', f * one([1, 1.12, 1.26, 1.5]), f * one([1.05, 1.32, 0.94]), i * any(0.055, 0.08), 0.05, 0.03, 0.012);
-        },
-      ],
-      [7, (d) => d.tone('triangle', any(190, 260), any(180, 240), 0, 1.4, 0.03, 0.3)], // a wire of the old network
-    ],
-    step: (d, k) => {
-      d.air('hiss', 'bandpass', [2400, 3800, 1700], 0, 0.12, 0.24 * k, 0.8, 0.22);
-      d.tone('sine', 104, 55, 0, 0.08, 0.28 * k);
-    },
-    struck: (d, k) => {
-      // black earth is deep: a dull drum, then clods
-      d.tone('sine', 62, 36, 0, 0.6 + k * 0.3, 0.5 * k, 0.008);
-      d.air('stone', 'lowpass', [520, 170], 0.02, 0.45 * k, 0.5 * k, 0.8, 0.08);
-      d.air('hiss', 'bandpass', [1600, 3400, 1200], 0.04, 0.5, 0.3 * k, 0.8, 0.3);
-      trickle(d, 0.22, Math.round(6 * k), 520, 0.3 * k);
-    },
-    signs: { storm: (d, k) => thunder(d, k * 0.12, any(2.2, 3.4), 1.8), flock: wings },
   },
 
   /** A frozen lake at dawn: thin wind, snow, and ice that talks to itself. */

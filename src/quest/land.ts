@@ -4,6 +4,8 @@ import type { Level, Plank, PlankState, Quest } from './types';
 
 /** Below this there is no bottom. */
 export const ABYSS = -7000;
+/** How long a howl hangs in the air. */
+export const ECHO = 420;
 /** As high as one steps without a jump. */
 export const STEP = 340;
 
@@ -24,7 +26,11 @@ export function ground(l: Level, x: number, from: 1 | -1 = 1) {
   return x1 === x0 ? (from > 0 ? y0 : y1) : Math.trunc(y0 + ((y1 - y0) * (x - x0)) / (x1 - x0));
 }
 /** Can one stand on it now? */
-export const firm = (q: Quest, p: Plank, s: PlankState) => (p.shape === 'moon' ? q.echo > 0 : p.shape !== 'crumb' || s.t < CRUMBLE);
+export const firm = (q: Quest, p: Plank, s: PlankState) =>
+  p.shape === 'moon' || p.shape === 'crust' ? q.echo > 0 : p.shape !== 'crumb' || s.t < CRUMBLE;
+/** Heat at which iron begins to burn, and the most it takes. */
+export const HOT = 96,
+  WHITE = 150;
 /** Ticks from the first foot to the fall, and until it is whole again. */
 export const CRUMBLE = 34,
   MEND = 210;
@@ -72,6 +78,17 @@ export function carry(q: Quest) {
       if (q.on === i && q.w.f[0].y === 0) q.w.f[0].x += dx - s.dx;
       s.dx = dx;
       s.dy = dy;
+    } else if (p.shape === 'swing') {
+      s.t++;
+      const k = Math.sin((s.t * Math.PI) / p.span),
+        dx = Math.trunc(p.dx * k);
+      if (q.on === i && q.w.f[0].y === 0) q.w.f[0].x += dx - s.dx;
+      s.dx = dx;
+      s.dy = Math.trunc(p.dy * k * k);
+    } else if (p.shape === 'ember') {
+      const under = q.on === i && q.w.f[0].y === 0 && !q.echo;
+      s.t = Math.max(0, Math.min(WHITE, s.t + (under ? 2 : -1)));
+      s.on = under && s.t >= HOT;
     } else if (p.shape === 'crumb') {
       if (q.on === i && q.w.f[0].y === 0) s.on = true;
       if (!s.on) return;

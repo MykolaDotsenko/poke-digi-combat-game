@@ -49,7 +49,9 @@ export class Grass {
       z,
       x: u.add(wanderOf(u, z)) as N,
       y: g.x.add(reliefOf(u, z)) as N,
-      cover: smoothstep(0.6, 0.95, z.greaterThan(0).select(g.y.min(g.z), g.y)) as N,
+      cover: smoothstep(0.6, 0.95, z.greaterThan(0).select(g.y.min(g.z), g.y)).mul(
+        g.w.max(smoothstep(-3.2, -2.4, z).mul(smoothstep(2.2, 1.6, z))),
+      ) as N,
     };
   }
   private seats(n: number, rnd: () => number, z: () => number) {

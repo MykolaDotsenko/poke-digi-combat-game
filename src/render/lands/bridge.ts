@@ -1,0 +1,113 @@
+import * as THREE from 'three/webgpu';
+import { vec3 } from 'three/tsl';
+import { LEVEL, river, tongue } from '../quest/river';
+import { riverAir as clime } from '../quest/climes/bridge';
+import { heavens } from '../quest/heavens';
+import { span } from '../quest/span';
+import { mood, parts, stuff } from '../quest/stuff';
+import type { Air, Land } from './kit';
+
+/** The red-hot bridge over the river of fire, at night. The adventure comes here from its burnt bank. */
+
+/** How high the river can spit beside the bridge, metres, and where. */
+const SPOUTS = [
+  [-9.5, -7.5, 9],
+  [5.5, -9, 11],
+  [12.5, -6.5, 8],
+  [-3.4, -12, 12],
+] as const;
+const grow: Land['grow'] = async (k) => {
+  const { m, all } = await heavens(clime, ['river-ash', 'river-night', 'river-dawn'], k.paint, k.t, ([ash, night, dawn]) => [
+    ash,
+    night,
+    night.mul(vec3(0.92, 0.94, 1.12)),
+    dawn,
+  ]);
+  k.horizon(m, k.g);
+  const near = new THREE.Group();
+  near.name = 'near';
+  k.g.add(near);
+  const things = await parts('bridge'),
+    hot = mood('#ff5a1c'),
+    quiet = mood('#ff6a24'),
+    mat = stuff(k.t, quiet),
+    flood = river(k.t, clime);
+  near.add(
+    flood,
+    span(
+      things,
+      stuff(k.t, hot),
+      [
+        [-28, 0, 0, 0],
+        [0, 0, 28, 0],
+      ],
+      [[-11.6, -9.2]],
+    ),
+  );
+  // the bridge is two decks wide here: the little ones watch from behind the rail
+  const rear = span(things, stuff(k.t, hot), [[-28, -0.02, 28, -0.02]], [[-40, 40]]);
+  rear.position.z = -4;
+  near.add(rear);
+  const put = (name: string, x: number, y: number, z: number, turn: number, size: number, own = mat) => {
+    const o = new THREE.Mesh(things.get(name)!, own);
+    o.position.set(x, y, z);
+    o.rotation.y = turn;
+    o.scale.setScalar(size);
+    o.castShadow = z > -9;
+    o.receiveShadow = true;
+    near.add(o);
+  };
+  // a carved gate on the left, islands of basalt with viburnum on them behind the rail
+  put('tower', -10.4, -0.05, -0.2, 0.72, 1, stuff(k.t, hot));
+  for (const [x, z, s] of [
+    [-6.8, -9.5, 1.5],
+    [8.6, -11.5, 1.8],
+    [2.2, -17, 2],
+    [-14, -15, 2.1],
+    [16, -9.5, 1.5],
+  ]) {
+    put('basalt', x, LEVEL - 0.3, z, x, s);
+    put('basalt', x + 1.5 * s, LEVEL - 0.9, z - 0.6, x + 2, s * 0.8);
+    put('kalyna', x - 0.2, LEVEL + s * 1.15, z + 0.4, x, 1.1);
+  }
+  const jets = SPOUTS.map(([x, z, h], i) => {
+    const f = tongue(k.t, 2.4, h, i + 3, { column: true, wild: 1.6 });
+    f.mesh.position.set(x, LEVEL - 0.2, z);
+    near.add(f.mesh);
+    return { ...f, at: x, hit: 0 };
+  });
+  // a heavy blow wakes the river nearest to it
+  k.struck.push((x, power) => {
+    for (const j of jets) if (power > 0.5 && Math.abs(j.at - x) < 7) j.hit = Math.max(j.hit, Math.min(1.2, power));
+  });
+  k.live.push((time, x) => {
+    flood.position.x = x;
+    const dt = 1 / 60;
+    hot.glow.value = 0.85 + 0.25 * Math.sin(time * 1.3);
+    jets.forEach((j, i) => {
+      j.hit = Math.max(0, j.hit - dt * 0.8);
+      const own = Math.max(0, Math.sin(time * 0.31 + i * 1.7) - 0.93) * 12,
+        to = Math.min(1, Math.max(own, j.hit));
+      j.k.value += (to - j.k.value) * 0.09;
+      j.mesh.visible = j.k.value > 0.03;
+    });
+  });
+  return all[1];
+};
+
+export const bridge: Land = {
+  air: { ...(clime.air(clime.at(clime.origin.value)) as Air) },
+  ground: { dust: '#7a4a42', crumbs: ['#3a1c1a', '#8a4a2c'] },
+  wound: { dark: '#120606', glow: '#ff7a2a', shine: 1.6, cool: 1.8, heal: 14 },
+  struck: (fx, x, power) => {
+    fx.embers(x, 0.1, Math.round(power * 30), 1.6 + power);
+    // the river below answers along the whole bridge
+    for (let i = 1; i < power * 4; i++) fx.embers(x + (Math.random() - 0.5) * 9, -0.6, 6, 0.7);
+    fx.powder(x, 0.1, 0.2, Math.round(power * 6), 0.7, bridge.ground.dust, true);
+  },
+  weather: (fx, at) => {
+    fx.ember(at + (Math.random() - 0.5) * 18);
+    if (Math.random() < 0.3) fx.embers(at + (Math.random() - 0.5) * 20, -1.5, 1, 1);
+  },
+  grow,
+};

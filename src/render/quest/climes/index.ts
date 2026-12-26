@@ -1,7 +1,8 @@
 import type { Place } from '../../../lands';
 import type { Climate } from '../climate';
+import { riverAir } from './bridge';
 import { forestAir } from './forest';
 import { steppeAir } from './steppe';
 
 /** The countries one can walk through, and the air of each. */
-export const CLIMES: Partial<Record<Place, Climate>> = { steppe: steppeAir, forest: forestAir };
+export const CLIMES: Partial<Record<Place, Climate>> = { steppe: steppeAir, forest: forestAir, bridge: riverAir };

@@ -7,7 +7,8 @@ import { foes, hazards } from './foes';
 import { move, rebase, steer } from './hero';
 import { answer, chosen, scorch, shaded } from './lady';
 import { search } from './leshy';
-import { ABYSS, STEP, carry, ground, under, watched } from './land';
+import { ABYSS, ECHO, STEP, carry, ground, under, watched } from './land';
+import { fire, retreat } from './fire';
 import type { Foe, Level, Quest } from './types';
 
 export type { Foe, FoeKind, Level, Quest, QuestEvent } from './types';
@@ -23,9 +24,9 @@ export interface Saved {
   falls: number;
   ticks: number;
 }
-/** How long a howl hangs in the air, and one round of the sun over the field. */
-export const ECHO = 420,
-  NOON = 460,
+export { ECHO };
+/** One round of the sun over the field. */
+export const NOON = 460,
   WARN = 90,
   SEAR = 120;
 
@@ -99,6 +100,7 @@ export function create(level: Level, saved?: Partial<Saved>): Quest {
     phaseT: 0,
     riddle: null,
     hiding: null,
+    chase: null,
     backs: level.gates.map(() => 0),
     falls: saved?.falls ?? 0,
     ticks: saved?.ticks ?? 0,
@@ -153,7 +155,7 @@ export function rise(q: Quest) {
   f.pack = 0;
   q.w.shots = [];
   q.hazards = [];
-  q.riddle = q.hiding = null;
+  q.riddle = q.hiding = q.chase = null;
   q.backs.fill(0);
   q.locked = false;
   q.noonT = 0;
@@ -331,6 +333,7 @@ function abyss(q: Quest) {
     return;
   }
   place(q, q.firm);
+  retreat(q);
   q.safe = 90;
 }
 const idle = (q: Quest) => {
@@ -412,6 +415,7 @@ export function step(q: Quest, input: number): Quest {
     return q;
   }
   noon(q);
+  fire(q);
   gusts(q);
   finds(q);
   abyss(q);

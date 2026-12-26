@@ -60,7 +60,7 @@ export const story: Pick<Beast, 'vow' | 'chapters'> = {
           say: 'Перун почув, що ти відбираєш уламки в малих. І прийшов голосно.',
           foe: 'perun',
           level: 1,
-          place: 'temple',
+          place: 'bridge',
           rule: 'Горно роздмухане: шкала росте швидше в обох',
           mods: { charge: 40 },
           before: [
