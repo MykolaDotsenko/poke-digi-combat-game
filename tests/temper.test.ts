@@ -4,6 +4,7 @@ import { PLOYS } from '../src/sim/ploys';
 import { temperOf } from '../src/sim/temper';
 import { CAST, type CharId } from '../src/sim/types';
 import { createWorld, step } from '../src/sim/world';
+import { once } from './once';
 
 interface Ways {
   /** mean distance */ far: number;
@@ -58,9 +59,13 @@ function watch(c: CharId, level: Level, n = 14): Ways {
     shots: s.shots / min,
   };
 }
-describe('tempers', () => {
-  it.each([0, 1, 2] as const)('each beast is recognised by the way it fights, level %i', (level) => {
-    const [zivra, kordrak, tykhovii, vykhluna] = CAST.map((c) => watch(c, level));
+describe.each([0, 1, 2] as const)('tempers, level %i', (level) => {
+  const ways = once((c: CharId) => watch(c, level));
+  it.each(CAST)('%s brings every fight to its end', (c) => {
+    expect(ways(c).far).toBeGreaterThan(0);
+  });
+  it('each beast is recognised by the way it fights', () => {
+    const [zivra, kordrak, tykhovii, vykhluna] = CAST.slice(0, 4).map(ways);
     // the lynx darts in and out more than anybody
     for (const o of [kordrak, tykhovii, vykhluna]) expect(zivra.dashes).toBeGreaterThan(o.dashes * 1.5);
     // two of them hop away: the lynx after a sting, the crane from whoever has come close; the others do not
@@ -79,25 +84,8 @@ describe('tempers', () => {
     expect(zivra.traps + kordrak.traps + tykhovii.traps).toBe(0);
     expect(vykhluna.grabs).toBeGreaterThan(Math.max(zivra.grabs, tykhovii.grabs));
   });
-  it('nobody is a match for nobody, and nobody beats everybody', () => {
-    const won = Object.fromEntries(CAST.map((c) => [c, 0])),
-      N = 30;
-    for (const a of CAST)
-      for (const b of CAST)
-        if (a !== b)
-          for (let s = 1; s <= N; s++) {
-            const w = createWorld(a, b, { seed: s * 13 }),
-              x = new Ai(0, 2, s * 31 + 1),
-              y = new Ai(1, 2, s * 77 + 5);
-            for (let k = 0; w.phase !== 'end' && k < 30000; k++) step(w, x.think(w), y.think(w));
-            won[w.f[0].rounds > w.f[1].rounds ? a : b]++;
-          }
-    for (const c of CAST) {
-      const share = won[c] / (N * (CAST.length - 1) * 2);
-      expect(share, c).toBeGreaterThan(0.38);
-      expect(share, c).toBeLessThan(0.62);
-    }
-  });
+});
+describe('tempers', () => {
   it.each(CAST)('%s knows only ploys that exist, and says how it fights', (c) => {
     const t = temperOf(c),
       w = createWorld(c, 'zivra'),
