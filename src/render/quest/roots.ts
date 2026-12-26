@@ -449,7 +449,7 @@ export class Roots extends Country {
     this.key.position.set(gift, low, 0.5);
     this.key.rotation.y = time * 1.4;
     this.key.scale.setScalar(1.5 * laid);
-    this.bask.position.set(laid > 0.02 ? gift : fire, laid > 0.02 ? low : lineAt(this.way, fire) + 1, 0.3);
+    this.bask.position.set(laid > 0.02 ? gift : fire, laid > 0.02 ? low : lineAt(this.way, fire) + 1, laid > 0.02 ? 0.3 : -1.3);
     this.bright.value = laid > 0.02 ? 0.3 * laid : 0.45 * up;
   }
 }
