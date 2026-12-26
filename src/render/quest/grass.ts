@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { abs, attribute, color, float, mix, mx_noise_float, sin, smoothstep, uniform, varying, vec2, vec3 } from 'three/tsl';
+import { abs, attribute, float, mix, mx_noise_float, sin, smoothstep, uniform, varying, vec2, vec3 } from 'three/tsl';
 import { dice, toView } from '../lands/kit';
 import { gale } from '../quake';
-import { blend, gust, origin, weather } from './climate';
+import { gust, type Climate } from './climate';
 import { groundAt, reliefOf, wanderOf, type Relief } from './terrain';
 
 /**
@@ -21,7 +21,12 @@ export class Grass {
   private at: N = uniform(0);
   private spread: N = uniform(34);
   private many: { mesh: THREE.InstancedMesh; all: number }[] = [];
-  constructor(b: Breath, land: Relief, blades = 11000) {
+  constructor(
+    b: Breath,
+    land: Relief,
+    private clime: Climate,
+    blades = 11000,
+  ) {
     this.group.add(this.blades(b, land, blades), this.flowers(b, land, 900));
   }
   /** Follows the camera; `wide` = how many metres one sees at the way. */
@@ -54,7 +59,7 @@ export class Grass {
   }
   /** What bends everything that grows: gusts, blows and feet. */
   private lean({ t, blows, feet }: Breath, x: N, z: N, up: N): N {
-    const wind: N = gust(t, x.add(origin), z),
+    const wind: N = gust(t, x.add(this.clime.origin), z),
       flick: N = sin(t.mul(5).add(x.mul(7)).add(z.mul(5))).mul(0.05),
       push: N = wind.mul(0.62).add(flick).mul(up.mul(up)).mul(-0.55);
     let lean: N = vec2(push, push.mul(0.12)).add(
@@ -104,31 +109,24 @@ export class Grass {
       seat: N = attribute('seat', 'vec4'),
       up: N = q.y,
       { u, x, y, z, cover } = this.place(land, seat),
-      real: N = u.add(origin),
-      w = weather(real),
+      real: N = u.add(this.clime.origin),
+      w = this.clime.mask(real),
+      { growth } = this.clime.plan,
       clump: N = mx_noise_float(vec3(real.mul(0.55), z.mul(0.8), 2))
         .mul(0.5)
         .add(0.5),
       path: N = smoothstep(0.35, 1.5, abs(z)),
       front: N = z.greaterThan(0).select(float(0.62), float(1)),
       far: N = smoothstep(6, 18, z.negate()),
-      long: N = blend(
-        w,
-        clump.mul(0.5).add(0.16),
-        clump.mul(0.62).add(0.2),
-        seat.z
-          .mul(0.3)
-          .add(0.72)
-          .mul(smoothstep(0.7, 2.1, abs(z)).mul(0.75).add(0.25)),
-        clump.mul(0.5).add(0.26),
-      )
+      long: N = growth
+        .long(w, clump, seat.z, smoothstep(0.7, 2.1, abs(z)))
         .mul(seat.w.mul(0.6).add(0.6))
         .mul(path.mul(0.8).add(0.2))
         .mul(front)
         .mul(far.mul(0.5).add(1))
         .mul(cover),
       turn: N = seat.w.mul(6.283),
-      ear: N = smoothstep(0.62, 0.8, up).mul(w.noon).mul(1.7).add(1),
+      ear: N = smoothstep(0.62, 0.8, up).mul(growth.ears(w)).mul(1.7).add(1),
       thick: N = seat.z.mul(0.02).add(0.02).add(far.mul(0.028)).mul(ear),
       lean: N = this.lean(b, x, z, up),
       side: N = q.x.mul(thick),
@@ -142,14 +140,8 @@ export class Grass {
       dry: N = mx_noise_float(vec3(real.mul(0.4), z.mul(0.5), 4))
         .mul(0.5)
         .add(0.5),
-      root: N = blend(w, vec3(0.2, 0.2, 0.27), vec3(0.075, 0.06, 0.035), vec3(0.3, 0.17, 0.035), vec3(0.028, 0.075, 0.012)),
-      tip: N = blend(
-        w,
-        mix(vec3(0.66, 0.76, 1), vec3(0.6, 0.5, 0.46), dry.mul(0.75)),
-        mix(vec3(0.42, 0.37, 0.2), vec3(0.26, 0.3, 0.2), dry),
-        mix(vec3(1, 0.66, 0.2), vec3(0.9, 0.72, 0.34), dry),
-        mix(vec3(0.3, 0.54, 0.09), vec3(0.62, 0.68, 0.14), dry),
-      );
+      root: N = growth.root(w),
+      tip: N = growth.tip(w, dry);
     m.colorNode = varying(mix(root, tip, up.mul(up.mul(0.4).add(0.6))).mul(wind.mul(0.5).add(0.72)) as N) as N;
     m.normalNode = toView(vec3(0, 1, 0.35).normalize());
     m.envMapIntensity = 0.6;
@@ -158,7 +150,7 @@ export class Grass {
     this.many.push({ mesh, all: n });
     return mesh;
   }
-  /** Poppies, cornflowers and daisies: a few of them stay even in the heat, all of them come with the spring. */
+  /** Flowers: which ones and when, the climate tells. */
   private flowers(b: Breath, land: Relief, n: number) {
     const rnd = dice(31),
       pos: number[] = [0, 0, 0],
@@ -191,8 +183,9 @@ export class Grass {
       q: N = attribute('position', 'vec3'),
       seat: N = attribute('seat', 'vec4'),
       { u, x, y, z, cover } = this.place(land, seat),
-      real: N = u.add(origin),
-      w = weather(real),
+      real: N = u.add(this.clime.origin),
+      w = this.clime.mask(real),
+      { growth } = this.clime.plan,
       patch: N = smoothstep(
         0.42,
         0.62,
@@ -200,11 +193,7 @@ export class Grass {
           .mul(0.5)
           .add(0.5),
       ),
-      grown: N = w.spring
-        .mul(patch.mul(0.8).add(0.35))
-        .add(w.noon.mul(smoothstep(0.8, 0.86, seat.w)).mul(0.75))
-        .mul(cover)
-        .clamp(0, 1.1),
+      grown: N = growth.open(w, patch, seat.w).mul(cover).clamp(0, 1.1),
       size: N = seat.z
         .mul(0.035)
         .add(0.05)
@@ -214,20 +203,18 @@ export class Grass {
         .mul(0.24)
         .add(0.24)
         .mul(z.greaterThan(0).select(float(0.55), float(1)))
-        .add(w.noon.mul(0.42)),
+        .add(growth.high(w)),
       lean: N = this.lean(b, x, z, float(0.8)),
       // they look a little towards the light and towards whoever looks at them
       tilt: N = vec3(q.x, q.y.mul(0.7).sub(q.z.mul(0.72)), q.z.mul(0.7).add(q.y.mul(0.72)));
     m.positionNode = vec3(x.add(lean.x), y.add(high.mul(grown)), z.add(lean.y)).add(tilt.mul(size));
     const kind: N = seat.w.mul(7.31).fract(),
-      petal: N = mix(
-        mix(vec3(0.92, 0.055, 0.03), vec3(0.13, 0.22, 0.95), smoothstep(0.55, 0.56, kind)),
-        vec3(0.98, 0.95, 0.86),
-        smoothstep(0.78, 0.79, kind),
-      ),
-      heart: N = mix(vec3(0.03, 0.015, 0.03), vec3(1, 0.66, 0.05), smoothstep(0.55, 0.56, kind)),
+      petal: N = growth.petal(w, kind),
+      heart: N = growth.heart(w, kind),
       r: N = vec2(q.x, q.z).length();
-    m.colorNode = mix(heart, mix(petal, color('#d02014').mul(1.4) as N, w.noon), smoothstep(0.22, 0.34, r));
+    const face: N = mix(heart, petal, smoothstep(0.22, 0.34, r));
+    m.colorNode = face;
+    if (growth.shine) m.emissiveNode = face.mul(growth.shine(w));
     m.normalNode = toView(vec3(0, 0.9, 0.5).normalize());
     mesh.frustumCulled = false;
     mesh.receiveShadow = true;

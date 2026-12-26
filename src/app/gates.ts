@@ -1,5 +1,7 @@
 import ring from '../assets/doors/ring.webp';
 import road from '../assets/doors/road.webp';
+import wood from '../assets/doors/wood.webp';
+import type { Script } from '../tale/quest';
 import { $, live, menu, sound } from './desk';
 import { cfg } from './settings';
 import { show } from './match';
@@ -12,29 +14,35 @@ import '../ui/gates.css';
 
 /** The main page: two doors. Behind one they fight, behind the other they walk. */
 
-const script = SCRIPTS[0];
-/** How far he has come: `null` = has not set out yet, or has come back to begin anew. */
-const halfway = () => {
-  const s = cfg.quest[script.level.id];
-  return s && s.baba >= 0 && !s.done.includes('lady') ? s : null;
+const PICTURES: Record<string, string> = { meadows: road, forest: wood };
+/** How far he has come in a chapter: `null` = has not set out yet, or has come back to begin anew. */
+const halfway = (s: Script) => {
+  const old = cfg.quest[s.level.id];
+  return old && old.baba >= 0 && !old.done.includes(s.level.boss) ? old : null;
 };
+const whole = (s: Script) => !!cfg.quest[s.level.id]?.whole;
 const door = (id: string, picture: string, name: string, small: string, about: string) =>
   `<button type="button" class="door" id="${id}" style="background-image:url('${picture}')"><small>${small}</small><b>${name}</b><span>${about}</span></button>`;
+/** Where he waits, or what waits for him. */
+const news = (s: Script) => {
+  const old = halfway(s),
+    name = NAME[s.level.hero];
+  return old ? `${name} чекає біля баби ${old.baba + 1} з ${s.level.babas.length}` : `За кого: ${name}`;
+};
+/** The chapter one would open now: where he has stopped, or the first one he has not finished. */
+const current = () => SCRIPTS.find(halfway) ?? SCRIPTS.find((s) => !whole(s)) ?? SCRIPTS[0];
 
 export function gates() {
-  const old = halfway(),
-    whole = cfg.quest[script.level.id]?.whole;
+  const now = current();
   show('menu');
   menu.className = 'panel gates';
   menu.innerHTML = `<h1>Ікла Розлому</h1><div class="doors">${door('ring', ring, 'Файтинг', 'Арена', 'Бій один на один, удвох, шляхи бійців і виживання')}${door(
     'way',
     road,
     'Пригода',
-    `Розділ ${script.n}${whole ? ' ★' : ''}`,
-    old
-      ? `${script.name}. ${NAME[script.level.hero]} чекає біля баби ${old.baba + 1} з ${script.level.babas.length}`
-      : `${script.name}. За кого: ${NAME[script.level.hero]}`,
-  )}</div><div class="row">${old ? '<button class="btn" id="anew">Пригода спочатку</button>' : ''}<button class="btn" id="snd">${soundLabel()}</button></div>`;
+    `Розділ ${now.n} з ${SCRIPTS.length}`,
+    `${now.name}. ${news(now)}`,
+  )}</div><div class="row"><button class="btn" id="snd">${soundLabel()}</button></div>`;
   $('#ring').onclick = () => {
     sound.unlock();
     sound.ui(true);
@@ -42,26 +50,47 @@ export function gates() {
     if (!cfg.fights && !cfg.done.length && !cfg.trip) first();
     else home();
   };
-  const out = (fresh: boolean) => () => {
+  $('#way').onclick = () => {
     sound.unlock();
     sound.ui(true);
-    void setOut(script, fresh);
+    chapters();
   };
-  $('#way').onclick = out(!old);
-  if (old) $('#anew').onclick = out(true);
   $('#snd').onclick = toggleSound;
   greet();
+}
+/** Behind the second door: the chapters, each with its own country. */
+export function chapters() {
+  show('menu');
+  menu.className = 'panel gates chapters';
+  menu.innerHTML = `<h1>Пригода</h1><div class="doors">${SCRIPTS.map((s, i) =>
+    door(`ch${i}`, PICTURES[s.level.id], s.name, `Розділ ${s.n}${whole(s) ? ' ★' : ''}`, news(s)),
+  ).join('')}</div><div class="row"><button class="btn" id="back">Назад</button>${SCRIPTS.map((s, i) =>
+    halfway(s) ? `<button class="btn" id="anew${i}">Розділ ${s.n} спочатку</button>` : '',
+  ).join('')}</div>`;
+  const out = (s: Script, fresh: boolean) => () => {
+    sound.ui(true);
+    void setOut(s, fresh);
+  };
+  SCRIPTS.forEach((s, i) => {
+    $(`#ch${i}`).onclick = out(s, !halfway(s));
+    if (halfway(s)) $(`#anew${i}`).onclick = out(s, true);
+  });
+  $('#back').onclick = () => {
+    sound.ui();
+    gates();
+  };
+  if (matchMedia('(pointer:fine)').matches) $(`#ch${SCRIPTS.indexOf(current())}`).focus({ preventScroll: true });
 }
 /** Where the arrow keys begin. */
 export const greet = () => {
   if (matchMedia('(pointer:fine)').matches)
-    menu.querySelector<HTMLElement>(cfg.quest[script.level.id] ? '#way' : '#ring, #go')?.focus({ preventScroll: true });
+    menu.querySelector<HTMLElement>(Object.keys(cfg.quest).length ? '#way' : '#ring, #go')?.focus({ preventScroll: true });
 };
 /** Escape leads from the choice of fighters back to the doors; the arrows walk between the doors. */
 export function hinges() {
   addEventListener('keydown', (e) => {
     if (live.screen !== 'menu' || menu.inert || e.defaultPrevented) return;
-    if (e.key === 'Escape' && menu.classList.contains('pick')) {
+    if (e.key === 'Escape' && (menu.classList.contains('pick') || menu.classList.contains('chapters'))) {
       sound.ui();
       return gates();
     }

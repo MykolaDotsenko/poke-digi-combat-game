@@ -1,7 +1,8 @@
-import { create, resume, save as keep, settle, step, type Quest } from '../../quest';
+import { create, resume, save as keep, settle, step, type Quest, type QuestEvent } from '../../quest';
 import { MM } from '../../render/units';
-import { season } from '../../render/lands/steppe';
+import { season } from '../../render/quest/season';
 import { script as meadows } from '../../tale/quest/meadows';
+import { script as forest } from '../../tale/quest/forest';
 import type { Script, Words } from '../../tale/quest';
 import { VILLAINS } from '../../sim/types';
 import { talk } from '../../ui/talk';
@@ -13,14 +14,14 @@ import { COLOR, NAME } from '../words';
 import { face } from '../faces';
 import { say } from '../calls';
 import { arrive, lower, mutter, raise, refresh, riddle, veil } from './panel';
-import { she } from './she';
+import { RULERS } from './she';
 import '../../ui/outing.css';
 
 /** The adventure on the screen: it begins, somebody talks, somebody fights, somebody falls and gets up, and it ends. */
 
-export const SCRIPTS: readonly Script[] = [meadows];
+export const SCRIPTS: readonly Script[] = [meadows, forest];
 let q: Quest | null = null,
-  script = meadows;
+  script: Script = meadows;
 /** Grains taken one right after another sound like steps of a scale. */
 let run = 0,
   runT = 0;
@@ -41,20 +42,20 @@ const store = () => {
 /** Puts the hero into his country; `false` = somebody else has taken the picture meanwhile. */
 async function enter(at: Quest) {
   const mine = claim(),
-    { hero } = at.level;
+    { hero, place } = at.level;
   live.loading = true;
   const [set] = await Promise.all([
     view.fighters(hero, hero, { alt: false, echo: false, dex: false, full: true, forms: [0, 0], seats: [] }),
-    view.fetch('steppe'),
+    view.fetch(place),
   ]);
-  if (!mine() || !(await view.go('steppe')) || !mine()) return false;
+  if (!mine() || !(await view.go(place)) || !mine()) return false;
   opt.dex = opt.film = opt.third = null;
   opt.menu = false;
   set();
   live.world = at.w;
   live.ai = [idle, idle];
   live.guest = '';
-  live.place = 'steppe';
+  live.place = place;
   await view.roam(at);
   if (!mine()) return false;
   view.rouse(true);
@@ -75,7 +76,13 @@ export async function setOut(s: Script, fresh: boolean) {
   script = s;
   const old = cfg.quest[s.level.id];
   if (fresh && old) cfg.quest = { ...cfg.quest, [s.level.id]: { ...blank(), whole: old.whole } };
-  borrow({ mode: 'cpu', me: s.level.hero, foe: 'zivra', stage: { me: 1, foe: 1 }, place: 'steppe' });
+  borrow({
+    mode: 'cpu',
+    me: s.level.hero,
+    foe: s.level.triggers.find((t) => t.duel)?.duel ?? 'zivra',
+    stage: { me: 1, foe: 1 },
+    place: s.level.place,
+  });
   live.trip = null;
   live.row = [0, 0];
   menu.inert = true;
@@ -133,7 +140,7 @@ export async function leave(home: () => Promise<void> | void = go.doors) {
   input.open = false;
   sound.ear = 0;
   view.abandon();
-  season(null);
+  season(script.level.place, null);
   giveBack();
   save();
   await home();
@@ -143,7 +150,8 @@ export async function leave(home: () => Promise<void> | void = go.doors) {
 async function speak(lines: Words, near?: { x: number; z: number; y?: number }) {
   const mine = q,
     hero = script.level.hero,
-    other = VILLAINS[0];
+    other = VILLAINS[0],
+    she = RULERS[script.level.boss];
   input.clear();
   busy = true;
   view.close = near ?? { x: q!.w.f[0].x * MM + 1.6 * q!.look, z: 7.6 };
@@ -170,7 +178,7 @@ async function speak(lines: Words, near?: { x: number; z: number; y?: number }) 
   return whole && q === mine && !!q;
 }
 async function converse(id: string) {
-  if (!(await speak(script.talks[id], id === 'lady' ? { x: 361.5, z: 12, y: 1.1 } : undefined))) return;
+  if (!(await speak(script.talks[id], script.near?.[id]))) return;
   input.clear();
   resume(q!);
   show('play');
@@ -185,7 +193,7 @@ async function duel(id: string) {
   $('#trek').hidden = true;
   input.open = false;
   sound.ear = 0;
-  season(here.w.f[0].x * MM);
+  season(here.level.place, here.w.f[0].x * MM);
   view.leave();
   live.fell = undefined;
   await fight();
@@ -206,15 +214,15 @@ async function back(here: Quest, won: boolean) {
   show('play');
   curtain(false);
   busy = false;
-  if (!won) mutter({ who: 'zivra', text: 'Здуло! Відпочинь і вертайся.' });
+  if (!won) mutter(script.beaten);
   store();
 }
-/** The sun goes on, and the meadows with it. */
+/** Whoever ruled here has found peace, and the country with him. */
 async function finale() {
   const here = q!;
   store();
   riddle(null);
-  const her = here.foes.find((e) => e.kind === 'lady')!,
+  const her = here.foes.find((e) => e.kind === here.level.boss)!,
     x = ((her.x + here.w.f[0].x) / 2) * MM;
   if (!(await speak(script.peace, { x, z: 7.4 }))) return;
   input.clear();
@@ -227,7 +235,7 @@ async function finale() {
   if (opt.flash) flash.animate([{ opacity: 0.5 }, { opacity: 0 }], 1400);
   await wait(3200);
   if (q !== here) return;
-  sound.way('lark');
+  sound.way(script.level.place === 'forest' ? 'cuckoo' : 'lark');
   await wait(3400);
   if (q !== here) return;
   if (!(await speak(script.spring, { x, z: 9 }))) return;
@@ -238,24 +246,46 @@ function summary(here: Quest) {
   const { level } = script,
     m = Math.floor(here.ticks / 3600),
     s = String(Math.floor(here.ticks / 60) % 60).padStart(2, '0');
+  const follows = SCRIPTS[SCRIPTS.indexOf(script) + 1];
   view.close = { x: here.w.f[0].x * MM, z: 12 };
   $('#trek').hidden = true;
   show('over');
   menu.className = 'panel over outing-end';
-  const quills = script.feathers
-    .map((t, i) => (here.feathers.has(i) ? `<li class="on">${t}</li>` : '<li>Перо ще десь у луках. Завий біля каменя.</li>'))
-    .join('');
-  menu.innerHTML = `<p class="step">Розділ ${script.n}</p><h1>${script.name}</h1><p>${script.ending}</p><div class="sheet"><dl><div><dt>Зерна</dt><dd>${here.grains.size} з ${level.grains.length}</dd></div><div><dt>Пера</dt><dd>${here.feathers.size} з ${level.feathers.length}</dd></div><div><dt>Падінь</dt><dd>${here.falls}</dd></div><div><dt>Час</dt><dd>${m}:${s}</dd></div></dl></div><ul class="visions">${quills}</ul><p class="next">${script.next}</p><button class="btn go" id="on">До головної</button><button class="btn" id="re">Пройти ще раз</button>`;
-  $('#on').onclick = () => void leave();
-  $('#re').onclick = async () => {
-    const s = script;
+  const quills =
+    script.feathers.map((t, i) => (here.feathers.has(i) ? `<li class="on">${t}</li>` : '')).join('') +
+    (here.feathers.size < script.feathers.length ? `<li>${script.lost}</li>` : '');
+  menu.innerHTML = `<p class="step">Розділ ${script.n}</p><h1>${script.name}</h1><p>${script.ending}</p><div class="sheet"><dl><div><dt>Зерна</dt><dd>${here.grains.size} з ${level.grains.length}</dd></div><div><dt>Пера</dt><dd>${here.feathers.size} з ${level.feathers.length}</dd></div><div><dt>Падінь</dt><dd>${here.falls}</dd></div><div><dt>Час</dt><dd>${m}:${s}</dd></div></dl></div><ul class="visions">${quills}</ul><p class="next">${script.next}</p>${follows ? `<button class="btn go" id="on">Далі: ${follows.name}</button><button class="btn" id="home">До головної</button>` : '<button class="btn go" id="on">До головної</button>'}<button class="btn" id="re">Пройти ще раз</button>`;
+  const walk = async (s: Script) => {
     await leave(() => {});
     await setOut(s, true);
   };
+  $('#on').onclick = () => void (follows ? walk(follows) : leave());
+  if (follows) $('#home').onclick = () => void leave();
+  $('#re').onclick = () => void walk(script);
   $('#on').focus({ preventScroll: true });
   sound.hail('winner', NAME[level.hero], { good: true });
 }
 
+/** What the master of the forest says to all this. */
+let sought = false;
+function master(e: Extract<QuestEvent, { type: 'leshy' }>) {
+  sound.way(`leshy ${e.what}`, e.x);
+  if (e.what === 'rise') {
+    sought = false;
+    say(script.boss, true);
+  } else if (e.what === 'small') {
+    if (!sought) mutter({ text: 'Він під одним із трьох горбів. {special} виття покаже, під котрим. Тоді бий', hint: true }, 8);
+    else mutter({ who: 'she', text: 'Нема мене. Самий мох.' }, 3);
+    sought = true;
+  } else if (e.what === 'found' || e.what === 'wrong') mutter({ who: 'she', text: e.what === 'found' ? script.right : script.wrong }, 3);
+  else if (e.what === 'kneel') bow();
+}
+/** The last blow of the chapter goes by slowly. */
+function bow() {
+  riddle(null);
+  live.slowmo = 1.6;
+  if (opt.flash) flash.animate([{ opacity: 0.7 }, { opacity: 0 }], 700);
+}
 function react(here: Quest) {
   view.tell(here);
   const hero = here.w.f[0];
@@ -274,7 +304,7 @@ function react(here: Quest) {
     else if (e.type === 'grain') {
       sound.way('grain', e.x, run++);
       runT = 42;
-    } else if ('x' in e && e.type !== 'howl' && e.type !== 'lady') sound.way(e.type, e.x);
+    } else if ('x' in e && e.type !== 'howl' && e.type !== 'lady' && e.type !== 'leshy') sound.way(e.type, e.x);
     if (e.type === 'hurt' && e.heavy) input.buzz(16, 0.4);
     if (e.type === 'feather') {
       say('Золоте перо');
@@ -286,7 +316,7 @@ function react(here: Quest) {
     } else if (e.type === 'howl') sound.way('howled');
     else if (e.type === 'sign') {
       sound.way('sign');
-      mutter({ who: 'me', text: 'Терни відпустили дріт.' });
+      mutter({ who: 'me', text: script.signs[e.id] ?? script.signs[''] });
       store();
     } else if (e.type === 'aside') mutter(script.asides[e.id], script.asides[e.id].hint ? 7 : 5.5);
     else if (e.type === 'region') {
@@ -309,12 +339,9 @@ function react(here: Quest) {
         riddle(null);
         mutter({ who: 'she', text: e.what === 'right' ? script.right : script.wrong }, 3.5);
       } else if (e.what === 'split') mutter({ who: 'she', text: 'Котра з нас справжня? Подивись під ноги.' }, 4);
-      else if (e.what === 'kneel') {
-        riddle(null);
-        live.slowmo = 1.6;
-        if (opt.flash) flash.animate([{ opacity: 0.7 }, { opacity: 0 }], 700);
-      }
-    } else if (e.type === 'fallen') {
+      else if (e.what === 'kneel') bow();
+    } else if (e.type === 'leshy') master(e);
+    else if (e.type === 'fallen') {
       sound.way('fallen');
       riddle(null);
       input.buzz(120, 0.9);

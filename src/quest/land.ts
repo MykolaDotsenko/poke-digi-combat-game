@@ -52,13 +52,18 @@ export function under(q: Quest, x: number, y: number, planks = true): [height: n
 export const barred = (q: Quest, x: number, was: number, y: number) =>
   q.level.gates.some((g) => !q.done.has(g.sign) && (was - g.x) * (x - g.x) <= 0 && y < ground(q.level, g.x) + g.h);
 
+/** Trees do not like to be looked at. */
+export const watched = (q: Quest, x: number) => (x - q.w.f[0].x) * q.look > 0;
+
 const ease = (u: number) => u * u * (3 - 2 * u);
 /** Lifts go to and fro, crumbled planks grow together again. */
 export function carry(q: Quest) {
   q.level.planks.forEach((p, i) => {
     const s = q.planks[i];
-    if (p.shape === 'lift') {
+    if (p.shape === 'lift' || p.shape === 'strider') {
       if (p.sign && !q.done.has(p.sign)) return;
+      if (p.shy && q.on !== i && (watched(q, left(p, s) + (p.w >> 1)) || Math.abs(p.x - q.w.f[0].x) > 14000)) return;
+      if (p.shy && s.t % 30 === 0) q.events.push({ type: 'tread', x: left(p, s) + (p.w >> 1), y: top(p, s) });
       s.t++;
       const u = (s.t % (p.span * 2)) / p.span,
         k = ease(u < 1 ? u : 2 - u),

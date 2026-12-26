@@ -1,28 +1,10 @@
-import type { Level, Plank, Shape, Spot } from '../types';
+import type { Level } from '../types';
+import { PIT, at, lift, mm, plank, row } from './kit';
 
 /**
  * Chapter one, «Луки без весни»: the frozen meadows of the storm lynx, the dead lines of the weather network, and a field where it is always noon.
  * Lengths are written in metres here and kept in thousandths.
  */
-
-const mm = (m: number) => Math.round(m * 1000);
-const plank = (x: number, y: number, w: number, shape: Shape, more: Partial<Plank> = {}): Plank => ({
-  x: mm(x),
-  y: mm(y),
-  w: mm(w),
-  shape,
-  dx: 0,
-  dy: 0,
-  span: 1,
-  ...more,
-});
-const lift = (x: number, y: number, dx: number, dy: number, span: number, sign?: string): Plank =>
-  plank(x, y, 2.6, 'lift', { dx: mm(dx), dy: mm(dy), span, ...(sign && { sign }) });
-const at = (x: number, y: number): Spot => ({ x: mm(x), y: mm(y) });
-/** Grains in a row, or in an arch if `up` is given. */
-const row = (x: number, y: number, n: number, step = 1.1, up = 0): Spot[] =>
-  Array.from({ length: n }, (_, i) => at(x + i * step, y + up * Math.sin((Math.PI * i) / Math.max(1, n - 1))));
-const PIT = -12;
 
 const LAND: readonly (readonly [number, number])[] = [
   // ---- the frozen meadows ----
@@ -87,6 +69,9 @@ const LAND: readonly (readonly [number, number])[] = [
 export const meadows: Level = {
   id: 'meadows',
   hero: 'siroman',
+  place: 'steppe',
+  boss: 'lady',
+  loops: [],
   start: mm(2),
   land: LAND.map(([x, y]) => [mm(x), mm(y)] as const),
   planks: [

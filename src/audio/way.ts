@@ -29,7 +29,11 @@ export const WAY: Record<string, Play> = {
   },
   crumble: (d) => d.air('stone', 'lowpass', [3200, 300], 0, 0.8, 0.6),
   sweat: (d) => d.air('fire', 'bandpass', [1800, 900], 0, 0.3, 0.3),
-  bounce: (d) => d.air('hiss', 'lowpass', [900, 200], 0, 0.14, 0.25),
+  bounce: (d) => {
+    d.air('hiss', 'lowpass', [900, 200], 0, 0.14, 0.25);
+    d.tone('sine', 150, 520, 0, 0.26, 0.3, 0.01);
+    d.tone('triangle', 300, 1040, 0.02, 0.2, 0.08);
+  },
   lost: (d) => d.tone('sine', 520, 90, 0, 0.9, 0.24),
   burst: (d) => {
     d.air('hiss', 'bandpass', [600, 4200, 900], 0, 0.5, 0.3, 1.2, 0.3);
@@ -130,8 +134,91 @@ export const WAY: Record<string, Play> = {
     [880, 659.3, 554.4, 440].forEach((h, i) => chime(d, h, 0.1 + i * 0.24, 0.18, 2));
     d.air('fire', 'lowpass', [3000, 160], 0, 2.2, 0.5);
   },
+  // ---- the forest ----
+  'warn stump': (d) => {
+    d.tone('square', 98, 147, 0, 0.3, 0.07);
+    d.air('stone', 'bandpass', [600, 1400], 0, 0.36, 0.4, 3);
+  },
+  'deed stump': (d) => [0, 0.07].forEach((t) => d.air('stone', 'bandpass', [2600, 800], t, 0.09, 0.7)),
+  'hurt stump': (d) => {
+    d.tone('triangle', 330, 160, 0, 0.12, 0.35);
+    d.air('stone', 'bandpass', [1500, 500], 0, 0.16, 0.6);
+  },
+  'warn wisp': (d) => [1319, 1568, 1976].forEach((h, i) => d.tone('sine', h, h * 1.03, i * 0.09, 0.3, 0.1, 0.03)),
+  'deed wisp': (d) => d.tone('sine', 1976, 740, 0, 0.5, 0.16),
+  'hurt wisp': (d) => chime(d, 1568, 0, 0.2, 0.5),
+  'warn weaver': (d) => [0, 0.06, 0.11, 0.15].forEach((t) => d.tone('square', 2200, 1700, t, 0.03, 0.08)),
+  'deed weaver': (d) => {
+    d.tone('sawtooth', 1200, 190, 0, 0.42, 0.09);
+    d.air('hiss', 'bandpass', [4200, 1200], 0, 0.42, 0.3, 2);
+  },
+  'hurt weaver': (d) => {
+    d.tone('triangle', 1480, 1100, 0, 0.16, 0.2);
+    d.air('stone', 'highpass', [2600, 1800], 0, 0.12, 0.3);
+  },
+  'warn boar': (d) => {
+    d.tone('sawtooth', 74, 118, 0, 0.55, 0.2, 0.1);
+    d.air('stone', 'lowpass', [700, 1500], 0.1, 0.4, 0.5, 1, 0.3);
+  },
+  'deed boar': (d) => {
+    for (let i = 0; i < 7; i++) d.tone('sine', 96, 42, i * 0.11, 0.1, 0.5);
+    d.air('stone', 'lowpass', [1600, 500], 0, 0.8, 0.4);
+  },
+  'hurt boar': (d) => {
+    d.tone('sawtooth', 210, 90, 0, 0.22, 0.16);
+    d.air('stone', 'bandpass', [1300, 500], 0, 0.22, 0.7);
+  },
+  /** a tree has made a step behind his back */ tread: (d) => {
+    d.tone('sine', 70, 38, 0, 0.4, 0.55);
+    d.tone('sawtooth', 150, 205, 0.05, 0.4, 0.035, 0.1);
+    d.air('hiss', 'bandpass', [1400, 2600, 900], 0.05, 0.5, 0.16, 0.8, 0.3);
+  },
+  astray: (d) => {
+    [659.3, 587.3, 523.3, 659.3, 587.3, 523.3].forEach((h, i) => d.tone('sine', h, h * 0.97, i * 0.11, 0.36, 0.13, 0.04));
+    d.air('hiss', 'bandpass', [900, 3400, 900], 0, 1, 0.35, 0.8, 0.4);
+  },
+  'warn leshy': (d) => {
+    d.tone('sawtooth', 58, 96, 0, 0.8, 0.22, 0.2);
+    d.air('stone', 'bandpass', [420, 900], 0, 0.8, 0.5, 3, 0.4);
+  },
+  'deed leshy': (d) => {
+    d.tone('sine', 96, 24, 0, 0.9, 1);
+    d.air('stone', 'lowpass', [2200, 160], 0, 1, 0.8);
+  },
+  'hurt leshy': (d) => {
+    d.tone('triangle', 190, 84, 0, 0.2, 0.5);
+    d.air('stone', 'bandpass', [1100, 420], 0, 0.24, 0.7);
+  },
+  'leshy rise': (d) => {
+    [55, 82.4, 110, 164.8].forEach((h, i) => d.tone('sawtooth', h, h * 1.003, i * 0.18, 2, 0.1, 0.5));
+    d.air('stone', 'lowpass', [300, 1400, 300], 0, 2.2, 0.7, 1, 0.6);
+  },
+  'leshy small': (d) => {
+    d.tone('triangle', 440, 1320, 0, 0.5, 0.16);
+    [1320, 1175, 1320].forEach((h, i) => d.tone('triangle', h, h * 0.8, 0.5 + i * 0.13, 0.09, 0.15));
+  },
+  'leshy found': (d) => [523.3, 659.3, 880].forEach((h, i) => chime(d, h, i * 0.07, 0.22, 1)),
+  'leshy wrong': (d) => [1175, 988, 1175, 988].forEach((h, i) => d.tone('triangle', h, h * 0.8, i * 0.12, 0.09, 0.16)),
+  'leshy tall': (d) => {
+    d.tone('sawtooth', 110, 41, 0, 1, 0.16, 0.2);
+    d.air('hiss', 'lowpass', [600, 2600, 400], 0, 1.1, 0.4, 1, 0.4);
+  },
+  'leshy kneel': (d) => {
+    d.tone('sine', 110, 41, 0, 2.6, 0.6);
+    [440, 523.3, 659.3, 740].forEach((h, i) => chime(d, h, 0.2 + i * 0.26, 0.17, 2));
+  },
   fallen: (d) => [293.7, 277.2, 220, 146.8].forEach((h, i) => d.tone('triangle', h, h * 0.99, i * 0.18, 0.9, 0.2)),
   back: (d) => [146.8, 220, 293.7].forEach((h, i) => chime(d, h, i * 0.1, 0.18, 1)),
+  /** whoever hears it for the first time counts along */ cuckoo: (d) => {
+    for (const t of [0, 1.15, 2.3])
+      for (const [h, at] of [
+        [659.3, 0],
+        [523.3, 0.34],
+      ]) {
+        d.tone('sine', h, h * 0.985, t + at, 0.3, 0.2, 0.03);
+        d.tone('triangle', h * 2, h * 1.97, t + at, 0.18, 0.03, 0.03);
+      }
+  },
   /** the only lark there is */ lark: (d) => {
     for (let i = 0; i < 26; i++) {
       const h = 2300 + 900 * Math.sin(i * 1.7) + 500 * Math.sin(i * 0.63);

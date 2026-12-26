@@ -8,6 +8,7 @@ export function walker() {
   let hold = 0, // ticks for which the jump stays pressed
     tap = 0,
     stuck = 0,
+    retreat = false,
     wasX = 0;
   return (q: Quest): number => {
     const f = q.w.f[0],
@@ -21,6 +22,27 @@ export function walker() {
     if (hold > 0) hold--;
     const up = hold > 0 ? U : 0;
 
+    const old = q.foes.find((e) => e.kind === 'leshy');
+    // ---- the master of the forest ----
+    if (q.locked && old) {
+      const d = Math.abs(old.x - f.x),
+        ahead = (x: number) => x > f.x === f.facing > 0;
+      if (q.hiding) {
+        if (!q.echo) return f.y === 0 ? press(SPECIAL, 20) : 0;
+        const x = q.hiding.x[q.hiding.right];
+        if (Math.abs(x - f.x) > 1100) return go(x);
+        return ahead(x) ? press(LIGHT, 14) : go(x);
+      }
+      const w = q.hazards.find((h) => h.kind === 'ridge' && Math.abs(h.x - f.x) < 1400 && (h.x - f.x) * h.vx < 0);
+      if (w) hold = 14;
+      if (hold) return U;
+      const cone = q.hazards.find((h) => h.kind === 'cone' && Math.abs(h.x - f.x) < 900);
+      if (cone) return cone.x > f.x ? L : R;
+      if (old.state === 'lift' || old.state === 'sweep') return D;
+      if (old.state === 'aim') return old.t > 26 && d < 2600 ? (old.x > f.x ? L : R) : 0;
+      if (d > 1700) return go(old.x);
+      return (ahead(old.x) ? 0 : go(old.x)) | press(tap % 50 < 25 ? LIGHT : HEAVY, 8);
+    }
     const lady = q.foes.find((e) => e.kind === 'lady' && !e.stray);
     // ---- the last meeting ----
     if (q.locked && lady) {
@@ -56,8 +78,34 @@ export function walker() {
         return U;
       }
       if (foe.kind === 'straw' && (foe.state === 'aim' || foe.state === 'strike') && d < 2200) return D;
+      if (foe.kind === 'boar' && foe.state === 'strike' && d < 2600) {
+        hold = 22;
+        return U;
+      }
       if (d < SIZE[foe.kind][0] + 1300) return ahead ? press(foe.kind === 'mound' || tap % 60 < 20 ? HEAVY : LIGHT, 8) : go(foe.x);
       if (foe.kind === 'roller' && d < 2400) return press(LIGHT, 7);
+    }
+    // ---- trees that do not like to be looked at ----
+    const tree = level.gates.find((o) => o.shy && !q.done.has(o.sign) && o.x - f.x > 0 && o.x - f.x < 2500);
+    if (tree && f.y === 0) return q.look > 0 ? L : 0;
+    // ---- up over a mushroom: in a circle whose way goes on above, or under a wall too high to jump ----
+    const ring = level.loops.find((o) => f.x < o.x && f.x > o.x - o.back - 1500),
+      steep = [400, 1200, 2000, 2800, 3600, 4400].some((d) => ground(level, f.x + d) > feet + 2300),
+      cap = level.planks.find(
+        (p) =>
+          p.shape === 'cap' &&
+          (ring?.up ? p.x > ring.x - ring.back - 500 && p.x < ring.x : Math.abs(p.x - f.x) < 6000 && p.y < feet + 2000),
+      );
+    if (cap && f.y === 0 && q.on < 0 && ((ring?.up && feet < ring.y - 1500) || steep)) {
+      const m = cap.x + (cap.w >> 1);
+      if (f.x > m - 1300) retreat = true;
+      if (f.x < m - 1900) retreat = false;
+      if (retreat) return L;
+      if (m - f.x < 2300) {
+        hold = 70;
+        return R | U;
+      }
+      return R;
     }
     // ---- the stones and their gate ----
     const g = level.choirs.find((c) => !q.done.has(c.sign) && f.x > c.x[0] - 1500);
@@ -93,8 +141,20 @@ export function walker() {
     };
     if (f.y === 0) {
       const riding = q.on >= 0 && level.planks[q.on].shape === 'lift' ? level.planks[q.on] : null;
+      const shy = level.planks.findIndex((p, i) => p.shy && i !== q.on && left(p, q.planks[i]) + p.w > f.x + 500 && p.x - f.x < 9000),
+        s = q.planks[shy];
+      if (shy >= 0 && over(f.x + 620) < feet - 1500) {
+        const l = left(level.planks[shy], s);
+        // too far: turn round and let it come
+        if (l - f.x > 3000) return q.look > 0 ? (stuck > 6 ? L : 0) : 0;
+        if (q.look < 0) return R;
+        hold = 30;
+        return R | U;
+      }
       const soon = over(f.x + 620),
         wall = ground(level, f.x + 700) > feet + 340;
+      // down onto firm ground one simply walks, unless the way goes on up here
+      if (!wall && soon < feet - 1500 && soon > -3000 && !(ring?.up && feet > ring.y)) return R;
       if (soon < feet - 1500 || wall) {
         // look for a place to land on
         for (let d = wall ? 700 : 1300; d < 5200; d += 300) {
@@ -111,6 +171,8 @@ export function walker() {
       return R | (stuck > 40 ? U : 0) | (stuck > 40 ? ((hold = 20), 0) : 0);
     }
     // ---- in the air ----
+    const below = over(f.x);
+    if (f.vy < 0 && below > feet - 1500 && below > ground(level, f.x) + 900 && over(f.x + 900) < below - 900) return f.vx > 20 ? L : 0;
     const deep = over(f.x) < feet - 5000 && over(f.x + 900) < feet - 5000;
     return R | up | (f.vy < -60 && deep && f.airActions ? press(DASH, 2) : 0) | (GUARD & 0);
   };

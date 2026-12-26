@@ -1,35 +1,15 @@
 import { overlap } from '../sim/fighter';
-import { ABYSS, STEP, ground } from './land';
-import { boxOf, deed, enter, harm, heroBox, warn } from './fray';
+import { ABYSS, ground } from './land';
+import { RULERS, deed, enter, harm, heroBox, warn } from './fray';
+import { drop, near, touches, walk, way } from './gait';
 import { lady } from './lady';
+import { leshy } from './leshy';
+import { boar, stump, weaver, wisp } from './woods';
 import type { Foe, Quest } from './types';
 
 /** What lives in the frozen meadows. Every one of them shows what it is about to do before it does it. */
 
 const SCREEN = 13000;
-const near = (q: Quest, e: Foe) => Math.abs(e.x - q.w.f[0].x);
-const way = (q: Quest, e: Foe) => (q.w.f[0].x >= e.x ? 1 : -1) as 1 | -1;
-/** Steps along the ground; answers whether something was in the way. */
-function walk(q: Quest, e: Foe, vx: number) {
-  const s = vx > 0 ? 1 : -1,
-    to = e.x + vx,
-    h = ground(q.level, to + s * 300, s);
-  if (h > e.y + STEP + 120 || (h < e.y - 1200 && e.y <= ground(q.level, e.x) + 30)) return true;
-  e.x = to;
-  return false;
-}
-/** Weight; answers whether it touches the ground. */
-function drop(q: Quest, e: Foe, g = 9) {
-  const h = ground(q.level, e.x);
-  e.vy -= g;
-  e.y += e.vy;
-  if (e.y > h) return false;
-  e.y = h;
-  e.vy = 0;
-  return true;
-}
-const touches = (q: Quest, e: Foe) => overlap(boxOf(e), heroBox(q));
-
 /** A ball of thorns and old wire. It has nothing against anybody, it only cannot stop. */
 function roller(q: Quest, e: Foe) {
   if (e.state === 'sleep') {
@@ -244,7 +224,7 @@ function mound(q: Quest, e: Foe) {
   }
 }
 
-const KINDS = { roller, straw, magpie, mound, lady };
+const KINDS = { roller, straw, magpie, mound, lady, stump, wisp, weaver, boar, leshy };
 export function foes(q: Quest) {
   const x = q.w.f[0].x;
   for (const e of [...q.foes]) {
@@ -252,10 +232,10 @@ export function foes(q: Quest) {
       e.t++;
       e.x += e.vx;
       e.vx = Math.trunc((e.vx * 94) / 100);
-      if (e.kind !== 'lady') drop(q, e, 8);
+      if (!RULERS.has(e.kind)) drop(q, e, 8);
       continue;
     }
-    if (e.kind !== 'lady' && Math.abs(e.x - x) > SCREEN * 1.6) {
+    if (!RULERS.has(e.kind) && Math.abs(e.x - x) > SCREEN * 1.6) {
       if (e.stray) enter(e, 'dead');
       continue;
     }
@@ -268,6 +248,16 @@ export function foes(q: Quest) {
 export function hazards(q: Quest) {
   for (const h of q.hazards) {
     h.t++;
+    if (h.kind === 'cone') {
+      const low = ground(q.level, h.x);
+      if (h.t > 44) h.y = Math.max(low, h.y - 210);
+      if (h.y === low) {
+        h.life = 0;
+        q.events.push({ type: 'crumble', x: h.x, y: low + 200 });
+      }
+      if (overlap([h.x - 480, h.y, h.x + 480, h.y + 900], heroBox(q))) harm(q, { damage: 74, dir: h.x < q.w.f[0].x ? 1 : -1, heavy: true });
+      continue;
+    }
     const s = h.vx > 0 ? 1 : -1,
       up = ground(q.level, h.x + s * 300, s);
     if (up > h.y + 900 || up < ABYSS) h.life = 0;

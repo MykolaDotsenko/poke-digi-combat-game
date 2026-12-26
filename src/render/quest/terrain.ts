@@ -5,6 +5,7 @@ import {
   mix,
   mx_fractal_noise_float,
   mx_noise_float,
+  mx_worley_noise_float,
   normalGeometry,
   positionGeometry,
   sin,
@@ -14,7 +15,7 @@ import {
   vec3,
 } from 'three/tsl';
 import { toView } from '../lands/kit';
-import { blend, gust, origin, weather } from './climate';
+import { gust, type Climate } from './climate';
 
 /** The ground of the open country: the line one walks on, carried away into the distance as hills and ravines. */
 type N = any;
@@ -155,12 +156,14 @@ export const groundAt = ({ map, from, long }: Relief, x: N): N =>
   ).level(0).xyz;
 
 /** Every place on the ground and what it is made of. */
-function earth(t: N, rock: THREE.Texture): THREE.MeshStandardNodeMaterial {
+function earth(t: N, rock: THREE.Texture, clime: Climate): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial(),
     p: N = positionGeometry,
     n: N = normalGeometry,
-    x: N = p.x.add(origin),
-    w = weather(x),
+    x: N = p.x.add(clime.origin),
+    w = clime.mask(x),
+    { soil } = clime.plan,
+    cold: N = soil.cold ? w.first : float(0),
     k: N = texture(rock, vec2(x, p.z).mul(0.62)),
     k2: N = texture(rock, vec2(x, p.z).mul(0.17).add(0.3)),
     side: N = texture(rock, vec2(x.add(p.z.mul(0.8)), p.y).mul(0.45)),
@@ -173,18 +176,37 @@ function earth(t: N, rock: THREE.Texture): THREE.MeshStandardNodeMaterial {
     wind: N = gust(t, x, p.z),
     wall: N = smoothstep(0.72, 0.42, n.y);
   const path: N = smoothstep(1.35, 0.35, abs(p.z.add(sin(x.mul(0.5)).mul(0.25))).add(k2.z.sub(0.5).mul(1.1))),
-    grass: N = blend(
-      w,
-      mix(vec3(0.42, 0.52, 0.76), vec3(0.72, 0.82, 1), wind),
-      mix(vec3(0.13, 0.12, 0.075), vec3(0.34, 0.3, 0.17), wind),
-      mix(vec3(0.42, 0.26, 0.06), vec3(0.86, 0.58, 0.17), wind),
-      mix(vec3(0.055, 0.13, 0.02), vec3(0.24, 0.4, 0.07), wind),
-    ),
-    soil: N = blend(w, vec3(0.2, 0.17, 0.19), vec3(0.2, 0.16, 0.12), vec3(0.42, 0.29, 0.14), vec3(0.2, 0.125, 0.065));
+    grass: N = soil.turf(w, wind),
+    dirt: N = soil.bare(w);
   // In the frost only the ribs of the ground are bare; everywhere else the way is trodden.
-  const snow: N = w.frost.mul(smoothstep(0.24, 0.5, broad.add(fine.mul(0.2)).add(wall.mul(-1)).sub(path.mul(0.16)))),
+  const snow: N = cold.mul(smoothstep(0.24, 0.5, broad.add(fine.mul(0.2)).add(wall.mul(-1)).sub(path.mul(0.16)))),
     bare: N = path.mul(0.9).max(smoothstep(0.62, 0.78, broad.add(fine.mul(0.12))).mul(0.55));
-  let c: N = mix(grass.mul(fine.mul(0.4).add(0.75)), soil.mul(k.z.mul(1.1).add(0.45)), bare);
+  let c: N = mix(grass.mul(fine.mul(0.4).add(0.75)), dirt.mul(k.z.mul(1.1).add(0.45)), bare);
+  if (soil.litter) {
+    // last year's leaves: each cell is one of them, lying its own way
+    const at: N = vec2(x.add(p.z.mul(0.3)), p.z.mul(1.35)).mul(5.2),
+      leaf: N = mx_worley_noise_float(at),
+      own: N = mx_noise_float(at.floor().mul(3.7).add(0.5)).mul(0.5).add(0.5),
+      there: N = smoothstep(0.42, 0.3, leaf).mul(
+        smoothstep(
+          0.36,
+          0.6,
+          mx_noise_float(vec3(x.mul(0.8), p.z, 6))
+            .mul(0.5)
+            .add(0.5)
+            .add(own.mul(0.25)),
+        ),
+      );
+    c = mix(
+      c,
+      grass
+        .dot(vec3(0.4, 0.5, 0.2))
+        .mul(1.5)
+        .add(0.03)
+        .mul(mix(vec3(1.5, 0.62, 0.22), vec3(1.35, 1.05, 0.4), own)),
+      there.mul(0.75).mul(soil.litter),
+    );
+  }
   c = mix(c, vec3(0.62, 0.71, 0.93).mul(k.z.mul(0.25).add(0.82)).mul(wind.mul(0.16).add(0.92)), snow);
   // Cut open it shows its layers: turf, black earth, clay with stones, and ice between them where it is cold.
   const depth: N = p.y.add(mx_noise_float(vec3(x.mul(0.6), p.z.mul(0.6), 5)).mul(0.5)),
@@ -196,16 +218,12 @@ function earth(t: N, rock: THREE.Texture): THREE.MeshStandardNodeMaterial {
       mx_noise_float(vec3(x.mul(2.2), p.y.mul(0.35), p.z.mul(2.2)))
         .mul(0.5)
         .add(0.62),
-    ).mul(w.frost);
+    ).mul(cold);
   c = mix(c, mix(clay, vec3(0.5, 0.68, 0.95), ice.mul(0.8)), wall);
-  // the glow of the Rift reaches up from the bottom of the ravines
   const abyss: N = smoothstep(0.6, -6.4, p.y);
   c = c.mul(abyss.mul(0.9).oneMinus());
   m.colorNode = c;
-  m.emissiveNode = blend(w, vec3(0.1, 0.42, 0.8), vec3(0.05, 0.6, 0.5), vec3(0.85, 0.4, 0.08), vec3(0.2, 0.65, 0.5))
-    .mul(abyss.pow(2.4))
-    .mul(side.z.mul(0.9).add(0.25))
-    .mul(0.6);
+  m.emissiveNode = soil.deep(w).mul(abyss.pow(2.4)).mul(side.z.mul(0.9).add(0.25)).mul(0.6);
   const s: N = k.xy.sub(0.5).mul(0.9).add(k2.xy.sub(0.5).mul(0.7)).mul(snow.mul(-0.6).add(1)),
     e: N = side.xy.sub(0.5).mul(1.5);
   m.normalNode = toView(n.add(mix(vec3(s.x.negate(), 0, s.y.negate()), vec3(e.x.negate(), e.y.negate(), 0), wall)).normalize());
@@ -215,14 +233,14 @@ function earth(t: N, rock: THREE.Texture): THREE.MeshStandardNodeMaterial {
 }
 
 /** Vapour over the bottom of the ravines. */
-function vapour(t: N): THREE.MeshBasicNodeMaterial {
+function vapour(t: N, clime: Climate): THREE.MeshBasicNodeMaterial {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
     p: N = positionGeometry,
-    w = weather(p.x.add(origin)),
+    w = clime.mask(p.x.add(clime.origin)),
     drift: N = mx_fractal_noise_float(vec3(p.x.mul(0.35).add(t.mul(0.16)), p.z.mul(0.35), t.mul(0.1).add(p.y)), 3)
       .mul(0.6)
       .add(0.5);
-  m.colorNode = blend(w, vec3(0.42, 0.7, 1), vec3(0.3, 0.9, 0.8), vec3(1, 0.72, 0.34), vec3(0.6, 0.95, 0.85)).mul(0.9);
+  m.colorNode = clime.plan.soil.vapour(w).mul(0.9);
   m.opacityNode = drift
     .clamp(0, 1)
     .mul(0.42)
@@ -237,10 +255,11 @@ export class Terrain {
     readonly line: Line,
     t: N,
     rock: THREE.Texture,
+    clime: Climate,
     chunk = 36,
   ) {
     this.relief = survey(line);
-    const mat = earth(t, rock),
+    const mat = earth(t, rock, clime),
       from = line[0][0],
       to = line.at(-1)![0];
     for (let a = from; a < to; a += chunk) {
@@ -252,7 +271,7 @@ export class Terrain {
     const under = new THREE.Mesh(this.skirt(), mat);
     under.receiveShadow = true;
     this.group.add(under);
-    const mist = vapour(t);
+    const mist = vapour(t, clime);
     for (const [a, b] of this.pits())
       for (const [i, y] of [-3.4, -4.8, -6.4].entries()) {
         const q = new THREE.Mesh(new THREE.PlaneGeometry(b - a + 3, 26, 8, 1).rotateX(-Math.PI / 2).translate((a + b) / 2, y, -8), mist);

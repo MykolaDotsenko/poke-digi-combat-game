@@ -14,6 +14,7 @@ const QUICK = 13,
   STOP = 17,
   GLIDE = 8,
   LEAP = 208,
+  /** what a mushroom gives */ SPRING = 276,
   /** what a leap that nobody holds on to loses every tick */ CLIP = 15,
   /** ticks for which the edge still counts as ground, and a press as a wish */ GRACE = 7,
   WISH = 8;
@@ -177,6 +178,17 @@ export function move(q: Quest) {
   const landed = f.y === 0;
   rebase(q, h);
   q.on = on;
+  if (landed && on >= 0 && q.level.planks[on].shape === 'cap' && f.state !== 'ko') {
+    // a mushroom gives back more than it gets; whoever holds the jump flies higher
+    set(f, 'air');
+    f.y = 1;
+    f.vy = SPRING;
+    f.airActions = 1;
+    q.aloft = GRACE;
+    q.on = -1;
+    q.events.push({ type: 'bounce', x: f.x, y: h });
+    return;
+  }
   if (landed && h < y - 40) {
     // the floor he fell towards has gone while he fell
     f.y = y - h;

@@ -27,7 +27,7 @@ type N = any;
 export type Parts = Map<string, THREE.BufferGeometry>;
 
 /** Reads a set of loose parts, each with its joint at zero. */
-export async function parts(file: 'steppe' | 'lady'): Promise<Parts> {
+export async function parts(file: 'steppe' | 'lady' | 'forest'): Promise<Parts> {
   const { scene } = await load(`arena/${file}.glb.gz`),
     all: Parts = new Map();
   scene.traverse((o) => {

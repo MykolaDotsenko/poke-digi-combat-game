@@ -162,7 +162,7 @@ Object.assign(window, {
     film: (c?: CharId) => (c ? play(chapterOf(c).film!, true, () => {}) : screen(() => void toHome())),
     seek,
     /** The adventure: sets out, walks with exact presses, answers with the state of things. */
-    trek: (fresh = true) => setOut(SCRIPTS[0], fresh),
+    trek: (fresh = true, n = 0) => setOut(SCRIPTS[n], fresh),
     doors: gates,
     get quest() {
       return quest();

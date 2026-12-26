@@ -4,15 +4,21 @@ import type { Quest, QuestEvent } from '../../quest';
 import type { Fighter, World } from '../../sim/types';
 import { REACH } from '../../kin/wolf/run';
 import { Rig } from '../rig';
-import { Country } from '../quest/country';
-import { HEART, airOf, front, origin, weatherAt } from '../quest/climate';
-import { here, steppe } from '../lands/steppe';
+import { country as build, type Country } from '../quest';
+import { LANDS } from '../lands';
 import { MM } from '../units';
 import type { Ground } from '../fx/soil';
 import type { Instant } from './camera';
 
 const SNOW: Ground = { dust: '#dce4fa', crumbs: ['#c9d6f4', '#8d97b8'] },
   CHAFF: Ground = { dust: '#d8b26a', crumbs: ['#c9962e', '#8a5f24'] };
+/** Leaves in the four kinds of light of the forest. */
+const LEAVES = {
+  first: ['#d08a34', '#a8602a', '#e0b050', '#7a6a2a'],
+  second: ['#2f7a62', '#5fc0a0', '#8a7a3a', '#245a50'],
+  third: ['#3a6a80', '#c8963c', '#24485a', '#7a9ab0'],
+  last: ['#8fb83a', '#5c8a34', '#e8d86a', '#b8d86a'],
+};
 
 /** The picture of the adventure: the same stage, but it goes with the one who walks. */
 export class Trek extends View {
@@ -30,7 +36,7 @@ export class Trek extends View {
   /** Builds the country of this chapter; the figures must be on the set already. */
   async roam(q: Quest) {
     if (!this.country) {
-      this.country = await Country.create(q.level, this.stage.lent);
+      this.country = await build(q.level, this.stage.lent);
       this.stage.shine(this.country.group);
       this.country.lush(this.level < 2 ? 1 : this.level < 4 ? 0.5 : 0.25);
       this.scene.add(this.country.group);
@@ -38,9 +44,10 @@ export class Trek extends View {
     this.quest = q;
     this.country.group.visible = true;
     this.stage.bare(true);
-    origin.value = 0;
+    const { clime } = this.country;
+    clime.origin.value = 0;
     if (q.phase !== 'done') this.thaw = -1;
-    front.value = this.thaw < 0 ? -20 : this.thaw;
+    clime.front.value = this.thaw < 0 ? -20 : this.thaw;
     this.floor = q.floor;
     this.base = q.floor * MM;
     this.stride = 0;
@@ -90,23 +97,25 @@ export class Trek extends View {
   private at = new THREE.Vector3();
   /** Light and air of the place where the camera is. */
   private wind(q: Quest, dt: number) {
-    const x = this.look.x;
-    here.value = x;
+    const x = this.look.x,
+      { clime } = this.country!,
+      place = q.level.place;
+    clime.here.value = x;
     if (this.thaw >= 0) {
       this.thaw += dt * (6 + this.thaw * 0.32);
-      front.value = Math.min(1e4, this.thaw);
+      clime.front.value = Math.min(1e4, this.thaw);
     }
-    const w = weatherAt(x),
+    const w = clime.at(x),
       heat = this.country!.heat(q),
       key = Object.values(w)
-        .map((v) => v.toFixed(2))
+        .map((v: number) => v.toFixed(2))
         .join();
     // the painted sky slides a little as he goes; a wide screen sees more of it at once, so there it slides less
-    this.stage.pan = x - Math.max(3, 16 - 16 * Math.max(0, this.cam.aspect - 1.6)) * ((x / HEART) * 2 - 1);
+    this.stage.pan = x - Math.max(3, 16 - 16 * Math.max(0, this.cam.aspect - 1.6)) * ((x / clime.plan.heart) * 2 - 1);
     if (key !== this.seen) {
       this.seen = key;
-      this.daylight('steppe', airOf(w));
-      this.fx.ground = w.frost > 0.5 ? SNOW : w.noon > 0.5 ? CHAFF : steppe.ground;
+      this.daylight(place, clime.air(w));
+      this.fx.ground = place === 'steppe' && w.first > 0.5 ? SNOW : place === 'steppe' && w.third > 0.5 ? CHAFF : LANDS[place].ground;
     }
     this.sultry += (heat - this.sultry) * Math.min(1, dt * 4);
   }
@@ -170,15 +179,16 @@ export class Trek extends View {
       };
     if (q.locked) {
       // her field: both of them, and room above for her
-      const her = q.foes.find((e) => e.kind === 'lady' && !e.stray),
+      const her = q.foes.find((e) => e.kind === q.level.boss && !e.stray),
+        big = her?.kind === 'leshy',
         hx = her ? her.x * MM : x,
         hy = her ? (her.y - q.floor) * MM : 0,
         gap = Math.abs(hx - x);
       return {
         x: x + (hx - x) * 0.4,
         // while she asks, her words hang above her head
-        y: low + 2 + Math.max(y, hy) * 0.3 + (q.riddle ? 1 : 0),
-        z: Math.max(tall ? 20 : 13.8, (gap * 1.15 + 5) / (0.536 * this.cam.aspect), 13.8 + hy * 0.9) + (q.riddle ? 2.2 : 0),
+        y: low + 2 + Math.max(y, hy) * 0.3 + (q.riddle ? 1 : big ? 0.5 : 0),
+        z: Math.max(tall ? 20 : 13.8, (gap * 1.15 + 5) / (0.536 * this.cam.aspect), 13.8 + hy * 0.9) + (q.riddle ? 2.2 : big ? 1.6 : 0),
         turn: 0,
         up: 0.45,
         rate: 3.4,
@@ -225,6 +235,27 @@ export class Trek extends View {
         fx.shock(x, y + 0.05, '#ffb347', 3.2, 0.8, true);
         fx.fleck({ x, y: y + 1.4 }, 18, '#ffc45a', 1.6, -1, 0.04);
         break;
+      case 'bounce':
+        country?.spring(e.x);
+        fx.shock(x, y + 0.1, '#ffc45a', 1.9, 0.4, true);
+        fx.fleck({ x, y: y + 0.2 }, 14, '#ffd98a', 2.6, 1, 0.04);
+        break;
+      case 'tread':
+        fx.powder(x, y - 0.1, 0, 5, 0.6, '#8a8468', true);
+        fx.shed(x, y + 3.4, 3, 1.6, this.tints);
+        this.shake = Math.max(this.shake, 0.035);
+        break;
+      case 'astray':
+        // the wood has turned about him: the picture goes back with him, behind a curtain of leaves
+        this.look.x -= e.by * MM;
+        this.pos.x -= e.by * MM;
+        fx.shed(x, y + 2.4, 46, 5, this.tints);
+        fx.leaves(x, y + 1, 26, 4.5);
+        this.shake = Math.max(this.shake, 0.05);
+        break;
+      case 'leshy':
+        this.master(e.what, x, y, e.n);
+        break;
       case 'crumble':
         fx.crumble(x, y, 0, 14);
         fx.powder(x, y - 0.2, 0, 10, 0.8, '#a89a8c', true);
@@ -261,13 +292,20 @@ export class Trek extends View {
         this.shake = Math.max(this.shake, 0.06);
         break;
       case 'warn':
-        fx.shock(x, y + 0.6, e.kind === 'magpie' ? '#8fdcff' : '#ffb347', 1.3, 0.32);
+        fx.shock(x, y + 0.6, e.kind === 'magpie' || e.kind === 'wisp' || e.kind === 'weaver' ? '#8fdcff' : '#ffb347', 1.3, 0.32);
         break;
       case 'deed':
         if (e.kind === 'mound') {
           fx.debris(x + e.dir * 0.9, 12);
           fx.dust(x + e.dir * 0.9, 12, 1.6);
           this.shake = Math.max(this.shake, 0.2);
+        } else if (e.kind === 'leshy') {
+          fx.dust(x, 18, 2.4);
+          fx.leaves(x, 1, 18, 4);
+          this.shake = Math.max(this.shake, 0.26);
+        } else if (e.kind === 'stump' || e.kind === 'boar') {
+          fx.dust(x - e.dir * 0.7, 9, 1.3);
+          fx.leaves(x, y, 6, 2);
         } else if (e.kind === 'straw') fx.wisp({ x, y: y - 0.8 }, 3, '#b8aa8c', 0, 0.3, 0.12);
         break;
       case 'clank':
@@ -290,23 +328,57 @@ export class Trek extends View {
         break;
     }
   }
+  /** What the master of the forest does to it. */
+  private master(what: Extract<QuestEvent, { type: 'leshy' }>['what'], x: number, y: number, n: number) {
+    const { fx } = this,
+      low = y - 1.5;
+    if (what === 'wrong') {
+      this.country?.ring(n, true);
+      fx.leaves(x, y, 22, 3);
+      fx.powder(x, y, 0, 8, 0.9, '#8a9468');
+      this.shake = Math.max(this.shake, 0.08);
+      return;
+    }
+    fx.leaves(x, low + 1, what === 'found' ? 40 : 30, 5);
+    fx.shed(x, low + 5, 26, 4, this.tints);
+    if (what === 'small') return;
+    fx.shock(x, low + 1, what === 'found' ? '#ffd45a' : '#8affb0', what === 'kneel' ? 7 : 4, what === 'kneel' ? 1.6 : 0.7);
+    if (what !== 'found') fx.dust(x, 16, 2.4);
+    this.punch = Math.max(this.punch, what === 'kneel' ? 1 : 0.5);
+    if (what === 'rise' || what === 'tall') this.shake = Math.max(this.shake, 0.3);
+  }
+  /** The leaves of this place, by its light. */
+  private get tints() {
+    const w = this.country!.clime.at(this.look.x);
+    return LEAVES[(Object.keys(w) as (keyof typeof w)[]).reduce((a, b) => (w[b] > w[a] ? b : a))];
+  }
   /** What everybody is stuffed with. */
   private chaff(kind: string, x: number, y: number, dir: number, n: number) {
     const { fx } = this;
     if (kind === 'mound') fx.crumble(x, y, 0, n);
     else if (kind === 'magpie') fx.feathers(x, y, n, 2.2);
+    else if (kind === 'boar' || kind === 'stump' || kind === 'leshy') {
+      fx.crumble(x, y, 0, Math.ceil(n * 0.7));
+      fx.leaves(x, y, Math.ceil(n * 0.6), 2.6);
+    } else if (kind === 'wisp' || kind === 'weaver') fx.fleck({ x, y }, n, '#8affe0', 3.2, 3, 0.04);
     else if (kind === 'lady') fx.fleck({ x, y }, n, '#ffd070', 3.4, 2, 0.045);
     else fx.straw(x, y, n, dir);
   }
   /** Small life in the air of each kind of weather. */
   private breeze(q: Quest) {
     const { fx } = this,
-      w = weatherAt(this.look.x),
+      w = this.country!.clime.at(this.look.x),
       x = this.look.x + (Math.random() - 0.3) * 22;
-    if (Math.random() < w.frost) fx.flake(x, 6 + Math.random() * 3);
-    if (Math.random() < w.noon * 0.7) fx.wisp({ x, y: 0.2, z: -2 - Math.random() * 6 }, 1, '#ffdf9a', 0.2, 0.9, 0.12);
-    if (w.wires > 0.4 && q.w.tick % 45 === 0) fx.fleck({ x, y: 4 + Math.random() * 3, z: -9 }, 5, '#8affe8', 1.2, 5, 0.03);
-    if (w.spring > 0.4) {
+    if (q.level.place === 'forest') {
+      if (Math.random() < 0.55) fx.shed(x, 7, 1, 1, this.tints);
+      if (Math.random() < w.second + w.third + w.last * 0.5) fx.firefly(x);
+      if (Math.random() < 0.12) fx.wisp({ x, y: 0.4, z: -3 - Math.random() * 5 }, 1, w.first > 0.5 ? '#ffd0a0' : '#a8e8d8', 0.3, 0.15, 0.5);
+      return;
+    }
+    if (Math.random() < w.first) fx.flake(x, 6 + Math.random() * 3);
+    if (Math.random() < w.third * 0.7) fx.wisp({ x, y: 0.2, z: -2 - Math.random() * 6 }, 1, '#ffdf9a', 0.2, 0.9, 0.12);
+    if (w.second > 0.4 && q.w.tick % 45 === 0) fx.fleck({ x, y: 4 + Math.random() * 3, z: -9 }, 5, '#8affe8', 1.2, 5, 0.03);
+    if (w.last > 0.4) {
       fx.blades(x, 1, 0.6, -2 - Math.random() * 4, ['#ffffff', '#ffd9e6', '#ff6a5a', '#8fb4ff']);
       if (Math.random() < 0.3) fx.firefly(x);
     }

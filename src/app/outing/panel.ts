@@ -9,18 +9,20 @@ import { $, input, view } from '../desk';
 import { again } from '../calls';
 import { COLOR, NAME } from '../words';
 import { feel } from '../../render/face/mood';
-import { she } from './she';
+import { RULERS } from './she';
 
 /** What one reads while walking: strength, finds, the scent, the one who rules the field, and words on the way. */
 
 const box = $('#trek');
 const KEYS = { jump: U, light: LIGHT, heavy: HEAVY, special: SPECIAL, guard: GUARD, dash: DASH, surge: SURGE } as const;
-let lag = 1,
+let she = RULERS.lady,
+  lag = 1,
   hers = 1,
   now = '',
   till = 0;
 
 export function raise(s: Script) {
+  she = RULERS[s.level.boss];
   lag = hers = 1;
   now = '';
   box.hidden = false;
@@ -130,7 +132,7 @@ export function refresh(q: Quest, dt: number) {
   const s = $('.scent', box);
   s.hidden = !q.echo;
   if (q.echo) $('i', s).style.transform = `scaleX(${q.echo / ECHO})`;
-  const her = q.foes.find((e) => e.kind === 'lady' && !e.stray),
+  const her = q.foes.find((e) => e.kind === q.level.boss && !e.stray),
     r = $('.ruler', box),
     there = !!her && q.locked && q.phase !== 'done';
   r.hidden = !there;

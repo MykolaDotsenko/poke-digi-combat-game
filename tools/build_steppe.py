@@ -257,6 +257,10 @@ def works():
         take_tufts(many, lambda v, i, n=int(w * 60): mix(MOSS * .6, STRAW, v * .8) if i < n else mix(EARTH, BARK, v), 4); pack(name)
 
 
+def forest():
+    import runpy; runpy.run_path(os.path.join(HERE, 'forest_things.py'), {**{k: v for k, v in globals().items() if not k.startswith('__')}})
+
+
 def lady():
     import runpy; runpy.run_path(os.path.join(HERE, 'steppe_lady.py'), {'pack': pack, 'straws': straws, 'take_tufts': take_tufts})
 
@@ -266,3 +270,4 @@ if WANT[0] in ALL or WANT[0] == 'all':
     for n in ALL if WANT[0] == 'all' else WANT: ALL[n]()
     export('steppe' if WANT[0] == 'all' else '.try')
 if WANT[0] in ('all', 'lady'): OUT.clear(); lady(); export('lady')
+if WANT[0] == 'forest': OUT.clear(); forest(); export('forest' if len(WANT) == 1 else '.try')

@@ -295,6 +295,49 @@ export const TONES: Readonly<Record<Place, Tone>> = {
     signs: { storm: (d, k) => thunder(d, k * 0.36, any(1.1, 1.9), 1.35) },
   },
 
+  /** A forest that listens: leaves overhead, old wood that creaks as if it shifted its weight, an owl, and drops from the last rain. */
+  forest: {
+    bed: (b) => {
+      b.wind({ kind: 'lowpass', f: 320, vol: 0.3, gust: 0.7, slow: 12 });
+      b.wind({ f: 1900, q: 0.7, vol: 0.2, sway: 0.4, gust: 0.9, slow: 7.3, pan: -0.4 });
+      b.wind({ f: 3600, q: 0.8, vol: 0.12, sway: 0.5, gust: 0.9, slow: 5.2, pan: 0.5 });
+      b.hum({ type: 'sine', f: 82, vol: 0.02, beat: 0.3, slow: 13, pan: 0 });
+    },
+    life: [
+      [
+        5,
+        (d) => {
+          const f = any(130, 190);
+          d.tone('sawtooth', f, f * any(1.15, 1.4), 0, any(0.5, 1.1), 0.022, 0.2);
+          d.air('stone', 'bandpass', [any(500, 800), any(300, 420)], 0, 0.6, 0.08, 4, 0.3);
+        },
+      ],
+      [
+        11,
+        (d) => {
+          for (const [t, l] of [
+            [0, 0.3],
+            [0.55, 0.16],
+            [0.78, 0.5],
+          ])
+            d.tone('sine', 392, 370, t, l, 0.05, 0.06);
+        },
+      ],
+      [2.6, (d) => d.tone('sine', any(1500, 2400), any(900, 1300), 0, 0.07, 0.03)],
+    ],
+    step: (d, k) => {
+      d.air('hiss', 'bandpass', [1300, 2300, 900], 0, 0.13, 0.26 * k, 0.8, 0.25);
+      d.tone('sine', 92, 48, 0, 0.09, 0.3 * k);
+    },
+    struck: (d, k) => {
+      // roots carry the knock away and the crowns answer it
+      d.tone('sine', 84, 34, 0, 0.6, 0.55 * k);
+      d.air('stone', 'lowpass', [1500, 240], 0, 0.5, 0.5 * k);
+      d.air('hiss', 'bandpass', [1700, 3300, 1100], 0.18, 1.1, 0.3 * k, 0.7, 0.4);
+    },
+    signs: { storm: (d, k) => thunder(d, k * 0.2, any(1.4, 2.2), 0.8) },
+  },
+
   /** Open country before the Oak: wind that has come a long way, dry stalks, and high up a lark that nobody has heard for a long time. */
   steppe: {
     bed: (b) => {

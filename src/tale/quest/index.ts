@@ -22,6 +22,10 @@ export interface Script {
   name: string;
   /** two lines under the name on the page of chapters */ about: string;
   boss: string;
+  /** where a feather that nobody has found still is */ lost: string;
+  /** what he says when a sign has been given; the empty name stands for all others */ signs: Record<string, string>;
+  /** whoever has won the duel in his place */ beaten: Aside;
+  /** where the camera stands while these words are said, metres */ near?: Record<string, { x: number; z: number; y?: number }>;
   talks: Record<string, Words>;
   asides: Record<string, Aside>;
   /** what each stone woman remembers */ babas: readonly string[];

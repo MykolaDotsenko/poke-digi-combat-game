@@ -6,7 +6,8 @@ import { HP, blows, enter, harm, heroBox, runners, stands } from './fray';
 import { foes, hazards } from './foes';
 import { move, rebase, steer } from './hero';
 import { answer, chosen, scorch, shaded } from './lady';
-import { ABYSS, carry, ground } from './land';
+import { search } from './leshy';
+import { ABYSS, STEP, carry, ground, under, watched } from './land';
 import type { Foe, Level, Quest } from './types';
 
 export type { Foe, FoeKind, Level, Quest, QuestEvent } from './types';
@@ -50,7 +51,7 @@ const foe = (q: Quest, kind: Foe['kind'], x: number, y: number, stray = false): 
 function people(q: Quest) {
   const from = q.level.babas[q.baba]?.x ?? 0;
   q.foes = q.level.spawns
-    .filter((s) => s.x > from - 4000 || s.kind === 'lady')
+    .filter((s) => s.x > from - 4000 || s.kind === q.level.boss)
     .map((s) => foe(q, s.kind, s.x, ground(q.level, s.x) + s.up));
 }
 function place(q: Quest, x: number) {
@@ -97,6 +98,8 @@ export function create(level: Level, saved?: Partial<Saved>): Quest {
     phase: 'play',
     phaseT: 0,
     riddle: null,
+    hiding: null,
+    backs: level.gates.map(() => 0),
     falls: saved?.falls ?? 0,
     ticks: saved?.ticks ?? 0,
     seed: 7,
@@ -113,7 +116,7 @@ export const save = (q: Quest): Saved => ({
   grains: [...q.grains],
   feathers: [...q.feathers],
   // the last meeting has to be met again from its beginning
-  done: [...q.done].filter((d) => !d.startsWith('asked') && (d !== 'lady' || q.phase === 'done')),
+  done: [...q.done].filter((d) => !d.startsWith('asked') && (d !== q.level.boss || q.phase === 'done')),
   purse: q.purse,
   falls: q.falls,
   ticks: q.ticks,
@@ -150,11 +153,12 @@ export function rise(q: Quest) {
   f.pack = 0;
   q.w.shots = [];
   q.hazards = [];
-  q.riddle = null;
+  q.riddle = q.hiding = null;
+  q.backs.fill(0);
   q.locked = false;
   q.noonT = 0;
   q.echo = 0;
-  for (const d of ['lady', 'asked1', 'asked2']) q.done.delete(d);
+  for (const d of [q.level.boss, 'asked1', 'asked2']) q.done.delete(d);
   people(q);
   place(q, q.baba >= 0 ? q.level.babas[q.baba].x + 900 : q.level.start);
   q.safe = 90;
@@ -233,6 +237,29 @@ function sign(q: Quest, id: string) {
   if (q.done.has(id)) return;
   q.done.add(id);
   q.events.push({ type: 'sign', id });
+}
+/** Past the end of a circle on the wrong storey he is at its beginning again. */
+function circles(q: Quest, was: number) {
+  const f = q.w.f[0],
+    y = q.floor + f.y;
+  for (const l of q.level.loops) {
+    if (was >= l.x || f.x < l.x || y > l.y === l.up) continue;
+    f.x = q.firm = f.x - l.back;
+    const [h, on] = under(q, f.x, y + STEP);
+    rebase(q, h);
+    f.y = Math.max(0, y - h);
+    q.on = f.y ? -1 : on;
+    q.events.push({ type: 'astray', x: f.x, y, by: l.back });
+  }
+}
+/** Trees across the way step aside once nobody has looked at them for a while. */
+function shy(q: Quest) {
+  const { x } = q.w.f[0];
+  q.level.gates.forEach((g, i) => {
+    if (!g.shy || q.done.has(g.sign) || Math.abs(g.x - x) > 7000 || watched(q, g.x)) return;
+    if (q.backs[i]++ % 30 === 0) q.events.push({ type: 'tread', x: g.x, y: ground(q.level, g.x) });
+    if (q.backs[i] >= g.shy) sign(q, g.sign);
+  });
 }
 /** The sun over the field: it warns, it burns, it lets go. */
 function noon(q: Quest) {
@@ -356,8 +383,11 @@ export function step(q: Quest, input: number): Quest {
     if (q.phaseT >= 110) rise(q);
     return q;
   }
+  const was = f.x;
   steer(q, input);
   move(q);
+  circles(q, was);
+  shy(q);
   const box = blows(q);
   runners(q);
   if (w.events.some((e) => e.type === 'howl')) {
@@ -369,7 +399,8 @@ export function step(q: Quest, input: number): Quest {
   choirs(q, box);
   foes(q);
   const n = chosen(q, box),
-    her = q.foes.find((e) => e.kind === 'lady' && !e.stray);
+    her = q.foes.find((e) => e.kind === q.level.boss && !e.stray);
+  search(q, box);
   if (n >= 0 && her && q.riddle) answer(q, her, n === q.riddle.right);
   hazards(q);
   if (her?.state === 'kneel' && her.t === 70) {

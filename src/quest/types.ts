@@ -1,3 +1,4 @@
+import type { Place } from '../lands';
 import type { CharId, World } from '../sim/types';
 
 /**
@@ -6,7 +7,8 @@ import type { CharId, World } from '../sim/types';
  */
 
 /** What stands in the way. */
-export type FoeKind = 'roller' | 'straw' | 'magpie' | 'mound' | 'lady';
+export type BossKind = 'lady' | 'leshy';
+export type FoeKind = 'roller' | 'straw' | 'magpie' | 'mound' | 'stump' | 'wisp' | 'weaver' | 'boar' | BossKind;
 export type FoeState =
   | 'sleep'
   | 'wake'
@@ -27,6 +29,16 @@ export type FoeState =
   | 'sink'
   | 'ask'
   | 'split'
+  // the master of the forest
+  | 'stride'
+  | 'stomp'
+  | 'lift'
+  | 'sweep'
+  | 'call'
+  | 'hide'
+  | 'found'
+  | 'grow'
+  // both
   | 'kneel';
 export interface Foe {
   id: number;
@@ -47,7 +59,8 @@ export interface Foe {
   /** brought by the wind and gone with it */ stray?: boolean;
 }
 
-export type Shape = 'stone' | 'moon' | 'crumb' | 'lift' | 'rick';
+/** `cap` = a mushroom that throws up whoever lands on it; `strider` = the back of a tree that walks */
+export type Shape = 'stone' | 'moon' | 'crumb' | 'lift' | 'rick' | 'root' | 'cap' | 'strider';
 /** Something to stand on that is not the ground. One goes up through it and drops down through it. */
 export interface Plank {
   /** left end, right end, height of the top */ x: number;
@@ -58,6 +71,7 @@ export interface Plank {
   dy: number;
   span: number;
   /** a lift that waits for a sign */ sign?: string;
+  /** it moves only while nobody looks at it */ shy?: boolean;
 }
 /** What a plank is doing: for a crumbling one the ticks since a foot was on it; the place of a lift. */
 export interface PlankState {
@@ -84,6 +98,17 @@ export interface Gate {
   x: number;
   h: number;
   sign: string;
+  /** a tree that steps aside once he has had his back to it for so many ticks */ shy?: number;
+}
+/**
+ * A place that leads in a circle: whoever comes to `x` on the wrong storey finds himself `back` metres earlier.
+ * Which storey is the right one only the nose can tell.
+ */
+export interface Loop {
+  x: number;
+  back: number;
+  /** height that parts the two storeys, and whether the way goes on above it */ y: number;
+  up: boolean;
 }
 /** A cable on the ground that spits sparks: on for a while, off for a while. */
 export interface Cable {
@@ -131,11 +156,13 @@ export interface Spot {
 export interface Region {
   x: number;
   name: string;
-  /** the light and the weather, see src/render/quest */ mood: 'frost' | 'wires' | 'noon';
+  /** the light and the weather, see src/render/quest */ mood: 'frost' | 'wires' | 'noon' | 'edge' | 'thicket' | 'heart';
 }
 export interface Level {
   id: string;
   hero: CharId;
+  /** the painted country it lies in, one of the arenas */ place: Place;
+  /** who is met at the end; the trigger of that meeting has the same name */ boss: BossKind;
   /** the ground: corners from left to right. Two with the same x are a wall; below `ABYSS` there is no bottom */ land: readonly (readonly [
     number,
     number,
@@ -146,6 +173,7 @@ export interface Level {
   gates: readonly Gate[];
   cables: readonly Cable[];
   noons: readonly Noon[];
+  loops: readonly Loop[];
   gusts: readonly Gust[];
   spawns: readonly Spawn[];
   grains: readonly Spot[];
@@ -169,11 +197,16 @@ export type QuestEvent =
   | { type: 'noon'; what: 'warn' | 'burn' | 'over' }
   | { type: 'region'; n: number }
   | { type: 'lady'; what: 'rise' | 'ask' | 'right' | 'wrong' | 'split' | 'one' | 'phase' | 'kneel'; x: number; y: number; n: number }
+  /** what the master of the forest does; `n` = which of the three heaps */
+  | { type: 'leshy'; what: 'rise' | 'small' | 'found' | 'wrong' | 'tall' | 'kneel'; x: number; y: number; n: number }
+  /** the way has led him back; a tree has made a step behind him */
+  | { type: 'astray'; x: number; y: number; by: number }
+  | { type: 'tread'; x: number; y: number }
   | { type: 'fallen' | 'back' | 'done' };
 
 /** A whirl of hot dust, a ridge that runs through the ground, a ball of light. */
 export interface Hazard {
-  kind: 'whirl' | 'ridge' | 'ray';
+  kind: 'whirl' | 'ridge' | 'ray' | 'cone';
   x: number;
   y: number;
   vx: number;
@@ -217,6 +250,8 @@ export interface Quest {
   phase: 'play' | 'talk' | 'duel' | 'dead' | 'done';
   phaseT: number;
   riddle: Riddle | null;
+  /** three heaps of moss, and he is under one of them */ hiding: { x: readonly [number, number, number]; right: number; t: number } | null;
+  /** ticks he has had his back to each of the gates */ backs: number[];
   falls: number;
   ticks: number;
   seed: number;

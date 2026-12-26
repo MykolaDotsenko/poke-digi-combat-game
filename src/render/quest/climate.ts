@@ -2,146 +2,147 @@ import { mix, mx_noise_float, smoothstep, uniform, vec3 } from 'three/tsl';
 import type { Air } from '../lands/kit';
 
 /**
- * One country in four kinds of weather. Which one it is depends on the place alone: frost gives way to the dead lines, those to the
- * field of noon. When the lady has let go of the sun, spring runs out from her field over everything that was before.
+ * A country of the adventure has four kinds of weather. Which one it is depends on the place alone: the first gives way to the second,
+ * that to the third. When its ruler has found peace, the last one runs out from the middle of the field over everything that was before.
  */
 type N = any;
-/** Metres where one kind of weather ends and the next begins. */
-const THAW = [92, 116],
-  HEAT = [256, 274];
-/** The middle of her field: spring begins there. */
-export const HEART = 366;
-/** Which place of the level the middle of the stage is, and how far spring has come, metres. */
-export const origin: N = uniform(0),
-  front: N = uniform(-20);
-
 const step = (a: number, b: number, x: number) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+/** How much of each there is at one place; together they are 1. */
 export interface Weather {
-  frost: number;
-  wires: number;
-  noon: number;
-  spring: number;
+  first: number;
+  second: number;
+  third: number;
+  last: number;
 }
-/** For lamps, sounds and small life. */
-export function weatherAt(x: number): Weather {
-  const spring = 1 - step(front.value - 8, front.value, Math.abs(x - HEART)),
-    frost = 1 - step(THAW[0], THAW[1], x),
-    noon = step(HEAT[0], HEAT[1], x),
-    k = 1 - spring;
-  return { frost: frost * k, noon: noon * k, wires: Math.max(0, 1 - frost - noon) * k, spring };
+/** The same for a point of the picture. The second one is whatever remains. */
+export interface Mask {
+  first: N;
+  third: N;
+  last: N;
 }
-/** The same for a point of the picture; `x` in metres of the level. */
-export function weather(x: N): { frost: N; noon: N; spring: N } {
-  const spring: N = smoothstep(front.sub(8), front, x.sub(HEART).abs()).oneMinus(),
-    k: N = spring.oneMinus();
-  return {
-    frost: smoothstep(THAW[0], THAW[1], x).oneMinus().mul(k),
-    noon: smoothstep(HEAT[0], HEAT[1], x).mul(k),
-    spring,
-  };
+export type Sky = Pick<Air, 'sun' | 'sky' | 'ground' | 'rift' | 'kick' | 'fog' | 'warm' | 'glare' | 'mist' | 'tone' | 'shine' | 'wet'>;
+/** What the ground of a country looks like; everything is written for the graphics card. */
+export interface Soil {
+  /** turf in a band of wind, and bare earth */ turf: (w: Mask, wind: N) => N;
+  bare: (w: Mask) => N;
+  /** what glows at the bottom of the ravines, and the vapour over it */ deep: (w: Mask) => N;
+  vapour: (w: Mask) => N;
+  /** snow, ice and hoarfrost lie where the first weather is */ cold?: boolean;
+  /** dead leaves on everything flat: 0 = none */ litter?: number;
 }
+/** What grows on it. */
+export interface Growth {
+  /** length of a blade: `clump` and `seat` are chances from 0 to 1, `off` = how far from the way it stands, 0..1 */ long: (
+    w: Mask,
+    clump: N,
+    seat: N,
+    off: N,
+  ) => N;
+  root: (w: Mask) => N;
+  tip: (w: Mask, dry: N) => N;
+  /** ears of wheat */ ears: (w: Mask) => N;
+  /** how many of the flowers are open: `patch` = here they stand together, `seat` = chance of each */ open: (
+    w: Mask,
+    patch: N,
+    seat: N,
+  ) => N;
+  high: (w: Mask) => N;
+  petal: (w: Mask, kind: N) => N;
+  heart: (w: Mask, kind: N) => N;
+  /** light of their own */ shine?: (w: Mask) => N;
+}
+interface Plan {
+  /** metres where the first weather ends and the second begins, and where the second ends and the third begins */
+  turns: readonly [readonly [number, number], readonly [number, number]];
+  /** the middle of the last field: there the last weather begins */ heart: number;
+  /** which place an arena shows as long as no story leads there: metres, or `null` = the last weather everywhere */ rest: number | null;
+  airs: Record<keyof Weather, Sky>;
+  soil: Soil;
+  growth: Growth;
+}
+export class Climate {
+  /** Which place of the level the middle of the stage is, and how far the last weather has come, metres. */
+  readonly origin: N = uniform(0);
+  readonly front: N = uniform(-20);
+  /** Where the hero stands, metres of the level from `origin`. */
+  readonly here: N = uniform(0);
+  constructor(readonly plan: Plan) {
+    this.rest(null);
+  }
+  /** The country as an arena: one place of it, or the one it usually is. */
+  rest(at: number | null) {
+    const x = at ?? this.plan.rest;
+    this.origin.value = x ?? 0;
+    this.here.value = 0;
+    if (at === null) this.front.value = x === null ? 1e5 : -20;
+  }
+  /** For lamps, sounds and small life. */
+  at(x: number): Weather {
+    const { turns, heart } = this.plan,
+      front = this.front.value,
+      last = 1 - step(front - 8, front, Math.abs(x - heart)),
+      first = 1 - step(...turns[0], x),
+      third = step(...turns[1], x),
+      k = 1 - last;
+    return { first: first * k, third: third * k, second: Math.max(0, 1 - first - third) * k, last };
+  }
+  /** The same for a point of the picture; `x` in metres of the level. */
+  mask(x: N): Mask {
+    const { turns, heart } = this.plan,
+      { front } = this,
+      last: N = smoothstep(front.sub(8), front, x.sub(heart).abs()).oneMinus(),
+      k: N = last.oneMinus();
+    return {
+      first: smoothstep(...turns[0], x)
+        .oneMinus()
+        .mul(k),
+      third: smoothstep(...turns[1], x).mul(k),
+      last,
+    };
+  }
+  /** The air between two kinds of weather. */
+  air(w: Weather): Sky {
+    const { airs } = this.plan;
+    const names = (Object.keys(airs) as (keyof Weather)[]).filter((n) => w[n] > 0.001),
+      all = names.reduce((s, n) => s + w[n], 0) || 1,
+      num = (f: (a: Sky) => number) => names.reduce((s, n) => s + f(airs[n]) * w[n], 0) / all,
+      col = (f: (a: Sky) => string) =>
+        '#' +
+        [0, 1, 2]
+          .map((i) => Math.round(num((a) => hex(f(a))[i])))
+          .map((v) => v.toString(16).padStart(2, '0'))
+          .join(''),
+      lamp = (k: 'sun' | 'sky' | 'rift' | 'kick' | 'mist'): [string, number] => [col((a) => a[k][0]), num((a) => a[k][1])];
+    return {
+      sun: lamp('sun'),
+      sky: lamp('sky'),
+      rift: lamp('rift'),
+      kick: lamp('kick'),
+      mist: lamp('mist'),
+      ground: col((a) => a.ground),
+      fog: col((a) => a.fog),
+      warm: col((a) => a.warm),
+      shine: num((a) => a.shine),
+      wet: num((a) => a.wet),
+      glare: [num((a) => a.glare[0]), num((a) => a.glare[1]), num((a) => a.glare[2]), col((a) => a.glare[3])],
+      tone: {
+        dark: col((a) => a.tone.dark),
+        light: col((a) => a.tone.light),
+        punch: num((a) => a.tone.punch),
+        rich: num((a) => a.tone.rich),
+      },
+    };
+  }
+}
+const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 /** Four colours, one for each weather. */
-export const blend = (w: { frost: N; noon: N; spring: N }, frost: N, wires: N, noon: N, spring: N): N =>
-  mix(mix(mix(wires, frost, w.frost), noon, w.noon), spring, w.spring);
+export const blend = (w: Mask, first: N, second: N, third: N, last: N): N =>
+  mix(mix(mix(second, first, w.first), third, w.third), last, w.last);
 /** Gusts that roll over the country as bands of light. */
 export const gust = (t: N, x: N, z: N): N =>
   mx_noise_float(vec3(x.mul(0.3).add(t.mul(0.7)), z.mul(0.45), t.mul(0.12)))
     .mul(0.5)
     .add(0.5);
-
-type Sky = Pick<Air, 'sun' | 'sky' | 'ground' | 'rift' | 'kick' | 'fog' | 'warm' | 'glare' | 'mist' | 'tone' | 'shine' | 'wet'>;
-/** Light and air of each weather. */
-export const AIRS: Record<keyof Weather, Sky> = {
-  frost: {
-    sun: ['#ffd9c0', 3.7],
-    sky: ['#a3b6ee', 0.85],
-    ground: '#6a6f96',
-    rift: ['#a8c4ff', 3.4],
-    kick: ['#ffa27a', 4.2],
-    fog: '#a294b6',
-    shine: 2.4,
-    wet: 0.1,
-    warm: '#ff9a6a',
-    glare: [-26, 5, 0.8, '#ffb890'],
-    mist: ['#c3b2d6', 0.6],
-    tone: { dark: '#e2e6ff', light: '#fff4ee', punch: 1.08, rich: 1.1 },
-  },
-  wires: {
-    sun: ['#ffe0b4', 3.6],
-    sky: ['#a4b2cc', 0.7],
-    ground: '#5c5a50',
-    rift: ['#8fd8e0', 3],
-    kick: ['#ffb27a', 3.6],
-    fog: '#a39f9e',
-    shine: 2.3,
-    wet: 0.05,
-    warm: '#ff8a4a',
-    glare: [-26, 6, 0.6, '#ffd0a0'],
-    mist: ['#b9b4ac', 0.55],
-    tone: { dark: '#e4ecf6', light: '#fff6e8', punch: 1.07, rich: 1.05 },
-  },
-  noon: {
-    sun: ['#ffeab8', 4.7],
-    sky: ['#ffe2a8', 0.8],
-    ground: '#8a6630',
-    rift: ['#cfe0ff', 3],
-    kick: ['#ffc860', 3.4],
-    fog: '#d3bd92',
-    shine: 2.6,
-    wet: 0,
-    warm: '#ffb040',
-    glare: [-4, 19, 0.4, '#fff0c0'],
-    mist: ['#f0d69a', 0.3],
-    tone: { dark: '#f2ead8', light: '#fff8e4', punch: 1.06, rich: 1.07 },
-  },
-  spring: {
-    sun: ['#fff0d2', 5],
-    sky: ['#b4d2ff', 0.85],
-    ground: '#5c7a34',
-    rift: ['#b8dcff', 2.8],
-    kick: ['#ffe08a', 3.4],
-    fog: '#a8c4d6',
-    shine: 2.6,
-    wet: 0.05,
-    warm: '#ffd070',
-    glare: [-24, 14, 0.55, '#fff0d0'],
-    mist: ['#d4e6e2', 0.35],
-    tone: { dark: '#eaf0ff', light: '#fffcf0', punch: 1.07, rich: 1.12 },
-  },
-};
-const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-/** The air between two kinds of weather. */
-export function airOf(w: Weather): Sky {
-  const names = (Object.keys(AIRS) as (keyof Weather)[]).filter((n) => w[n] > 0.001),
-    all = names.reduce((s, n) => s + w[n], 0) || 1,
-    num = (f: (a: Sky) => number) => names.reduce((s, n) => s + f(AIRS[n]) * w[n], 0) / all,
-    col = (f: (a: Sky) => string) =>
-      '#' +
-      [0, 1, 2]
-        .map((i) => Math.round(num((a) => hex(f(a))[i])))
-        .map((v) => v.toString(16).padStart(2, '0'))
-        .join(''),
-    lamp = (k: 'sun' | 'sky' | 'rift' | 'kick' | 'mist'): [string, number] => [col((a) => a[k][0]), num((a) => a[k][1])];
-  return {
-    sun: lamp('sun'),
-    sky: lamp('sky'),
-    rift: lamp('rift'),
-    kick: lamp('kick'),
-    mist: lamp('mist'),
-    ground: col((a) => a.ground),
-    fog: col((a) => a.fog),
-    warm: col((a) => a.warm),
-    shine: num((a) => a.shine),
-    wet: num((a) => a.wet),
-    glare: [num((a) => a.glare[0]), num((a) => a.glare[1]), num((a) => a.glare[2]), col((a) => a.glare[3])],
-    tone: {
-      dark: col((a) => a.tone.dark),
-      light: col((a) => a.tone.light),
-      punch: num((a) => a.tone.punch),
-      rich: num((a) => a.tone.rich),
-    },
-  };
-}

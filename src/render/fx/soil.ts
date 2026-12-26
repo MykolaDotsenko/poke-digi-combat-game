@@ -59,6 +59,24 @@ export class Soil extends Marks {
         spin: (Math.random() - 0.5) * 14,
       });
   }
+  /** Leaves that let go of a crown: they come down slowly and sail to both sides. */
+  shed(x: number, y: number, n: number, wide: number, tints: readonly string[]) {
+    for (let i = 0; i < n; i++)
+      this.quill.add(new THREE.Color(tints[Math.floor(Math.random() * tints.length)]), {
+        x: x + (Math.random() - 0.5) * 2 * wide,
+        y: y + (Math.random() - 0.5) * wide * 0.8,
+        z: 1.6 - Math.random() * 5.5,
+        vx: -0.5 + (Math.random() - 0.5) * 1.8,
+        vy: -0.5 - Math.random() * 0.7,
+        vz: (Math.random() - 0.5) * 0.7,
+        g: 0.35,
+        drag: 0.99,
+        life: 2.4 + Math.random() * 2.4,
+        size: 0.055 + Math.random() * 0.055,
+        rot: Math.random() * 6.28,
+        spin: (Math.random() - 0.5) * 5,
+      });
+  }
   /** Straw out of a torn sack. */
   straw(x: number, y: number, n: number, dir: number) {
     for (let i = 0; i < n; i++)

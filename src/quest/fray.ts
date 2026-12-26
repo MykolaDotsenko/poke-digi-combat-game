@@ -15,10 +15,29 @@ export const SIZE: Record<FoeKind, readonly [half: number, tall: number]> = {
   magpie: [460, 620],
   mound: [820, 1500],
   lady: [480, 2300],
+  stump: [520, 900],
+  wisp: [380, 700],
+  weaver: [560, 800],
+  boar: [820, 1300],
+  leshy: [820, 3600],
 };
-export const HP: Record<FoeKind, number> = { roller: 30, straw: 210, magpie: 60, mound: 340, lady: 2300 };
+/** Those one meets only once, at the end. */
+export const RULERS: ReadonlySet<FoeKind> = new Set<FoeKind>(['lady', 'leshy']);
+const SMALL = new Set<Foe['state']>(['hide', 'found']);
+export const HP: Record<FoeKind, number> = {
+  roller: 30,
+  straw: 210,
+  magpie: 60,
+  mound: 340,
+  lady: 2300,
+  stump: 150,
+  wisp: 40,
+  weaver: 120,
+  boar: 300,
+  leshy: 2500,
+};
 export const boxOf = (e: Foe): [number, number, number, number] => {
-  const [half, tall] = SIZE[e.kind];
+  const [half, tall] = e.kind === 'leshy' && SMALL.has(e.state) ? [440, 1350] : SIZE[e.kind];
   return [e.x - half, e.y, e.x + half, e.y + tall];
 };
 export const enter = (e: Foe, s: Foe['state']) => {
@@ -111,6 +130,7 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
     heavy = !!m.heavy;
   if (e.state === 'dead') return false;
   if (e.kind === 'lady' && ['rise', 'blaze', 'sink', 'ask'].includes(e.state)) return false;
+  if (e.kind === 'leshy' && ['sleep', 'sink', 'hide', 'grow', 'kneel'].includes(e.state)) return false;
   e.hurt = shot ? 14 : 9;
   if (e.kind === 'lady' && e.stray) {
     // nothing but hot air
@@ -128,7 +148,10 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   }
   let dmg = Math.trunc((damage * (100 + rage(f))) / 100);
   if (f.form > 0) dmg = Math.trunc((dmg * FORM_POWER[f.form as 1 | 2]) / 100);
-  const tired = e.kind === 'lady' && e.state === 'rest';
+  const ruler = RULERS.has(e.kind),
+    tired = ruler && (e.state === 'rest' || e.state === 'found');
+  // as tall as a pine he hardly feels a wolf at his ankles
+  if (e.kind === 'leshy' && !tired) dmg = dmg >> 1;
   if (tired) dmg = Math.trunc((dmg * 5) / 4);
   e.hp = Math.max(0, e.hp - dmg);
   f.meter = Math.min(METER, f.meter + 12 + (dmg >> 2));
@@ -146,7 +169,8 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
     counter: false,
   });
   say(q, 'hurt', e, dir, heavy);
-  if (e.kind !== 'lady' && f.pack && !shot) snatch(w, 0, e.x, y - q.floor);
+  if (!ruler && f.pack && !shot) snatch(w, 0, e.x, y - q.floor);
+  if (e.kind === 'leshy') return true;
   if (e.kind === 'lady') {
     if (e.hp === 0) return true;
     // she gives way only to weight, and not in the middle of what she does
@@ -156,16 +180,16 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   if (e.hp === 0) {
     enter(e, 'dead');
     e.vx = dir * (heavy ? 95 : 50);
-    e.vy = e.kind === 'magpie' ? 20 : 90;
+    e.vy = e.kind === 'magpie' || e.kind === 'wisp' || e.kind === 'weaver' ? 20 : 90;
     say(q, 'fell', e, dir, heavy);
     q.purse += e.loot;
     e.loot = 0;
     f.hp = Math.min(maxHp(f), f.hp + (e.kind === 'mound' ? 60 : 20));
-  } else if (e.kind !== 'mound' || heavy) {
-    const busy = e.kind === 'mound' && e.state === 'strike';
+  } else if ((e.kind !== 'mound' && e.kind !== 'boar') || heavy) {
+    const busy = (e.kind === 'mound' || e.kind === 'boar') && e.state === 'strike';
     if (!busy) {
       enter(e, 'reel');
-      e.n = heavy ? 30 : 17;
+      if (e.kind !== 'weaver' && e.kind !== 'wisp') e.n = heavy ? 30 : 17;
       e.vx = dir * (e.kind === 'mound' ? 26 : heavy ? 78 : 40);
       if (e.kind !== 'magpie' && (m.launch || heavy)) e.vy = e.kind === 'mound' ? 0 : 54;
       if (e.kind === 'magpie') e.vy = -30;
@@ -181,15 +205,16 @@ export function blows(q: Quest) {
   if (!m || m.projectile || stageOf(m, f.t) !== 1 || !m.box[2]) return null;
   const y = q.floor + f.y,
     b = m.box,
-    // out here nobody stands at arm's length by himself: every blow reaches a little farther
+    // out here nobody stands at arm's length by himself: every blow reaches a little farther,
+    // and a little lower: half of those who live here are no higher than his waist
     box: [number, number, number, number] =
       f.facing > 0
-        ? [f.x + Math.min(0, b[0]) - 200, y + b[1], f.x + b[2] + 220, y + b[3]]
-        : [f.x - b[2] - 220, y + b[1], f.x - Math.min(0, b[0]) + 200, y + b[3]];
+        ? [f.x + Math.min(0, b[0]) - 200, y + b[1] - 420, f.x + b[2] + 220, y + b[3]]
+        : [f.x - b[2] - 220, y + b[1] - 420, f.x - Math.min(0, b[0]) + 200, y + b[3]];
   for (const e of q.foes) {
     if (e.hurt || e.state === 'dead') continue;
     const h = boxOf(e);
-    if (e.kind === 'roller' || e.kind === 'mound') h[3] += 260; // low things are met by every blow
+    if (h[3] - h[1] < 1600 && !RULERS.has(e.kind)) h[3] += 260; // low things are met by every blow
     if (!overlap(box, h)) continue;
     const x = (Math.max(box[0], h[0]) + Math.min(box[2], h[2])) >> 1,
       at = (Math.max(box[1], h[1]) + Math.min(box[3], h[3])) >> 1;
