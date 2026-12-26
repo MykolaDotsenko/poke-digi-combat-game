@@ -96,8 +96,8 @@ describe('Dazhboh', () => {
     expect(PLOYS.shot(sight(true))).toBeFalsy();
     expect(PLOYS.shot(sight(false))).toBeTruthy();
   });
-  it('has the thinnest skin of all the grown ones', () => {
-    for (const c of Object.values(CHARS)) if (c.id !== 'dazhboh') expect(c.hp).toBeGreaterThan(CHARS.dazhboh.hp);
+  it('has the thinnest skin of all the grown ones but the squirrel', () => {
+    for (const c of Object.values(CHARS)) if (c.id !== 'dazhboh' && c.id !== 'mys') expect(c.hp).toBeGreaterThan(CHARS.dazhboh.hp);
   });
   it('fights the same fight twice', () => {
     const play = () => {

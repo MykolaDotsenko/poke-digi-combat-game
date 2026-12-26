@@ -95,6 +95,27 @@ export class Pack extends Sleep {
       o.rotation.z = -dir * (tilt + k * 0.09);
     }
   }
+  /** Two sabres: two thin cuts that run together at the end. */
+  sabres(x: number, y: number, dir: number, size: number, tilt = 0.5) {
+    const q = PALETTE.resin;
+    for (const k of [-0.5, 0.5]) {
+      const o = this.temp(
+        this.disc,
+        hot(k > 0 ? q.core : q.mid, 1.8),
+        x + k * 0.2 * size * dir,
+        y - k * 0.16 * size,
+        0.86,
+        0.22,
+        (m, u) => {
+          const open = Math.min(1, u * 3.6 + 0.2);
+          m.scale.set(size * 1.25 * open, size * 0.062 * (1 - u) ** 0.7, 1);
+          opacity(m).value = 0.95 * (1 - u) ** 1.1;
+        },
+        'disc',
+      );
+      o.rotation.z = -dir * (tilt + k * 0.22);
+    }
+  }
   /** A voice that can be seen: rings that open upwards out of a mouth, thin, one after another. */
   howl(x: number, y: number, dir: number, n: number, big = 1) {
     for (let i = 0; i < n; i++) {

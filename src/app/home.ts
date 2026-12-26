@@ -30,7 +30,7 @@ const plate = (who: 'me' | 'foe') => {
     s = grown(who),
     [quick, strong, tough] = (s ? BEASTS[c] : BEASTS[c].cub).stats,
     stats = [quick * 10, Math.min(100, (strong * (FORM_POWER[s - 1] ?? 100)) / 10), tough * 10];
-  return `<button type="button" class="plate ${who}" id="side-${who}" aria-pressed="${side === who}" style="--c:${COLOR[c]}"><small>${who === 'me' ? 'Гравець 1' : cfg.mode === 'duo' ? 'Гравець 2' : 'Суперник'}</small><b>${stageName(c, s)}</b><span>${s > 1 ? KIND[s] : titleOf(c, s)}</span><span class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${stats[i]}%"></i></u>`).join('')}</span></button>`;
+  return `<button type="button" class="plate ${who}" id="side-${who}" aria-pressed="${side === who}" style="--c:${COLOR[c]}"><small>${who === 'me' ? 'Гравець 1' : cfg.mode === 'duo' ? 'Гравець 2' : 'Суперник'}</small><b${stageName(c, s).length > 8 ? ' class="long"' : ''}>${stageName(c, s)}</b><span>${s > 1 ? KIND[s] : titleOf(c, s)}</span><span class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${stats[i]}%"></i></u>`).join('')}</span></button>`;
 };
 const STAGES = [0, 1, 2, 3] as const;
 /** Name of a tile; the fighter itself is the plain one. */

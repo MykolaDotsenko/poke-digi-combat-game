@@ -1,6 +1,23 @@
 import { U, type Move, type State, type World } from './types';
-import { def, drag, moveOf, own, rim, slick, stageOf } from './fighter';
-import { AIM, AWAKE, BUFFER, DROWSE, FREE, GUARD_MAX, HOWLS, LEASH, LISTEN, METER, PRESS, PULL, SLEEP, SPACE, STAGE } from './constants';
+import { def, drag, moveOf, own, rim, slick, stageOf, stuck } from './fighter';
+import {
+  AIM,
+  AWAKE,
+  BUFFER,
+  DROWSE,
+  FREE,
+  GUARD_MAX,
+  HEAVYFOOT,
+  HOWLS,
+  LEASH,
+  LISTEN,
+  METER,
+  PRESS,
+  PULL,
+  SLEEP,
+  SPACE,
+  STAGE,
+} from './constants';
 import { set } from './state';
 import { start } from './control';
 import { chase, cloud, drive, howl, kindle, stoke } from './calls';
@@ -61,6 +78,10 @@ export function advance(w: World, i: 0 | 1) {
     if (--f.rimeT === 0) f.rime = 0;
   } else if (f.rimeT < 0) f.rimeT++;
   if (f.tied) tether(w, i);
+  if (f.gum && (--f.gum === 0 || f.state === 'ko' || f.state === 'surging')) {
+    f.gum = 0;
+    w.events.push({ type: 'dry', by: (1 - i) as 0 | 1, x: f.x, y: f.y + 600 });
+  }
   if (f.heatT && --f.heatT === 0) f.heat = 0;
   if (f.packT && --f.packT === 0) f.pack = 0;
   if (f.drowse < 0) f.drowse++;
@@ -92,7 +113,7 @@ export function advance(w: World, i: 0 | 1) {
   switch (f.state) {
     case 'prejump':
       if (f.t >= 4) {
-        f.vy = d.jump;
+        f.vy = stuck(f, d.jump, HEAVYFOOT);
         f.y = 1;
         f.airActions = 1;
         set(f, 'air');
@@ -162,6 +183,20 @@ export function advance(w: World, i: 0 | 1) {
           f.vx = -f.vx;
         }
       }
+      if (m.weave && st === 1) {
+        const [times, beyond] = m.weave,
+          out = (f.x - w.f[1 - i].x) * f.facing >= beyond;
+        if (out || (Math.abs(f.x) >= rim(w) && Math.sign(f.x) === f.facing)) {
+          // at the edge there is less room behind him: that turn is for nothing
+          if (out) f.mark++;
+          if (f.mark >= times || (m.multi && f.nth >= m.multi[0])) f.t = m.startup + m.active;
+          else {
+            w.events.push({ type: 'kick', by: i, x: f.x, y: f.y + 900 });
+            f.facing = -f.facing as 1 | -1;
+            f.vx = -f.vx;
+          }
+        }
+      }
       if (m.trail && st === 1) {
         // The run ends where the ring does; one step is left to turn round in.
         if (Math.abs(f.x) >= rim(w) && Math.sign(f.x) === f.facing) f.t = m.startup + m.active;
@@ -209,7 +244,7 @@ export function advance(w: World, i: 0 | 1) {
         w.events.push({ type: 'mark', by: i, x: f.mark, y: 0 });
       }
       if (f.t === m.startup) {
-        if (m.round) f.mark = 0;
+        if (m.round || m.weave) f.mark = 0;
         if (m.stoke) stoke(w, i, m.stoke);
         if (m.call) howl(w, i, m.call);
         if (m.rise) {

@@ -242,6 +242,9 @@ legend {
   text-transform: uppercase;
   color: var(--bone);
 }
+.plate b.long {
+  font-size: clamp(22px, 3.1vw, 43px);
+}
 .plate > span:not(.stats) {
   color: var(--c);
   font-weight: 700;
@@ -514,7 +517,7 @@ legend {
 }
 .roster.crowd .tile b {
   padding-inline: 0;
-  font-size: 10px;
+  font-size: 9.6px;
   letter-spacing: -0.03em;
 }
 .panel .roster.crowd .tile b.long {
@@ -554,7 +557,7 @@ legend {
   }
   .panel .roster.crowd .tile b {
     padding-inline: 0;
-    font-size: 8.2px;
+    font-size: 7.7px;
     letter-spacing: -0.045em;
   }
   .panel .roster.crowd .tile b.long {

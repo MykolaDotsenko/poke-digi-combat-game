@@ -131,41 +131,69 @@ export class Halo {
         )
         .add(ring(0.64, 0.012))
         .add(ring(0.94, 0.01).mul(0.7));
+    // A cone seen from below: scales in three rows, each in the gap of the last, and a drop of light at every tip.
+    const scales = (row: number): N => {
+      const from = 0.585 + row * 0.105,
+        side: N = abs(
+          fract(
+            a
+              .mul(13)
+              .add(t.mul(0.012))
+              .add(row * 0.5),
+          )
+            .sub(0.5)
+            .mul((2 * Math.PI) / 13),
+        ).mul(r),
+        up: N = r.sub(from).div(0.17),
+        wide: N = float(1)
+          .sub(up.mul(up))
+          .max(0)
+          .pow(0.6)
+          .mul(0.155 + row * 0.022);
+      return smoothstep(0.016, 0.005, abs(side.sub(wide)))
+        .add(smoothstep(0.006, -0.006, side.sub(wide)).mul(up).mul(0.3))
+        .mul(smoothstep(0, 0.05, up))
+        .mul(smoothstep(1.03, 1, up))
+        .add(smoothstep(0.026, 0.012, length(vec2(side, r.sub(from + 0.165)))).mul(1.4));
+    };
+    const cone: N = scales(0).add(scales(1)).add(scales(2).mul(0.9));
     const rays: N =
-      look.rays === 'moon'
-        ? moon
-        : look.rays === 'spark'
-          ? spark
-          : look.rays === 'loom'
-            ? loom
-            : look.rays === 'boughs'
-              ? boughs
-              : look.rays === 'rosette'
-                ? rosette
-                : look.rays === 'pearl'
-                  ? // Rings on still water, and pearls strung on the outer ones.
-                    ring(0.66, 0.012)
-                      .add(ring(0.8, 0.016))
-                      .add(ring(0.93, 0.01).mul(0.6))
-                      .add(smoothstep(0.034, 0.02, length(vec2(cell(12, 0.02).oneMinus().mul(r).mul(0.262), r.sub(0.8)))).mul(1.5))
-                      .add(smoothstep(0.022, 0.012, length(vec2(cell(20, -0.03).oneMinus().mul(r).mul(0.157), r.sub(0.66)))))
-                  : look.rays === 'snow'
-                    ? flake
-                    : look.rays === 'bolts'
-                      ? smoothstep(0.04, 0, cell(8, 0.03).sub(float(1).sub(r).mul(0.62)))
-                          .mul(smoothstep(0.61, 0.63, r))
-                          .add(
-                            smoothstep(
-                              0.04,
-                              0,
-                              abs(fract(a.mul(8).add(t.mul(0.03)).add(0.5)).sub(0.5))
-                                .mul(2)
-                                .sub(float(0.8).sub(r).mul(0.8)),
-                            ).mul(smoothstep(0.61, 0.63, r)),
-                          )
-                      : smoothstep(float(0.86).sub(r).mul(2.4).add(0.1), float(0.86).sub(r).mul(2.4), cell(16, 0.05))
-                          .mul(smoothstep(0.56, 0.6, r))
-                          .mul(smoothstep(0.98, 0.8, r));
+      look.rays === 'cone'
+        ? cone
+        : look.rays === 'moon'
+          ? moon
+          : look.rays === 'spark'
+            ? spark
+            : look.rays === 'loom'
+              ? loom
+              : look.rays === 'boughs'
+                ? boughs
+                : look.rays === 'rosette'
+                  ? rosette
+                  : look.rays === 'pearl'
+                    ? // Rings on still water, and pearls strung on the outer ones.
+                      ring(0.66, 0.012)
+                        .add(ring(0.8, 0.016))
+                        .add(ring(0.93, 0.01).mul(0.6))
+                        .add(smoothstep(0.034, 0.02, length(vec2(cell(12, 0.02).oneMinus().mul(r).mul(0.262), r.sub(0.8)))).mul(1.5))
+                        .add(smoothstep(0.022, 0.012, length(vec2(cell(20, -0.03).oneMinus().mul(r).mul(0.157), r.sub(0.66)))))
+                    : look.rays === 'snow'
+                      ? flake
+                      : look.rays === 'bolts'
+                        ? smoothstep(0.04, 0, cell(8, 0.03).sub(float(1).sub(r).mul(0.62)))
+                            .mul(smoothstep(0.61, 0.63, r))
+                            .add(
+                              smoothstep(
+                                0.04,
+                                0,
+                                abs(fract(a.mul(8).add(t.mul(0.03)).add(0.5)).sub(0.5))
+                                  .mul(2)
+                                  .sub(float(0.8).sub(r).mul(0.8)),
+                              ).mul(smoothstep(0.61, 0.63, r)),
+                            )
+                        : smoothstep(float(0.86).sub(r).mul(2.4).add(0.1), float(0.86).sub(r).mul(2.4), cell(16, 0.05))
+                            .mul(smoothstep(0.56, 0.6, r))
+                            .mul(smoothstep(0.98, 0.8, r));
     const runes: N = smoothstep(0.3, 0.22, cell(28, -0.06)).mul(ring(0.47, 0.035));
     const v: N = ring(0.56, 0.022)
       .add(ring(0.4, 0.012).mul(0.7))

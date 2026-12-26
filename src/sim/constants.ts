@@ -41,6 +41,10 @@ export const PACK = 600,
 export const FORM_POWER = [100, 115, 130] as const;
 /** Fighters stand at arm's length, so a blow has room to straighten. */
 export const SPACE = 700;
+/** What resin leaves of the speed on the ground and of the jump, and what a heavy blow gains by cracking it, per cent. */
+export const STICKY = 62,
+  HEAVYFOOT = 86,
+  CRACK = 128;
 /** The cave at the bottom of the world is narrower, and two may stand farther apart in it. */
 export const DEN = 4700,
   DEN_GAP = 8800;

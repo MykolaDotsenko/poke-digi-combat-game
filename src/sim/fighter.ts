@@ -1,6 +1,6 @@
 import { GUARD, L, R, type CharDef, type CharId, type Fighter, type Mods, type Move, type Shot, type World } from './types';
 import { CHARS, CUBS } from './chars';
-import { DEN, FREE, GUARD_MAX, METER, STAGE, SURGE_TICKS } from './constants';
+import { DEN, FREE, GUARD_MAX, METER, STAGE, STICKY, SURGE_TICKS } from './constants';
 import { inStrip } from './hazard';
 
 /** One fighter: how it is born, what it is doing and where it can be hurt. */
@@ -19,6 +19,8 @@ export const rage = (f: Fighter) => {
     all = maxHp(f);
   return fury ? Math.trunc((fury * Math.max(0, all - f.hp)) / all) : 0;
 };
+/** What is left of a speed while resin clings to the feet. */
+export const stuck = (f: Fighter, v: number, share = STICKY) => (f.gum ? Math.trunc((v * share) / 100) : v);
 export const charge = (f: Fighter, n: number) => {
   f.meter = Math.min(METER, f.meter + Math.trunc((n * f.mods.charge) / 100));
 };
@@ -73,6 +75,7 @@ export function fighter(char: CharId, side: 0 | 1, mods: Mods, rounds = 0, meter
     packT: 0,
     drowse: 0,
     asleep: false,
+    gum: 0,
     mark: 0,
     bounced: false,
   };

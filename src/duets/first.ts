@@ -4,6 +4,7 @@ import type { Habit, Whim } from '../render/habit';
 import { duet } from './score';
 import { KNEEL, kid } from './gestures';
 import { W, rings, sing, they } from './grey';
+import { Q, line, looks, read, tale, talks } from './news';
 
 const breath = mix(W.kneel, { chest: [-18, 0, 12], head: [-2, 0, -6] }),
   howl = mix(
@@ -96,5 +97,74 @@ export const wolf = duet<Habit, Whim>(
     show(k, { t, mouth: m, d, size }) {
       if (t > 330 && t < 390 && t % 14 === 0) k.fx.howl(m.x, m.y, d, 1, 0.7 * size);
     },
+  },
+);
+/** News for somebody small: it has to be short, true, and brought from the very top. This one is about the small one itself. */
+export const squirrel = duet<Habit, Whim>(
+  'Новина про тебе',
+  640,
+  {
+    feet: [...KNEEL],
+    mood: [
+      [0, 'glad'],
+      [90, 'keen'],
+      [220, 'glad'],
+      [400, 'proud'],
+      [500, 'glad'],
+    ],
+    sounds: [
+      [40, 'chitter'],
+      [110, 'tube'],
+      [150, 'rustle'],
+      [230, 'whisper'],
+      [300, 'whisper'],
+      [520, 'giggle'],
+    ],
+    keys: line(
+      640,
+      EASE,
+      [40, 80, tale],
+      [110, 190, read],
+      [226, 370, mix(Q.heed, { armN: [84, -14], foreN: [126] })],
+      [410, 460, Q.lift],
+      [510, 566, Q.laugh],
+    ),
+    move: talks([38, 86], [224, 374]),
+    gaze: looks([20, 104], [206, 610]),
+  },
+  {
+    way: [
+      [180, 0],
+      [230, 0.6],
+      [550, 0.6],
+      [610, 0],
+    ],
+    mood: [
+      [0, 'keen'],
+      [230, 'keen'],
+      [380, 'awe'],
+      [440, 'proud'],
+      [510, 'glad'],
+    ],
+    sounds: [
+      [60, 'peep'],
+      [390, 'hop'],
+      [450, 'peep'],
+      [530, 'giggle'],
+    ],
+    frames: [
+      [0, {}],
+      [60, { nod: 16 }],
+      [180, { nod: 14, tilt: 10 }],
+      [240, { nod: 12, tilt: 16 }],
+      [370, { nod: 12, tilt: 16 }],
+      [392, { y: 0.24, sq: 1.12, ear: 40, wing: 0.7 }],
+      [410, { sq: 0.84 }],
+      [450, { sq: 1.1, nod: 18 }],
+      [490, { sq: 1.1, nod: 18 }],
+      [530, kid.giggle],
+      [576, kid.giggle],
+      [640, {}],
+    ],
   },
 );

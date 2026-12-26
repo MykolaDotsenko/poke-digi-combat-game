@@ -3,6 +3,7 @@ import {
   AWAKE,
   BOUND,
   CLOUD,
+  CRACK,
   DROWSE,
   ECHO,
   ECHOES,
@@ -67,6 +68,13 @@ function lull(w: World, v: Fighter, by: 0 | 1, n: number, x: number, y: number) 
   if (!n || v.drowse < 0 || w.boss) return;
   v.drowse = Math.min(DROWSE, v.drowse + n);
   w.events.push({ type: 'lull', by, x, y, n: v.drowse });
+}
+
+/** Resin sticks. A new drop only renews the old one. */
+function smear(w: World, v: Fighter, by: 0 | 1, n: number, x: number, y: number) {
+  if (!n || w.boss) return;
+  if (!v.gum) w.events.push({ type: 'gum', by, x, y });
+  v.gum = Math.max(v.gum, n);
 }
 
 function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: number, dir: number, isShot: boolean) {
@@ -171,6 +179,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     w.events.push({ type: 'block', x, y, by });
     if (!MILD.has(m.id) && (!m.multi || a.nth === 1)) stoke(w, (1 - by) as 0 | 1, 1);
     lull(w, v, by, m.lull ? m.lull >> 1 : 0, x, y);
+    smear(w, v, by, m.gum ? m.gum >> 1 : 0, x, y);
     resound(w, v, by, m, baseDamage, y - v.y);
     return;
   }
@@ -180,6 +189,12 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   if (a.form === 2 || (a.form === 1 && m.id !== 'finale')) dmg = Math.trunc((dmg * FORM_POWER[a.form]) / 100);
   if (counter) dmg = Math.trunc((dmg * 12) / 10);
   dmg = Math.trunc((dmg * (100 + rage(a))) / 100);
+  if (v.gum && el === 'resin' && solid && !m.multi && m.id !== 'finale' && m.id !== 'throw') {
+    // Resin that is struck hard enough is amber: it cracks, and it cuts.
+    dmg = Math.trunc((dmg * CRACK) / 100);
+    v.gum = 0;
+    w.events.push({ type: 'crack', by, x, y });
+  }
   const slept = v.asleep;
   if (slept) {
     // Woken by a blow: it is worth more, and for a while no lullaby will hold him.
@@ -230,7 +245,11 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     v.tied = Math.max(v.tied, m.tie);
   }
   if (opens) v.tied = 0;
-  else if (v.hp > 0) lull(w, v, by, m.lull ?? 0, x, y);
+  else if (v.hp > 0) {
+    lull(w, v, by, m.lull ?? 0, x, y);
+    smear(w, v, by, m.gum ?? 0, x, y);
+  }
+  if (opens) v.gum = 0;
   v.facing = dir > 0 ? -1 : 1;
   v.armor = 0;
   const airborne = v.y > 0 || v.state === 'launched';

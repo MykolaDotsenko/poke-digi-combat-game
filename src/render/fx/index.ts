@@ -261,6 +261,7 @@ export class Fx extends Blows {
     if (s.element === 'thread') return this.threadShot(s);
     if (s.element === 'forge') return this.shoeShot(s);
     if (s.element === 'pack') return this.houndShot(s);
+    if (s.element === 'resin') return this.coneShot(s);
     if (s.element === 'hush') return this.featherShot(s);
     if (s.element === 'root') return this.burrowShot(s);
     if (s.move === 'current' || s.move === 'quake') {
@@ -323,6 +324,7 @@ export class Fx extends Blows {
     this.growIce(dt);
     this.slacken(dt);
     this.disperse(dt);
+    this.harden(dt);
     this.ripen(dt);
     this.shard.update(dt);
     this.time.value = time;

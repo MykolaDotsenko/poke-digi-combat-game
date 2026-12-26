@@ -72,6 +72,7 @@ describe('cubs', () => {
           if (w.f[0].rounds > w.f[1].rounds) won[both ? 'cub' : 'elder']++;
         }
     if (process.env.SHOW) console.log(a, won);
-    expect(won.elder).toBeLessThan(26);
+    // about one fight in five, whatever the number of beasts
+    expect(won.elder / (CAST.length * 12)).toBeLessThan(0.22);
   });
 });

@@ -129,6 +129,21 @@ export class Report extends Camera {
         this.shake = Math.max(this.shake, 0.08);
       } else if (e.type === 'hound') {
         this.shake = Math.max(this.shake, 0.05);
+      } else if (e.type === 'gum') {
+        fx.drip(e.x * MM, e.y * MM, 14, 1.8);
+        fx.shock(w.f[1 - e.by].x * MM, 0.05, PALETTE.resin.mid, 1.3, 0.3, true);
+      } else if (e.type === 'crack') {
+        fx.amber(e.x * MM, e.y * MM, 22, w.f[e.by].facing, 8);
+        fx.shock(e.x * MM, e.y * MM, PALETTE.resin.core, 1.9, 0.3);
+        this.punch = Math.max(this.punch, 0.55);
+        this.shake = Math.max(this.shake, 0.14);
+      } else if (e.type === 'dry') {
+        fx.amber(e.x * MM, 0.3, 5, 0, 2);
+      } else if (e.type === 'kick') {
+        const x = e.x * MM;
+        fx.shock(x, e.y * MM, PALETTE.resin.mid, 1.2, 0.24);
+        fx.needles(x, e.y * MM, 10, 4, w.f[e.by].move === 'super' ? w.f[e.by].facing : -Math.sign(x));
+        this.shake = Math.max(this.shake, 0.06);
       } else if (e.type === 'heat') {
         const t = this.rigs[e.by].hand;
         fx.clang(t.x, t.y, 0.45 + 0.18 * e.n);
@@ -293,6 +308,7 @@ export class Report extends Camera {
         );
       }
       if (f.rime && !w.sceneOn && w.tick % (22 - f.rime * 6) === 0) fx.aura(x, y, 1.9, 'frost', f.rime > 2);
+      if (f.gum && !w.sceneOn) fx.gummed(i, x, y, Math.min(1, f.gum / 90));
       const own = this.rigs[i];
       if (own instanceof Rig && own.yarn && !own.small) {
         const [a, b] = own.ends;

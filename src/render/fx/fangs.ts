@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu';
 import { mix, mx_noise_float, positionLocal, smoothstep, vec3 } from 'three/tsl';
-import { Pack } from './pack';
+import { Resin } from './resin';
 import type { N } from './pool';
 
 /** Stone fangs that burst from the floor. */
-export class Fangs extends Pack {
+export class Fangs extends Resin {
   protected fangs: { x: number; z: number; tall: number; lean: number; turn: number; t: number; hold: number }[] = [];
   protected fang = this.stone();
   protected fo = new THREE.Object3D();

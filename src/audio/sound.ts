@@ -273,6 +273,10 @@ export class Sound extends Throat {
       case 'ewe':
       case 'bite':
       case 'howl':
+      case 'gum':
+      case 'crack':
+      case 'dry':
+      case 'kick':
       case 'hound':
       case 'fury':
       case 'glance':

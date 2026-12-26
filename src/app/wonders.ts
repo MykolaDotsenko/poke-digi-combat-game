@@ -18,6 +18,7 @@ const TINT: Record<Element, string> = {
   sun: '#ffc83d',
   thread: '#ff6f8a',
   pack: '#9db8ff',
+  resin: '#ffb84a',
   forge: '#ff8a3c',
   hush: '#c3bcff',
 };

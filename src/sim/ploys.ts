@@ -122,6 +122,16 @@ const PLAN = {
       hold(0, 40, (n) => n.f.y === 0 && n.f.state !== 'prejump' && n.f.state !== 'air'),
       ...hit(s.roll(2) ? LIGHT : D | LIGHT),
     ],
+  /** Up the edge of the ring at her back, off it, and down on whoever has driven her there. */
+  spring: (s) =>
+    !!def(s.f).kick &&
+    s.cornered && [
+      hold(U | B, 26, (n) => Math.abs(n.f.x) >= STAGE - 160 && n.f.y > 400),
+      hold(0, 1),
+      hold(U, 2),
+      hold(0, 11),
+      then((n) => (n.dist < 1700 ? hit(n.roll(3) ? HEAVY : SPECIAL, 3) : [])),
+    ],
   // on the way out
   hop: (s) => !s.cornered && hit(DASH | B, 10),
   retreat: (s) => !s.cornered && [hold(B, 12 + s.roll(16), (n) => n.cornered)],

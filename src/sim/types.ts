@@ -14,7 +14,7 @@ import type { Boss, Deed } from './giant';
 import type { Hazard } from './hazard';
 
 /** Everyone who can be chosen, in the order of the menu. */
-const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna', 'perun', 'veles', 'dazhboh', 'mokosha', 'svaroh', 'siroman'] as const;
+const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna', 'perun', 'veles', 'dazhboh', 'mokosha', 'svaroh', 'siroman', 'mys'] as const;
 /** Those one meets on the road and cannot be. */
 export const BOSSES = ['nadrohryz'] as const;
 /** Those who fight like anybody else, but only on the other side. */
@@ -24,10 +24,11 @@ export type CharId = (typeof HEROES)[number] | (typeof BOSSES)[number] | (typeof
 export const CAST: readonly CharId[] = HEROES;
 export const isBoss = (c: CharId) => (BOSSES as readonly CharId[]).includes(c);
 /** What a beast is built like: its kin lends it movements, sounds and armour (see src/cast). */
-export type Kin = 'lynx' | 'wolf' | 'drake' | 'crane' | 'desman' | 'god' | 'mole';
+export type Kin = 'lynx' | 'wolf' | 'squirrel' | 'drake' | 'crane' | 'desman' | 'god' | 'mole';
 export type Form = -1 | 0 | 1 | 2;
 export type Level = 'mid' | 'low' | 'high';
-export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'sun' | 'thread' | 'forge' | 'pack' | 'hush' | 'amber';
+export type Element =
+  'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'sun' | 'thread' | 'forge' | 'pack' | 'hush' | 'amber' | 'resin';
 
 /** [left, bottom, right, top] in millimetres, relative to the feet, facing right. */
 export type Box = readonly [number, number, number, number];
@@ -106,12 +107,16 @@ export interface Move {
   stoke?: number;
   /** At the edge of the ring he turns round, and the way back is a blow of its own. */
   round?: boolean;
+  /** Runs through the opponent and back again: how many times, and how far behind him she turns. */
+  weave?: readonly [times: number, beyond: number];
   /** The shield goes ahead: whatever flies into this move flies back. */
   ward?: boolean;
   /** Swims under the floor while winding up: nothing stops it on the way, and it comes up right in front of the opponent. */
   under?: boolean;
   /** A lullaby: the one who is struck grows this much drowsier, half of it through a guard. A full measure is sleep. */
   lull?: number;
+  /** Resin sticks to whoever is struck for this many ticks, half as long through a guard: he walks, dashes and jumps worse, and a heavy blow of hers cracks it. */
+  gum?: number;
   /** What the landing turns into. */
   then?: string;
   heavy?: boolean;
@@ -137,6 +142,8 @@ export interface CharDef {
   fury?: number;
   /** Holding up on the way down slows the fall to this speed. */
   glide?: number;
+  /** Up, pressed in the air at the edge of the ring, kicks off it: speed along and up. */
+  kick?: readonly [number, number];
   width: number;
   height: number;
   moves: Record<string, Move>;
@@ -250,6 +257,8 @@ export interface Fighter {
   /** Drowsiness, 0..DROWSE; below zero he has just woken and nothing lulls him. Asleep: standing in 'hit' until struck, shaken awake or rested. */
   drowse: number;
   asleep: boolean;
+  /** Ticks for which resin still clings to the body. */
+  gum: number;
   /** Place marked by a move that seeks its target. */
   mark: number;
   /** One bounce off the edge of the ring per combo. */
@@ -309,6 +318,8 @@ export type GameEvent =
   | { type: 'howl' | 'bite' | 'hound' | 'fury'; by: 0 | 1; x: number; y: number; n: number }
   /** Hush: he is drowsier (`n` = how much now, of 100); he has fallen asleep; he is awake again (`n` = 1 if a blow woke him). */
   | { type: 'lull' | 'nod' | 'wake'; by: 0 | 1; x: number; y: number; n: number }
+  /** Resin: it has caught him, a heavy blow has cracked it, it has dried up and fallen off; she has kicked off the edge of the ring. */
+  | { type: 'gum' | 'crack' | 'dry' | 'kick'; by: 0 | 1; x: number; y: number }
   /** Part of the meter has changed hands: from the one at `x`, `y` to `by`. */
   | { type: 'steal'; by: 0 | 1; x: number; y: number; n: number }
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }

@@ -1,5 +1,5 @@
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type Fighter, type Form, type State, type World } from './types';
-import { rage, backOf, def, defends, slick, waits } from './fighter';
+import { rage, backOf, def, defends, rim, slick, stuck, waits } from './fighter';
 import { knotsOf } from './strings';
 import { set } from './state';
 import { AIM, ASCEND, BUFFER, BURST, CHAIN, EVOLVE, FREE, FREEZE, HUSH, METER, PARRY, PRESS, SHAKE, SUPER, SURGE_TICKS } from './constants';
@@ -190,7 +190,7 @@ export function control(w: World, i: 0 | 1, input: number) {
       f.bufT = 0;
       f.tapT = 0;
       set(f, dd === f.facing ? 'dash' : 'backdash');
-      f.vx = Math.trunc((dd * d.dash * f.mods.speed * (100 + (rage(f) >> 1))) / 10000);
+      f.vx = stuck(f, Math.trunc((dd * d.dash * f.mods.speed * (100 + (rage(f) >> 1))) / 10000));
       w.events.push({ type: 'dash', by: i });
       return;
     }
@@ -202,7 +202,7 @@ export function control(w: World, i: 0 | 1, input: number) {
     else if (f.crouching) s = 'crouch';
     else if (dir) {
       s = dir === f.facing ? 'walk' : 'back';
-      f.vx = Math.trunc((dir * (s === 'walk' ? d.walk : d.back) * boost * f.mods.speed * (100 + rage(f))) / 50000);
+      f.vx = stuck(f, Math.trunc((dir * (s === 'walk' ? d.walk : d.back) * boost * f.mods.speed * (100 + rage(f))) / 50000));
     }
     if (f.state !== s) set(f, s);
   } else if (f.state === 'air' && f.airActions > 0) {
@@ -210,6 +210,13 @@ export function control(w: World, i: 0 | 1, input: number) {
     if (id) {
       if (id === 'dive' || id === 'comet') f.airActions = 0;
       start(w, i, id);
+    } else if (d.kick && pressed & U && Math.abs(f.x) >= rim(w) - 160) {
+      // Off the edge as off the trunk of a pine. The next edge is too far away for a second one.
+      const away = f.x > 0 ? -1 : 1;
+      f.vx = away * d.kick[0];
+      f.vy = d.kick[1];
+      f.facing = away;
+      w.events.push({ type: 'kick', by: i, x: f.x, y: f.y + 700 });
     }
   } else if (f.state === 'dash' && f.t > 5) {
     let id = wanted(f, input);

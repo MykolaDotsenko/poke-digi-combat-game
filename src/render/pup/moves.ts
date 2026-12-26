@@ -178,6 +178,92 @@ const MANNERS: Record<Exclude<Kin, 'mole'>, Manners> = {
       roll: t > 12 && t < 48 ? Math.sin(t * 0.9) * 2 : 0,
     }),
   },
+  // A baby squirrel: two parts tail to one part everything else, and all of it in the air.
+  squirrel: {
+    size: 1.4,
+    middle: 0.33,
+    nose: 0.36,
+    stride: 1.35,
+    bounce: 0.09,
+    swing: 46,
+    stand: { bend: 12, nod: 2, br: -6, bl: 6, fr: 10, fl: 2, tail: 8 },
+    crouch: { sq: 0.7, bend: -12, nod: 12, fr: 34, fl: 28, br: 18, bl: 18, tail: 30, ear: -24 },
+    // the tail over the head: nobody home
+    guard: { sq: 0.8, bend: -16, nod: -20, yaw: 16, wide: 12, fr: 24, fl: 24, tail: 74, ear: -50, shut: 1 },
+    moves: {
+      ...common,
+      // round once, and the tail does it
+      trick: [
+        [0, {}],
+        [0.6, { sq: 0.76, yaw: 40, bend: -10, tail: -10, wag: 40 }],
+        [1, { x: 0.3, yaw: -180, sq: 0.86, tail: -34, wag: 30, wide: 14, ear: -30 }],
+        [2, { x: 0.2, yaw: -320, sq: 0.9, tail: -10, wag: 40, ear: -20 }],
+        [3, { yaw: -360 }],
+      ],
+      rush: [
+        [0, {}],
+        [0.8, { x: -0.1, sq: 0.66, bend: -16, nod: 8, ear: -40, tail: 30, br: 34, bl: 34 }],
+        [1, { y: 0.26, pitch: 6, bend: 10, fr: 96, fl: 90, br: -84, bl: -80, jaw: 0.9, ear: -64, tail: -46 }],
+        [2, { y: 0.16, pitch: -6, bend: 6, fr: 80, fl: 74, br: -66, bl: -60, jaw: 0.4, ear: -50, tail: -40 }],
+        [2.4, { sq: 0.74, wide: 14, fr: 30, fl: 30, ear: 20, tail: 40 }],
+        [3, {}],
+      ],
+    },
+    spins: {
+      rush: { by: 'roll', turns: 2, from: 0.9, to: 2.1 },
+      rise: { by: 'roll', turns: 2, from: 0.6, to: 2.2 },
+      super: { by: 'pitch', turns: -9, from: 0.8, to: 1.9 },
+      dive: { by: 'pitch', turns: -1, from: 0.1, to: 1 },
+    },
+    blade: {
+      light: 'paw',
+      light2: 'paw',
+      heavy: 'nose',
+      lift: 'nose',
+      airLight: 'paw',
+      sweep: 'tail',
+      rise: 'paw',
+      low: 'paw',
+      rush: 'nose',
+      trick: 'tail',
+    },
+    // up him, round his head, and off the other side
+    grab: [
+      [0, { x: 0.7, fr: 60, fl: 60 }],
+      [6, { x: 0.9, pitch: 60, fr: 80, fl: 20, br: -40, bl: 10, tail: -20 }],
+      [11, { x: 1, pitch: 84, fr: 20, fl: 80, br: 10, bl: -40, tail: -20 }],
+      [16, { x: 1, yaw: 180, sq: 0.8, tail: 60, ear: 20 }],
+      [23, { x: 1, yaw: 360, sq: 0.8, tail: 60, jaw: 0.8 }],
+      [29, { x: 1.4, yaw: 360, pitch: -40, fr: 80, fl: 80, br: -60, bl: -60, ear: -40, tail: -30 }],
+      [34, { x: 1.5, yaw: 540, sq: 0.8, tail: 40 }],
+    ],
+    win: (t) => {
+      const c = t % 2.6,
+        over = Math.max(0, Math.min(1, (c - 0.3) / 0.62));
+      return {
+        y: 0.62 * Math.sin(over * Math.PI),
+        pitch: 360 * over,
+        sq: c < 0.3 ? 0.76 : over < 1 ? 0.94 : 1.02 + 0.03 * Math.sin(t * 9),
+        jaw: over < 1 ? 0.5 : 0.7,
+        nod: over < 1 ? -20 : 14,
+        tail: over < 1 ? -40 : 34,
+        wag: over < 1 ? 0 : Math.sin(t * 14) * 22,
+        fr: over < 1 ? 50 : 0,
+        fl: over < 1 ? 50 : 0,
+      };
+    },
+    roar: (t) => ({
+      bend: 26,
+      nod: 14,
+      sq: 1.1,
+      jaw: t > 12 && t < 48 ? 0.5 + 0.5 * Math.abs(Math.sin(t * 0.8)) : 0,
+      ear: 10,
+      tail: 60,
+      wag: Math.sin(t * 0.8) * 16,
+      fr: t > 12 ? 34 : 0,
+      fl: t > 12 ? 34 : 0,
+    }),
+  },
   // A hatchling: low and heavy, leads with the forehead, thinks with the tail.
   drake: {
     size: 1.42,

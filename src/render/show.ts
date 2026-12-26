@@ -7,6 +7,7 @@ import { CHARS } from '../sim/chars';
 import { younger } from './pup/show';
 import { lynx } from '../kin/lynx/show';
 import { wolf } from '../kin/wolf/show';
+import { squirrel } from '../kin/squirrel/show';
 import { desman } from '../kin/desman/show';
 import { god } from '../kin/god/show';
 import { drake } from '../kin/drake/show';
@@ -93,6 +94,6 @@ export const showFor = (f: Pick<Fighter, 'char' | 'form'>): Show => {
   return s;
 };
 export const showOf = aspect<Show>(
-  { lynx, wolf, drake, crane, desman, god, mole },
+  { lynx, wolf, squirrel, drake, crane, desman, god, mole },
   import.meta.glob('../cast/*/show.ts', { eager: true, import: 'default' }),
 );

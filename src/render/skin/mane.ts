@@ -21,11 +21,11 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
-import type { Look } from '../look';
+import type { Look, Pelt } from '../look';
 import { SUN, bump, drawn, quill, rgb, soften, vivid, worn, type N, type Power } from './parts';
 
 /**
- * Coat of the wolves built by tools/build_siroman.py. The colour comes with each point, and large locks are sculpted;
+ * Coat of the beasts with combed fur: tools/build_siroman.py, tools/build_squirrel.py. The colour comes with each point, and large locks are sculpted;
  * what is drawn here is the hair on them. `quill().y` = 0 fur, 1 bare skin, 2 plate, 3 blade, 4 claw, 5 lock; `quill().x` = length of the
  * hair, or how far along the blade or the lock.
  */
@@ -62,8 +62,37 @@ const wagon = (p: N): { line: N; star: N } => {
   const outer: N = smoothstep(0.27, 0.31, p.z.abs()).mul(smoothstep(0.05, 0.35, (normalGeometry as N).z.mul(p.z.sign())));
   return { line: smoothstep(0.0045, 0.002, line).mul(outer), star: smoothstep(0.016, 0.01, star).mul(outer) };
 };
+/** The first of them, the wolf. */
+const WOLF: Pelt = {
+  mark: 'wagon',
+  head: 2.03,
+  blade: [
+    [0.16, 0.2, 0.32],
+    [0.78, 0.86, 1],
+  ],
+  sky: [
+    [0.01, 0.016, 0.085],
+    [0.03, 0.055, 0.22],
+    [0.12, 0.17, 0.52],
+    [0.42, 0.3, 0.7],
+  ],
+  pale: [0.74, 0.84, 1.06],
+  star: [0.95, 0.97, 1],
+  rim: [0.42, 0.62, 1],
+};
+/** A cut of the Oak on each shoulder: rings of the years, drawn by a hand that was in a hurry, and a drop of resin in the middle. */
+const rings = (p: N): { line: N; star: N } => {
+  const q: N = vec2(p.x.sub(0.004), p.y.sub(1.325)),
+    d: N = q.length().add(mx_noise_float(p.mul(16)).mul(0.007)),
+    outer: N = smoothstep(0.19, 0.23, p.z.abs()).mul(smoothstep(0.05, 0.35, (normalGeometry as N).z.mul(p.z.sign()))),
+    ring = (r: number, w: number): N => smoothstep(w, w * 0.4, d.sub(r).abs());
+  return {
+    line: ring(0.03, 0.0045).add(ring(0.053, 0.005)).add(ring(0.079, 0.0055)).min(1).mul(outer),
+    star: smoothstep(0.015, 0.009, d).mul(outer),
+  };
+};
 /** Night over the steppe: deep blue, a milky road across it, and stars of two sizes that take turns to shine. */
-const sky = (p: N, t: N): { night: N; stars: N } => {
+const sky = (p: N, t: N, c: Pelt['sky']): { night: N; stars: N } => {
   const road: N = smoothstep(
       0.62,
       0.06,
@@ -75,8 +104,8 @@ const sky = (p: N, t: N): { night: N; stars: N } => {
         .abs(),
     ).mul(mx_noise_float(p.mul(6.5)).mul(0.34).add(0.62)),
     night: N = mix(
-      mix(vec3(0.01, 0.016, 0.085), vec3(0.03, 0.055, 0.22), smoothstep(0.1, 2.3, p.y)),
-      mix(vec3(0.12, 0.17, 0.52), vec3(0.42, 0.3, 0.7), mx_noise_float(p.mul(4)).mul(0.5).add(0.5)),
+      mix(rgb(c[0]), rgb(c[1]), smoothstep(0.1, 2.3, p.y)),
+      mix(rgb(c[2]), rgb(c[3]), mx_noise_float(p.mul(4)).mul(0.5).add(0.5)),
       road.mul(0.62),
     ),
     point = (size: number, small: number): N => {
@@ -91,6 +120,7 @@ const sky = (p: N, t: N): { night: N; stars: N } => {
 };
 export function mane(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial(),
+    pelt = look.pelt ?? WOLF,
     p: N = positionGeometry,
     n: N = normalViewGeometry,
     rim: N = n.z.abs().oneMinus().clamp(0, 1),
@@ -107,7 +137,7 @@ export function mane(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
     raw = mix(raw, mix(vec3(0.07, 0.025, 0.02), vec3(0.98, 0.72, 0.46), smoothstep(0.01, 0.8, l)), fur.mul(0.85));
   }
   // Hair runs down the body, and back from the nose on the head.
-  const along: N = mix(vec3(60, 13, 60), vec3(16, 60, 60), step(2.03, p.y)),
+  const along: N = mix(vec3(60, 13, 60), vec3(16, 60, 60), step(pelt.head, p.y)),
     strand: N = mx_noise_float(p.mul(along)),
     tuft: N = mx_noise_float(p.mul(along.mul(0.36)));
   // A wide brush first, then a thin one: every tuft has a light side and a dark one.
@@ -165,7 +195,7 @@ export function mane(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
       brushed: N = mx_noise_float(p.mul(vec3(150, 9, 150))),
       edge: N = smoothstep(0.35, 1, long).mul(blade),
       pulse: N = smoothstep(0.82, 1, sin(long.mul(5).sub(pw.time.mul(3.4)).add(p.y.mul(3)))).mul(blade),
-      steel: N = mix(vec3(0.16, 0.2, 0.32), vec3(0.78, 0.86, 1), smoothstep(-0.3, 0.8, n.y.add(brushed.mul(0.18))));
+      steel: N = mix(rgb(pelt.blade[0]), rgb(pelt.blade[1]), smoothstep(-0.3, 0.8, n.y.add(brushed.mul(0.18))));
     paint = mix(paint, mix(steel.mul(0.6), steel, edge), blade).mul(seam.mul(-0.7).add(1));
     shine = plate.mul(0.78).add(blade.mul(0.95));
     rough = mix(mix(rough, brushed.mul(0.05).add(0.4), plate), brushed.mul(0.07).add(0.24), blade);
@@ -181,7 +211,7 @@ export function mane(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
       .add(lamp.mul(claw).mul(0.7))
       .add(paint.mul(blade).mul(rim.pow(2)).mul(0.5));
   } else {
-    const { line, star } = wagon(p),
+    const { line, star } = pelt.mark === 'wagon' ? wagon(p) : rings(p),
       mark: N = line.mul(0.55).max(star).mul(fur),
       wink: N = sin(pw.time.mul(2.3).add(floor(p.y.mul(9)).mul(1.9)))
         .mul(0.22)
@@ -191,15 +221,15 @@ export function mane(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
     if (pw.divine) {
       const D: N = pw.divine.mul(fur),
         l: N = raw.dot(vec3(0.3, 0.55, 0.15)),
-        { night, stars } = sky(p, pw.time),
+        { night, stars } = sky(p, pw.time, pelt.sky),
         // where he was white he is now moonlight, where he was grey there is sky
         moon: N = smoothstep(0.42, 0.72, l),
-        coat: N = mix(night.mul(tuft.mul(0.16).add(1)), vec3(0.74, 0.84, 1.06).mul(smoothstep(-0.6, 0.6, tuft).mul(0.2).add(0.82)), moon);
+        coat: N = mix(night.mul(tuft.mul(0.16).add(1)), rgb(pelt.pale).mul(smoothstep(-0.6, 0.6, tuft).mul(0.2).add(0.82)), moon);
       paint = mix(paint, coat, D);
       emit = emit
         .add(night.mul(D).mul(moon.oneMinus()).mul(0.55))
-        .add(vec3(0.95, 0.97, 1).mul(stars).mul(D).mul(moon.mul(-0.85).add(1)).mul(1.15))
-        .add(vec3(0.42, 0.62, 1).mul(rim.pow(2)).mul(D).mul(0.42));
+        .add(rgb(pelt.star).mul(stars).mul(D).mul(moon.mul(-0.85).add(1)).mul(1.15))
+        .add(rgb(pelt.rim).mul(rim.pow(2)).mul(D).mul(0.42));
       rough = mix(rough, float(0.5), D);
     }
   }

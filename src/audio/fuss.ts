@@ -250,4 +250,56 @@ const wolf: Noises = {
     d.cry([1.8, 1.9, 1.2], 0.46, 0.5, 0.2);
   },
 };
-export const fuss = { lynx, wolf, drake, crane, desman, god };
+const squirrel: Noises = {
+  ...all,
+  // everything she knows, all of it at once
+  chitter: (d) => {
+    for (let i = 0; i < 11; i++) {
+      const f = 1500 + 420 * Math.sin(i * 2.1);
+      d.tone('triangle', f, f * 1.35, i * 0.052 + (i > 5 ? 0.09 : 0), 0.032, 0.13 - i * 0.004, 0.002);
+      d.air('hiss', 'bandpass', [2600, 3800], i * 0.052 + (i > 5 ? 0.09 : 0), 0.03, 0.12, 2, 0.2);
+    }
+  },
+  // tongue against the sabres: no, no, no
+  tsk: (d) => {
+    for (const t of [0, 0.15, 0.3]) {
+      d.air('hiss', 'bandpass', [4200, 2200], t, 0.035, 0.42, 1.6, 0.03);
+      d.tone('triangle', 1250, 640, t, 0.03, 0.16, 0.001);
+    }
+  },
+  whisper: (d) => {
+    for (let i = 0; i < 7; i++) d.air('hiss', 'bandpass', [2300 + 700 * Math.sin(i * 1.9), 3500, 2100], i * 0.115, 0.1, 0.17, 2.4, 0.4);
+  },
+  // both paws over the face, quick as a brush
+  wash: (d) => {
+    for (let i = 0; i < 6; i++) d.air('hiss', 'bandpass', [1700, 3300, 1500], i * 0.075, 0.06, 0.2, 1.7, 0.4);
+  },
+  brush: ruffle(980, 6, 0.09, 0.32),
+  gnaw: (d) => {
+    for (let i = 0; i < 9; i++) {
+      d.air('stone', 'bandpass', [2300 + (i % 2) * 500, 1500], i * 0.062, 0.04, 0.3, 2, 0.05);
+      d.tone('triangle', 520 + (i % 3) * 40, 380, i * 0.062, 0.03, 0.12, 0.001);
+    }
+  },
+  // birch bark: the lid comes off
+  tube: (d) => {
+    d.tone('triangle', 420, 760, 0, 0.06, 0.3, 0.001);
+    d.air('hiss', 'bandpass', [1300, 2600], 0.03, 0.12, 0.2, 1.4, 0.2);
+  },
+  rustle: (d) => {
+    for (let i = 0; i < 5; i++) d.air('hiss', 'highpass', [3200 + i * 260, 4600], i * 0.07, 0.05, 0.13, 0.8, 0.3);
+  },
+  tap: (d) => {
+    for (const t of [0, 0.09]) d.tone('triangle', 780, 430, t, 0.04, 0.26, 0.001);
+  },
+  gasp: (d) => {
+    d.air('hiss', 'bandpass', [1500, 3400], 0, 0.16, 0.3, 1.6, 0.7);
+    d.cry([1.6, 2.3, 2.1], 0.02, 0.1, 0.16);
+  },
+  huff: (d) => d.air('hiss', 'bandpass', [1500, 2300, 700], 0, 0.14, 0.32, 1, 0.1),
+  chirr: (d) => {
+    for (let i = 0; i < 14; i++)
+      d.tone('sawtooth', 330 + (i % 2) * 40, 300, i * 0.03, 0.026, 0.06 * Math.sin((i / 13) * Math.PI) + 0.01, 0.004);
+  },
+};
+export const fuss = { lynx, wolf, squirrel, drake, crane, desman, god };
