@@ -234,16 +234,57 @@ export class Rig extends Ground {
     const { touch, w } = this.caress.armN,
       held = touch?.to === 'mate' ? Math.max(0.001, 1 - w * 1.6) : 1;
     for (const s of ['L', 'R']) this.bones.get(tool.bones + s)?.b.scale.setScalar(s === near(f) ? held : 0.001);
-    const b = tool.ends && this.bones.get(tool.bones + near(f))?.b;
-    if (b) this.prop(b, tool.ends!, f.facing);
+    const mine = this.bones.get(tool.bones + near(f)),
+      b = mine?.b,
+      far = tool.fly?.(f, this.scene) ?? 0;
+    if (tool.fly && b) b.position.copy(mine!.pos);
+    if (b && far > 0) this.cast(b, far, near(f), f.facing);
+    else if (b && tool.ends) this.prop(b, tool.ends, f.facing);
+    this.yarn = 0;
     if (tool.off)
       for (const s of ['L', 'R']) {
         const o = this.bones.get(tool.off + s)?.b;
         if (!o) continue;
         const shown = s !== near(f) && !tool.gone?.(f, this.scene);
         o.scale.setScalar(shown ? 1 : 0.001);
-        if (shown) this.level(o, f.facing);
+        if (shown && !tool.round) this.level(o, f.facing);
+        if (shown && tool.yarn && b && !far && held === 1) {
+          o.getWorldPosition(this.ends[1]);
+          b.updateWorldMatrix(true, false);
+          b.localToWorld(this.ends[0].set(0, 0.3, 0));
+          this.yarn = 1;
+        }
       }
+  }
+  /** A thread that is to be drawn this tick: 1 = it hangs between the hands, 2 = a tool flies at its end. */
+  yarn: 0 | 1 | 2 = 0;
+  readonly ends = [new THREE.Vector3(), new THREE.Vector3()] as const;
+  /** The tool leaves the hand along the arm that has thrown it. */
+  private cast(b: THREE.Object3D, far: number, s: 'L' | 'R', facing: number) {
+    const { from, onto, ends } = this;
+    b.parent!.updateWorldMatrix(true, false);
+    b.getWorldPosition(ends[0]);
+    this.bones.get('fore' + s)!.b.getWorldPosition(from);
+    onto.copy(ends[0]).sub(from).normalize();
+    // never at the camera, and never into the floor
+    onto.z *= 0.35;
+    onto.x += facing * 0.25;
+    onto.normalize();
+    const point = this.look.body.tool!.ends![1],
+      least = Math.max(-1, (0.04 - ends[0].y) / (far + point));
+    if (onto.y < least) {
+      const flat = Math.hypot(onto.x, onto.z) || 1,
+        k = Math.sqrt(1 - least * least) / flat;
+      onto.set(onto.x * k, least, onto.z * k);
+    }
+    ends[1].copy(ends[0]).addScaledVector(onto, far);
+    b.position.copy(b.parent!.worldToLocal(from.copy(ends[1])));
+    from.set(0, 1, 0).applyQuaternion(b.getWorldQuaternion(this.sq));
+    this.sq.setFromUnitVectors(from, onto);
+    b.parent!.getWorldQuaternion(this.pq);
+    b.quaternion.premultiply(this.pq).premultiply(this.sq).premultiply(this.pq.invert());
+    b.updateMatrixWorld(true);
+    this.yarn = 2;
   }
   /** Turns the face of a shield towards the opponent, most of the way. */
   private level(o: THREE.Object3D, facing: number) {
@@ -278,6 +319,9 @@ export class Rig extends Ground {
     b.quaternion.premultiply(this.pq).premultiply(this.sq).premultiply(this.pq.invert());
     b.updateMatrixWorld(true);
   }
+  get herd() {
+    return this.guise?.herd;
+  }
   /** The other body of a god takes the place of his own for a moment. */
   private become(f: Fighter, scene: number, time: number) {
     const { guise } = this;
@@ -289,6 +333,7 @@ export class Rig extends Ground {
       this.body.visible = this.halo.group.visible = this.wings.group.visible = !on;
     }
     if (on) {
+      this.yarn = 0;
       // these two show themselves again with every frame
       this.halo.group.visible = this.wings.group.visible = false;
       this.group.position.set(f.x * MM, 0, this.aside);

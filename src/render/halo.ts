@@ -72,35 +72,57 @@ export class Halo {
         .mul(smoothstep(0.6, 0.62, r))
         .mul(smoothstep(0.98, 0.96, r))
         .add(smoothstep(0.028, 0.014, length(vec2(berry, r.sub(0.7)))).mul(1.5));
+    // A warp of threads between two rings, and eight squares standing on their corners, sown in the middle.
+    const square: N = abs(
+        fract(a.mul(8).add(t.mul(0.012)))
+          .sub(0.5)
+          .mul(Math.PI / 4),
+      )
+        .mul(r)
+        .add(abs(r.sub(0.78))),
+      loom: N = smoothstep(0.02, 0.006, abs(square.sub(0.14)))
+        .add(smoothstep(0.014, 0.004, abs(square.sub(0.085))).mul(0.7))
+        .add(smoothstep(0.034, 0.018, square).mul(1.5))
+        .add(
+          smoothstep(0.35, 0.1, cell(72, 0.02))
+            .mul(smoothstep(0.62, 0.64, r))
+            .mul(smoothstep(0.94, 0.92, r))
+            .mul(smoothstep(0.13, 0.16, square))
+            .mul(0.34),
+        )
+        .add(ring(0.63, 0.012))
+        .add(ring(0.94, 0.014));
     const rays: N =
-      look.rays === 'boughs'
-        ? boughs
-        : look.rays === 'rosette'
-          ? rosette
-          : look.rays === 'pearl'
-            ? // Rings on still water, and pearls strung on the outer ones.
-              ring(0.66, 0.012)
-                .add(ring(0.8, 0.016))
-                .add(ring(0.93, 0.01).mul(0.6))
-                .add(smoothstep(0.034, 0.02, length(vec2(cell(12, 0.02).oneMinus().mul(r).mul(0.262), r.sub(0.8)))).mul(1.5))
-                .add(smoothstep(0.022, 0.012, length(vec2(cell(20, -0.03).oneMinus().mul(r).mul(0.157), r.sub(0.66)))))
-            : look.rays === 'snow'
-              ? flake
-              : look.rays === 'bolts'
-                ? smoothstep(0.04, 0, cell(8, 0.03).sub(float(1).sub(r).mul(0.62)))
-                    .mul(smoothstep(0.61, 0.63, r))
-                    .add(
-                      smoothstep(
-                        0.04,
-                        0,
-                        abs(fract(a.mul(8).add(t.mul(0.03)).add(0.5)).sub(0.5))
-                          .mul(2)
-                          .sub(float(0.8).sub(r).mul(0.8)),
-                      ).mul(smoothstep(0.61, 0.63, r)),
-                    )
-                : smoothstep(float(0.86).sub(r).mul(2.4).add(0.1), float(0.86).sub(r).mul(2.4), cell(16, 0.05))
-                    .mul(smoothstep(0.56, 0.6, r))
-                    .mul(smoothstep(0.98, 0.8, r));
+      look.rays === 'loom'
+        ? loom
+        : look.rays === 'boughs'
+          ? boughs
+          : look.rays === 'rosette'
+            ? rosette
+            : look.rays === 'pearl'
+              ? // Rings on still water, and pearls strung on the outer ones.
+                ring(0.66, 0.012)
+                  .add(ring(0.8, 0.016))
+                  .add(ring(0.93, 0.01).mul(0.6))
+                  .add(smoothstep(0.034, 0.02, length(vec2(cell(12, 0.02).oneMinus().mul(r).mul(0.262), r.sub(0.8)))).mul(1.5))
+                  .add(smoothstep(0.022, 0.012, length(vec2(cell(20, -0.03).oneMinus().mul(r).mul(0.157), r.sub(0.66)))))
+              : look.rays === 'snow'
+                ? flake
+                : look.rays === 'bolts'
+                  ? smoothstep(0.04, 0, cell(8, 0.03).sub(float(1).sub(r).mul(0.62)))
+                      .mul(smoothstep(0.61, 0.63, r))
+                      .add(
+                        smoothstep(
+                          0.04,
+                          0,
+                          abs(fract(a.mul(8).add(t.mul(0.03)).add(0.5)).sub(0.5))
+                            .mul(2)
+                            .sub(float(0.8).sub(r).mul(0.8)),
+                        ).mul(smoothstep(0.61, 0.63, r)),
+                      )
+                  : smoothstep(float(0.86).sub(r).mul(2.4).add(0.1), float(0.86).sub(r).mul(2.4), cell(16, 0.05))
+                      .mul(smoothstep(0.56, 0.6, r))
+                      .mul(smoothstep(0.98, 0.8, r));
     const runes: N = smoothstep(0.3, 0.22, cell(28, -0.06)).mul(ring(0.47, 0.035));
     const v: N = ring(0.56, 0.022)
       .add(ring(0.4, 0.012).mul(0.7))

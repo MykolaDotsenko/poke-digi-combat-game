@@ -1,9 +1,9 @@
 import { U, type Move, type World } from './types';
 import { def, drag, moveOf, own, rim, slick, stageOf } from './fighter';
-import { AIM, BUFFER, GUARD_MAX, LISTEN, METER, PRESS, SPACE, STAGE } from './constants';
+import { AIM, BUFFER, GUARD_MAX, LEASH, LISTEN, METER, PRESS, PULL, SPACE, STAGE } from './constants';
 import { set } from './state';
 import { start } from './control';
-import { cloud, kindle } from './strike';
+import { cloud, drive, kindle } from './calls';
 
 /** What a tick does to a body: moves run on, falls end, gravity pulls. */
 
@@ -23,6 +23,16 @@ function soar(w: World, i: 0 | 1, s: NonNullable<Move['soar']>, k: number) {
     f.facing = side;
     f.vx = Math.max(-150, Math.min(150, Math.trunc((foe.x - side * 1500 - f.x) / 6)));
   } else f.vx = Math.trunc((f.mark - f.facing * 500 - f.x) / Math.max(1, s.down - (k - top)));
+}
+
+/** A thread on the body: no farther than it is long, unless somebody cuts it. */
+function tether(w: World, i: 0 | 1) {
+  const f = w.f[i],
+    way = w.f[1 - i].x - f.x;
+  if (--f.tied === 0 || f.state === 'ko' || f.state === 'surging') {
+    f.tied = 0;
+    w.events.push({ type: 'snap', by: (1 - i) as 0 | 1, x: f.x, y: f.y + 1000 });
+  } else if (Math.abs(way) > LEASH && f.state !== 'down') f.x += Math.sign(way) * PULL;
 }
 
 export function advance(w: World, i: 0 | 1) {
@@ -46,6 +56,7 @@ export function advance(w: World, i: 0 | 1) {
   if (f.rimeT > 0) {
     if (--f.rimeT === 0) f.rime = 0;
   } else if (f.rimeT < 0) f.rimeT++;
+  if (f.tied) tether(w, i);
   if (f.state !== 'guard' && f.state !== 'blockstun' && w.tick % 6 === 0) f.guard = Math.min(GUARD_MAX, f.guard + 2);
   // The woken Core keeps charging on its own.
   if (f.form === 1 && f.state !== 'surging' && f.move !== 'finale') f.meter = Math.min(METER, f.meter + 1);
@@ -122,6 +133,11 @@ export function advance(w: World, i: 0 | 1) {
         // The run ends where the ring does; one step is left to turn round in.
         if (Math.abs(f.x) >= rim(w) && Math.sign(f.x) === f.facing) f.t = m.startup + m.active;
         else if ((f.t - m.startup) % m.trail[0] === 0) kindle(w, i, f.x - f.facing * 500, m.trail);
+      }
+      if (m.flock) {
+        const n = f.t - m.startup,
+          [many, gap] = m.flock;
+        if (n >= 0 && n % gap === 0 && n / gap < many) drive(w, i, n / gap, m.flock);
       }
       if (m.soar && f.t >= m.startup) soar(w, i, m.soar, f.t - m.startup);
       if (m.volley) {

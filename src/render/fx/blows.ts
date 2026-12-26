@@ -1,11 +1,11 @@
-import { Sun } from './sun';
+import { Thread } from './thread';
 import type { Element } from '../../sim/types';
 import { PALETTE, hot, type N } from './pool';
 import * as THREE from 'three/webgpu';
 import { mix, mx_noise_float, positionLocal, smoothstep, vec3 } from 'three/tsl';
 
 /** What a blow looks like where it lands, and what the strongest moves do to the ring. */
-export class Blows extends Sun {
+export class Blows extends Thread {
   impact(x: number, y: number, el: Element, power: number, dir: number) {
     const p = PALETTE[el],
       z = 0.75,
@@ -86,6 +86,9 @@ export class Blows extends Sun {
     } else if (el === 'sun') {
       this.dawn(x, y, 0.6 + power * 0.9, 0.26 + power * 0.1);
       this.glints(x, y, Math.round(5 + power * 12), 3 + power * 4);
+    } else if (el === 'thread') {
+      if (power > 0.25) this.stitch(x, y, 0.35 + power * 0.5, 0.28 + power * 0.12);
+      this.fluff(x, y, Math.round(4 + power * 12), 3 + power * 4);
     } else
       for (let i = 0; i < 2 + power * 4; i++)
         this.bolt(
@@ -142,6 +145,10 @@ export class Blows extends Sun {
     }
     if (el === 'sun') {
       this.warmth(x, y, h, strong);
+      return;
+    }
+    if (el === 'thread') {
+      this.spun(x, y, h, strong);
       return;
     }
     for (let i = 0; i < (strong ? 4 : 1); i++) {
@@ -503,16 +510,5 @@ export class Blows extends Sun {
     this.scar(x, 0.05 + (Math.random() - 0.5) * 0.16, 0.34, 0.1, '#ff8a2a', 1.6, (Math.random() - 0.5) * 0.7);
     this.pillar(x, 7, 0.5);
     if (Math.random() < 0.6) this.debris(x + dir * 0.1, 3);
-  }
-  /** She leaves a line of lightning where she was. */
-  step(from: number, to: number, y: number) {
-    const p = PALETTE.storm,
-      v = (x: number, h: number) => new THREE.Vector3(x, y + h, 0.4);
-    this.bolt(v(from, -0.3), v(to, 0.15), 0.07, p.deep, 0.3, 3);
-    this.bolt(v(from, 0.1), v(to, -0.1), 0.045, p.mid, 0.26, 3);
-    this.bolt(v(from, 0), v(to, 0), 0.024, '#ffffff', 0.2, 2);
-    this.scar((from + to) / 2, 0.1, Math.abs(to - from) * 0.8, 0.1, p.mid, 0.8);
-    this.spray(from, y, 14, p.mid, 6, 0, 0.35);
-    this.dust(from, 8, 1.1);
   }
 }

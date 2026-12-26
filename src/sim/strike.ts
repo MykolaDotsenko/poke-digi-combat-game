@@ -1,6 +1,7 @@
 import type { Fighter, Move, Shot, World } from './types';
-import { BOUND, CLOUD, ECHO, ECHOES, FIXED, FORM_POWER, GUARD_MAX, METER, PARRY, RIME, STAGE, TREAD } from './constants';
+import { BOUND, CLOUD, ECHO, ECHOES, FIXED, FORM_POWER, GUARD_MAX, HAUL, METER, PARRY, RIME, STAGE, TREAD } from './constants';
 import { charge, def, defends, hurtbox, invulnerable, maxHp, moveOf, overlap, stageOf, waits } from './fighter';
+import { BLAZE, LOOSE, MILD, THUNDER, cloud } from './calls';
 import { set } from './state';
 import { start } from './control';
 import { rulesOf } from './rules';
@@ -40,76 +41,11 @@ function resound(w: World, v: Fighter, by: 0 | 1, m: Move, damage: number, y: nu
   w.events.push({ type: 'echo', by, x: v.x, y });
 }
 
-/** Late thunder: a cloud over the opponent, which stops a moment before it lets go. Whoever steps aside then is not hit. */
-export function cloud(w: World, by: 0 | 1, x: number, wait: number, damage: number, lock?: number) {
-  w.shots.push({
-    owner: by,
-    x,
-    y: 1000,
-    vx: 0,
-    vy: 0,
-    r: 260,
-    life: wait + 3,
-    damage,
-    element: def(w.f[by]).element,
-    move: 'thunder',
-    hits: 1,
-    wait,
-    lock,
-  });
-  w.events.push({ type: 'cloud', by, x, y: 0 });
-}
-/** A fire under the hoofs. It takes a moment to rise, burns whoever stands in it once, and goes out by itself. */
-export function kindle(w: World, by: 0 | 1, x: number, [, life, damage]: NonNullable<Move['trail']>) {
-  if (Math.abs(x) > STAGE + 300) return;
-  w.shots.push({
-    owner: by,
-    x,
-    y: 150,
-    vx: 0,
-    vy: 0,
-    r: 290,
-    life: life + 12,
-    damage,
-    element: def(w.f[by]).element,
-    move: 'blaze',
-    hits: 1,
-    wait: 12,
-  });
-  w.events.push({ type: 'kindle', by, x, y: 0 });
-}
-const BLAZE: Move = {
-  id: 'blaze',
-  startup: 1,
-  active: 1,
-  recovery: 1,
-  damage: 14,
-  hitstun: 13,
-  blockstun: 8,
-  push: 14,
-  level: 'mid',
-  box: [0, 0, 0, 0],
-  hitstop: 3,
-};
-const THUNDER: Move = {
-  id: 'thunder',
-  startup: 1,
-  active: 1,
-  recovery: 1,
-  damage: 40,
-  hitstun: 24,
-  blockstun: 11,
-  push: 16,
-  level: 'mid',
-  box: [0, 0, 0, 0],
-  hitstop: 7,
-};
-
 function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: number, dir: number, isShot: boolean) {
   const a = w.f[by],
     v = w.f[1 - by],
     el = def(a).element,
-    solid = !!m.heavy || (isShot && m.id !== 'echo' && m.id !== 'thunder' && m.id !== 'blaze');
+    solid = !!m.heavy || (isShot && !MILD.has(m.id));
   if (!isShot) a.nth++;
   const glass = moveOf(v);
   if (glass?.mirror && stageOf(glass, v.t) === 1 && !m.unblockable && m.id !== 'finale') {
@@ -240,6 +176,16 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     a.meter = Math.min(METER, a.meter + n);
     if (n > 20) w.events.push({ type: 'steal', by, x, y, n });
   }
+  if (a.tied && solid && !isShot) {
+    // The tied one has struck back with all his weight: the thread is gone.
+    a.tied = 0;
+    w.events.push({ type: 'snap', by: (1 - by) as 0 | 1, x: a.x, y: a.y + 1000 });
+  }
+  if (m.tie && !opens && v.hp > 0 && !w.boss) {
+    if (!v.tied) w.events.push({ type: 'tie', by, x, y });
+    v.tied = Math.max(v.tied, m.tie);
+  }
+  if (opens) v.tied = 0;
   v.facing = dir > 0 ? -1 : 1;
   v.armor = 0;
   const airborne = v.y > 0 || v.state === 'launched';
@@ -350,8 +296,10 @@ export function attacks(w: World) {
     if (invulnerable(v)) continue;
     if (m.id === 'throw' && (v.y > 0 || v.state === 'hit' || v.state === 'blockstun')) continue;
     const b = m.wave ? [m.box[0], m.box[1], m.box[2] + m.wave * (a.t - m.startup), m.box[3]] : m.box,
+      haul = !!m.reel && v.tied > 0,
       at = m.seek ? a.mark : a.x,
       box = a.facing > 0 ? [at + b[0], a.y + b[1], at + b[2], a.y + b[3]] : [at - b[2], a.y + b[1], at - b[0], a.y + b[3]];
+    if (haul) box[a.facing > 0 ? 2 : 0] = a.x + a.facing * 2 * STAGE;
     const h = hurtbox(v);
     if (!overlap(box, h)) continue;
     const x = Math.trunc((Math.max(box[0], h[0]) + Math.min(box[2], h[2])) / 2);
@@ -359,7 +307,12 @@ export function attacks(w: World) {
     a.lastHit = a.t;
     // a kick with the hind legs shoves the other way
     const dir = b[2] < 0 ? (-a.facing as 1 | -1) : a.facing;
-    const blow = m.multi && m.last && a.nth === m.multi[0] - 1 ? { ...m, ...m.last, multi: undefined } : m;
+    const blow =
+      m.multi && m.last && a.nth === m.multi[0] - 1
+        ? { ...m, ...m.last, multi: undefined }
+        : haul // friction takes a tenth of the speed every tick
+          ? { ...m, push: -Math.max(0, Math.trunc((Math.abs(v.x - a.x) - HAUL) / 9)) }
+          : m;
     pending.push(() => {
       strike(w, i, blow, blow.damage, x, y, dir, false);
       if (w.boss && i) drink(w, blow);
@@ -387,6 +340,8 @@ export function shots(w: World) {
     const other = w.shots.find(
       (o) =>
         o.owner !== s.owner &&
+        !o.spent &&
+        !s.spent &&
         !waits(o) &&
         !waits(s) &&
         Math.abs(o.x - s.x) < o.r + s.r &&
@@ -407,13 +362,17 @@ export function shots(w: World) {
       continue;
     }
     if (s.life <= 0 || Math.abs(s.x) > STAGE + 900 || s.y < 60) {
-      if (!waits(s)) w.events.push({ type: 'shotEnd', by: s.owner, x: s.x, y: s.y });
+      if (!waits(s) && !LOOSE[s.move]) w.events.push({ type: 'shotEnd', by: s.owner, x: s.x, y: s.y });
       continue;
     }
-    if (!s.wait && !invulnerable(v) && meets(s, v)) {
+    if (!s.wait && !s.spent && !invulnerable(v) && meets(s, v)) {
       const n = w.events.length;
       const src =
-          s.move === 'thunder' ? THUNDER : s.move === 'blaze' ? BLAZE : (def(w.f[s.owner]).moves[s.move] ?? def(w.f[s.owner]).moves.shot),
+          s.move === 'thunder'
+            ? THUNDER
+            : s.move === 'blaze'
+              ? BLAZE
+              : (LOOSE[s.move] ?? def(w.f[s.owner]).moves[s.move] ?? def(w.f[s.owner]).moves.shot),
         end = s.hits <= 1,
         m = end && src.last ? { ...src, ...src.last, multi: undefined } : src;
       strike(
@@ -434,7 +393,7 @@ export function shots(w: World) {
         continue;
       }
       const back = w.events[n]?.type;
-      if (back === 'parry' || back === 'glance') {
+      if ((back === 'parry' || back === 'glance') && !LOOSE[s.move]) {
         if (back === 'glance') s.damage = Math.trunc((s.damage * 7) / 10);
         s.owner = (1 - s.owner) as 0 | 1;
         s.vx = -Math.trunc((s.vx * 5) / 4);
@@ -444,6 +403,11 @@ export function shots(w: World) {
         keep.push(s);
         continue;
       } // sent back to its maker
+      if (LOOSE[s.move]) {
+        s.spent = true;
+        keep.push(s);
+        continue;
+      }
       if (--s.hits > 0) {
         s.wait = src.multi?.[1] ?? 6;
         keep.push(s);

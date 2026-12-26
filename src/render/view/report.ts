@@ -1,9 +1,10 @@
 import { Camera } from './camera';
+import { Rig } from '../rig';
 import * as THREE from 'three/webgpu';
 import type { World } from '../../sim/types';
 import { rite } from '../../sim/scene';
 import { inStrip } from '../../sim/hazard';
-import { ASCEND, BOUND, BREAK, HUSH, STAGE } from '../../sim/constants';
+import { ASCEND, BOUND, BREAK, HUSH, LEASH, STAGE } from '../../sim/constants';
 import { MM } from '../units';
 import { weight } from '../../weight';
 import { deeds } from '../../kin/mole/show';
@@ -92,6 +93,13 @@ export class Report extends Camera {
         this.shake = Math.max(this.shake, 0.06);
       } else if (e.type === 'kindle') {
         fx.hoof(e.x * MM, w.f[e.by].facing);
+      } else if (e.type === 'tie') {
+        fx.stitch(e.x * MM, e.y * MM, 0.6, 0.45);
+        fx.fluff(e.x * MM, e.y * MM, 10, 3);
+      } else if (e.type === 'snap') {
+        fx.snap(e.x * MM, e.y * MM);
+      } else if (e.type === 'ewe') {
+        this.shake = Math.max(this.shake, 0.09);
       } else if (e.type === 'steal') {
         const a = w.f[e.by];
         fx.drain(e.x * MM, e.y * MM, a.x * MM, (a.y + (def(a).height * 6) / 10) * MM, 6 + Math.round(e.n / 12));
@@ -233,7 +241,32 @@ export class Report extends Camera {
         big = show.size;
       if (f.state === 'taunt' && f.t > 12 && w.tick % 2 === 0) fx.aura(x, y, 2 * big, el, false);
       if (f.surge > 0 && w.tick % 2 === 0) fx.aura(x, y, 2.2 * big, el, f.state === 'surging');
+      if (f.tied && !w.sceneOn) {
+        // From her hand to his chest; it hangs while he is near and hums when he pulls.
+        const far = Math.abs(w.f[1 - i].x - f.x),
+          tight = Math.min(1, far / LEASH);
+        fx.strand(
+          `tie${i}`,
+          { ...this.rigs[1 - i].hand },
+          { ...this.rigs[i].core, z: 0.3 },
+          0.7 * (1 - tight) + 0.03,
+          far > LEASH ? 0.035 : 0.008,
+          0.015,
+        );
+      }
       if (f.rime && !w.sceneOn && w.tick % (22 - f.rime * 6) === 0) fx.aura(x, y, 1.9, 'frost', f.rime > 2);
+      const own = this.rigs[i];
+      if (own instanceof Rig && own.yarn && !own.small) {
+        const [a, b] = own.ends;
+        fx.strand(
+          `yarn${i}`,
+          { ...a },
+          { ...b },
+          own.yarn === 1 ? 0.1 : 0.02,
+          own.yarn === 1 ? 0.004 : 0.02,
+          own.yarn === 1 ? 0.006 : 0.011,
+        );
+      }
       const still = { k: this, w, f, x, y, d, rig: this.rigs[i], tip: this.tip, memo: this.memo[i] };
       show.always?.(still);
       if (!m) continue;

@@ -101,6 +101,22 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
     thread: N = mix(mix(vec3(0.95, 0.52, 0.09), vec3(0.6, 0.02, 0.035), pale), vec3(0.8, 0.84, 0.95), alt ? pale.oneMinus().mul(0.8) : 0);
   let paint: N = raw.mul(broad.mul(0.07).add(1));
   paint = mix(paint, thread, hem.mul(0.94));
+  // ---- a checked weave: `along` between 1 and 2. Dark and light squares in turn, a rhomb in every other one, a bright thread along each edge ----
+  const check: N = step(1.01, along).mul(cloth),
+    sq: N = vec2(turn.mul(20), along.mul(9)),
+    cell: N = floor(sq),
+    q: N = fract(sq).sub(0.5),
+    odd: N = fract(cell.x.add(cell.y).mul(0.5)).mul(2),
+    third: N = step(0.5, fract(cell.x.mul(0.5).add(cell.y.mul(0.25)))),
+    diamond: N = abs(q.x).add(abs(q.y)),
+    border: N = smoothstep(0.4, 0.44, abs(q.x).max(abs(q.y))),
+    inner: N = smoothstep(0.36, 0.33, diamond)
+      .mul(smoothstep(0.14, 0.17, diamond))
+      .max(smoothstep(0.08, 0.05, diamond));
+  let weave: N = mix(raw, raw.mul(vec3(0.3, 0.2, 0.36)), odd);
+  weave = mix(weave, mix(vec3(0.95, 0.52, 0.09), vec3(0.9, 0.86, 0.76), third), inner.mul(odd.oneMinus().mul(0.85).add(0.12)));
+  weave = mix(weave, mix(vec3(0.03, 0.2, 0.2), vec3(0.95, 0.5, 0.1), step(0.47, abs(q.x).max(abs(q.y)))), border.mul(0.85));
+  paint = mix(paint, weave.mul(broad.mul(0.07).add(1)), check);
   // ---- hair: broad strokes and a band of light across them, as it is painted by hand ----
   const stroke: N = sin(turn.mul(46).add(mx_noise_float(vec3(turn.mul(9), along.mul(2.2), 1)).mul(5)))
       .mul(0.5)

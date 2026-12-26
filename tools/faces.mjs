@@ -11,6 +11,12 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 /** Per stage: where the camera looks (across, up), how far it stands, how far round, how much higher. */
 const CAMERA = {
+  mokosha: [
+    [0.02, 0.5, 2.2, 0.6, 0.12],
+    [0.04, 1.9, 2.9, 0.5, 0],
+    [0.04, 2.0, 3.3, 0.5, 0],
+    [0.02, 2.02, 3.7, 0.5, 0],
+  ],
   dazhboh: [
     [0.02, 0.5, 2.3, 0.6, 0.12],
     [0.04, 1.96, 3.1, 0.5, 0],
@@ -64,7 +70,19 @@ const CAMERA = {
 /** Rows of the second sheet, in the order of HEAT in src/app/faces.ts. */
 const MOODS = ['calm', 'rage', 'pain', 'weary', 'glad'];
 /** How far in front of the skull the middle of the head lies. */
-const MUZZLE = { zivra: 0.1, kordrak: 0.19, tykhovii: 0.21, vykhluna: 0.2, perun: 0.06, veles: 0.08, dazhboh: 0.06, nadrohryz: 0.3 };
+const MUZZLE = {
+  zivra: 0.1,
+  kordrak: 0.19,
+  tykhovii: 0.21,
+  vykhluna: 0.2,
+  perun: 0.06,
+  veles: 0.08,
+  dazhboh: 0.06,
+  mokosha: 0.06,
+  nadrohryz: 0.3,
+};
+/** Hands that would hide the chin: which bones are turned away, and how far. */
+const LOWER = { mokosha: [['armL', 0.55]] };
 /** Those who are met only in a chapter of the tale, and how many times larger their heads are. */
 const GIANTS = { nadrohryz: { chapter: 'below', head: [0.72, 2.25, 2.25, 2.3] } };
 const [beast, address = 'http://localhost:4173/'] = process.argv.slice(2),
@@ -112,7 +130,7 @@ await page.evaluate(() =>
 if (giant) await page.evaluate(() => globalThis.riftfang.view.rigs[1].wear([0, -1, 1, 2]));
 for (let i = 0; i < 4; i++) {
   const all = await page.evaluate(
-    async ([i, cam, beast, moods, muzzle, big]) => {
+    async ([i, cam, beast, moods, muzzle, big, lower]) => {
       const R = globalThis.riftfang,
         v = R.view,
         s = v.scene,
@@ -138,6 +156,7 @@ for (let i = 0; i < 4; i++) {
       if (!i && !big) g.rotation.y = -0.35;
       // nothing in front of the face: what it holds stays outside
       const held = !big && i && v.rigs[0].look.body.tool;
+      if (held && lower) for (const [n, by] of lower) who.bones.get(n).b.rotateZ(by);
       if (held) for (const n of ['L', 'R']) for (const t of [held.bones, held.off]) who.bones.get(t + n)?.b.scale.setScalar(0.001);
       const [x, up, far, turn, lift] = cam,
         skull = big ? who.bones.get('head').b.getWorldPosition(v.look.clone()) : g.position,
@@ -197,7 +216,7 @@ for (let i = 0; i < 4; i++) {
       s.background = null;
       return urls;
     },
-    [i, shots[i], beast, ['calm', ...MOODS], MUZZLE[beast], giant?.head[i] ?? 0],
+    [i, shots[i], beast, ['calm', ...MOODS], MUZZLE[beast], giant?.head[i] ?? 0, LOWER[beast]],
   );
   all.forEach((url, n) => {
     names[n * 4 + i] = join(dir, `${n}-${i}.png`);

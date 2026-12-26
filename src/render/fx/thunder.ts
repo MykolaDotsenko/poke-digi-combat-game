@@ -181,4 +181,15 @@ export class Thunder extends Hum {
     this.group.add(o.group);
     return o;
   }
+  /** She leaves a line of lightning where she was. */
+  step(from: number, to: number, y: number) {
+    const p = PALETTE.storm,
+      v = (x: number, h: number) => new THREE.Vector3(x, y + h, 0.4);
+    this.bolt(v(from, -0.3), v(to, 0.15), 0.07, p.deep, 0.3, 3);
+    this.bolt(v(from, 0.1), v(to, -0.1), 0.045, p.mid, 0.26, 3);
+    this.bolt(v(from, 0), v(to, 0), 0.024, '#ffffff', 0.2, 2);
+    this.scar((from + to) / 2, 0.1, Math.abs(to - from) * 0.8, 0.1, p.mid, 0.8);
+    this.spray(from, y, 14, p.mid, 6, 0, 0.35);
+    this.dust(from, 8, 1.1);
+  }
 }

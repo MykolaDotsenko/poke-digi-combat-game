@@ -1,16 +1,8 @@
 import { mix } from '../../render/poses';
-import { bend } from '../../render/body';
 import { span } from '../../render/units';
-import type { Shape } from '../../render/body';
 import type { Endings } from '../score';
-import { KNEEL } from '../gestures';
+import { KNEEL, laughs } from '../gestures';
 import { poses } from '../../cast/dazhboh/poses';
-
-/** Shoulders that laugh, from one tick to another. */
-const laughs =
-  (a: number, b: number, off = 0) =>
-  (t: number, out: Shape) =>
-    bend(out, 2, 3 * span(t, [a, a + 8, b - 2, b + 6]) * Math.sin(t * 0.8 + off));
 
 /** Dazhboh has won. It is a little awkward: he would have liked everybody to win. */
 export const dazhboh: Endings['over'] = {

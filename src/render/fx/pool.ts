@@ -73,7 +73,32 @@ export const PALETTE: Record<Element, { core: string; mid: string; deep: string 
   thunder: { core: '#fffbe6', mid: '#ffe27a', deep: '#5a55e0' },
   root: { core: '#f8ffd8', mid: '#b6ee5c', deep: '#3f8f3a' },
   sun: { core: '#fffdf0', mid: '#ffd04a', deep: '#ff8a1e' },
+  thread: { core: '#fff4e0', mid: '#ff5a78', deep: '#c01c4a' },
   amber: { core: '#fff4d0', mid: '#ffb43c', deep: '#c0581e' },
+};
+/** What crumbles off when one of them breaks out of its old shape. */
+export const SOIL: Record<Element, string> = {
+  storm: '#59466f',
+  ember: '#6b3a20',
+  frost: '#5b7796',
+  hum: '#7d5468',
+  thunder: '#7a5a34',
+  root: '#7a5a34',
+  sun: '#7a5a34',
+  thread: '#7a5a34',
+  amber: '#6b3a20',
+};
+/** What sinks around it afterwards: often this, seldom that. */
+export const DOWN: Record<Element, readonly [string, string]> = {
+  storm: ['#9affe0', '#c9b8ff'],
+  ember: ['#ffb347', '#ff6a24'],
+  frost: ['#bfe8ff', '#ffd2c4'],
+  hum: ['#ffc4e2', '#d3ecff'],
+  thunder: ['#ffe9a8', '#fff8e2'],
+  root: ['#c4f07a', '#f4ffd8'],
+  sun: ['#ffe9a8', '#fff8e2'],
+  thread: ['#ff9ab0', '#fff0dc'],
+  amber: ['#9affe0', '#c9b8ff'],
 };
 
 interface Bit {

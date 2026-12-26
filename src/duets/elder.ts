@@ -6,6 +6,7 @@ import { duet } from './score';
 import { KNEEL, gestures, kid } from './gestures';
 import { poses } from '../cast/veles/poses';
 import { poses as day } from '../cast/dazhboh/poses';
+import { poses as yarn } from '../cast/mokosha/poses';
 
 /** What the gods are like with somebody small. The beasts have theirs in elders.ts. */
 const G = gestures(EASE);
@@ -265,5 +266,100 @@ export const dazhboh = duet<Habit, Whim>(
       [510, kid.giggle],
       [640, {}],
     ],
+  },
+);
+
+/** A counting rhyme for ten small fingers. Whoever falls asleep has won. */
+const M = gestures(yarn.ease);
+const web = mix(M.heed, { head: [4, 0, -4], armN: [66, 16], foreN: [54], armF: [68, 16], foreF: [54] });
+export const mokosha = duet<Habit, Whim>(
+  'Лічилка на петельках',
+  700,
+  {
+    feet: [...KNEEL],
+    mood: [
+      [0, 'calm'],
+      [100, 'keen'],
+      [330, 'awe'],
+      [430, 'glad'],
+    ],
+    sounds: [
+      [90, 'pluck'],
+      [140, 'pluck'],
+      [190, 'pluck'],
+      [250, 'lull'],
+      [350, 'lull'],
+      [560, 'laugh'],
+    ],
+    keys: [
+      [0, M.ease],
+      [56, M.kneel],
+      [90, web],
+      [330, web],
+      [370, M.heed],
+      [420, M.kneel],
+      [520, M.kneel],
+      [560, M.heed],
+      [610, M.heed],
+      [700, M.ease],
+    ],
+    move(t, out) {
+      const w = span(t, [90, 104, 316, 330]);
+      bend(out, 5, 12 * w * Math.sin(t * 0.126));
+      bend(out, 8, -12 * w * Math.sin(t * 0.126));
+      bend(out, 1, 0, 3 * span(t, [250, 280, 400, 430]) * Math.sin(t * 0.05));
+    },
+    gaze: (t) => span(t, [30, 48, 652, 670]) * 0.8,
+    touch: [{ limb: 'armN', to: 'mate', on: 'mouth', at: () => [0.12, 0.3, 0.1], when: [420, 446, 500, 526] }],
+    show(k, { t, x, d }) {
+      if (t < 100 || t > 340) return;
+      const w = span(t, [100, 130, 320, 340]);
+      for (const i of [0, 1, 2])
+        k.fx.strand(
+          `web${i}`,
+          { x: x + d * 0.55, y: 0.95 + i * 0.12 * w, z: 0.5 },
+          { x: x + d * 0.95, y: 1.19 - i * 0.12 * w, z: 0.36 },
+          0.02,
+        );
+    },
+  },
+  {
+    way: [
+      [90, 0],
+      [160, 1.3],
+      [580, 1.3],
+      [660, 0],
+    ],
+    mood: [
+      [0, 'awe'],
+      [150, 'keen'],
+      [280, 'weary'],
+      [540, 'awe'],
+      [590, 'glad'],
+    ],
+    sounds: [
+      [96, 'peep'],
+      [200, 'peep'],
+      [290, 'sniff'],
+      [380, 'snooze'],
+      [470, 'snooze'],
+      [596, 'giggle'],
+    ],
+    frames: [
+      [0, {}],
+      [40, { nod: 20 }],
+      [160, { nod: 6, tilt: 14 }],
+      [200, { nod: 6, tilt: -14 }],
+      [250, { ...kid.sit, nod: 6 }],
+      [290, { ...kid.sit, nod: 18, jaw: 0.9, shut: 0.9 }],
+      [330, { ...kid.sit, nod: -8, shut: 0.7 }],
+      [370, kid.nap],
+      [530, kid.nap],
+      [556, { sq: 0.9, nod: 14 }],
+      [598, kid.giggle],
+      [640, kid.giggle],
+      [700, {}],
+    ],
+    move: (t) => ({ sq: 0.03 * span(t, [370, 390, 510, 530]) * Math.sin(t * 0.06) }),
   },
 );

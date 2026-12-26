@@ -14,7 +14,7 @@ import type { Boss, Deed } from './giant';
 import type { Hazard } from './hazard';
 
 /** Everyone who can be chosen, in the order of the menu. */
-const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna', 'perun', 'veles', 'dazhboh'] as const;
+const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna', 'perun', 'veles', 'dazhboh', 'mokosha'] as const;
 /** Those one meets on the road and cannot be. */
 export const BOSSES = ['nadrohryz'] as const;
 export type CharId = (typeof HEROES)[number] | (typeof BOSSES)[number];
@@ -25,7 +25,7 @@ export const isBoss = (c: CharId) => (BOSSES as readonly CharId[]).includes(c);
 export type Kin = 'lynx' | 'drake' | 'crane' | 'desman' | 'god' | 'mole';
 export type Form = -1 | 0 | 1 | 2;
 export type Level = 'mid' | 'low' | 'high';
-export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'sun' | 'amber';
+export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'sun' | 'thread' | 'amber';
 
 /** [left, bottom, right, top] in millimetres, relative to the feet, facing right. */
 export type Box = readonly [number, number, number, number];
@@ -90,6 +90,12 @@ export interface Move {
   soar?: { height: number; up: number; hang: number; down: number };
   /** Runs from edge to edge in another body and leaves the floor burning: ticks between two fires, how long each lives, what it costs to stand in one. */
   trail?: readonly [number, number, number];
+  /** A thread stays on whoever was struck, for this many ticks: it draws him in until a heavy blow of his cuts it. */
+  tie?: number;
+  /** The tied one is hauled in by this blow from wherever he is. */
+  reel?: boolean;
+  /** A flock runs through the ring from behind her: how many, ticks between two, damage of each. The last one is a ram. */
+  flock?: readonly [number, number, number];
   /** The shield goes ahead: whatever flies into this move flies back. */
   ward?: boolean;
   /** Swims under the floor while winding up: nothing stops it on the way, and it comes up right in front of the opponent. */
@@ -215,6 +221,8 @@ export interface Fighter {
   /** Layers of hoarfrost on the body, and the ticks until they melt; below zero no new frost holds. */
   rime: number;
   rimeT: number;
+  /** Ticks for which a thread of the opponent still holds this one. */
+  tied: number;
   /** Place marked by a move that seeks its target. */
   mark: number;
   /** One bounce off the edge of the ring per combo. */
@@ -235,6 +243,7 @@ export interface Shot {
   hits: number;
   wait: number;
   /** a cloud follows the opponent until so few ticks are left */ lock?: number;
+  /** one of the flock that has already run into somebody: it only runs on */ spent?: boolean;
 }
 
 export type Phase = 'intro' | 'fight' | 'ko' | 'end';
@@ -265,6 +274,8 @@ export type GameEvent =
   | { type: 'laid' | 'rung' | 'echo' | 'cloud' | 'thunder'; by: 0 | 1; x: number; y: number }
   /** Sun: a missile flies back off the shield; the floor has caught fire here. */
   | { type: 'glance' | 'kindle'; by: 0 | 1; x: number; y: number }
+  /** Thread: it has caught him, it has been cut or worn out, one more of the flock sets off. */
+  | { type: 'tie' | 'snap' | 'ewe'; by: 0 | 1; x: number; y: number }
   /** Part of the meter has changed hands: from the one at `x`, `y` to `by`. */
   | { type: 'steal'; by: 0 | 1; x: number; y: number; n: number }
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }

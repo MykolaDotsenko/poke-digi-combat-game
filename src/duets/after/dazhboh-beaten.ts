@@ -1,16 +1,9 @@
 import { bend } from '../../render/body';
 import { span } from '../../render/units';
-import type { Shape } from '../../render/body';
 import type { End } from '../score';
 import type { CharId, Kin } from '../../sim/types';
-import { KNEEL } from '../gestures';
+import { KNEEL, laughs } from '../gestures';
 import { poses } from '../../cast/dazhboh/poses';
-
-/** Shoulders that laugh, from one tick to another. */
-const laughs =
-  (a: number, b: number, off = 0) =>
-  (t: number, out: Shape) =>
-    bend(out, 2, 3 * span(t, [a, a + 8, b - 2, b + 6]) * Math.sin(t * 0.8 + off));
 
 /** Dazhboh has lost, and hurries to congratulate whoever has won: told here for all the older ones at once. */
 export const dazhbohBeaten: Partial<Record<Kin | CharId, End>> = {

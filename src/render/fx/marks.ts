@@ -1,5 +1,5 @@
 import { Paints } from './paints';
-import { PALETTE, hot } from './pool';
+import { DOWN, PALETTE, SOIL, hot } from './pool';
 import * as THREE from 'three/webgpu';
 import type { Element } from '../../sim/types';
 
@@ -414,85 +414,43 @@ export class Marks extends Paints {
     for (let i = 0; i < 34; i++) {
       const a = Math.random() * 6.28,
         v = 3.5 + Math.random() * 7;
-      this.rock.add(
-        new THREE.Color(
-          i % 3
-            ? '#2c2f44'
-            : el === 'storm'
-              ? '#59466f'
-              : el === 'frost'
-                ? '#5b7796'
-                : el === 'hum'
-                  ? '#7d5468'
-                  : el === 'thunder' || el === 'root' || el === 'sun'
-                    ? '#7a5a34'
-                    : '#6b3a20',
-        ),
-        {
-          x: x + Math.cos(a) * 0.35,
-          y: y + Math.sin(a) * 0.7,
-          z: (Math.random() - 0.3) * 0.8,
-          vx: Math.cos(a) * v,
-          vy: Math.sin(a) * v + 2.5,
-          vz: Math.random() * 2,
-          g: 12,
-          drag: 0.985,
-          life: 0.8 + Math.random() * 0.5,
-          size: 0.035 + Math.random() * 0.075,
-          spin: (Math.random() - 0.5) * 18,
-          bounce: true,
-        },
-      );
+      this.rock.add(new THREE.Color(i % 3 ? '#2c2f44' : SOIL[el]), {
+        x: x + Math.cos(a) * 0.35,
+        y: y + Math.sin(a) * 0.7,
+        z: (Math.random() - 0.3) * 0.8,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v + 2.5,
+        vz: Math.random() * 2,
+        g: 12,
+        drag: 0.985,
+        life: 0.8 + Math.random() * 0.5,
+        size: 0.035 + Math.random() * 0.075,
+        spin: (Math.random() - 0.5) * 18,
+        bounce: true,
+      });
     }
     this.spray(x, y, 44, p.mid, 11, 2, 0.6);
     for (let i = 0; i < 16; i++) this.plume(x, y, el, 2.4);
   }
   /** Feathers of light, or embers of the forge, sink around it. */
   plume(x: number, y: number, el: Element, v = 0.7) {
-    const storm = el !== 'ember',
-      a = Math.random() * 6.28;
-    this.quill.add(
-      hot(
-        el === 'frost'
-          ? Math.random() < 0.55
-            ? '#ffd2c4'
-            : '#bfe8ff'
-          : el === 'hum'
-            ? Math.random() < 0.6
-              ? '#ffc4e2'
-              : '#d3ecff'
-            : el === 'thunder' || el === 'sun'
-              ? Math.random() < 0.6
-                ? '#ffe9a8'
-                : '#fff8e2'
-              : el === 'root'
-                ? Math.random() < 0.6
-                  ? '#c4f07a'
-                  : '#f4ffd8'
-                : storm
-                  ? Math.random() < 0.6
-                    ? '#9affe0'
-                    : '#c9b8ff'
-                  : Math.random() < 0.6
-                    ? '#ffb347'
-                    : '#ff6a24',
-        1.1,
-      ),
-      {
-        x: x + Math.cos(a) * (0.4 + Math.random() * 1.5),
-        y: y + 0.3 + Math.random() * 1.2,
-        z: (Math.random() - 0.5) * 1.4,
-        vx: Math.cos(a) * v * (0.5 + Math.random()),
-        vy: Math.sin(a) * v * 0.8 + 0.3,
-        vz: 0,
-        g: storm ? 0.9 : 1.5,
-        drag: 0.965,
-        life: 1.1 + Math.random() * 0.9,
-        size: storm ? 0.1 + Math.random() * 0.07 : 0.06 + Math.random() * 0.06,
-        rot: Math.random() * 6.28,
-        spin: (Math.random() - 0.5) * 3,
-      },
-    );
+    const light = el !== 'ember',
+      a = Math.random() * 6.28,
+      [often, seldom] = DOWN[el];
+    this.quill.add(hot(Math.random() < 0.6 ? often : seldom, 1.1), {
+      x: x + Math.cos(a) * (0.4 + Math.random() * 1.5),
+      y: y + 0.3 + Math.random() * 1.2,
+      z: (Math.random() - 0.5) * 1.4,
+      vx: Math.cos(a) * v * (0.5 + Math.random()),
+      vy: Math.sin(a) * v * 0.8 + 0.3,
+      vz: 0,
+      g: light ? 0.9 : 1.5,
+      drag: 0.965,
+      life: 1.1 + Math.random() * 0.9,
+      size: light ? 0.1 + Math.random() * 0.07 : 0.06 + Math.random() * 0.06,
+      rot: Math.random() * 6.28,
+      spin: (Math.random() - 0.5) * 3,
+    });
   }
   /** Fire out of the ground. */
   pillar(x: number, n: number, power: number) {

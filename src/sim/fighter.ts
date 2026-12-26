@@ -60,6 +60,7 @@ export function fighter(char: CharId, side: 0 | 1, mods: Mods, rounds = 0, meter
     parryWait: 0,
     rime: 0,
     rimeT: 0,
+    tied: 0,
     mark: 0,
     bounced: false,
   };

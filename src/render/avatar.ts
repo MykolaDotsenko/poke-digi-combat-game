@@ -6,6 +6,7 @@ import { bits, joined, lighter, shade } from './light';
 import { features } from './skin/features';
 import { robe } from './skin/robe';
 import type { Power } from './skin/parts';
+import { bake, herdMat, type Herd } from './herd';
 import { load } from './unpack';
 
 /** One moment of the other body. Angles in degrees, `at` in metres from the place of the fighter, ahead and up. */
@@ -23,6 +24,8 @@ export interface Guise {
   sculpt: string;
   /** Where and how it is at this tick; nothing while he is himself. `scene` = tick of his finale. */
   pose(f: Fighter, scene: number, time: number): Flight | null;
+  /** It does not come alone: two moments of a leap, gathered and stretched, for all the others. */
+  herd?: readonly [Flight, Flight];
 }
 const RAD = Math.PI / 180;
 
@@ -32,6 +35,8 @@ export class Avatar {
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
   private coat!: { m: THREE.SkinnedMesh; mats: THREE.Material[]; g: THREE.BufferGeometry[] };
+  herd?: Herd;
+  private sample?: THREE.Mesh;
   /** Shown right now. */
   on = false;
   private constructor(private how: Guise) {
@@ -72,6 +77,13 @@ export class Avatar {
     a.coat = { m: skin, mats: [robe(own, look, alt), robe(own, look, alt, 1)], g: [skin.geometry, lighter(skin.geometry, 1)] };
     skin.material = a.coat.mats[0];
     skin.receiveShadow = true;
+    if (how.herd) {
+      a.herd = bake(a.coat.m, how.herd, (p) => a.bend(p));
+      // it is shown only to the graphics card, before the fight
+      a.sample = new THREE.Mesh(a.herd, herdMat());
+      a.sample.visible = false;
+      a.group.add(a.sample);
+    }
     return a;
   }
   private turn(n: string, z: number, y: number, x: number) {
@@ -93,13 +105,16 @@ export class Avatar {
     this.group.rotation.set(0, (f.facing > 0 ? 0 : Math.PI) - (p.yaw ?? 0) * RAD * f.facing, 0, 'YZX');
     this.group.rotation.z = p.pitch * RAD;
     this.group.rotation.x = (p.roll ?? 0) * RAD;
+    this.bend(p);
+    return true;
+  }
+  private bend(p: Flight) {
     for (const [n, [z, y = 0, x = 0]] of Object.entries(p.bones)) {
       if (this.bones.has(n)) this.turn(n, z, y, x);
       else
         // wings and legs mirror each other
         for (const s of [1, -1]) this.turn(n + (s > 0 ? 'R' : 'L'), z, y * s, x * s);
     }
-    return true;
   }
   private wear(form: 0 | 1, thin: boolean) {
     const { m, mats, g } = this.coat;
@@ -112,6 +127,7 @@ export class Avatar {
   /** For the hidden picture that prepares everything before the fight. */
   reveal(all: boolean) {
     this.group.visible = all || this.on;
+    if (this.sample) this.sample.visible = all;
   }
   at(n: string, out: THREE.Vector3) {
     return this.bones.get(n)!.b.getWorldPosition(out);
@@ -123,5 +139,7 @@ export class Avatar {
   dispose() {
     for (const m of this.coat.mats) m.dispose();
     for (const g of this.coat.g) g.dispose();
+    this.herd?.dispose();
+    (this.sample?.material as THREE.Material | undefined)?.dispose();
   }
 }

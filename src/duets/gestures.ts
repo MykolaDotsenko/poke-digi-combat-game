@@ -1,4 +1,6 @@
 import { mix, type Pose } from '../render/poses';
+import { bend, type Shape } from '../render/body';
+import { span } from '../render/units';
 
 /** What two arms and a head can say without words, laid over the way a kin stands at ease. */
 export const gestures = (e: Pose) => {
@@ -161,3 +163,9 @@ export const kid = {
   giggle: { pitch: 14, nod: 14, jaw: 0.7, shut: 1, sq: 0.95, br: 18, bl: 18 },
   nap: { sq: 0.74, bend: -18, nod: -26, shut: 1, fr: 44, fl: 40, br: 36, bl: 36, wide: 12, tail: 20 },
 } as const;
+
+/** Shoulders that laugh, from one tick to another. */
+export const laughs =
+  (a: number, b: number, off = 0) =>
+  (t: number, out: Shape) =>
+    bend(out, 2, 3 * span(t, [a, a + 8, b - 2, b + 6]) * Math.sin(t * 0.8 + off));

@@ -71,8 +71,8 @@ def sheet(rows, cols, at, thick, bones, colour, kd, mark, soft=2, power=4):
     take(o, bones, lambda p, n: colour(*uvs(p)), lambda p, n: kd(*uvs(p)), power, lambda p, n: mark(*uvs(p)), soft)
 
 
-def face(H, k=1.0, vox=.0058, ratio=.5, young=0):
-    """A drawn face: deep sockets under a strong brow, a straight nose, a square chin. `H` = middle of the head; `young` fills the cheeks and softens the chin."""
+def face(H, k=1.0, vox=.0058, ratio=.5, young=0, nose=1.0):
+    """A drawn face: deep sockets under a strong brow, a straight nose, a square chin. `H` = middle of the head; `young` fills the cheeks and softens the chin, `nose` = how far it stands out."""
     at = lambda x, y, z: (H[0] + x * k, H[1] + y * k, H[2] + z * k); r = lambda *q: tuple(v * k for v in q)
     balls = [(at(-.018, 0, .048), r(.136, .120, .128)), (at(.026, 0, -.004), r(.096, .100, .110)), (at(.050, 0, -.092), r(.074, .070, .056)), (at(-.03, 0, -.06), r(.09, .085, .10)), (at(.085, 0, .070), r(.050, .078, .045))]
     balls += limb([(at(.098, .022 - .006 * young, -.140 + .010 * young), .026 * k), (at(.106, 0, -.143 + .011 * young), .029 * k), (at(.098, -.022 + .006 * young, -.140 + .010 * young), .026 * k)])   # chin
@@ -80,8 +80,8 @@ def face(H, k=1.0, vox=.0058, ratio=.5, young=0):
         balls += limb([(at(.076, .094 * y, .040), .018 * k), (at(.112, .058 * y, .050), .020 * k), (at(.128, .020 * y, .040), .019 * k)])   # brow
         balls += limb([(at(.060, .092 * y, -.034), r(.026, .018, .020)), (at(.094, .066 * y, -.046), r(.030, .030, .022)), (at(.110, .040 * y, -.062), r(.024, .024, .020))]) if not young else [(at(.068, .064 * y, -.050), r(.060, .049, .055)), (at(.050, .062 * y, -.088), r(.060, .047, .050)), (at(.040, .080 * y, -.020), r(.060, .036, .060))]   # cheekbone, or a round cheek
         balls += limb([(at(.000, .092 * y, -.060), r(.028, .018, .034)), (at(.030, .080 * y, -.106), r(.026, .018, .026)), (at(.090, .036 * y, -.138), .026 * k)])   # jaw
-        balls += [(at(-.016, .121 * y, -.012), r(.027, .011, .038), (.0, .25, -.35 * y)), (at(.146, .0155 * y, -.043), r(.016, .013, .011))]   # ear, nostril
-    balls += limb([(at(.116, 0, .040), .016 * k), (at(.138, 0, .006), .0145 * k), (at(.164, 0, -.027), .0175 * k), (at(.166, 0, -.038), .0185 * k)])
+        balls += [(at(-.016, .121 * y, -.012), r(.027, .011, .038), (.0, .25, -.35 * y)), (at(.116 + .030 * nose, .0155 * y, -.043), r(.016, .013, .011))]   # ear, nostril
+    balls += limb([(at(.116, 0, .040), .016 * k), (at(.116 + .022 * nose, 0, .006), .0145 * k), (at(.116 + .048 * nose, 0, -.027), .0175 * k * (.3 + .7 * nose)), (at(.116 + .050 * nose, 0, -.038), .0185 * k * (.3 + .7 * nose))])
     balls += limb([(at(.110, 0, -.076), r(.026, .040, .016)), (at(.106, 0, -.104), r(.028, .034, .015))])
     return solid(balls, vox * k, 5 + 5 * young, ratio), at
 

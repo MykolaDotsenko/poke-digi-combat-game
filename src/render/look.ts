@@ -67,6 +67,9 @@ export interface Look {
       /** A long one never goes through the floor: metres from the hand to its foot and to its head. */ ends?: readonly [number, number];
       /** What the farther hand carries: a shield, which looks ahead whatever the wrist does. */ off?: string;
       /** It has been thrown, or given away. */ gone?(f: Fighter, scene: number): boolean;
+      /** It is round and looks nowhere. */ round?: boolean;
+      /** A thread runs from one hand to the other. */ yarn?: boolean;
+      /** Lets go of it, and holds it by a thread: metres ahead of the hand. */ fly?(f: Fighter, scene: number): number;
     };
     /** Loose cloth hangs as a cape. */
     cape?: boolean;
@@ -84,7 +87,7 @@ export interface Look {
   jewel: { low: RGB; high: RGB };
   /** What the dyed cloth of a god turns into at the divine stage, from its darkest to its lightest; without it, a thundercloud. */
   mantle?: readonly [RGB, RGB];
-  halo: { rays: 'bolts' | 'snow' | 'sun' | 'pearl' | 'rosette' | 'boughs'; heart: RGB; rim: RGB };
+  halo: { rays: 'bolts' | 'snow' | 'sun' | 'pearl' | 'rosette' | 'boughs' | 'loom'; heart: RGB; rim: RGB };
   /** `sky`: colours of feathers from the root to the tip and their shaft; blades of the forge need none. */
   wings: { kind: 'feather' | 'blade'; rows: readonly Vanes[]; sky?: readonly [RGB, RGB, RGB]; shaft?: RGB; ribbons?: boolean };
   /** Another body, worn for a few moments of a super strike and of the finale: see avatar.ts. */

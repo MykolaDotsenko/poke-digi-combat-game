@@ -24,6 +24,10 @@ export const ECHO = 25,
 /** Ticks until thunder falls from a cloud, and how many of them before it the cloud stops following. */
 export const CLOUD = 32,
   FIXED = 17;
+/** How long a thread may be before it starts to pull, how hard it pulls, and where a hauled one stops. */
+export const LEASH = 2300,
+  PULL = 24,
+  HAUL = 1500;
 /** Damage in per cent for each form. */
 export const FORM_POWER = [100, 115, 130] as const;
 /** Fighters stand at arm's length, so a blow has room to straighten. */

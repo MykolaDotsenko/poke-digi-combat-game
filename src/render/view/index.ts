@@ -108,6 +108,7 @@ export class View extends Report {
     if (this.opt.dex) this.display();
     this.fidget(w);
     this.shake = Math.max(this.shake, this.peril.frame(w.hazard, w.freeze || w.sceneOn ? 0 : ticks, w.freeze ? 0 : dt, time, this.fx));
+    this.rigs.forEach((r, i) => (this.fx.herds[i] = r instanceof Rig ? r.herd : undefined));
     this.fx.shots(w.shots);
     this.fx.update(w.hitstop > 0 ? dt * 0.35 : dt, time);
   }
