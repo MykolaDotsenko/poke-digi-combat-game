@@ -259,6 +259,7 @@ export class Fx extends Blows {
     if (s.element === 'thunder') return this.wheelShot(s);
     if (s.element === 'sun') return this.glintShot(s);
     if (s.element === 'thread') return this.threadShot(s);
+    if (s.element === 'forge') return this.shoeShot(s);
     if (s.element === 'root') return this.burrowShot(s);
     if (s.move === 'current' || s.move === 'quake') {
       const o = s.move === 'quake' ? stoneShot(s) : currentSpot(s);

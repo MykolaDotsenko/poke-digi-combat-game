@@ -11,6 +11,12 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 /** Per stage: where the camera looks (across, up), how far it stands, how far round, how much higher. */
 const CAMERA = {
+  svaroh: [
+    [0.02, 0.52, 2.2, 0.6, 0.12],
+    [0.06, 1.84, 3.0, 0.5, 0],
+    [0.06, 1.96, 3.4, 0.5, 0],
+    [0.02, 1.98, 3.8, 0.5, 0],
+  ],
   mokosha: [
     [0.02, 0.5, 2.2, 0.6, 0.12],
     [0.04, 1.9, 2.9, 0.5, 0],
@@ -79,6 +85,7 @@ const MUZZLE = {
   veles: 0.08,
   dazhboh: 0.06,
   mokosha: 0.06,
+  svaroh: 0.06,
   nadrohryz: 0.3,
 };
 /** Hands that would hide the chin: which bones are turned away, and how far. */

@@ -1,5 +1,5 @@
 import type { Move, World } from './types';
-import { STAGE } from './constants';
+import { COOL, HOT, STAGE, WHITE } from './constants';
 import { def } from './fighter';
 
 /** What moves leave in the ring to strike by itself: late thunder, fire on the track, a flock. */
@@ -62,6 +62,31 @@ export function drive(w: World, by: 0 | 1, k: number, [many, , damage]: NonNulla
     wait: 0,
   });
   w.events.push({ type: 'ewe', by, x, y: 0 });
+}
+/** A blow on the guard of the smith, or his own on the anvil: the hammer is hotter for it. */
+export function stoke(w: World, i: 0 | 1, n: number) {
+  const f = w.f[i];
+  if (!def(f).anvil || f.state === 'ko') return;
+  f.heatT = COOL;
+  if (f.heat >= HOT) return;
+  f.heat = Math.min(HOT, f.heat + n);
+  w.events.push({ type: 'heat', by: i, x: f.x, y: f.y + 1300, n: f.heat });
+}
+/** The heavy blow that touches somebody gives the heat back: more damage for every layer, and a white-hot one throws whoever it meets. */
+export function vent(w: World, i: 0 | 1, m: Move, x: number, y: number): Move {
+  const f = w.f[i];
+  if (!f.heat || !m.heavy || m.cost || m.multi || m.id === 'finale' || m.id === 'throw') return m;
+  const n = f.heat;
+  f.heat = f.heatT = 0;
+  w.events.push({ type: 'vent', by: i, x, y, n });
+  return {
+    ...m,
+    damage: Math.trunc((m.damage * (100 + WHITE * n)) / 100),
+    hitstop: m.hitstop + n,
+    blockstun: m.blockstun + n,
+    push: m.push + 8 * n,
+    launch: m.launch ?? (n === HOT ? [70, 140] : undefined),
+  };
 }
 const FLOCK: Move = {
   id: 'flock',

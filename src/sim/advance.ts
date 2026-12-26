@@ -3,7 +3,7 @@ import { def, drag, moveOf, own, rim, slick, stageOf } from './fighter';
 import { AIM, BUFFER, GUARD_MAX, LEASH, LISTEN, METER, PRESS, PULL, SPACE, STAGE } from './constants';
 import { set } from './state';
 import { start } from './control';
-import { cloud, drive, kindle } from './calls';
+import { cloud, drive, kindle, stoke } from './calls';
 
 /** What a tick does to a body: moves run on, falls end, gravity pulls. */
 
@@ -57,6 +57,7 @@ export function advance(w: World, i: 0 | 1) {
     if (--f.rimeT === 0) f.rime = 0;
   } else if (f.rimeT < 0) f.rimeT++;
   if (f.tied) tether(w, i);
+  if (f.heatT && --f.heatT === 0) f.heat = 0;
   if (f.state !== 'guard' && f.state !== 'blockstun' && w.tick % 6 === 0) f.guard = Math.min(GUARD_MAX, f.guard + 2);
   // The woken Core keeps charging on its own.
   if (f.form === 1 && f.state !== 'surging' && f.move !== 'finale') f.meter = Math.min(METER, f.meter + 1);
@@ -129,6 +130,15 @@ export function advance(w: World, i: 0 | 1) {
         f.vy = f.move === 'comet' ? 26 : 12;
         f.vx = 0;
       }
+      if (m.round && st === 1 && Math.abs(f.x) >= rim(w) && Math.sign(f.x) === f.facing) {
+        // Once round and back; the second time there is nowhere to go any more.
+        if (f.mark) f.t = m.startup + m.active;
+        else {
+          f.mark = 1;
+          f.facing = -f.facing as 1 | -1;
+          f.vx = -f.vx;
+        }
+      }
       if (m.trail && st === 1) {
         // The run ends where the ring does; one step is left to turn round in.
         if (Math.abs(f.x) >= rim(w) && Math.sign(f.x) === f.facing) f.t = m.startup + m.active;
@@ -171,6 +181,8 @@ export function advance(w: World, i: 0 | 1) {
         w.events.push({ type: 'mark', by: i, x: f.mark, y: 0 });
       }
       if (f.t === m.startup) {
+        if (m.round) f.mark = 0;
+        if (m.stoke) stoke(w, i, m.stoke);
         if (m.rise) {
           f.vy = m.rise;
           if (f.y === 0 && m.rise > 0) f.y = 1;

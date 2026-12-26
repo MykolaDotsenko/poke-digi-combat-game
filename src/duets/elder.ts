@@ -7,6 +7,7 @@ import { KNEEL, gestures, kid } from './gestures';
 import { poses } from '../cast/veles/poses';
 import { poses as day } from '../cast/dazhboh/poses';
 import { poses as yarn } from '../cast/mokosha/poses';
+import { S, tap, taps } from './smith';
 
 /** What the gods are like with somebody small. The beasts have theirs in elders.ts. */
 const G = gestures(EASE);
@@ -361,5 +362,81 @@ export const mokosha = duet<Habit, Whim>(
       [700, {}],
     ],
     move: (t) => ({ sq: 0.03 * span(t, [370, 390, 510, 530]) * Math.sin(t * 0.06) }),
+  },
+);
+
+const CHIME = [150, 190, 230, 410, 440, 470];
+/** He lets the pupil strike the last blow, and it is the best sound of the day. */
+export const svaroh = duet<Habit, Whim>(
+  'Перший цвях',
+  690,
+  {
+    feet: [...KNEEL],
+    mood: [
+      [0, 'calm'],
+      [100, 'keen'],
+      [330, 'awe'],
+      [500, 'proud'],
+      [570, 'glad'],
+    ],
+    sounds: [...CHIME.slice(0, 3).map((t) => [t, 'clink'] as const), [270, 'hum'], [540, 'laugh']],
+    keys: [
+      [0, S.ease],
+      [60, S.kneel],
+      [110, tap],
+      [240, tap],
+      [280, S.heed],
+      [500, S.heed],
+      [540, S.kneel],
+      [610, S.kneel],
+      [690, S.ease],
+    ],
+    move(t, out) {
+      taps(CHIME.slice(0, 3), 30)(t, out);
+      bend(out, 3, -5 * span(t, [396, 404, 474, 486]) * Math.max(0, Math.sin((t - 402) * 0.209)));
+    },
+    gaze: (t) => span(t, [30, 48, 100, 116]) * 0.8 + span(t, [256, 274, 642, 660]) * 0.8,
+    touch: [{ limb: 'armN', to: 'mate', on: 'mouth', at: () => [0.1, 0.32, 0], when: [540, 562, 596, 618] }],
+    show(k, { t, x, d }) {
+      const i = CHIME.indexOf(t);
+      if (i >= 0) k.fx.sparks(x + d * 0.8, 0.2, i === 5 ? 20 : 6, i === 5 ? 4.6 : 3);
+    },
+  },
+  {
+    way: [
+      [90, 0],
+      [140, 0.9],
+      [590, 0.9],
+      [660, 0],
+    ],
+    mood: [
+      [0, 'awe'],
+      [150, 'keen'],
+      [476, 'awe'],
+      [540, 'proud'],
+      [580, 'glad'],
+    ],
+    sounds: [[100, 'peep'], ...CHIME.slice(3).map((t) => [t, 'hop'] as const), [500, 'peep'], [600, 'giggle']],
+    frames: [
+      [0, {}],
+      [40, { nod: 18 }],
+      [140, { nod: 6, tilt: 12 }],
+      [150, { sq: 0.9, shut: 0.8 }],
+      [180, { nod: 6, tilt: -12 }],
+      [190, { sq: 0.9, shut: 0.6 }],
+      [230, { sq: 0.94, shut: 0.3 }],
+      [330, { nod: 16, sq: 1.04 }],
+      [396, { sq: 1.1, pitch: 14, nod: 6 }],
+      [410, { sq: 0.84, pitch: -14, nod: -14 }],
+      [426, { sq: 1.1, pitch: 14, nod: 6 }],
+      [440, { sq: 0.84, pitch: -14, nod: -14 }],
+      [456, { y: 0.1, sq: 1.14, pitch: 16, nod: 8 }],
+      [470, { sq: 0.76, pitch: -16, nod: -16, shut: 1 }],
+      [500, { sq: 1.08, nod: 18, jaw: 0.7 }],
+      [560, { sq: 0.96, nod: 6, shut: 0.7 }],
+      [604, kid.giggle],
+      [644, kid.giggle],
+      [690, {}],
+    ],
   },
 );

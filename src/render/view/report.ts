@@ -100,6 +100,15 @@ export class Report extends Camera {
         fx.snap(e.x * MM, e.y * MM);
       } else if (e.type === 'ewe') {
         this.shake = Math.max(this.shake, 0.09);
+      } else if (e.type === 'heat') {
+        const t = this.rigs[e.by].hand;
+        fx.clang(t.x, t.y, 0.45 + 0.18 * e.n);
+        this.punch = Math.max(this.punch, 0.2);
+      } else if (e.type === 'vent') {
+        fx.vented(e.x * MM, e.y * MM, e.n, w.f[e.by].facing);
+        this.punch = Math.max(this.punch, 0.35 * e.n);
+        this.shake = Math.max(this.shake, 0.08 * e.n);
+        if (e.n > 2) this.hop(2.4);
       } else if (e.type === 'steal') {
         const a = w.f[e.by];
         fx.drain(e.x * MM, e.y * MM, a.x * MM, (a.y + (def(a).height * 6) / 10) * MM, 6 + Math.round(e.n / 12));

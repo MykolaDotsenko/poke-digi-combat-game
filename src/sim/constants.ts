@@ -28,6 +28,10 @@ export const CLOUD = 32,
 export const LEASH = 2300,
   PULL = 24,
   HAUL = 1500;
+/** How many layers of heat a hammer holds, the ticks until it is cold, and what each adds to the blow, per cent. */
+export const HOT = 3,
+  COOL = 540,
+  WHITE = 16;
 /** Damage in per cent for each form. */
 export const FORM_POWER = [100, 115, 130] as const;
 /** Fighters stand at arm's length, so a blow has room to straighten. */

@@ -61,6 +61,8 @@ export function fighter(char: CharId, side: 0 | 1, mods: Mods, rounds = 0, meter
     rime: 0,
     rimeT: 0,
     tied: 0,
+    heat: 0,
+    heatT: 0,
     mark: 0,
     bounced: false,
   };

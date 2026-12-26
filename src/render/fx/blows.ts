@@ -1,11 +1,11 @@
-import { Thread } from './thread';
+import { Forge } from './forge';
 import type { Element } from '../../sim/types';
 import { PALETTE, hot, type N } from './pool';
 import * as THREE from 'three/webgpu';
 import { mix, mx_noise_float, positionLocal, smoothstep, vec3 } from 'three/tsl';
 
 /** What a blow looks like where it lands, and what the strongest moves do to the ring. */
-export class Blows extends Thread {
+export class Blows extends Forge {
   impact(x: number, y: number, el: Element, power: number, dir: number) {
     const p = PALETTE[el],
       z = 0.75,
@@ -89,6 +89,9 @@ export class Blows extends Thread {
     } else if (el === 'thread') {
       if (power > 0.25) this.stitch(x, y, 0.35 + power * 0.5, 0.28 + power * 0.12);
       this.fluff(x, y, Math.round(4 + power * 12), 3 + power * 4);
+    } else if (el === 'forge') {
+      this.sparks(x, y, Math.round(8 + power * 20), 4 + power * 5, dir);
+      if (power > 0.5) this.spark8(x, y, 0.3 + power * 0.4, 0.2);
     } else
       for (let i = 0; i < 2 + power * 4; i++)
         this.bolt(
@@ -151,6 +154,7 @@ export class Blows extends Thread {
       this.spun(x, y, h, strong);
       return;
     }
+    if (el === 'forge') this.embers(x, y + h * 0.4, strong ? 3 : 1);
     for (let i = 0; i < (strong ? 4 : 1); i++) {
       const s = (Math.random() - 0.5) * 1.3;
       this.flame.add(hot(Math.random() < 0.5 ? p.mid : p.deep, 1.15), {
@@ -172,7 +176,7 @@ export class Blows extends Thread {
   }
   trail(x: number, y: number, el: Element) {
     const p = PALETTE[el];
-    if (el === 'ember')
+    if (el === 'ember' || el === 'forge')
       this.flame.add(hot(Math.random() < 0.5 ? p.deep : p.mid, 1.15), {
         x,
         y: y + (Math.random() - 0.5) * 0.4,
@@ -341,7 +345,7 @@ export class Blows extends Thread {
   /** A body lands like a meteor or like a bolt. */
   crater(x: number, el: Element) {
     const p = PALETTE[el],
-      ember = el === 'ember';
+      ember = el === 'ember' || el === 'forge';
     if (el === 'frost') {
       this.bloom(x, 0.75, 7, 0.3);
       this.shock(x, 0.05, p.mid, 2.4, 0.4, true);

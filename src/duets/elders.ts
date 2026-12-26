@@ -6,7 +6,7 @@ import { span } from '../render/units';
 import type { Habit, Whim } from '../render/habit';
 import { duet, type Duet } from './score';
 import { KNEEL, gestures, kid } from './gestures';
-import { dazhboh, god, mokosha, veles } from './elder';
+import { dazhboh, god, mokosha, svaroh, veles } from './elder';
 
 /** What each of the grown ones is like with somebody small: anybody's child, their own too. */
 const G = gestures(EASE),
@@ -427,4 +427,14 @@ const desman = duet<Habit, Whim>(
     },
   },
 );
-export const elders: Partial<Record<Kin | CharId, Duet<Habit, Whim>>> = { lynx, drake, crane, desman, god, veles, dazhboh, mokosha };
+export const elders: Partial<Record<Kin | CharId, Duet<Habit, Whim>>> = {
+  lynx,
+  drake,
+  crane,
+  desman,
+  god,
+  veles,
+  dazhboh,
+  mokosha,
+  svaroh,
+};

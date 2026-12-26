@@ -14,7 +14,7 @@ import type { Boss, Deed } from './giant';
 import type { Hazard } from './hazard';
 
 /** Everyone who can be chosen, in the order of the menu. */
-const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna', 'perun', 'veles', 'dazhboh', 'mokosha'] as const;
+const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna', 'perun', 'veles', 'dazhboh', 'mokosha', 'svaroh'] as const;
 /** Those one meets on the road and cannot be. */
 export const BOSSES = ['nadrohryz'] as const;
 export type CharId = (typeof HEROES)[number] | (typeof BOSSES)[number];
@@ -25,7 +25,7 @@ export const isBoss = (c: CharId) => (BOSSES as readonly CharId[]).includes(c);
 export type Kin = 'lynx' | 'drake' | 'crane' | 'desman' | 'god' | 'mole';
 export type Form = -1 | 0 | 1 | 2;
 export type Level = 'mid' | 'low' | 'high';
-export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'sun' | 'thread' | 'amber';
+export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'sun' | 'thread' | 'forge' | 'amber';
 
 /** [left, bottom, right, top] in millimetres, relative to the feet, facing right. */
 export type Box = readonly [number, number, number, number];
@@ -96,6 +96,10 @@ export interface Move {
   reel?: boolean;
   /** A flock runs through the ring from behind her: how many, ticks between two, damage of each. The last one is a ram. */
   flock?: readonly [number, number, number];
+  /** Heats his own hammer by so many layers, whether it touches anybody or not. */
+  stoke?: number;
+  /** At the edge of the ring he turns round, and the way back is a blow of its own. */
+  round?: boolean;
   /** The shield goes ahead: whatever flies into this move flies back. */
   ward?: boolean;
   /** Swims under the floor while winding up: nothing stops it on the way, and it comes up right in front of the opponent. */
@@ -119,6 +123,8 @@ export interface CharDef {
   gravity: number;
   /** A guard like a mirror: a missile that meets it flies back. */
   ward?: boolean;
+  /** An anvil: every blow he takes on his guard heats his hammer, and the next heavy one gives it all back. */
+  anvil?: boolean;
   /** Holding up on the way down slows the fall to this speed. */
   glide?: number;
   width: number;
@@ -223,6 +229,9 @@ export interface Fighter {
   rimeT: number;
   /** Ticks for which a thread of the opponent still holds this one. */
   tied: number;
+  /** Layers of heat in the hammer, 0..3, and the ticks until it is cold again. */
+  heat: number;
+  heatT: number;
   /** Place marked by a move that seeks its target. */
   mark: number;
   /** One bounce off the edge of the ring per combo. */
@@ -276,6 +285,8 @@ export type GameEvent =
   | { type: 'glance' | 'kindle'; by: 0 | 1; x: number; y: number }
   /** Thread: it has caught him, it has been cut or worn out, one more of the flock sets off. */
   | { type: 'tie' | 'snap' | 'ewe'; by: 0 | 1; x: number; y: number }
+  /** Forge: the hammer is one layer hotter (`n` = how many now); it has given back all of them. */
+  | { type: 'heat' | 'vent'; by: 0 | 1; x: number; y: number; n: number }
   /** Part of the meter has changed hands: from the one at `x`, `y` to `by`. */
   | { type: 'steal'; by: 0 | 1; x: number; y: number; n: number }
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }

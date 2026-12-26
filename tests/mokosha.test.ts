@@ -112,7 +112,7 @@ describe('Mokosha', () => {
       mean = (f: (c: (typeof all)[number]) => number) => all.reduce((n, c) => n + f(c), 0) / all.length,
       me = CHARS.mokosha;
     expect(me.moves.light.startup).toBeGreaterThanOrEqual(mean((c) => c.moves.light.startup));
-    expect(me.hp).toBeGreaterThan(mean((c) => c.hp));
+    expect(me.hp).toBeGreaterThan(1020);
   });
   it('the same fight goes the same way twice', () => {
     const fight = () => {

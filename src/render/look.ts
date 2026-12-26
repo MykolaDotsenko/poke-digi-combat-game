@@ -87,7 +87,7 @@ export interface Look {
   jewel: { low: RGB; high: RGB };
   /** What the dyed cloth of a god turns into at the divine stage, from its darkest to its lightest; without it, a thundercloud. */
   mantle?: readonly [RGB, RGB];
-  halo: { rays: 'bolts' | 'snow' | 'sun' | 'pearl' | 'rosette' | 'boughs' | 'loom'; heart: RGB; rim: RGB };
+  halo: { rays: 'bolts' | 'snow' | 'sun' | 'pearl' | 'rosette' | 'boughs' | 'loom' | 'spark'; heart: RGB; rim: RGB };
   /** `sky`: colours of feathers from the root to the tip and their shaft; blades of the forge need none. */
   wings: { kind: 'feather' | 'blade'; rows: readonly Vanes[]; sky?: readonly [RGB, RGB, RGB]; shaft?: RGB; ribbons?: boolean };
   /** Another body, worn for a few moments of a super strike and of the finale: see avatar.ts. */

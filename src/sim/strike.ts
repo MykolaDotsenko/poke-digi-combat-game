@@ -1,7 +1,7 @@
 import type { Fighter, Move, Shot, World } from './types';
 import { BOUND, CLOUD, ECHO, ECHOES, FIXED, FORM_POWER, GUARD_MAX, HAUL, METER, PARRY, RIME, STAGE, TREAD } from './constants';
 import { charge, def, defends, hurtbox, invulnerable, maxHp, moveOf, overlap, stageOf, waits } from './fighter';
-import { BLAZE, LOOSE, MILD, THUNDER, cloud } from './calls';
+import { BLAZE, LOOSE, MILD, THUNDER, cloud, stoke, vent } from './calls';
 import { set } from './state';
 import { start } from './control';
 import { rulesOf } from './rules';
@@ -89,6 +89,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     charge(v, 90);
     a.hp = Math.max(1, a.hp - (isShot ? 0 : v.mods.riposte));
     v.guard = Math.min(GUARD_MAX, v.guard + 25);
+    stoke(w, (1 - by) as 0 | 1, 2);
     if (!isShot) {
       if (w.boss && by) jar(w, m.id === 'rush' ? 90 : 60);
       else if (a.y > 0) {
@@ -140,6 +141,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     charge(v, 16);
     w.hitstop = Math.max(w.hitstop, m.hitstop >> 1);
     w.events.push({ type: 'block', x, y, by });
+    if (!MILD.has(m.id) && (!m.multi || a.nth === 1)) stoke(w, (1 - by) as 0 | 1, 1);
     resound(w, v, by, m, baseDamage, y - v.y);
     return;
   }
@@ -314,7 +316,8 @@ export function attacks(w: World) {
           ? { ...m, push: -Math.max(0, Math.trunc((Math.abs(v.x - a.x) - HAUL) / 9)) }
           : m;
     pending.push(() => {
-      strike(w, i, blow, blow.damage, x, y, dir, false);
+      const hot = vent(w, i, blow, x, y);
+      strike(w, i, hot, hot.damage, x, y, dir, false);
       if (w.boss && i) drink(w, blow);
     });
   }

@@ -259,6 +259,14 @@ export class Rig extends Ground {
   /** A thread that is to be drawn this tick: 1 = it hangs between the hands, 2 = a tool flies at its end. */
   yarn: 0 | 1 | 2 = 0;
   readonly ends = [new THREE.Vector3(), new THREE.Vector3()] as const;
+  /** Where the head of the tool is right now, `far` metres from the fist; false if there is none in the hand. */
+  toolAt(f: Fighter, far: number, out: THREE.Vector3) {
+    const b = this.bones.get((this.look.body.tool?.bones ?? '') + near(f))?.b;
+    if (!b || b.scale.x < 0.5) return false;
+    b.updateWorldMatrix(true, false);
+    b.localToWorld(out.set(0, far, 0));
+    return true;
+  }
   /** The tool leaves the hand along the arm that has thrown it. */
   private cast(b: THREE.Object3D, far: number, s: 'L' | 'R', facing: number) {
     const { from, onto, ends } = this;
