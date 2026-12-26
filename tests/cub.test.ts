@@ -59,20 +59,19 @@ describe('cubs', () => {
       expect(done, s.name).toBe(true);
     });
   });
-  it('fights whole matches against everybody', () => {
-    const won: Record<string, number> = {};
-    for (const a of CAST)
-      for (const b of CAST)
-        for (let s = 0; s < 12; s++)
-          for (const both of [false, true]) {
-            const w = createWorld(a, b, { mods: [CUB, both ? CUB : {}], seed: s });
-            const forms = duel(w, 100 + s * 13);
-            expect(w.phase).toBe('end');
-            expect([...forms].every((f) => f >= -1 && f <= 2)).toBe(true);
-            const k = `${a} ${both ? 'cub' : 'elder'}`;
-            won[k] = (won[k] ?? 0) + (w.f[0].rounds > w.f[1].rounds ? 1 : 0);
-          }
-    if (process.env.SHOW) console.log(won);
-    for (const a of CAST) expect(won[`${a} elder`]).toBeLessThan(26);
-  }, 60000);
+  // one test for each cub: ten times ten matches in a row are too long for one
+  it.each(CAST)('%s fights whole matches against everybody', (a) => {
+    const won = { cub: 0, elder: 0 };
+    for (const b of CAST)
+      for (let s = 0; s < 12; s++)
+        for (const both of [false, true]) {
+          const w = createWorld(a, b, { mods: [CUB, both ? CUB : {}], seed: s });
+          const forms = duel(w, 100 + s * 13);
+          expect(w.phase).toBe('end');
+          expect([...forms].every((f) => f >= -1 && f <= 2)).toBe(true);
+          if (w.f[0].rounds > w.f[1].rounds) won[both ? 'cub' : 'elder']++;
+        }
+    if (process.env.SHOW) console.log(a, won);
+    expect(won.elder).toBeLessThan(26);
+  });
 });
