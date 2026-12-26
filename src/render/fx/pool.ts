@@ -75,6 +75,7 @@ export const PALETTE: Record<Element, { core: string; mid: string; deep: string 
   sun: { core: '#fffdf0', mid: '#ffd04a', deep: '#ff8a1e' },
   thread: { core: '#fff4e0', mid: '#ff5a78', deep: '#c01c4a' },
   forge: { core: '#fff6d8', mid: '#ff8a3c', deep: '#5a5ea8' },
+  pack: { core: '#f4f7ff', mid: '#9db8ff', deep: '#34406e' },
   hush: { core: '#fbfaff', mid: '#c3bcff', deep: '#5a4bb8' },
   amber: { core: '#fff4d0', mid: '#ffb43c', deep: '#c0581e' },
 };
@@ -89,6 +90,7 @@ export const SOIL: Record<Element, string> = {
   sun: '#7a5a34',
   thread: '#7a5a34',
   forge: '#5a4a52',
+  pack: '#3d4668',
   hush: '#565a7c',
   amber: '#6b3a20',
 };
@@ -103,6 +105,7 @@ export const DOWN: Record<Element, readonly [string, string]> = {
   sun: ['#ffe9a8', '#fff8e2'],
   thread: ['#ff9ab0', '#fff0dc'],
   forge: ['#ffb45a', '#ffe9b8'],
+  pack: ['#c4d4ff', '#ffd08a'],
   hush: ['#f4f2ff', '#c8b8ff'],
   amber: ['#9affe0', '#c9b8ff'],
 };

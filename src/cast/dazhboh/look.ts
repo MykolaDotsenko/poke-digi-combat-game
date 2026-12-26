@@ -113,7 +113,7 @@ function rear(up: number, paw: number, o: { x?: number; size?: number; yaw?: num
   };
 }
 /** The super strike: he throws up his arms, there is a horse on its hind legs, it comes down, and the ring is not long enough for it. */
-function gone(f: Parameters<Guise['pose']>[0], time: number): Flight | null {
+function gone(f: Parameters<NonNullable<Guise['pose']>>[0], time: number): Flight | null {
   const m = def(f).moves.super,
     n = f.t - m.startup,
     late = n - m.active;

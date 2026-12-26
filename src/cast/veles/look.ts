@@ -89,7 +89,7 @@ const looming = (time: number): Bones => ({
   beard: [6],
 });
 /** The super strike: he drops his staff, there is a bear, and it has two paws. */
-function strike(f: Parameters<Guise['pose']>[0], time: number): Flight | null {
+function strike(f: Parameters<NonNullable<Guise['pose']>>[0], time: number): Flight | null {
   const m = def(f).moves.super,
     n = f.t - m.startup,
     beat = m.multi![1];
@@ -146,7 +146,7 @@ function blend(a: Flight, b: Flight, u: number): Flight {
   };
 }
 /** Out of the sky, belly first, with everything he has eaten since spring. */
-function drop(f: Parameters<Guise['pose']>[0], time: number): Flight | null {
+function drop(f: Parameters<NonNullable<Guise['pose']>>[0], time: number): Flight | null {
   const m = def(f).moves.comet,
     flat = (y: number, squash: number): Flight => ({
       at: [0.1, y],

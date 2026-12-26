@@ -28,6 +28,7 @@ const ARCS: Record<string, readonly [number, number]> = {
   butt: [1.6, -1.1],
   tail: [0.95, -0.12],
   hook: [1.5, 0.25],
+  rake: [1.2, 0.9],
 };
 
 /** Turns what the rules report into effects, sounds of the camera and small dances of the young. */
@@ -116,6 +117,18 @@ export class Report extends Camera {
         fx.snap(e.x * MM, e.y * MM);
       } else if (e.type === 'ewe') {
         this.shake = Math.max(this.shake, 0.09);
+      } else if (e.type === 'howl') {
+        const m = this.rigs[e.by].mouth;
+        fx.howl(m.x, m.y + 0.1, w.f[e.by].facing, 4, 1.4);
+        fx.shock(e.x * MM, 0.05, PALETTE.pack.mid, 3.4, 0.7, true);
+        this.night = Math.max(this.night, 0.55);
+      } else if (e.type === 'fury') {
+        const m = this.rigs[e.by].mouth;
+        fx.fury(m.x - w.f[e.by].facing * 0.2, m.y + 0.12, w.f[e.by].facing);
+        this.punch = Math.max(this.punch, 0.4);
+        this.shake = Math.max(this.shake, 0.08);
+      } else if (e.type === 'hound') {
+        this.shake = Math.max(this.shake, 0.05);
       } else if (e.type === 'heat') {
         const t = this.rigs[e.by].hand;
         fx.clang(t.x, t.y, 0.45 + 0.18 * e.n);

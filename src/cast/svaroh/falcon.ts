@@ -18,7 +18,7 @@ const wings = (beat: number, late: number, fold: number) => ({
 const flaps = (time: number, rate: number) => [Math.sin(time * rate), Math.sin(time * rate - 0.9)] as const;
 
 /** The super strike: out of the sparks, straight through the ring at the height of a chest, round at the edge, and back. */
-function through(f: Parameters<Guise['pose']>[0], time: number): Flight | null {
+function through(f: Parameters<NonNullable<Guise['pose']>>[0], time: number): Flight | null {
   const m = def(f).moves.super,
     n = f.t - m.startup,
     late = n - m.active;

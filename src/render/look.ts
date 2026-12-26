@@ -5,6 +5,7 @@ import { drake } from '../kin/drake/look';
 import { god } from '../kin/god/look';
 import { lynx } from '../kin/lynx/look';
 import { mole } from '../kin/mole/look';
+import { wolf } from '../kin/wolf/look';
 import type { Loose } from './rig/strand';
 import type { Smith } from './smith';
 import type { Features } from './face/muscles';
@@ -80,7 +81,7 @@ export interface Look {
     clasp: readonly { limb: string; to: string; when: readonly [number, number, number, number]; gap?: number }[];
   };
   /** What grows on the painted sculpt. Feathered bodies are real blades and need no choice; `velvet` bodies carry their colour in every point. */
-  coat: 'fur' | 'scale' | 'velvet' | 'robe' | 'clay';
+  coat: 'fur' | 'scale' | 'velvet' | 'mane' | 'robe' | 'clay';
   /** Body of an echo from the Rift: its darks, its lights, and the light at its edge. */
   echo: { dark: RGB; pale: RGB; glow: RGB; rim: number };
   gold: { deep: RGB; bright: RGB; engraving: 'wave' | 'net' };
@@ -89,7 +90,7 @@ export interface Look {
   mantle?: readonly [RGB, RGB];
   /** Thread of the embroidery on dyed cloth and on linen; without it, gold and red. */
   stitch?: readonly [RGB, RGB];
-  halo: { rays: 'bolts' | 'snow' | 'sun' | 'pearl' | 'rosette' | 'boughs' | 'loom' | 'spark'; heart: RGB; rim: RGB };
+  halo: { rays: 'bolts' | 'snow' | 'sun' | 'pearl' | 'rosette' | 'boughs' | 'loom' | 'spark' | 'moon'; heart: RGB; rim: RGB };
   /** `sky`: colours of feathers from the root to the tip and their shaft; blades of the forge need none. */
   wings: { kind: 'feather' | 'blade'; rows: readonly Vanes[]; sky?: readonly [RGB, RGB, RGB]; shaft?: RGB; ribbons?: boolean };
   /** Another body, worn for a few moments of a super strike and of the finale: see avatar.ts. */
@@ -98,6 +99,6 @@ export interface Look {
   regalia(s: Smith): void;
 }
 export const lookOf = aspect<Look>(
-  { lynx, drake, crane, desman, god, mole },
+  { lynx, wolf, drake, crane, desman, god, mole },
   import.meta.glob('../cast/*/look.ts', { eager: true, import: 'default' }),
 );

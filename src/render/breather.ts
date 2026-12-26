@@ -4,6 +4,7 @@ import type { Act, Habit, Leisure, Whim } from './habit';
 import { standing } from '../banter';
 import { aspect } from '../cast/aspect';
 import { lynx } from '../kin/lynx/breather';
+import { wolf } from '../kin/wolf/breather';
 import { drake } from '../kin/drake/breather';
 import { crane } from '../kin/crane/breather';
 import { desman } from '../kin/desman/breather';
@@ -15,7 +16,7 @@ export interface Breathers {
   cub: Record<Standing, Whim>;
 }
 export const breatherOf = aspect<Breathers>(
-  { lynx, drake, crane, desman, god },
+  { lynx, wolf, drake, crane, desman, god },
   import.meta.glob('../cast/*/breather.ts', { eager: true, import: 'default' }),
 );
 /** Ticks before the camera comes to it, the second one is already at it. */

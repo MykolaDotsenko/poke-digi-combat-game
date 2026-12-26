@@ -11,6 +11,7 @@ import { down } from './skin/pelt';
 import { clay } from './skin/clay';
 import { plume } from './skin/plume';
 import { robe } from './skin/robe';
+import { mane, undercoat } from './skin/mane';
 import { nap, velvet } from './skin/velvet';
 import type { Power } from './skin/parts';
 import { lidsOf } from './skin/lids';
@@ -130,10 +131,14 @@ export class Cub {
         m.material = robe(pw, look, !!how.alt);
         continue;
       }
-      const bare = () => (furred ? velvet(pw, look, !!how.alt) : plume(pw, !!how.alt));
+      const shaggy = look.coat === 'mane',
+        bare = () => (shaggy ? mane(pw, look, !!how.alt) : furred ? velvet(pw, look, !!how.alt) : plume(pw, !!how.alt));
       m.material = bare();
       // a chick is mostly down, a little desman mostly fur: the same skin once more, in layers of fine hair
-      const o = new THREE.SkinnedMesh(m.geometry, furred ? nap(bare(), pw, 0.7) : down(plume(pw, !!how.alt), pw, true));
+      const o = new THREE.SkinnedMesh(
+        m.geometry,
+        shaggy ? undercoat(mane(pw, look, !!how.alt), pw, true) : furred ? nap(bare(), pw, 0.7) : down(plume(pw, !!how.alt), pw, true),
+      );
       o.bind(m.skeleton, m.bindMatrix);
       o.frustumCulled = false;
       o.position.copy(m.position);

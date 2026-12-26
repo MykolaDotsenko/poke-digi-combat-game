@@ -260,6 +260,7 @@ export class Fx extends Blows {
     if (s.element === 'sun') return this.glintShot(s);
     if (s.element === 'thread') return this.threadShot(s);
     if (s.element === 'forge') return this.shoeShot(s);
+    if (s.element === 'pack') return this.houndShot(s);
     if (s.element === 'hush') return this.featherShot(s);
     if (s.element === 'root') return this.burrowShot(s);
     if (s.move === 'current' || s.move === 'quake') {
@@ -298,7 +299,7 @@ export class Fx extends Blows {
       o.live?.();
       if (!s.vx) continue;
       if (s.vy) o.group.rotation.z = Math.atan2(-s.vy, Math.abs(s.vx)) * Math.sign(s.vx);
-      if (s.move === 'flock' || s.move === 'ram') continue;
+      if (s.element === 'pack' || s.move === 'flock' || s.move === 'ram') continue;
       if (s.r > 500 && Math.abs(s.x) % 3 < 2) this.sear((s.x - Math.sign(s.vx) * 200) * MM, Math.sign(s.vx), s.r * MM);
       this.trail((s.x - Math.sign(s.vx) * s.r) * MM, s.y * MM, s.element);
       this.trail((s.x - Math.sign(s.vx) * s.r) * MM, s.y * MM, s.element);
@@ -314,6 +315,7 @@ export class Fx extends Blows {
     this.growRoots(dt);
     this.growIce(dt);
     this.slacken(dt);
+    this.disperse(dt);
     this.ripen(dt);
     this.shard.update(dt);
     this.time.value = time;

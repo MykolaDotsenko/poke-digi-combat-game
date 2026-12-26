@@ -4,6 +4,7 @@ import { desman } from '../kin/desman/temper';
 import { god } from '../kin/god/temper';
 import { drake } from '../kin/drake/temper';
 import { lynx } from '../kin/lynx/temper';
+import { wolf } from '../kin/wolf/temper';
 import type { Ploy, Sight } from './ploys';
 
 /** How often each ploy is chosen, against the others in the same table. One that is impossible right now does not count. */
@@ -40,6 +41,6 @@ export interface Temper {
   stopped(s: Sight): Table;
 }
 export const temperOf = aspect<Temper>(
-  { lynx, drake, crane, desman, god },
+  { lynx, wolf, drake, crane, desman, god },
   import.meta.glob('../cast/*/temper.ts', { eager: true, import: 'default' }),
 );

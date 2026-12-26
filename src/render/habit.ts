@@ -6,6 +6,7 @@ import type { Desk } from './desk';
 import { span, type Point } from './units';
 import { aspect } from '../cast/aspect';
 import { lynx } from '../kin/lynx/habits';
+import { wolf } from '../kin/wolf/habits';
 import { drake } from '../kin/drake/habits';
 import { crane } from '../kin/crane/habits';
 import { desman } from '../kin/desman/habits';
@@ -65,7 +66,7 @@ export interface Habits {
   cub: readonly Whim[];
 }
 export const habitsOf = aspect<Habits>(
-  { lynx, drake, crane, desman, god },
+  { lynx, wolf, drake, crane, desman, god },
   import.meta.glob('../cast/*/habits.ts', { eager: true, import: 'default' }),
 );
 

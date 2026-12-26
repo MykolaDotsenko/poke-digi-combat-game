@@ -32,6 +32,11 @@ export const LEASH = 2300,
 export const HOT = 3,
   COOL = 540,
   WHITE = 16;
+/** How long the pack waits for a blow to follow, the ticks between the blow and the bite, and the share of strength below which he sees red, per cent. */
+export const PACK = 600,
+  BITE = 13,
+  /** ticks he howls before the first of the hunt comes */ HOWLS = 6,
+  RED = 35;
 /** Damage in per cent for each form. */
 export const FORM_POWER = [100, 115, 130] as const;
 /** Fighters stand at arm's length, so a blow has room to straighten. */

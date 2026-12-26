@@ -300,7 +300,7 @@ export class Thread extends Sun {
   private pasture = new Map<string, { m: THREE.Mesh; left: number }>();
   /** One of the flock where a picture wants it, for this tick. */
   sheep(key: string, x: number, facing: number, z: number, size: number) {
-    const g = this.herds.find(Boolean);
+    const g = this.herds.find((q) => q && !q.userData.night);
     if (!g) return;
     let s = this.pasture.get(key);
     if (!s) {

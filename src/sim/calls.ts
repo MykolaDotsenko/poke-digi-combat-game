@@ -1,8 +1,8 @@
 import type { Move, World } from './types';
-import { COOL, HOT, STAGE, WHITE } from './constants';
+import { BITE, COOL, HOT, PACK, STAGE, WHITE } from './constants';
 import { def } from './fighter';
 
-/** What moves leave in the ring to strike by itself: late thunder, fire on the track, a flock. */
+/** What moves leave in the ring to strike by itself: late thunder, fire on the track, a flock, a pack. */
 
 /** Late thunder: a cloud over the opponent, which stops a moment before it lets go. Whoever steps aside then is not hit. */
 export function cloud(w: World, by: 0 | 1, x: number, wait: number, damage: number, lock?: number) {
@@ -63,6 +63,57 @@ export function drive(w: World, by: 0 | 1, k: number, [many, , damage]: NonNulla
   });
   w.events.push({ type: 'ewe', by, x, y: 0 });
 }
+/** He has howled, and they have heard. */
+export function howl(w: World, i: 0 | 1, n: number) {
+  const f = w.f[i];
+  f.pack = Math.max(f.pack, n);
+  f.packT = PACK;
+  w.events.push({ type: 'howl', by: i, x: f.x, y: f.y + 1900, n });
+}
+/** Somebody else's teeth, a moment after his own blow. One at a time. */
+export function snatch(w: World, by: 0 | 1, x: number, y: number) {
+  const a = w.f[by];
+  if (!a.pack || w.shots.some((s) => s.owner === by && s.move === 'nip')) return;
+  if (!--a.pack) a.packT = 0;
+  w.shots.push({
+    owner: by,
+    x,
+    y: Math.max(300, y),
+    vx: 0,
+    vy: 0,
+    r: 520,
+    life: BITE + 3,
+    damage: BITTEN.damage,
+    element: def(a).element,
+    move: 'nip',
+    hits: 1,
+    wait: BITE,
+  });
+  w.events.push({ type: 'bite', by, x, y, n: a.pack });
+}
+/** The hunt: one from behind him, the next from behind the opponent, and so on. */
+export function chase(w: World, by: 0 | 1, k: number, [, , damage]: NonNullable<Move['hunt']>) {
+  const a = w.f[by],
+    v = w.f[1 - by],
+    way = (k % 2 ? -a.facing : a.facing) as 1 | -1,
+    from = k % 2 ? v.x : a.x,
+    x = Math.max(-STAGE - 800, Math.min(STAGE + 800, from - way * 1900));
+  w.shots.push({
+    owner: by,
+    x,
+    y: 560,
+    vx: way * (170 + (k % 3) * 8),
+    vy: 0,
+    r: 430,
+    life: 60,
+    damage,
+    element: def(a).element,
+    move: 'hound',
+    hits: 1,
+    wait: 0,
+  });
+  w.events.push({ type: 'hound', by, x, y: 0, n: k });
+}
 /** A blow on the guard of the smith, or his own on the anvil: the hammer is hotter for it. */
 export function stoke(w: World, i: 0 | 1, n: number) {
   const f = w.f[i];
@@ -102,10 +153,12 @@ const FLOCK: Move = {
   hitstop: 3,
 };
 const RAM: Move = { ...FLOCK, id: 'ram', damage: 50, hitstun: 30, blockstun: 18, push: 80, hitstop: 13, launch: [104, 150] };
+const HOUND: Move = { ...FLOCK, id: 'hound', hitstun: 26, blockstun: 15, push: 6 };
+export const BITTEN: Move = { ...FLOCK, id: 'nip', damage: 22, hitstun: 19, blockstun: 10, push: 8, hitstop: 4 };
 /** Blows that do not come from the body itself: they neither count as heavy nor break a guard. */
-export const MILD = new Set(['echo', 'thunder', 'blaze', 'flock']);
+export const MILD = new Set(['echo', 'thunder', 'blaze', 'flock', 'nip', 'hound']);
 /** The flock: nothing of it can be thrown back, and nobody stops it. */
-export const LOOSE: Record<string, Move> = { flock: FLOCK, ram: RAM };
+export const LOOSE: Record<string, Move> = { flock: FLOCK, ram: RAM, hound: HOUND };
 export const BLAZE: Move = {
   id: 'blaze',
   startup: 1,

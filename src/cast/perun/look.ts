@@ -17,7 +17,7 @@ const wings = (beat: number, late: number, fold: number) => ({
 const flaps = (time: number, rate: number) => [Math.sin(time * rate), Math.sin(time * rate - 0.9)] as const;
 
 /** The super strike: three great beats up, a breath in the sun, and down with the thunder. */
-function strike(f: Parameters<Guise['pose']>[0], time: number): Flight | null {
+function strike(f: Parameters<NonNullable<Guise['pose']>>[0], time: number): Flight | null {
   const m = def(f).moves.super,
     n = f.t - m.startup,
     { up, hang } = m.soar!;
@@ -58,7 +58,7 @@ function strike(f: Parameters<Guise['pose']>[0], time: number): Flight | null {
   };
 }
 /** His part of the finale: over the head in a bow, claws into the shoulders, and up through the clouds. */
-function carry(f: Parameters<Guise['pose']>[0], t: number, time: number): Flight | null {
+function carry(f: Parameters<NonNullable<Guise['pose']>>[0], t: number, time: number): Flight | null {
   if (t < TURN || t >= FALL) return null;
   const y = f.y * MM + 0.55;
   if (t < GRIP) {

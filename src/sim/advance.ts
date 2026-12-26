@@ -1,9 +1,9 @@
 import { U, type Move, type State, type World } from './types';
 import { def, drag, moveOf, own, rim, slick, stageOf } from './fighter';
-import { AIM, AWAKE, BUFFER, DROWSE, FREE, GUARD_MAX, LEASH, LISTEN, METER, PRESS, PULL, SLEEP, SPACE, STAGE } from './constants';
+import { AIM, AWAKE, BUFFER, DROWSE, FREE, GUARD_MAX, HOWLS, LEASH, LISTEN, METER, PRESS, PULL, SLEEP, SPACE, STAGE } from './constants';
 import { set } from './state';
 import { start } from './control';
-import { cloud, drive, kindle, stoke } from './calls';
+import { chase, cloud, drive, howl, kindle, stoke } from './calls';
 
 /** What a tick does to a body: moves run on, falls end, gravity pulls. */
 
@@ -62,6 +62,7 @@ export function advance(w: World, i: 0 | 1) {
   } else if (f.rimeT < 0) f.rimeT++;
   if (f.tied) tether(w, i);
   if (f.heatT && --f.heatT === 0) f.heat = 0;
+  if (f.packT && --f.packT === 0) f.pack = 0;
   if (f.drowse < 0) f.drowse++;
   else if (f.drowse >= DROWSE && FREE.has(f.state) && f.y === 0 && w.phase === 'fight') {
     // The measure is full, and he has stopped for a moment: that is all sleep needs.
@@ -171,6 +172,11 @@ export function advance(w: World, i: 0 | 1) {
           [many, gap] = m.flock;
         if (n >= 0 && n % gap === 0 && n / gap < many) drive(w, i, n / gap, m.flock);
       }
+      if (m.hunt) {
+        const n = f.t - HOWLS,
+          [many, gap] = m.hunt;
+        if (n >= 0 && n % gap === 0 && n / gap < many) chase(w, i, n / gap, m.hunt);
+      }
       if (m.soar && f.t >= m.startup) soar(w, i, m.soar, f.t - m.startup);
       if (m.volley) {
         // Hanging among her own lightning.
@@ -205,6 +211,7 @@ export function advance(w: World, i: 0 | 1) {
       if (f.t === m.startup) {
         if (m.round) f.mark = 0;
         if (m.stoke) stoke(w, i, m.stoke);
+        if (m.call) howl(w, i, m.call);
         if (m.rise) {
           f.vy = m.rise;
           if (f.y === 0 && m.rise > 0) f.y = 1;

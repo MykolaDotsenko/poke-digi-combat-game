@@ -98,7 +98,7 @@ const calls = (k: number, time: number, size: number): Flight => ({
   at: [0, 0.015 * k * Math.sin(time * 40)],
 });
 /** The super strike: one clap, a ewe, and then she only has to stand there and be proud of them. */
-function flock(f: Parameters<Guise['pose']>[0], time: number): Flight | null {
+function flock(f: Parameters<NonNullable<Guise['pose']>>[0], time: number): Flight | null {
   const m = def(f).moves.super,
     n = f.t - m.startup,
     late = n - m.active;

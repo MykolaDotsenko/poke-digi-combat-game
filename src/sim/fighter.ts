@@ -13,6 +13,12 @@ export const moveOf = (f: Fighter): Move | undefined => (f.state === 'attack' ? 
 /** 0 startup, 1 active, 2 recovery */
 export const stageOf = (m: Move, t: number): 0 | 1 | 2 => (t < m.startup ? 0 : t < m.startup + m.active ? 1 : 2);
 export const maxHp = (f: Pick<Fighter, 'char' | 'mods'>) => Math.trunc(((f.mods.cub ? CUBS : CHARS)[f.char].hp * f.mods.hp) / 100);
+/** What despair adds to his blows, per cent. */
+export const rage = (f: Fighter) => {
+  const { fury } = def(f),
+    all = maxHp(f);
+  return fury ? Math.trunc((fury * Math.max(0, all - f.hp)) / all) : 0;
+};
 export const charge = (f: Fighter, n: number) => {
   f.meter = Math.min(METER, f.meter + Math.trunc((n * f.mods.charge) / 100));
 };
@@ -63,6 +69,8 @@ export function fighter(char: CharId, side: 0 | 1, mods: Mods, rounds = 0, meter
     tied: 0,
     heat: 0,
     heatT: 0,
+    pack: 0,
+    packT: 0,
     drowse: 0,
     asleep: false,
     mark: 0,

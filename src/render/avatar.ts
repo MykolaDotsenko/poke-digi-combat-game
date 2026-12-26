@@ -6,7 +6,7 @@ import { bits, joined, lighter, shade } from './light';
 import { features } from './skin/features';
 import { robe } from './skin/robe';
 import type { Power } from './skin/parts';
-import { bake, herdMat, type Herd } from './herd';
+import { bake, houndMat, herdMat, type Herd } from './herd';
 import { load } from './unpack';
 
 /** One moment of the other body. Angles in degrees, `at` in metres from the place of the fighter, ahead and up. */
@@ -22,10 +22,11 @@ export interface Flight {
 /** A god is a person until the last blow, and then, for a moment, the beast that stands for him. */
 export interface Guise {
   sculpt: string;
-  /** Where and how it is at this tick; nothing while he is himself. `scene` = tick of his finale. */
-  pose(f: Fighter, scene: number, time: number): Flight | null;
+  /** Where and how it is at this tick; nothing while he is himself. `scene` = tick of his finale. Without it, only the herd is ever seen. */
+  pose?(f: Fighter, scene: number, time: number): Flight | null;
   /** It does not come alone: two moments of a leap, gathered and stretched, for all the others. */
-  herd?: readonly [Flight, Flight];
+  herd?: readonly [gathered: Flight, stretched: Flight, waiting?: Flight];
+  /** What they are made of: golden thread, or the night. */ herdOf?: 'gold' | 'night';
 }
 const RAD = Math.PI / 180;
 
@@ -63,7 +64,7 @@ export class Avatar {
       m.castShadow = true;
     }
     shade(meshes, {});
-    if (small.length) {
+    if (small.length && how.pose) {
       const o = new THREE.SkinnedMesh(
         bits(small, (m) => (m.material as THREE.MeshStandardMaterial).color.toArray()),
         features(own),
@@ -74,16 +75,22 @@ export class Avatar {
       for (const m of small) m.removeFromParent();
     }
     // living and divine are one material, forged is another
-    a.coat = { m: skin, mats: [robe(own, look, alt), robe(own, look, alt, 1)], g: [skin.geometry, lighter(skin.geometry, 1)] };
-    skin.material = a.coat.mats[0];
+    a.coat = {
+      m: skin,
+      mats: how.pose ? [robe(own, look, alt), robe(own, look, alt, 1)] : [],
+      g: [skin.geometry, lighter(skin.geometry, 1)],
+    };
+    if (how.pose) skin.material = a.coat.mats[0];
     skin.receiveShadow = true;
     if (how.herd) {
-      a.herd = bake(a.coat.m, how.herd, (p) => a.bend(p));
+      a.herd = bake(a.coat.m, how.herd as readonly Flight[], (p) => a.bend(p));
+      a.herd.userData.night = how.herdOf === 'night';
       // it is shown only to the graphics card, before the fight
-      a.sample = new THREE.Mesh(a.herd, herdMat());
+      a.sample = new THREE.Mesh(a.herd, how.herdOf === 'night' ? houndMat() : herdMat());
       a.sample.visible = false;
       a.group.add(a.sample);
     }
+    if (!how.pose) model.removeFromParent();
     return a;
   }
   private turn(n: string, z: number, y: number, x: number) {
@@ -94,7 +101,7 @@ export class Avatar {
   }
   /** Shows it if this is its moment. */
   play(f: Fighter, scene: number, time: number, form: number, thin: boolean) {
-    const p = this.how.pose(f, scene, time);
+    const p = this.how.pose?.(f, scene, time);
     this.on = !!p;
     this.group.visible = this.on;
     if (!p) return false;

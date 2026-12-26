@@ -59,7 +59,7 @@ function scythe({ f, m, p, stance, out }: Play): Cue {
   return { key: `${f.move}:0`, soft: 3 };
 }
 /** Zivra's spinning heel: she turns her back, and the leg opens over the last quarter of the circle. */
-function pivot(x: Play): Cue {
+export function pivot(x: Play): Cue {
   const { f, m, p, out } = x;
   const after = f.t - m.startup,
     u = clamp((f.t - 1) / (m.startup - 1)),

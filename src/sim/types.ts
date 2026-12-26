@@ -14,7 +14,7 @@ import type { Boss, Deed } from './giant';
 import type { Hazard } from './hazard';
 
 /** Everyone who can be chosen, in the order of the menu. */
-const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna', 'perun', 'veles', 'dazhboh', 'mokosha', 'svaroh'] as const;
+const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna', 'perun', 'veles', 'dazhboh', 'mokosha', 'svaroh', 'siroman'] as const;
 /** Those one meets on the road and cannot be. */
 export const BOSSES = ['nadrohryz'] as const;
 /** Those who fight like anybody else, but only on the other side. */
@@ -24,10 +24,10 @@ export type CharId = (typeof HEROES)[number] | (typeof BOSSES)[number] | (typeof
 export const CAST: readonly CharId[] = HEROES;
 export const isBoss = (c: CharId) => (BOSSES as readonly CharId[]).includes(c);
 /** What a beast is built like: its kin lends it movements, sounds and armour (see src/cast). */
-export type Kin = 'lynx' | 'drake' | 'crane' | 'desman' | 'god' | 'mole';
+export type Kin = 'lynx' | 'wolf' | 'drake' | 'crane' | 'desman' | 'god' | 'mole';
 export type Form = -1 | 0 | 1 | 2;
 export type Level = 'mid' | 'low' | 'high';
-export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'sun' | 'thread' | 'forge' | 'hush' | 'amber';
+export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'sun' | 'thread' | 'forge' | 'pack' | 'hush' | 'amber';
 
 /** [left, bottom, right, top] in millimetres, relative to the feet, facing right. */
 export type Box = readonly [number, number, number, number];
@@ -98,6 +98,10 @@ export interface Move {
   reel?: boolean;
   /** A flock runs through the ring from behind her: how many, ticks between two, damage of each. The last one is a ram. */
   flock?: readonly [number, number, number];
+  /** Calls the pack: so many of his next blows are each followed by the bite of another wolf. */
+  call?: number;
+  /** The pack runs through the ring from both ends while he winds up: how many, ticks between two, damage of each. */
+  hunt?: readonly [number, number, number];
   /** Heats his own hammer by so many layers, whether it touches anybody or not. */
   stoke?: number;
   /** At the edge of the ring he turns round, and the way back is a blow of its own. */
@@ -129,6 +133,8 @@ export interface CharDef {
   ward?: boolean;
   /** An anvil: every blow he takes on his guard heats his hammer, and the next heavy one gives it all back. */
   anvil?: boolean;
+  /** The fewer strength he has left, the harder he strikes and the faster he runs: up to so much, per cent. */
+  fury?: number;
   /** Holding up on the way down slows the fall to this speed. */
   glide?: number;
   width: number;
@@ -238,6 +244,9 @@ export interface Fighter {
   /** Layers of heat in the hammer, 0..3, and the ticks until it is cold again. */
   heat: number;
   heatT: number;
+  /** Wolves that have answered his howl and wait for his next blow, and the ticks until they leave. */
+  pack: number;
+  packT: number;
   /** Drowsiness, 0..DROWSE; below zero he has just woken and nothing lulls him. Asleep: standing in 'hit' until struck, shaken awake or rested. */
   drowse: number;
   asleep: boolean;
@@ -296,6 +305,8 @@ export type GameEvent =
   | { type: 'tie' | 'snap' | 'ewe'; by: 0 | 1; x: number; y: number }
   /** Forge: the hammer is one layer hotter (`n` = how many now); it has given back all of them. */
   | { type: 'heat' | 'vent'; by: 0 | 1; x: number; y: number; n: number }
+  /** Pack: it has answered (`n` = how many come); one of them bites; one sets off through the ring; he has lost so much that he sees red. */
+  | { type: 'howl' | 'bite' | 'hound' | 'fury'; by: 0 | 1; x: number; y: number; n: number }
   /** Hush: he is drowsier (`n` = how much now, of 100); he has fallen asleep; he is awake again (`n` = 1 if a blow woke him). */
   | { type: 'lull' | 'nod' | 'wake'; by: 0 | 1; x: number; y: number; n: number }
   /** Part of the meter has changed hands: from the one at `x`, `y` to `by`. */

@@ -80,6 +80,104 @@ const MANNERS: Record<Exclude<Kin, 'mole'>, Manners> = {
       fr: t > 12 ? 40 : 0,
     }),
   },
+  // A wolf cub: more paws and ears than wolf, runs into everything, and always with the teeth first.
+  wolf: {
+    size: 1.24,
+    middle: 0.31,
+    nose: 0.42,
+    stride: 1.15,
+    bounce: 0.045,
+    swing: 42,
+    stand: { bend: 6, nod: 2, br: -4, bl: 6, fr: 6, fl: -4, tail: 10 },
+    crouch: { sq: 0.72, bend: -14, nod: 14, fr: 30, fl: 24, br: 14, bl: 14, tail: 26, ear: -30 },
+    guard: { sq: 0.88, bend: -12, nod: -22, yaw: 14, wide: 14, fr: 12, fl: 12, tail: -30, ear: -62, shut: 0.8 },
+    moves: {
+      ...common,
+      // teeth, and then he does not know what to do with it
+      light: [
+        [0, {}],
+        [0.6, { x: -0.12, bend: 8, nod: 10, jaw: 0.9, ear: -20 }],
+        [1, { x: 0.96, y: 0.16, bend: 14, nod: 4, jaw: 0.9, fr: 40, fl: 30, br: -40, bl: -34, ear: -36 }],
+        [1.5, { x: 0.96, y: 0.14, bend: 10, jaw: 0, fr: 30, fl: 24, br: -34, bl: -30, ear: -40 }],
+        [2, { x: 0.92, y: 0.1, nod: -6, tilt: 20, br: -28, bl: -26, ear: -30 }],
+        [3, {}],
+      ],
+      // jaws and all four paws
+      rush: [
+        [0, {}],
+        [0.8, { x: -0.1, sq: 0.7, bend: -16, nod: 10, ear: -40, tail: 20, br: 30, bl: 30 }],
+        [1, { y: 0.24, pitch: 10, bend: 12, fr: 84, fl: 74, br: -76, bl: -68, jaw: 1, ear: -60, tail: -10 }],
+        [2, { y: 0.16, pitch: -8, bend: 8, fr: 70, fl: 62, br: -60, bl: -54, jaw: 0.3, ear: -50 }],
+        [2.4, { sq: 0.78, wide: 14, fr: 30, fl: 30, ear: 20 }],
+        [3, {}],
+      ],
+      // the howl. It breaks in the middle.
+      trick: [
+        [0, {}],
+        [0.45, { sq: 0.82, bend: -12, nod: -16, br: 20, bl: 20, ear: -10 }],
+        [1, { bend: 26, nod: 42, jaw: 0.9, sq: 1.1, ear: -46, tail: 24, shut: 1 }],
+        [2, { bend: 26, nod: 40, jaw: 0.8, sq: 1.08, ear: -46, tail: 24, shut: 1 }],
+        [2.4, { nod: 6, tilt: 16, ear: 30 }],
+        [3, {}],
+      ],
+      super: [
+        [0, { sq: 0.82, bend: -12, nod: -14, br: 20, bl: 20 }],
+        [0.3, { bend: 26, nod: 42, jaw: 1, sq: 1.1, ear: -46, tail: 24, shut: 1 }],
+        [0.72, { bend: 26, nod: 42, jaw: 1, sq: 1.1, ear: -46, tail: 24, shut: 1 }],
+        [0.92, { sq: 0.66, bend: -16, nod: 12, br: 34, bl: 34, ear: -50, tail: 30 }],
+        [1, { y: 0.14, bend: 10, fr: 88, fl: 78, br: -80, bl: -72, jaw: 1, ear: -64 }],
+        [2, { y: 0.1, bend: 8, fr: 76, fl: 66, br: -66, bl: -58, jaw: 0.6, ear: -54 }],
+        [2.4, { sq: 0.74, wide: 18, fr: 30, fl: 30, br: 30, bl: 30, ear: 20 }],
+        [3, {}],
+      ],
+    },
+    spins: { rise: { by: 'roll', turns: 1, from: 0.7, to: 2.1 }, dive: { by: 'pitch', turns: 1, from: 0.1, to: 1 } },
+    blade: {
+      light: 'nose',
+      light2: 'paw',
+      heavy: 'nose',
+      lift: 'nose',
+      airLight: 'paw',
+      sweep: 'tail',
+      rise: 'paw',
+      low: 'paw',
+      rush: 'nose',
+    },
+    // by the scruff, side to side, and away
+    grab: [
+      [0, { x: 0.8, jaw: 1 }],
+      [6, { x: 1.2, jaw: 0.1, bend: -6, ear: -40 }],
+      [11, { x: 1.0, jaw: 0.1, look: 34, roll: 8, sq: 0.92, ear: -40, br: 16, bl: 16 }],
+      [16, { x: 1.0, jaw: 0.1, look: -34, roll: -8, sq: 0.92, ear: -40, br: 16, bl: 16 }],
+      [21, { x: 1.0, jaw: 0.1, look: 34, roll: 8, sq: 0.92, ear: -40, br: 16, bl: 16 }],
+      [27, { x: 0.6, jaw: 1, look: -30, bend: 14, nod: 20, sq: 1.06, ear: 10 }],
+      [33, { sq: 0.92, ear: 26 }],
+    ],
+    // sings about it
+    win: (t) => {
+      const c = t % 3.4,
+        sing = c < 2.2 ? Math.sin((c / 2.2) * Math.PI) ** 0.5 : 0;
+      return {
+        bend: 24 * sing,
+        nod: 40 * sing + 6,
+        jaw: 0.85 * sing,
+        ear: 24 - 60 * sing,
+        shut: sing > 0.5 ? 1 : 0,
+        tail: 30,
+        wag: Math.sin(t * 12) * 30 * (1 - sing),
+        y: hops(t) * 0.26 * (1 - sing),
+      };
+    },
+    roar: (t) => ({
+      bend: 22,
+      nod: 34,
+      sq: 1.08,
+      jaw: t > 12 && t < 48 ? 0.95 : 0.1,
+      ear: -46,
+      tail: 40,
+      roll: t > 12 && t < 48 ? Math.sin(t * 0.9) * 2 : 0,
+    }),
+  },
   // A hatchling: low and heavy, leads with the forehead, thinks with the tail.
   drake: {
     size: 1.42,

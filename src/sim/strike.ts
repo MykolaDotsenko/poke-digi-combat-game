@@ -12,14 +12,15 @@ import {
   HAUL,
   METER,
   PARRY,
+  RED,
   RIME,
   RUDE,
   SHED,
   STAGE,
   TREAD,
 } from './constants';
-import { charge, def, defends, hurtbox, invulnerable, maxHp, moveOf, overlap, stageOf, waits } from './fighter';
-import { BLAZE, LOOSE, MILD, THUNDER, cloud, stoke, vent } from './calls';
+import { charge, def, defends, hurtbox, invulnerable, maxHp, moveOf, overlap, rage, stageOf, waits } from './fighter';
+import { BITTEN, BLAZE, LOOSE, MILD, THUNDER, cloud, snatch, stoke, vent } from './calls';
 import { set } from './state';
 import { start } from './control';
 import { rulesOf } from './rules';
@@ -40,6 +41,8 @@ function frost(w: World, v: Fighter, by: 0 | 1, x: number, y: number) {
 function resound(w: World, v: Fighter, by: 0 | 1, m: Move, damage: number, y: number) {
   if (m.thunder && v.combo <= ECHOES && v.hp > 0 && !w.shots.some((s) => s.owner === by && s.lock))
     cloud(w, by, v.x, CLOUD, Math.trunc((damage * m.thunder) / 100), FIXED);
+  if (w.f[by].pack && !MILD.has(m.id) && m.id !== 'hound' && !m.multi && !m.projectile && v.combo <= ECHOES + 1 && v.hp > 0)
+    snatch(w, by, v.x, y + v.y);
   if (!m.echo || v.combo > ECHOES || v.hp <= 0 || w.shots.some((s) => s.owner === by && s.move === 'echo')) return;
   const { element } = def(w.f[by]);
   w.shots.push({
@@ -176,6 +179,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   let dmg = Math.trunc((baseDamage * scale * a.mods.power) / 10000);
   if (a.form === 2 || (a.form === 1 && m.id !== 'finale')) dmg = Math.trunc((dmg * FORM_POWER[a.form]) / 100);
   if (counter) dmg = Math.trunc((dmg * 12) / 10);
+  dmg = Math.trunc((dmg * (100 + rage(a))) / 100);
   const slept = v.asleep;
   if (slept) {
     // Woken by a blow: it is worth more, and for a while no lullaby will hold him.
@@ -196,7 +200,10 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   const grabs = m.id === 'throw',
     opens = grabs || m.id === 'finale';
   if (opens) dmg = grabs ? 0 : Math.min(dmg, v.hp - 1);
+  const calm = v.hp * 100 > maxHp(v) * RED;
   v.hp = Math.max(0, v.hp - dmg);
+  if (calm && def(v).fury && v.hp > 0 && v.hp * 100 <= maxHp(v) * RED)
+    w.events.push({ type: 'fury', by: (1 - by) as 0 | 1, x: v.x, y: v.y + 1900, n: 0 });
   if (a.mods.leech) a.hp = Math.min(maxHp(a), a.hp + Math.trunc((dmg * a.mods.leech) / 100));
   if (v.hp === 0 && v.mods.breath > 0) {
     v.mods.breath--;
@@ -363,7 +370,7 @@ export function attacks(w: World) {
 /** Does it reach the opponent? A knock in the floor rings only under the feet, so a jump carries over it. */
 const meets = (s: Shot, v: Fighter) => (s.move === 'thunder' ? Math.abs(v.x - s.x) < s.r + (def(v).width >> 1) : flies(s, v));
 const flies = (s: Shot, v: Fighter) =>
-  waits(s) && s.move !== 'echo'
+  waits(s) && s.move !== 'echo' && s.move !== 'nip'
     ? (v.y < TREAD || s.move === 'quake') && Math.abs(v.x - s.x) < s.r + 40
     : overlap([s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r], hurtbox(v));
 export function shots(w: World) {
@@ -372,7 +379,7 @@ export function shots(w: World) {
     if (s.wait > 0) s.wait--;
     s.x += s.wait ? s.vx >> 2 : s.vx;
     s.y -= s.vy;
-    if (s.move === 'echo' || (s.lock && s.wait > s.lock)) s.x = w.f[1 - s.owner].x;
+    if (s.move === 'echo' || s.move === 'nip' || (s.lock && s.wait > s.lock)) s.x = w.f[1 - s.owner].x;
     if (s.move === 'thunder' && s.wait === 0 && s.life > 2) w.events.push({ type: 'thunder', by: s.owner, x: s.x, y: 0 });
     s.life--; // a great fire slows down inside the one it burns
     const v = w.f[1 - s.owner];
@@ -411,7 +418,9 @@ export function shots(w: World) {
             ? THUNDER
             : s.move === 'blaze'
               ? BLAZE
-              : (LOOSE[s.move] ?? def(w.f[s.owner]).moves[s.move] ?? def(w.f[s.owner]).moves.shot),
+              : s.move === 'nip'
+                ? BITTEN
+                : (LOOSE[s.move] ?? def(w.f[s.owner]).moves[s.move] ?? def(w.f[s.owner]).moves.shot),
         end = s.hits <= 1,
         m = end && src.last ? { ...src, ...src.last, multi: undefined } : src;
       strike(
@@ -427,8 +436,7 @@ export function shots(w: World) {
       if (waits(s)) {
         // One fire at a time: the next one waits until the feet have been pulled out of this one.
         if (s.move === 'blaze') for (const o of w.shots) if (o.move === 'blaze' && o.owner === s.owner) o.wait = Math.max(o.wait, 26);
-        if (s.move !== 'echo' && s.move !== 'thunder' && s.move !== 'blaze' && !(w.boss && s.owner))
-          w.events.push({ type: 'rung', by: s.owner, x: s.x, y: s.y });
+        if (!MILD.has(s.move) && !(w.boss && s.owner)) w.events.push({ type: 'rung', by: s.owner, x: s.x, y: s.y });
         continue;
       }
       const back = w.events[n]?.type;

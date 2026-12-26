@@ -204,4 +204,50 @@ const god: Noises = {
     d.tone('sine', 92, 60, 0, 0.35, 0.3, 0.05);
   },
 };
-export const fuss = { lynx, drake, crane, desman, god };
+const wolf: Noises = {
+  ...all,
+  // one voice, and the whole steppe is listening
+  howling: (d) => {
+    for (const k of [1, 2]) {
+      d.tone('sine', 180 * k, 294 * k, 0, 0.5, 0.26 / k, 0.3);
+      d.tone('sine', 294 * k, 311 * k, 0.4, 0.8, 0.26 / k, 0.12);
+      d.tone('sine', 311 * k, 207 * k, 1.05, 0.7, 0.2 / k, 0.12);
+    }
+    d.air('hiss', 'bandpass', [420, 800, 440], 0, 1.6, 0.08, 2.4, 0.4);
+  },
+  // from behind three hills, and not alone
+  answer: (d) => {
+    for (const [f, t, v] of [
+      [220, 0, 0.09],
+      [262, 0.16, 0.06],
+      [196, 0.3, 0.05],
+    ] as const) {
+      d.tone('sine', f * 0.7, f, t, 0.4, v, 0.24);
+      d.tone('sine', f, f * 1.04, t + 0.32, 0.5, v, 0.1);
+      d.tone('sine', f * 1.04, f * 0.74, t + 0.74, 0.6, v, 0.1);
+    }
+  },
+  huff: (d) => d.air('hiss', 'lowpass', [900, 1500, 400], 0, 0.2, 0.36, 0.9, 0.15),
+  growl: (d) => {
+    for (let i = 0; i < 22; i++)
+      d.tone('sawtooth', 72 + (i % 3) * 5, 60, i * 0.036, 0.032, 0.13 * Math.sin((i / 21) * Math.PI) + 0.02, 0.006);
+    d.air('hiss', 'lowpass', [400, 300], 0, 0.8, 0.16, 1, 0.3);
+  },
+  // the same, from somebody who weighs as much as a loaf
+  growlet: (d) => {
+    for (let i = 0; i < 16; i++)
+      d.tone('sawtooth', 168 + (i % 3) * 11, 150, i * 0.034, 0.03, 0.07 * Math.sin((i / 15) * Math.PI) + 0.01, 0.006);
+  },
+  scratch: (d) => {
+    for (let i = 0; i < 6; i++) d.air('hiss', 'bandpass', [1500, 2700, 1300], i * 0.095, 0.07, 0.24, 1.8, 0.4);
+  },
+  shake: ruffle(820, 8, 0.066, 0.34),
+  lick: (d) => d.air('hiss', 'bandpass', [900, 2400, 1400], 0, 0.15, 0.18, 1.8, 0.45),
+  whine: (d) => d.cry([1.5, 1.8, 1.3], 0, 0.42, 0.16),
+  yip: (d) => d.cry([1.5, 2.1, 1.4], 0, 0.09, 0.3),
+  howlet: (d) => {
+    d.cry([1.3, 1.9, 1.8], 0, 0.5, 0.24);
+    d.cry([1.8, 1.9, 1.2], 0.46, 0.5, 0.2);
+  },
+};
+export const fuss = { lynx, wolf, drake, crane, desman, god };

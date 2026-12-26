@@ -11,6 +11,7 @@ import { hide } from '../skin/hide';
 import { down, layered, pelt } from '../skin/pelt';
 import { plume } from '../skin/plume';
 import { robe } from '../skin/robe';
+import { mane, undercoat } from '../skin/mane';
 import { nap, velvet } from '../skin/velvet';
 import { type Power } from '../skin/parts';
 import { lidsOf } from '../skin/lids';
@@ -172,8 +173,16 @@ export class Wardrobe extends Skeleton {
       };
     // Sculpts without a picture carry their colour in every point: feathers or dense fur.
     const furred = r.look.coat === 'velvet',
+      shaggy = r.look.coat === 'mane',
       clad = r.look.coat === 'robe',
-      bare = (form: number) => (clad ? robe(pw, r.look, alt, form) : furred ? velvet(pw, r.look, alt, form) : plume(pw, alt, form));
+      bare = (form: number) =>
+        clad
+          ? robe(pw, r.look, alt, form)
+          : shaggy
+            ? mane(pw, r.look, alt, form)
+            : furred
+              ? velvet(pw, r.look, alt, form)
+              : plume(pw, alt, form);
     for (const m of meshes) {
       const std = m.material as THREE.MeshStandardMaterial;
       m.castShadow = std.name !== 'white';
@@ -221,9 +230,11 @@ export class Wardrobe extends Skeleton {
         skin.m.geometry,
         map
           ? pelt(hide(char, std, map, pw, alt, 0, true) as THREE.MeshStandardNodeMaterial, std.map!, pw)
-          : furred
-            ? nap(velvet(pw, r.look, alt), pw, 2)
-            : down(plume(pw, alt), pw),
+          : shaggy
+            ? undercoat(mane(pw, r.look, alt), pw)
+            : furred
+              ? nap(velvet(pw, r.look, alt), pw, 2)
+              : down(plume(pw, alt), pw),
       );
       o.bind(skin.m.skeleton, skin.m.bindMatrix);
       o.frustumCulled = false;
@@ -231,7 +242,7 @@ export class Wardrobe extends Skeleton {
       o.quaternion.copy(skin.m.quaternion);
       o.scale.copy(skin.m.scale);
       skin.m.parent!.add(o);
-      const [most, few] = map || furred ? [7, 5] : [4, 3]; // down is short and needs fewer layers than fur
+      const [most, few] = map || furred || shaggy ? [7, 5] : [4, 3]; // down is short and needs fewer layers than fur
       hair = { m: o, g: [layered(lighter(skin.m.geometry, 1), most), layered(lighter(skin.m.geometry, 2), few)] };
     }
     const { eye } = form ? r.look.face.nano : r.look.face.body,
