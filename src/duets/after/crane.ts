@@ -401,4 +401,66 @@ export const crane: Endings['over'] = {
       };
     },
   },
+  /** He tells him the riddle that he has not solved. It is a short one. */
+  veles: {
+    name: 'Одна загадка у відповідь',
+    time: 410,
+    up: 80,
+    gap: 1.7,
+    winner: (g) => ({
+      mood: [
+        [0, 'calm'],
+        [120, 'keen'],
+        [210, 'proud'],
+        [280, 'glad'],
+      ],
+      sounds: [
+        [24, 'preen'],
+        [130, 'ruffle'],
+        [286, 'giggle'],
+      ],
+      keys: [
+        [0, g.ease],
+        [28, g.nod],
+        [90, g.nod],
+        [126, g.peer],
+        [180, g.peer],
+        [212, g.lift],
+        [256, g.lift],
+        [290, g.bow],
+        [330, g.bow],
+        [410, g.ease],
+      ],
+      gaze: (t) => span(t, [96, 114, 372, 390]) * 0.8,
+    }),
+    loser: (g) => ({
+      mood: [
+        [118, 'keen'],
+        [190, 'awe'],
+        [250, 'weary'],
+        [300, 'glad'],
+      ],
+      sounds: [
+        [124, 'hum'],
+        [200, 'scratch'],
+        [224, 'scratch'],
+        [306, 'chuckle'],
+      ],
+      keys: [
+        [0, g.ease],
+        [116, g.peer],
+        [170, g.peer],
+        [200, g.shy],
+        [250, g.shy],
+        [276, g.aloof],
+        [296, g.aloof],
+        [312, g.laugh],
+        [344, g.laugh],
+        [372, g.nod],
+        [410, g.ease],
+      ],
+      move: (t, out) => bend(out, 2, 3 * span(t, [310, 318, 342, 350]) * Math.sin(t * 0.8)),
+      gaze: (t) => span(t, [120, 138, 244, 262]) * 0.8 + span(t, [304, 322, 372, 390]) * 0.8,
+    }),
+  },
 };

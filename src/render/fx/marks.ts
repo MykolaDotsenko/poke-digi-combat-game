@@ -424,7 +424,7 @@ export class Marks extends Paints {
                 ? '#5b7796'
                 : el === 'hum'
                   ? '#7d5468'
-                  : el === 'thunder'
+                  : el === 'thunder' || el === 'root'
                     ? '#7a5a34'
                     : '#6b3a20',
         ),
@@ -465,13 +465,17 @@ export class Marks extends Paints {
               ? Math.random() < 0.6
                 ? '#ffe9a8'
                 : '#fff8e2'
-              : storm
+              : el === 'root'
                 ? Math.random() < 0.6
-                  ? '#9affe0'
-                  : '#c9b8ff'
-                : Math.random() < 0.6
-                  ? '#ffb347'
-                  : '#ff6a24',
+                  ? '#c4f07a'
+                  : '#f4ffd8'
+                : storm
+                  ? Math.random() < 0.6
+                    ? '#9affe0'
+                    : '#c9b8ff'
+                  : Math.random() < 0.6
+                    ? '#ffb347'
+                    : '#ff6a24',
         1.1,
       ),
       {

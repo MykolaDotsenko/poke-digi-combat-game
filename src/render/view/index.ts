@@ -30,8 +30,9 @@ export class View extends Report {
     this.stage.rays.value +=
       ((w.freeze > 0 ? 1 : m.cinema || m.after ? 0 : this.stage.rays.value) - this.stage.rays.value) * Math.min(1, dt * 12);
     if (m.holy) this.stage.rays.value *= m.holy < BREAK ? 0.15 : 0.55; // still air first, then the light breaks out
-    this.drama += ((w.freeze > 0 ? 1 : m.cinema ? 0.86 : m.after ? 0.7 : 0) - this.drama) * Math.min(1, dt * 14);
+    this.drama += ((w.freeze > 0 ? 1 : m.cinema ? 0.86 : m.after ? 0.7 : this.night * 0.8) - this.drama) * Math.min(1, dt * 14);
     this.stage.drama.value = this.drama;
+    this.night = Math.max(0, this.night - dt * 2.4);
     this.figures(w, m, ticks, dt, time);
     this.watch(dt, time);
     this.follow(this.shot(w, m), dt, time);

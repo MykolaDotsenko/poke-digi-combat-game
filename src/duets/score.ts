@@ -1,5 +1,5 @@
 import type { Act, Habit, Whim } from '../render/habit';
-import type { Kin } from '../sim/types';
+import type { CharId, Kin } from '../sim/types';
 import type { Gestures } from './gestures';
 
 /** How a scene for two is written down. */
@@ -43,7 +43,7 @@ export interface End<A extends Act = Habit, B extends Act = A> {
 }
 /** All endings of one kin that has won. */
 export interface Endings {
-  /** two grown ones, by the kin that has lost */ over: Partial<Record<Kin, End>>;
+  /** two grown ones, by the kin or the name of the one that has lost */ over: Partial<Record<Kin | CharId, End>>;
   /** both are cubs */ cub: End<Whim>;
   /** it has beaten a cub */ small: End<Habit, Whim>;
   /** it is a cub itself, and has beaten a grown one */ big: End<Whim, Habit>;

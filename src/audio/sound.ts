@@ -260,6 +260,8 @@ export class Sound extends Throat {
         this.body(whoIs(f), big ? 'sun' : f.move === 'comet' ? 'bolt' : 'shot', f.x);
         break;
       }
+      case 'steal':
+      case 'mark':
       case 'laid':
       case 'rung':
       case 'echo':

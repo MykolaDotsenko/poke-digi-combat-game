@@ -60,7 +60,11 @@ export interface Look {
     /** What follows by its own weight. A tail that strikes is held by the pose for that moment. */
     loose: readonly Loose[];
     /** How much further than the hand a tool strikes, metres, by move; and what is held in both hands but shown only in the nearer one. */
-    tool?: { bones: string; reach: Partial<Record<string, number>> };
+    tool?: {
+      bones: string;
+      reach: Partial<Record<string, number>>;
+      /** A long one never goes through the floor: metres from the hand to its foot and to its head. */ ends?: readonly [number, number];
+    };
     /** Loose cloth hangs as a cape. */
     cape?: boolean;
     /** Between the shoulder blades, and the ears or crest from which ribbons of light trail (metres from chest and head). */
@@ -75,7 +79,7 @@ export interface Look {
   echo: { dark: RGB; pale: RGB; glow: RGB; rim: number };
   gold: { deep: RGB; bright: RGB; engraving: 'wave' | 'net' };
   jewel: { low: RGB; high: RGB };
-  halo: { rays: 'bolts' | 'snow' | 'sun' | 'pearl' | 'rosette'; heart: RGB; rim: RGB };
+  halo: { rays: 'bolts' | 'snow' | 'sun' | 'pearl' | 'rosette' | 'boughs'; heart: RGB; rim: RGB };
   /** `sky`: colours of feathers from the root to the tip and their shaft; blades of the forge need none. */
   wings: { kind: 'feather' | 'blade'; rows: readonly Vanes[]; sky?: readonly [RGB, RGB, RGB]; shaft?: RGB; ribbons?: boolean };
   /** Another body, worn for a few moments of a super strike and of the finale: see avatar.ts. */

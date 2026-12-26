@@ -1,4 +1,4 @@
-import type { Kin } from '../sim/types';
+import type { CharId, Kin } from '../sim/types';
 import { poses } from '../kin/crane/poses';
 import { EASE, mix } from '../render/poses';
 import { bend, twist } from '../render/body';
@@ -6,7 +6,7 @@ import { span } from '../render/units';
 import type { Habit, Whim } from '../render/habit';
 import { duet, type Duet } from './score';
 import { KNEEL, gestures, kid } from './gestures';
-import { god } from './elder';
+import { god, veles } from './elder';
 
 /** What each of the grown ones is like with somebody small: anybody's child, their own too. */
 const G = gestures(EASE),
@@ -427,4 +427,4 @@ const desman = duet<Habit, Whim>(
     },
   },
 );
-export const elders: Partial<Record<Kin, Duet<Habit, Whim>>> = { lynx, drake, crane, desman, god };
+export const elders: Partial<Record<Kin | CharId, Duet<Habit, Whim>>> = { lynx, drake, crane, desman, god, veles };

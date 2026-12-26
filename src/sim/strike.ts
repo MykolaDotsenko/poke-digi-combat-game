@@ -1,5 +1,5 @@
 import type { Fighter, Move, Shot, World } from './types';
-import { BOUND, CLOUD, ECHO, ECHOES, FIXED, FORM_POWER, GUARD_MAX, PARRY, RIME, STAGE, TREAD } from './constants';
+import { BOUND, CLOUD, ECHO, ECHOES, FIXED, FORM_POWER, GUARD_MAX, METER, PARRY, RIME, STAGE, TREAD } from './constants';
 import { charge, def, defends, hurtbox, invulnerable, maxHp, moveOf, overlap, stageOf, waits } from './fighter';
 import { set } from './state';
 import { start } from './control';
@@ -190,6 +190,12 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   v.comboDamage += dmg;
   if (!opens) charge(a, (22 + Math.trunc(dmg / 2)) * (a.form === 1 && !a.mods.fixed ? 2 : 1));
   charge(v, Math.trunc((dmg * 2) / 3));
+  if (m.steal && !opens) {
+    const n = Math.min(v.meter, m.steal);
+    v.meter -= n;
+    a.meter = Math.min(METER, a.meter + n);
+    if (n > 20) w.events.push({ type: 'steal', by, x, y, n });
+  }
   v.facing = dir > 0 ? -1 : 1;
   v.armor = 0;
   const airborne = v.y > 0 || v.state === 'launched';

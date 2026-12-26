@@ -116,6 +116,10 @@ export class Avatar {
   at(n: string, out: THREE.Vector3) {
     return this.bones.get(n)!.b.getWorldPosition(out);
   }
+  /** What it strikes with on this side: a talon or a paw. */
+  grip(side: 'L' | 'R', out: THREE.Vector3) {
+    return this.at((this.bones.has('claw' + side) ? 'claw' : 'paw') + side, out);
+  }
   dispose() {
     for (const m of this.coat.mats) m.dispose();
     for (const g of this.coat.g) g.dispose();

@@ -4,6 +4,7 @@ import { span } from '../render/units';
 import type { Habit, Whim } from '../render/habit';
 import { duet } from './score';
 import { KNEEL, gestures, kid } from './gestures';
+import { poses } from '../cast/veles/poses';
 
 /** What the gods are like with somebody small. The beasts have theirs in elders.ts. */
 const G = gestures(EASE);
@@ -113,5 +114,79 @@ export const god = duet<Habit, Whim>(
       k.shake = Math.max(k.shake, 0.2);
       k.bolt = Math.max(k.bolt, 0.5);
     },
+  },
+);
+
+/** Which hand is it in? In neither. It has been on your head for a while. */
+const V = gestures(poses.ease);
+const fist = mix(V.heed, { armF: [70, 10], foreF: [36], handF: [-10] });
+const open = mix(V.heed, { head: [22, 0, 2], armF: [84, 20], foreF: [40], handF: [40] });
+export const veles = duet<Habit, Whim>(
+  'Загадка на виріст',
+  620,
+  {
+    feet: [...KNEEL],
+    mood: [
+      [0, 'calm'],
+      [80, 'keen'],
+      [300, 'proud'],
+      [400, 'glad'],
+    ],
+    sounds: [
+      [60, 'tock'],
+      [110, 'hum'],
+      [300, 'pluck'],
+      [406, 'chuckle'],
+    ],
+    keys: [
+      [0, V.ease],
+      [56, V.kneel],
+      [90, fist],
+      [280, fist],
+      [304, open],
+      [370, open],
+      [400, V.heed],
+      [520, V.heed],
+      [620, V.ease],
+    ],
+    move: (t, out) => bend(out, 2, 2.5 * span(t, [404, 412, 440, 452]) * Math.sin(t * 0.8)),
+    gaze: (t) => span(t, [40, 58, 572, 590]) * 0.8,
+    show(k, { t, x, d }) {
+      if (t === 300) k.fx.leaves(x + d * 0.8, 1, 10, 2.4);
+    },
+  },
+  {
+    way: [
+      [90, 0],
+      [160, 1.2],
+      [480, 1.2],
+      [580, 0],
+    ],
+    mood: [
+      [0, 'awe'],
+      [170, 'keen'],
+      [304, 'awe'],
+      [390, 'glad'],
+    ],
+    sounds: [
+      [170, 'peep'],
+      [236, 'peep'],
+      [396, 'giggle'],
+    ],
+    frames: [
+      [0, {}],
+      [30, { nod: 22 }],
+      [90, { nod: 18 }],
+      [168, { nod: 6, tilt: 18, look: 20 }],
+      [220, { nod: 6, tilt: -18, look: -20 }],
+      [262, { bend: 10, nod: 10, x: 0.14 }],
+      [296, { bend: 10, nod: 10, x: 0.14 }],
+      [308, { sq: 1.1, y: 0.12, wing: 0.8, jaw: 0.8, nod: 24 }],
+      [322, { sq: 0.88, nod: 26 }],
+      [370, { nod: 30, sq: 1.04 }],
+      [398, kid.giggle],
+      [470, kid.giggle],
+      [620, {}],
+    ],
   },
 );

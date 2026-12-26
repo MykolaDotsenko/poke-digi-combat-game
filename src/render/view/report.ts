@@ -34,6 +34,7 @@ export class Report extends Camera {
   protected root = new THREE.Vector3();
   protected tip = new THREE.Vector3();
   bolt = 0;
+  night = 0;
   protected memo = [{ x: 0 }, { x: 0 }];
   protected acted = 0;
   /** Called once for every tick of the simulation, so that a slow screen misses no effect. */
@@ -85,6 +86,9 @@ export class Report extends Camera {
         this.bolt = Math.max(this.bolt, 0.6);
         this.shake = Math.max(this.shake, 0.17);
         this.punch = Math.max(this.punch, 0.22);
+      } else if (e.type === 'steal') {
+        const a = w.f[e.by];
+        fx.drain(e.x * MM, e.y * MM, a.x * MM, (a.y + (def(a).height * 6) / 10) * MM, 6 + Math.round(e.n / 12));
       } else if (e.type === 'bind') {
         const v = w.f[1 - e.by];
         fx.shackle(v.x * MM, v.y * MM, (BOUND + 8) / 60);

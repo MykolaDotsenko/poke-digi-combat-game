@@ -20,8 +20,8 @@ import type { Look } from '../look';
 import { bump, drawn, quill, rgb, scatter, vivid, type N, type Power } from './parts';
 
 /**
- * What the gods wear, and their skin: bodies built by tools/build_perun.py on tools/god_kit.py. The colour comes with each point.
- * `quill().y` = kind + 0.9 × how far around: 0 cloth, 1 skin, 2 forged plate, 3 hair, 4 scale armour, 5 gold, 6 leather, 7 stone and wood, 8 feathers.
+ * What the gods wear, and their skin: bodies built by tools/build_perun.py and build_veles.py on tools/god_kit.py. The colour comes with each point.
+ * `quill().y` = kind + 0.9 × how far around: 0 cloth, 1 skin, 2 forged plate, 3 hair, 4 scale armour, 5 gold, 6 leather, 7 stone and wood, 8 feathers, 9 fur.
  * `quill().x` = how far along: on cloth 0 is the hem, on hair the root.
  */
 const kinds = () => {
@@ -40,6 +40,7 @@ const kinds = () => {
     hide: is(6),
     rough: is(7),
     plume: is(8),
+    fur: is(9),
   };
 };
 const saw = (x: N): N => abs(fract(x).sub(0.5)).mul(2); /* 1 at whole numbers, 0 between them */
@@ -81,7 +82,7 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
     p: N = positionGeometry,
     n: N = normalViewGeometry,
     rim: N = n.z.abs().oneMinus().clamp(0, 1),
-    { along, turn, cloth, flesh, plate, hair, scale, gold, hide, rough, plume: down } = kinds(),
+    { along, turn, cloth, flesh, plate, hair, scale, gold, hide, rough, plume: down, fur } = kinds(),
     // single blades are feathers, unless they were forged onto armour
     plume: N = form === 1 ? down : down.max(plate.mul(step(1.5, along))),
     lamp: N = rgb(look.jewel.high),
@@ -147,6 +148,10 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
   paint = mix(paint, paint.mul(vane.mul(0.2).add(0.88)).mul(fringe.mul(0.4).add(1)), lone);
   paint = mix(paint, paint.mul(1.5).add(0.05), quillLine.mul(0.8));
   paint = mix(paint, paint.mul(mix(float(1.12), float(0.66), smoothstep(0.35, 1, lap))), small);
+  // ---- fur: strands run with the hide, dark between them, pale where they end ----
+  const strand: N = mx_noise_float(vec3(turn.mul(70), along.mul(2.4), p.y.mul(5))).add(mx_noise_float(p.mul(vec3(42, 15, 42))).mul(0.8)),
+    nap: N = smoothstep(-0.45, 0.55, strand);
+  paint = mix(paint, paint.mul(mix(float(0.58), float(1.22), nap)).mul(broad.mul(0.16).add(1)), fur);
   // ---- skin: light goes a little way in, so its shadow is red ----
   const blush: N = smoothstep(0.35, -0.5, n.y.add(n.x.mul(0.3)));
   paint = mix(paint, paint.mul(mix(vec3(1, 1, 1), vec3(0.92, 0.7, 0.68), blush.mul(0.55))), flesh);
@@ -159,7 +164,8 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
       .sub(scale.mul(0.42))
       .sub(gold.mul(0.52))
       .sub(rough.mul(0.12))
-      .sub(plume.mul(0.2));
+      .sub(plume.mul(0.2))
+      .add(fur.mul(0.08));
   let height: N = fine
       .mul(0.0016)
       .mul(cloth.add(hide.mul(0.7)))
@@ -168,7 +174,8 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
       .add(chip.mul(0.004).mul(rough).mul(wood.oneMinus()))
       .add(vane.mul(0.0025).mul(lone))
       .add(lap.mul(-0.005).mul(small))
-      .add(broad.mul(0.002).mul(gold)),
+      .add(broad.mul(0.002).mul(gold))
+      .add(nap.mul(0.005).mul(fur)),
     emit: N = paint.mul(vec3(0.055, 0.05, 0.075)).add(paint.mul(vec3(0.16, 0.055, 0.03)).mul(flesh));
   // The sky along the upper edge.
   emit = emit.add(
@@ -176,7 +183,7 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
       .add(0.05)
       .mul(rim.pow(2.6))
       .mul(smoothstep(-0.2, 0.7, n.y))
-      .mul(hair.mul(0.4).add(0.14)),
+      .mul(hair.max(fur).mul(0.4).add(0.14)),
   );
   if (form === 1) {
     // ---- forged: plates that meet in fine seams, and a storm shut up inside ----
@@ -211,7 +218,7 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
     paint = mix(paint, vec3(1, 0.62, 0.16), edge.mul(0.75).max(shaft.mul(0.6)));
     emit = emit
       .add(lamp.mul(seam).mul(pulse.mul(0.6).add(0.35).add(pw.glow.mul(0.8))))
-      .add(vec3(0.62, 0.8, 1).mul(storm).mul(pw.glow.mul(1.3).add(0.5)))
+      .add(lamp.mul(storm).mul(pw.glow.mul(1.3).add(0.5)))
       .add(paint.mul(plate).mul(rim.pow(2)).mul(0.4));
     height = height.add(seam.mul(-0.005)).add(barb.mul(0.0025));
   } else if (pw.divine) {

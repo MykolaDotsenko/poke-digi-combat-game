@@ -233,6 +233,29 @@ export class Rig extends Ground {
     const { touch, w } = this.caress.armN,
       held = touch?.to === 'mate' ? Math.max(0.001, 1 - w * 1.6) : 1;
     for (const s of ['L', 'R']) this.bones.get(tool.bones + s)?.b.scale.setScalar(s === near(f) ? held : 0.001);
+    const b = tool.ends && this.bones.get(tool.bones + near(f))?.b;
+    if (b) this.prop(b, tool.ends!, f.facing);
+  }
+  private from = new THREE.Vector3();
+  private onto = new THREE.Vector3();
+  private grasp = new THREE.Vector3();
+  /** The floor turns a long tool in the hand that holds it. */
+  private prop(b: THREE.Object3D, ends: readonly [number, number], facing: number) {
+    const { from, onto, grasp } = this;
+    b.parent!.updateWorldMatrix(true, false);
+    b.getWorldPosition(grasp);
+    from.set(0, 1, 0).applyQuaternion(b.getWorldQuaternion(this.sq));
+    const down = from.y > 0 ? -1 : 1,
+      long = ends[down < 0 ? 0 : 1] * this.body.scale.x,
+      least = Math.max(-1, Math.min(0.25, (0.03 - grasp.y) / long));
+    if (from.y * down >= least) return;
+    onto.set(from.x, 0, from.z);
+    if (onto.lengthSq() < 1e-4) onto.set(facing, 0, 0);
+    onto.setLength(Math.sqrt(1 - least * least)).setY(least * down);
+    this.sq.setFromUnitVectors(from, onto);
+    b.parent!.getWorldQuaternion(this.pq);
+    b.quaternion.premultiply(this.pq).premultiply(this.sq).premultiply(this.pq.invert());
+    b.updateMatrixWorld(true);
   }
   /** The other body of a god takes the place of his own for a moment. */
   private become(f: Fighter, scene: number, time: number) {
@@ -252,7 +275,7 @@ export class Rig extends Ground {
       this.group.updateMatrixWorld(true);
       guise.at('chest', this.core);
       guise.at('head', this.mouth);
-      guise.at(`claw${near(f)}`, this.foot);
+      guise.grip(near(f), this.foot);
       this.hand.copy(this.foot);
     }
   }

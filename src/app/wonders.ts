@@ -14,6 +14,7 @@ const TINT: Record<Element, string> = {
   hum: '#ff9fd2',
   amber: '#ffb43c',
   thunder: '#ffe27a',
+  root: '#b6ee5c',
 };
 /** Seconds of light before the beast in it is gone. */
 const TAKEN = 1.15;

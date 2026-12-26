@@ -395,4 +395,64 @@ export const drake: Endings['over'] = {
       };
     },
   },
+  /** He has beaten an old man with a stick, and cannot forgive himself. The old man enjoys it. */
+  veles: {
+    name: 'Дідусю, вибачте',
+    time: 410,
+    up: 84,
+    gap: 1.5,
+    winner: (g) => ({
+      mood: [
+        [0, 'proud'],
+        [30, 'dread'],
+        [130, 'awe'],
+        [250, 'glad'],
+      ],
+      sounds: [
+        [34, 'grumble'],
+        [140, 'grumble'],
+        [260, 'puff'],
+      ],
+      keys: [
+        [0, g.ease],
+        [30, g.jolt],
+        [66, g.shy],
+        [110, g.shy],
+        [140, g.give],
+        [200, g.give],
+        [232, g.bow],
+        [270, g.bow],
+        [304, g.nod],
+        [360, g.nod],
+        [410, g.ease],
+      ],
+      gaze: (t) => span(t, [60, 78, 372, 390]) * 0.8,
+    }),
+    loser: (g) => ({
+      mood: [
+        [122, 'weary'],
+        [190, 'keen'],
+        [224, 'glad'],
+      ],
+      sounds: [
+        [128, 'creak'],
+        [150, 'hum'],
+        [230, 'chuckle'],
+        [256, 'chuckle'],
+      ],
+      keys: [
+        [0, g.ease],
+        [120, g.hug],
+        [180, g.hug],
+        [204, g.lift],
+        [230, g.laugh],
+        [276, g.laugh],
+        [312, g.offer],
+        [356, g.offer],
+        [410, g.ease],
+      ],
+      move: (t, out) => bend(out, 2, 3 * span(t, [228, 236, 274, 282]) * Math.sin(t * 0.8)),
+      gaze: (t) => span(t, [190, 208, 372, 390]) * 0.8,
+    }),
+  },
 };

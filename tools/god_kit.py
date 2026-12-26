@@ -1,6 +1,6 @@
 """The human body every god is dressed on: joints, a face, fists, cloth that hangs in a sheet, locks of hair.
 Colour comes with each point. uv.y = kind + .9 * how far around (0 in front, 1 behind), kinds:
-0 cloth, 1 skin, 2 forged plate, 3 hair, 4 scale armour, 5 gold, 6 leather, 7 stone and wood.
+0 cloth, 1 skin, 2 forged plate, 3 hair, 4 scale armour, 5 gold, 6 leather, 7 stone and wood, 8 feathers, 9 fur.
 uv.x = how far along: on cloth 0 is the hem, where the pattern is woven.
 """
 from beast_kit import *
@@ -114,3 +114,18 @@ def rosette(c, n, r, bone, name='gem', col='ffe9a0', up=(0, 0, 1), seg=8):
         part(ball(c + d * r * .50, (1, 1, 1), seg=seg), mat(name, col), bone); o = PARTS[-1][0]
         for w in o.data.vertices: p = w.co - (c + d * r * .50); w.co = c + d * (r * .50 + p.dot(d) * r * .43) + q * p.dot(q) * r * .155 + n * p.dot(n) * r * .13
     return u, v
+
+
+def tufts(many, bones, colour, power=4, seg=4):
+    """Fur: flat tapering strands in one volume. Each is (root, way, long, wide, droop); `colour(v, i)` runs from root to tip. Kind 9, uv.x = root to tip."""
+    vs, fs, al, look = [], [], [], {}
+    for i, (q, way, long, wide, droop) in enumerate(many):
+        q, d = V(q), V(way).normalized(); side = d.cross(V((0, 0, 1))); side = side.normalized() if side.length > .1 else V((0, 1, 0)); up = side.cross(d); base = len(vs); rings = 4
+        for r in range(rings):
+            v = r / rings; c = q + d * long * v - V((0, 0, 1)) * droop * long * v * v; w = wide * (.72 + .9 * v) * (1 - v) ** .55
+            for k in range(seg): a = k / seg * math.tau; p = c + side * math.cos(a) * w + up * math.sin(a) * w * .42; vs.append(tuple(p)); al.append(v); look[tuple(round(x, 5) for x in p)] = (v, i)
+        p = q + d * long - V((0, 0, 1)) * droop * long; vs.append(tuple(p)); al.append(1); look[tuple(round(x, 5) for x in p)] = (1, i)
+        for r in range(rings - 1): fs += [(base + r * seg + k, base + r * seg + (k + 1) % seg, base + (r + 1) * seg + (k + 1) % seg, base + (r + 1) * seg + k) for k in range(seg)]
+        fs += [(base + (rings - 1) * seg + k, base + (rings - 1) * seg + (k + 1) % seg, base + rings * seg) for k in range(seg)]
+    me = bpy.data.meshes.new('fur'); me.from_pydata(vs, [], fs); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); o = bpy.data.objects.new('fur', me); bpy.context.collection.objects.link(o); me.update(); o['along'] = al
+    at = lambda p: look.get(tuple(round(x, 5) for x in p), (.5, 0)); take(o, bones, lambda p, n: colour(*at(p)), lambda p, n: 9 + .9 * ((at(p)[1] * .618) % 1) * .99, power)

@@ -508,7 +508,7 @@ legend {
   touch-action: pan-x;
 }
 .roster.crowd .tile {
-  width: 92px;
+  width: 85px;
   height: clamp(44px, 7.4vh, 80px);
 }
 .roster.crowd .tile b {
@@ -530,8 +530,19 @@ legend {
     font-size: 9px;
   }
 }
+@media (min-width: 900px) and (max-width: 1100px) {
+  .roster.crowd .tile {
+    width: 64px;
+  }
+  .panel .roster.crowd .tile b {
+    font-size: 9.5px;
+  }
+  .panel .roster.crowd .tile b.long {
+    font-size: 8px;
+  }
+}
 .panel .tile b.long {
-  font-size: 10.5px;
+  font-size: 10px;
 }
 .places.crowd {
   max-height: 210px;

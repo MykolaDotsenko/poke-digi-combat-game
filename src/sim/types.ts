@@ -14,7 +14,7 @@ import type { Boss, Deed } from './giant';
 import type { Hazard } from './hazard';
 
 /** Everyone who can be chosen, in the order of the menu. */
-const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna', 'perun'] as const;
+const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna', 'perun', 'veles'] as const;
 /** Those one meets on the road and cannot be. */
 export const BOSSES = ['nadrohryz'] as const;
 export type CharId = (typeof HEROES)[number] | (typeof BOSSES)[number];
@@ -25,7 +25,7 @@ export const isBoss = (c: CharId) => (BOSSES as readonly CharId[]).includes(c);
 export type Kin = 'lynx' | 'drake' | 'crane' | 'desman' | 'god' | 'mole';
 export type Form = -1 | 0 | 1 | 2;
 export type Level = 'mid' | 'low' | 'high';
-export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'amber';
+export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'amber';
 
 /** [left, bottom, right, top] in millimetres, relative to the feet, facing right. */
 export type Box = readonly [number, number, number, number];
@@ -82,6 +82,8 @@ export interface Move {
   echo?: number;
   /** A cloud gathers over whoever was struck, and a moment later thunder falls where he stood, with this share of the damage, per cent. */
   thunder?: number;
+  /** A blow that lands takes this much of the opponent's meter for itself. */
+  steal?: number;
   /** Clouds in a row ahead of him: how many, distance of the first and between them, ticks to the first and between them. */
   march?: readonly [number, number, number, number, number];
   /** Turned into another body: climbs to this height in so many ticks, hangs there, and falls on the opponent. */
@@ -255,6 +257,8 @@ export type GameEvent =
   | { type: 'string'; by: 0 | 1; n: number; x: number; y: number }
   /** Hum: the floor remembers a knock, somebody has stepped on it, a blow comes back. */
   | { type: 'laid' | 'rung' | 'echo' | 'cloud' | 'thunder'; by: 0 | 1; x: number; y: number }
+  /** Part of the meter has changed hands: from the one at `x`, `y` to `by`. */
+  | { type: 'steal'; by: 0 | 1; x: number; y: number; n: number }
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }
   | { type: 'jump' | 'land' | 'dash' | 'fall' | 'surge' | 'finale' | 'throw' | 'surgeEnd' | 'roar'; by: 0 | 1 }
   /** Cues of a finale or a throw. */

@@ -11,6 +11,12 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 /** Per stage: where the camera looks (across, up), how far it stands, how far round, how much higher. */
 const CAMERA = {
+  veles: [
+    [0.02, 0.5, 2.2, 0.6, 0.12],
+    [0.08, 1.9, 3.1, 0.5, 0],
+    [0.08, 2.0, 3.6, 0.5, 0],
+    [0.06, 2.0, 3.9, 0.5, 0],
+  ],
   perun: [
     [0.02, 0.5, 2.1, 0.6, 0.12],
     [0.06, 1.9, 2.9, 0.5, 0],
@@ -52,7 +58,7 @@ const CAMERA = {
 /** Rows of the second sheet, in the order of HEAT in src/app/faces.ts. */
 const MOODS = ['calm', 'rage', 'pain', 'weary', 'glad'];
 /** How far in front of the skull the middle of the head lies. */
-const MUZZLE = { zivra: 0.1, kordrak: 0.19, tykhovii: 0.21, vykhluna: 0.2, perun: 0.06, nadrohryz: 0.3 };
+const MUZZLE = { zivra: 0.1, kordrak: 0.19, tykhovii: 0.21, vykhluna: 0.2, perun: 0.06, veles: 0.08, nadrohryz: 0.3 };
 /** Those who are met only in a chapter of the tale, and how many times larger their heads are. */
 const GIANTS = { nadrohryz: { chapter: 'below', head: [0.72, 2.25, 2.25, 2.3] } };
 const [beast, address = 'http://localhost:4173/'] = process.argv.slice(2),
@@ -124,6 +130,9 @@ for (let i = 0; i < 4; i++) {
         g = big ? v.rigs[1].group : who.group;
       for (const o of s.children) if (o !== g && !o.isLight) o.visible = false;
       if (!i && !big) g.rotation.y = -0.35;
+      // nothing in front of the face: what it holds stays outside
+      const held = !big && i && v.rigs[0].look.body.tool;
+      if (held) for (const n of ['L', 'R']) who.bones.get(held.bones + n)?.b.scale.setScalar(0.001);
       const [x, up, far, turn, lift] = cam,
         skull = big ? who.bones.get('head').b.getWorldPosition(v.look.clone()) : g.position,
         y = up + (big ? skull.y : 0);

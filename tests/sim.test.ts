@@ -348,7 +348,7 @@ describe('combat rules', () => {
           }
         }
         expect(crash).toBe(1);
-        expect(high).toBeGreaterThan(me === 'tykhovii' ? 1000 : 1800);
+        expect(high).toBeGreaterThan(me === 'tykhovii' || me === 'veles' ? 1000 : 1800);
         expect(w.sceneOn).toBe(false);
         expect(w.f[0].form).toBe(0);
       }

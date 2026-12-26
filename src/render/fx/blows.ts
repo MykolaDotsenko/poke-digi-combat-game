@@ -1,11 +1,11 @@
-import { Thunder } from './thunder';
+import { Root } from './root';
 import type { Element } from '../../sim/types';
 import { PALETTE, hot, type N } from './pool';
 import * as THREE from 'three/webgpu';
 import { mix, mx_noise_float, positionLocal, smoothstep, vec3 } from 'three/tsl';
 
 /** What a blow looks like where it lands, and what the strongest moves do to the ring. */
-export class Blows extends Thunder {
+export class Blows extends Root {
   impact(x: number, y: number, el: Element, power: number, dir: number) {
     const p = PALETTE[el],
       z = 0.75,
@@ -80,6 +80,9 @@ export class Blows extends Thunder {
     } else if (el === 'hum') {
       if (power > 0.25) this.toll(x, y, 0.5 + power * 1.1, 2 + Math.round(power));
       this.bubbles(x, y, Math.round(2 + power * 7), 0.35, 1.2);
+    } else if (el === 'root') {
+      this.leaves(x, y, Math.round(3 + power * 11), 3 + power * 4);
+      this.spray(x, y, Math.round(4 + power * 8), p.core, 6, 2, 0.3);
     } else
       for (let i = 0; i < 2 + power * 4; i++)
         this.bolt(
@@ -126,6 +129,12 @@ export class Blows extends Thunder {
       // Sound is seen on water: beads rise, and now and then a ring goes out around her feet.
       this.bubbles(x, y + Math.random() * h * 0.7, strong ? 2 : Math.random() < 0.5 ? 1 : 0, 0.7, 1.1);
       if (Math.random() < (strong ? 0.12 : 0.03)) this.toll(x, y + 0.05, 1.5, 2, y < 0.1);
+      return;
+    }
+    if (el === 'root') {
+      // A wood does not burn: the dark thickens around him, and leaves go up in it.
+      this.murk(x, strong ? 2 : 1, 0.7);
+      if (Math.random() < (strong ? 0.8 : 0.3)) this.leaves(x + (Math.random() - 0.5) * 0.9, y + Math.random() * h * 0.5, 1, 2.4);
       return;
     }
     for (let i = 0; i < (strong ? 4 : 1); i++) {

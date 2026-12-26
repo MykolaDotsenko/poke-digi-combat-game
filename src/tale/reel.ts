@@ -1,14 +1,14 @@
 import type { Pose, Shot } from './shot';
 
 const still: Pose = { x: 0, y: 1, z: 10, turn: 0, up: 0 };
-/** The opening of the game: seven shots. */
+/** The opening of the game. */
 export const REEL: readonly Shot[] = [
   {
     cast: ['zivra', 'kordrak'],
     young: true,
     at: [-620, 560],
     place: 'meadow',
-    long: 13.4,
+    long: 12.9,
     from: { x: 0.6, y: 2.5, z: 14, turn: 0.34, up: 1.2 },
     to: { x: 0, y: 0.64, z: 5.2, turn: -0.12, up: 0.1 },
     tall: 1.35,
@@ -17,7 +17,7 @@ export const REEL: readonly Shot[] = [
     lines: [
       [0.7, 4.7, 'Колись люди збудували погодну мережу й забули про неї.'],
       [5.2, 9.9, 'Усередині виросла Кодрія: світ, де звірі живляться грозою, жаром і кригою.'],
-      [10.9, 13.3, 'А тоді небо тріснуло.'],
+      [10.7, 12.8, 'А тоді небо тріснуло.'],
     ],
     cues: [
       [2, { mood: 'glad' }, 0],
@@ -33,13 +33,13 @@ export const REEL: readonly Shot[] = [
     at: [-2600],
     look: 1,
     place: 'meadow',
-    long: 6.6,
+    long: 6.2,
     from: { x: 0.5, y: 1.1, z: 7, turn: -0.6, up: -0.5 },
     to: { x: 0.2, y: 1.5, z: 5.4, turn: -0.28, up: -0.2 },
     aside: 0.95,
     tall: 1.45,
     bar: 24,
-    lines: [[1.7, 6.4, 'Боялася грому. Тепер біжить йому назустріч.']],
+    lines: [[1.4, 6, 'Боялася грому. Тепер біжить йому назустріч.']],
     named: 1.1,
     cues: [
       [0.05, { walk: 0 }, 0],
@@ -69,12 +69,12 @@ export const REEL: readonly Shot[] = [
     at: [0],
     look: 1,
     place: 'mere',
-    long: 6.2,
+    long: 5.6,
     from: { x: 0.2, y: 1.7, z: 7.4, turn: -0.5, up: 0.5 },
     to: { x: 0.2, y: 1.6, z: 6.4, turn: 0.1, up: -0.1 },
     aside: 1.1,
     tall: 1.45,
-    lines: [[1.3, 6, 'Бачив, як усе сталося. І досі мовчить.']],
+    lines: [[1, 5.4, 'Бачив, як усе сталося. І досі мовчить.']],
     named: 0.7,
     cues: [[2.7, { move: 'shot' }, 0]],
   },
@@ -83,7 +83,7 @@ export const REEL: readonly Shot[] = [
     at: [0],
     look: 1,
     place: 'underice',
-    long: 8.4,
+    long: 7.2,
     from: { x: 0.2, y: 1.2, z: 5.4, turn: -0.4, up: -0.2 },
     to: { x: 0.1, y: 1, z: 5, turn: 0.1, up: 0.5 },
     aside: 1,
@@ -94,7 +94,7 @@ export const REEL: readonly Shot[] = [
     cues: [
       [2.4, { move: 'trick' }, 0],
       [4.6, { move: 'trick' }, 0],
-      [7, { mood: 'dread' }, 0],
+      [6.2, { mood: 'dread' }, 0],
     ],
   },
   {
@@ -115,11 +115,25 @@ export const REEL: readonly Shot[] = [
     ],
   },
   {
-    long: 6.4,
+    cast: ['veles', 'zivra'],
+    at: [0],
+    look: 1,
+    place: 'meadow',
+    long: 5.2,
+    from: { x: -0.2, y: 1.9, z: 6.4, turn: 0.5, up: 0.5 },
+    to: { x: 0.2, y: 1.6, z: 6, turn: 0, up: -0.3 },
+    aside: 1.1,
+    tall: 1.5,
+    lines: [[0.8, 5, 'Знає, де той грім. Відповідає загадкою.']],
+    named: 0.7,
+    cues: [[2.4, { move: 'trick' }, 0]],
+  },
+  {
+    long: 5.8,
     from: still,
     to: still,
     bar: null,
-    lines: [[4.1, 6.3, 'Цієї ночі відповіли.']],
+    lines: [[3.6, 5.7, 'Цієї ночі відповіли.']],
     cues: [
       [0.9, 'rap'],
       [1.75, 'rap'],
