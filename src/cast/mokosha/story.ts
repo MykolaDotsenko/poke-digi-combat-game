@@ -93,7 +93,7 @@ export const story: Pick<Beast, 'vow' | 'chapters'> = {
           say: 'Вузол розв’язано наполовину. За ним сидить Мокоша, яка колись погодилася заснути.',
           foe: 'echo',
           level: 2,
-          place: 'rift',
+          place: 'nava',
           name: 'Сонна Доля',
           rule: 'Божественна форма до кінця бою',
           mods: { fixed: 2, hp: -8, power: -28 },

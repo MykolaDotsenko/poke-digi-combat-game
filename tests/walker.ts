@@ -2,11 +2,13 @@ import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, U } from '../src/sim/types
 import type { Quest } from '../src/quest';
 import { SIZE } from '../src/quest/fray';
 import { vent } from '../src/quest/fire';
-import { firm, ground, left, top } from '../src/quest/land';
+import { buried, firm, ground, left, top } from '../src/quest/land';
 
 /** Plays the adventure the way a patient newcomer would: looks a jump ahead, strikes what stands in the way, hides from the sun. */
 export function walker() {
-  let hold = 0, // ticks for which the jump stays pressed
+  let climb: number | null = null, // the middle of the plank he is jumping up to
+    sprung = -1, // the plank he has jumped from
+    hold = 0, // ticks for which the jump stays pressed
     tap = 0,
     stuck = 0,
     retreat = false,
@@ -42,6 +44,27 @@ export function walker() {
         return (ahead ? 0 : go(worm.x)) | press(tap % 50 < 25 ? LIGHT : HEAVY, 8);
       }
       return hold ? U : 0;
+    }
+    const dark = q.foes.find((e) => e.kind === 'shadow');
+    // ---- the shadow of the old leader ----
+    if (q.locked && dark) {
+      const d = Math.abs(dark.x - f.x),
+        ahead = dark.x > f.x === f.facing > 0;
+      if (hold) return U;
+      const w = q.hazards.find((h) => h.kind === 'ridge' && Math.abs(h.x - f.x) < 1500 && (h.x - f.x) * h.vx < 0),
+        runner = q.foes.find((e) => e.kind === 'umbra' && e.state === 'sweep' && Math.abs(e.x - f.x) < 2200 && (f.x - e.x) * e.face > 0);
+      if (w || (dark.state === 'sweep' && d < 3000 && (f.x - dark.x) * dark.face > 0)) {
+        hold = 14;
+        return U;
+      }
+      if ((dark.state === 'inhale' && dark.t > 6) || runner) return f.y === 0 ? press(SPECIAL, 12) : 0;
+      if (dark.state === 'aim') return dark.t > 24 ? (f.x < (level.field[0] + level.field[1]) / 2 ? R : L) : 0;
+      if (['rest', 'choke', 'drift', 'call', 'hail'].includes(dark.state)) {
+        if (!q.echo && f.y === 0) return press(SPECIAL, 12);
+        if (d > 1600) return go(dark.x);
+        return (ahead ? 0 : go(dark.x)) | press(tap % 50 < 25 ? LIGHT : HEAVY, 8);
+      }
+      return 0;
     }
     const old = q.foes.find((e) => e.kind === 'leshy');
     // ---- the master of the forest ----
@@ -88,11 +111,25 @@ export function walker() {
     }
     // ---- somebody in the way ----
     const foe = q.foes
-      .filter((e) => e.state !== 'dead' && e.kind !== 'lady' && e.x > f.x - 1500 && e.x < f.x + 2600 && Math.abs(e.y - feet) < 2600)
+      .filter(
+        (e) =>
+          e.state !== 'dead' &&
+          e.kind !== 'lady' &&
+          !(e.kind === 'hand' && buried(e)) &&
+          e.kind !== 'moth' &&
+          e.x > f.x - 1500 &&
+          e.x < f.x + 2600 &&
+          Math.abs(e.y - feet) < 2600,
+      )
       .sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x))[0];
     if (foe && f.y === 0 && !hold) {
       const d = Math.abs(foe.x - f.x),
         ahead = foe.x > f.x === f.facing > 0;
+      if (foe.kind === 'umbra' && !q.echo && d < 2600) return press(SPECIAL, 12);
+      if (foe.kind === 'mare' && foe.state === 'strike' && d < 2300 && (f.x - foe.x) * foe.face > 0) {
+        hold = 14;
+        return U;
+      }
       if (foe.kind === 'cinder') {
         if (foe.state === 'reel') return d < 2600 ? (foe.x > f.x ? L : R) : 0;
         if (d < 1500) return ahead ? press(LIGHT, 6) : go(foe.x);
@@ -135,6 +172,42 @@ export function walker() {
       }
       return R;
     }
+    // ---- lamps ----
+    const lamps = (level.lamps ?? []).find((r) => !q.done.has(r.sign) && f.x > r.at[0].x - 1500 && f.x < r.at.at(-1)!.x + 9000);
+    if (lamps) {
+      const p = lamps.at.find((_, i) => !q.done.has(`${lamps.sign}${i}`))!,
+        d = p.x - f.x;
+      if (f.y > 0 && climb !== null) return (hold ? U : 0) | go(climb);
+      climb = null;
+      if (p.y > feet + 2600) {
+        // up over the planks before it; they lie to the left of every lamp that hangs high
+        const step = level.planks
+          .filter((o) => (o.shape === 'stone' || o.shape === 'shade' || o.shape === 'moon') && Math.abs(o.x + (o.w >> 1) - p.x) < 8000)
+          .filter((o) => o.y > feet + 600 && o.y < feet + 2500 && o.y < p.y)
+          .sort((a, b) => Math.abs(a.x + (a.w >> 1) - p.x) - Math.abs(b.x + (b.w >> 1) - p.x))[0];
+        if (step) {
+          const lit = step.shape === 'moon' ? q.echo > 160 : step.shape === 'shade' ? !q.echo : true,
+            m = step.x + (step.w >> 1),
+            side = m > f.x ? 1 : -1;
+          if (!lit) return press(SPECIAL, 20);
+          const gap = Math.abs(m - f.x);
+          if (q.on >= 0 ? gap < 3700 : gap > 1500 && gap < 3000) {
+            hold = 26;
+            climb = m;
+            return U | (side > 0 ? R : L);
+          }
+          return gap <= 1500 ? L : go(m);
+        }
+      }
+      if (f.y > 0) return (hold ? U : 0) | go(p.x) | (Math.abs(d) < 1300 && f.vy < 90 ? press(LIGHT, 6) : 0);
+      if (Math.abs(d) > 700) return go(p.x);
+      if (d > 0 !== f.facing > 0 && Math.abs(d) > 200) return go(p.x + (d > 0 ? 400 : -400)) || (d > 0 ? R : L);
+      if (p.y > feet + 1500) {
+        hold = 20;
+        return U;
+      }
+      return press(LIGHT, 10);
+    }
     // ---- the stones and their gate ----
     const g = level.choirs.find((c) => !q.done.has(c.sign) && f.x > c.x[0] - 1500);
     if (g && f.y === 0) {
@@ -162,6 +235,20 @@ export function walker() {
     const skin = level.planks.find((p) => p.shape === 'crust' && p.x > f.x - 200 && p.x < f.x + 1900 && p.y < feet + 1500);
     if (skin && f.y === 0 && level.planks[q.on]?.shape !== 'crust' && q.echo < 330 && ground(level, skin.x + 300) < -5000)
       return q.echo > 250 ? 0 : press(SPECIAL, 20);
+    // ---- a hand under the ground: whoever keeps going is not where it comes up ----
+    const grip = q.foes.find((e) => e.kind === 'hand' && e.state === 'aim' && Math.abs(e.x - f.x) < 1000);
+    if (grip) return R;
+    // ---- light or dark: whichever carries the next plank ----
+    if (level.dusk && f.y === 0) {
+      const here = level.planks[q.on]?.shape;
+      const next = level.planks
+        .map((p, i) => ({ p, s: q.planks[i], i }))
+        .filter(({ p, i }) => i !== q.on && p.x > f.x - 300 && p.x < f.x + 3900 && p.y < feet + 1900 && ground(level, p.x + 1000) < -5000)
+        .sort((a, b) => a.p.x - b.p.x)[0];
+      if (next?.p.shape === 'moon' && here !== 'shade' && here !== 'crumb') {
+        if (here !== 'moon' && q.echo < 330) return press(SPECIAL, 20);
+      } else if (next?.p.shape === 'shade' && q.echo && here !== 'moon') return press(SPECIAL, 20);
+    }
     // ---- a cable ----
     const c = level.cables.find((k) => k.x - f.x > 0 && k.x - f.x < 1500);
     if (c && f.y === 0) {
@@ -171,11 +258,14 @@ export function walker() {
     // ---- the ground ends ----
     const over = (x: number) => {
       let best = ground(level, x);
+      // souls carry as well as a floor does
+      for (const d of level.drafts ?? [])
+        if (x > d.x + 300 && x < d.x + d.w && feet < d.to + 1500 && feet > d.y - 400) best = Math.max(best, feet);
       level.planks.forEach((p, i) => {
         const s = q.planks[i];
         if (
           firm(q, p, s) &&
-          p.shape !== 'moon' &&
+          (p.shape !== 'moon' || !!level.dusk) &&
           (p.shape !== 'crust' || ground(level, p.x + 200) < -5000) &&
           x > left(p, s) &&
           x < left(p, s) + p.w &&
@@ -186,6 +276,7 @@ export function walker() {
       return best;
     };
     if (f.y === 0) {
+      sprung = q.on;
       const riding = q.on >= 0 && level.planks[q.on].shape === 'lift' ? level.planks[q.on] : null;
       const shy = level.planks.findIndex((p, i) => p.shy && i !== q.on && left(p, q.planks[i]) + p.w > f.x + 500 && p.x - f.x < 9000),
         s = q.planks[shy];
@@ -217,6 +308,22 @@ export function walker() {
       return R | (stuck > 40 ? U : 0) | (stuck > 40 ? ((hold = 20), 0) : 0);
     }
     // ---- in the air ----
+    const souls = level.drafts?.find((d) => f.x > d.x - 200 && f.x < d.x + d.w && feet < d.to + 1500);
+    if (souls) return feet > souls.to - 1500 ? R : go(souls.x + (souls.w >> 1));
+    if (level.dusk && !hold) {
+      // the first thing ahead that carries: he comes down in the middle of it, not beyond
+      const next = level.planks
+        .map((p, i) => ({ p, s: q.planks[i], i }))
+        .filter(
+          ({ p, s, i }) => i !== sprung && firm(q, p, s) && left(p, s) + p.w > f.x && left(p, s) < f.x + 3000 && top(p, s) < feet + 200,
+        )
+        .sort((a, b) => a.p.x - b.p.x)[0];
+      if (next) {
+        const drop = feet - top(next.p, next.s),
+          t = (f.vy + Math.sqrt(f.vy * f.vy + 18 * Math.max(0, drop))) / 9;
+        return f.x + f.vx * t > left(next.p, next.s) + next.p.w - 700 ? L : R;
+      }
+    }
     const below = over(f.x);
     if (f.vy < 0 && below > feet - 1500 && below > ground(level, f.x) + 900 && over(f.x + 900) < below - 900) return f.vx > 20 ? L : 0;
     const deep = over(f.x) < feet - 5000 && over(f.x + 900) < feet - 5000;

@@ -2,6 +2,7 @@ import ring from '../assets/doors/ring.webp';
 import road from '../assets/doors/road.webp';
 import wood from '../assets/doors/wood.webp';
 import span from '../assets/doors/bridge.webp';
+import roots from '../assets/doors/nava.webp';
 import type { Script } from '../tale/quest';
 import { $, live, menu, sound } from './desk';
 import { cfg } from './settings';
@@ -15,7 +16,7 @@ import '../ui/gates.css';
 
 /** The main page: two doors. Behind one they fight, behind the other they walk. */
 
-const PICTURES: Record<string, string> = { meadows: road, forest: wood, bridge: span };
+const PICTURES: Record<string, string> = { meadows: road, forest: wood, bridge: span, nava: roots };
 /** How far he has come in a chapter: `null` = has not set out yet, or has come back to begin anew. */
 const halfway = (s: Script) => {
   const old = cfg.quest[s.level.id];
@@ -63,7 +64,7 @@ export function gates() {
 export function chapters() {
   show('menu');
   menu.className = 'panel gates chapters';
-  menu.innerHTML = `<h1>Пригода</h1><div class="doors">${SCRIPTS.map((s, i) =>
+  menu.innerHTML = `<h1>Пригода</h1><div class="doors" style="--n:${SCRIPTS.length}">${SCRIPTS.map((s, i) =>
     door(`ch${i}`, PICTURES[s.level.id], s.name, `Розділ ${s.n}${whole(s) ? ' ★' : ''}`, news(s)),
   ).join('')}</div><div class="row"><button class="btn" id="back">Назад</button>${SCRIPTS.map((s, i) =>
     halfway(s) ? `<button class="btn" id="anew${i}">Розділ ${s.n} спочатку</button>` : '',

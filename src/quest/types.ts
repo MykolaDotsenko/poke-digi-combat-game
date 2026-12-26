@@ -7,9 +7,25 @@ import type { CharId, World } from '../sim/types';
  */
 
 /** What stands in the way. */
-export type BossKind = 'lady' | 'leshy' | 'serpent';
+export type BossKind = 'lady' | 'leshy' | 'serpent' | 'shadow';
 export type FoeKind =
-  'roller' | 'straw' | 'magpie' | 'mound' | 'stump' | 'wisp' | 'weaver' | 'boar' | 'cinder' | 'kite' | 'warden' | 'toad' | BossKind;
+  | 'roller'
+  | 'straw'
+  | 'magpie'
+  | 'mound'
+  | 'stump'
+  | 'wisp'
+  | 'weaver'
+  | 'boar'
+  | 'cinder'
+  | 'kite'
+  | 'warden'
+  | 'toad'
+  | 'umbra'
+  | 'mare'
+  | 'moth'
+  | 'hand'
+  | BossKind;
 export type FoeState =
   | 'sleep'
   | 'wake'
@@ -68,9 +84,10 @@ export interface Foe {
 
 /**
  * `cap` = a mushroom that throws up whoever lands on it; `strider` = the back of a tree that walks;
- * `crust` = the river of fire holds its breath and carries, but only while a howl rings; `swing` hangs on chains; `ember` = iron that grows hot underfoot
+ * `crust` = the river of fire holds its breath and carries, but only while a howl rings; `swing` hangs on chains; `ember` = iron that grows hot underfoot;
+ * `shade` = a slab of darkness, the other half of `moon`: it carries as long as no howl rings
  */
-export type Shape = 'stone' | 'moon' | 'crumb' | 'lift' | 'rick' | 'root' | 'cap' | 'strider' | 'crust' | 'swing' | 'ember';
+export type Shape = 'stone' | 'moon' | 'crumb' | 'lift' | 'rick' | 'root' | 'cap' | 'strider' | 'crust' | 'swing' | 'ember' | 'shade';
 /** Something to stand on that is not the ground. One goes up through it and drops down through it. */
 export interface Plank {
   /** left end, right end, height of the top */ x: number;
@@ -138,6 +155,18 @@ export interface Vent {
   off: number;
   shift: number;
 }
+/** Souls rise here, from `y` up to `to`, and take along whoever steps in. */
+export interface Draft {
+  x: number;
+  w: number;
+  y: number;
+  to: number;
+}
+/** Lamps that wait for a blow; when all of them burn, the sign is given. */
+export interface Lamps {
+  at: readonly Spot[];
+  sign: string;
+}
 /** Between the two the fire runs after him over the bridge. */
 export interface Chase {
   x: number;
@@ -182,7 +211,7 @@ export interface Region {
   x: number;
   name: string;
   /** the light and the weather, see src/render/quest */ mood:
-    'frost' | 'wires' | 'noon' | 'edge' | 'thicket' | 'heart' | 'ash' | 'river' | 'span';
+    'frost' | 'wires' | 'noon' | 'edge' | 'thicket' | 'heart' | 'ash' | 'river' | 'span' | 'shore' | 'roots' | 'lethe';
 }
 export interface Level {
   id: string;
@@ -202,6 +231,9 @@ export interface Level {
   loops: readonly Loop[];
   vents?: readonly Vent[];
   chases?: readonly Chase[];
+  drafts?: readonly Draft[];
+  lamps?: readonly Lamps[];
+  /** below the world a howl is light, and a second one puts it out */ dusk?: boolean;
   /** here the ground is a bridge: from, to */ decks?: readonly (readonly [number, number])[];
   gusts: readonly Gust[];
   spawns: readonly Spawn[];
@@ -230,6 +262,12 @@ export type QuestEvent =
   | { type: 'leshy'; what: 'rise' | 'small' | 'found' | 'wrong' | 'tall' | 'kneel'; x: number; y: number; n: number }
   /** the way has led him back; a tree has made a step behind him */
   | { type: 'serpent'; what: 'rise' | 'inhale' | 'blaze' | 'choke' | 'head' | 'kneel'; x: number; y: number; n: number }
+  /** what the shadow of the old leader does; `answer` = the pack has heard the howl */
+  | { type: 'shadow'; what: 'rise' | 'gather' | 'flood' | 'choke' | 'grow' | 'answer' | 'kneel'; x: number; y: number; n: number }
+  /** a lamp burns; a blow goes through a shadow; the light has been eaten; the souls have taken him along; he has put his own light out */
+  | { type: 'lit'; n: number; x: number; y: number }
+  | { type: 'smoke' | 'dim' | 'draft'; x: number; y: number }
+  | { type: 'hush' }
   /** the river is about to spit, spits; pitch has come down */
   | { type: 'seethe' | 'spout' | 'splash' | 'sear'; x: number; y: number }
   /** the fire on the bridge */

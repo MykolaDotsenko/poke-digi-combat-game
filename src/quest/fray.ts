@@ -3,7 +3,7 @@ import { BITTEN, LOOSE, snatch } from '../sim/calls';
 import { def, hurtbox, invulnerable, maxHp, moveOf, overlap, rage, stageOf } from '../sim/fighter';
 import { set } from '../sim/state';
 import type { Move } from '../sim/types';
-import { ground } from './land';
+import { buried, ground } from './land';
 import type { Foe, FoeKind, Quest } from './types';
 
 /** Who strikes whom out here. */
@@ -25,9 +25,14 @@ export const SIZE: Record<FoeKind, readonly [half: number, tall: number]> = {
   warden: [560, 2250],
   toad: [640, 1050],
   serpent: [820, 1350],
+  umbra: [560, 1150],
+  mare: [560, 1000],
+  moth: [440, 700],
+  hand: [480, 1700],
+  shadow: [1000, 1900],
 };
 /** Those one meets only once, at the end. */
-export const RULERS: ReadonlySet<FoeKind> = new Set<FoeKind>(['lady', 'leshy', 'serpent']);
+export const RULERS: ReadonlySet<FoeKind> = new Set<FoeKind>(['lady', 'leshy', 'serpent', 'shadow']);
 const SMALL = new Set<Foe['state']>(['hide', 'found']);
 export const HP: Record<FoeKind, number> = {
   roller: 30,
@@ -45,6 +50,11 @@ export const HP: Record<FoeKind, number> = {
   warden: 280,
   toad: 140,
   serpent: 2700,
+  umbra: 150,
+  mare: 170,
+  moth: 50,
+  hand: 190,
+  shadow: 2800,
 };
 export const boxOf = (e: Foe): [number, number, number, number] => {
   const [half, tall] = e.kind === 'leshy' && SMALL.has(e.state) ? [440, 1350] : SIZE[e.kind];
@@ -142,6 +152,14 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   if (e.kind === 'lady' && ['rise', 'blaze', 'sink', 'ask'].includes(e.state)) return false;
   if (e.kind === 'leshy' && ['sleep', 'sink', 'hide', 'grow', 'kneel'].includes(e.state)) return false;
   if (e.kind === 'serpent' && ['sleep', 'wake', 'swap', 'kneel'].includes(e.state)) return false;
+  if (e.kind === 'shadow' && ['sleep', 'wake', 'swap', 'kneel'].includes(e.state)) return false;
+  if (e.kind === 'hand' && buried(e)) return false;
+  // in the dark a shadow is only a place without light
+  if (e.kind === 'umbra' && !q.echo) {
+    e.hurt = 14;
+    q.events.push({ type: 'smoke', x: e.x, y: e.y + 700 });
+    return false;
+  }
   e.hurt = shot ? 14 : 9;
   if (e.kind === 'cinder') {
     // nobody breaks a coal; one sends it to somebody else
@@ -185,6 +203,8 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   if (e.kind === 'leshy' && !tired) dmg = dmg >> 1;
   // scales are thin only where he breathes
   if (e.kind === 'serpent' && !tired) dmg = (dmg * 3) >> 2;
+  // it has a body only as long as somebody howls
+  if (e.kind === 'shadow' && !tired && !q.echo) dmg = dmg >> 1;
   if (tired) dmg = Math.trunc((dmg * 5) / 4);
   e.hp = Math.max(0, e.hp - dmg);
   f.meter = Math.min(METER, f.meter + 12 + (dmg >> 2));
@@ -203,7 +223,7 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   });
   say(q, 'hurt', e, dir, heavy);
   if (!ruler && f.pack && !shot) snatch(w, 0, e.x, y - q.floor);
-  if (e.kind === 'leshy' || e.kind === 'serpent') return true;
+  if (e.kind === 'leshy' || e.kind === 'serpent' || e.kind === 'shadow') return true;
   if (e.kind === 'lady') {
     if (e.hp === 0) return true;
     // she gives way only to weight, and not in the middle of what she does
@@ -213,7 +233,7 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   if (e.hp === 0) {
     enter(e, 'dead');
     e.vx = dir * (heavy ? 95 : 50);
-    e.vy = e.kind === 'magpie' || e.kind === 'wisp' || e.kind === 'weaver' || e.kind === 'kite' ? 20 : 90;
+    e.vy = e.kind === 'magpie' || e.kind === 'wisp' || e.kind === 'weaver' || e.kind === 'kite' || e.kind === 'moth' ? 20 : 90;
     say(q, 'fell', e, dir, heavy);
     q.purse += e.loot;
     e.loot = 0;
@@ -224,7 +244,8 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
       enter(e, 'reel');
       if (e.kind !== 'weaver' && e.kind !== 'wisp') e.n = heavy ? 30 : 17;
       e.vx = dir * (e.kind === 'mound' ? 26 : heavy ? 78 : 40);
-      if (e.kind !== 'magpie' && (m.launch || heavy)) e.vy = e.kind === 'mound' ? 0 : 54;
+      if (e.kind === 'hand') e.vx = 0;
+      else if (e.kind !== 'magpie' && (m.launch || heavy)) e.vy = e.kind === 'mound' ? 0 : 54;
       if (e.kind === 'magpie') e.vy = -30;
     }
   }

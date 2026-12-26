@@ -3,7 +3,8 @@ import { create, resume, save, settle, step, type Quest } from '../src/quest';
 import { meadows } from '../src/quest/levels/meadows';
 import { forest } from '../src/quest/levels/forest';
 import { bridge } from '../src/quest/levels/bridge';
-import { ground, top } from '../src/quest/land';
+import { nava } from '../src/quest/levels/nava';
+import { firm, ground, top } from '../src/quest/land';
 import { walker } from './walker';
 
 /** The whole road, walked by somebody who only knows what can be seen. */
@@ -250,6 +251,116 @@ describe('the bridge over the river of fire', () => {
       k.locked = true;
       Object.assign(e, { state: 'inhale', t: 0, x: f.x + 5000, y: k.floor + 700 });
       for (let i = 0; i < 110; i++) {
+        step(k, howl && i > 20 && i < 23 ? 64 : 0);
+        seen.add(e.state);
+      }
+      return seen;
+    };
+    expect(states(true)).toContain('choke');
+    expect(states(true)).not.toContain('blaze');
+    expect(states(false)).toContain('blaze');
+  });
+});
+
+describe('under the roots of the Oak', () => {
+  const q = create(nava),
+    { seen } = walk(q, 90000, (k) => k.phase === 'done');
+  it('can be walked to the shadow of the old leader, and past it', () => {
+    if (process.env.V)
+      console.log(q.phase, q.w.f[0].x, q.floor, q.ticks / 3600, 'falls', q.falls, 'baba', q.baba, 'grains', q.grains.size, seen);
+    expect(q.phase).toBe('done');
+    expect(q.baba).toBe(nava.babas.length - 1);
+  });
+  it('keeps everything on firm ground', () => {
+    for (const b of nava.babas) expect(Math.abs(b.y - ground(nava, b.x))).toBeLessThan(120);
+    for (const t of nava.triggers) expect(ground(nava, t.x)).toBeGreaterThan(-500);
+    for (const s of nava.spawns) if (s.kind !== 'moth') expect(ground(nava, s.x), `${s.kind} ${s.x}`).toBeGreaterThan(-500);
+  });
+  /** Alone at one place, with nobody around but `kinds`. */
+  const alone = (x: number, ...kinds: string[]) => {
+    const k = create(nava),
+      f = k.w.f[0];
+    for (const t of nava.triggers) k.done.add(t.id);
+    k.foes = kinds.map((n) => k.foes.find((e) => e.kind === n)!);
+    f.x = k.firm = x;
+    k.floor = ground(nava, x);
+    k.look = f.facing = 1;
+    return { k, f };
+  };
+  /** Steps with pauses, so that a second press counts as a new one. */
+  const press = (k: ReturnType<typeof create>, button: number, after = 20) => {
+    const all: string[] = [];
+    for (let i = 0; i < after; i++) all.push(...step(k, i < 2 ? button : 0).events.map((e) => e.type));
+    return all;
+  };
+  it('has darkness that carries until somebody howls, and light that carries until somebody stops', () => {
+    const k = create(nava),
+      dark = nava.planks.findIndex((p) => p.shape === 'shade'),
+      moon = nava.planks.findIndex((p) => p.shape === 'moon');
+    for (const echo of [0, 400]) {
+      k.echo = echo;
+      expect(firm(k, nava.planks[dark], k.planks[dark])).toBe(!echo);
+      expect(firm(k, nava.planks[moon], k.planks[moon])).toBe(!!echo);
+    }
+  });
+  it('lets a second howl put the light out', () => {
+    const { k } = alone(9000);
+    press(k, 64, 60);
+    expect(k.echo).toBeGreaterThan(0);
+    expect(press(k, 64, 60)).toContain('hush');
+    expect(k.echo).toBe(0);
+  });
+  it('gives a shadow a body only while it is light', () => {
+    const struck = (echo: number) => {
+      const { k, f } = alone(9000, 'umbra'),
+        [e] = k.foes,
+        before = e.hp;
+      Object.assign(e, { state: 'rest', t: 0, x: f.x + 1000, y: k.floor });
+      k.echo = echo;
+      const seen = press(k, 16, 14);
+      return { hurt: before - e.hp, seen };
+    };
+    expect(struck(0)).toMatchObject({ hurt: 0 });
+    expect(struck(0).seen).toContain('smoke');
+    expect(struck(400).hurt).toBeGreaterThan(0);
+  });
+  it('lets a plain blow reach the head of the mare and the hand of the roots', () => {
+    for (const kind of ['mare', 'hand', 'shadow']) {
+      const { k, f } = alone(kind === 'shadow' ? 446000 : 9000, kind),
+        [e] = k.foes,
+        before = e.hp;
+      if (kind === 'shadow') k.locked = true;
+      k.echo = 400;
+      Object.assign(e, { state: 'rest', t: 0, x: f.x + 1100, y: k.floor });
+      press(k, 16, 14);
+      expect(e.hp, kind).toBeLessThan(before);
+    }
+  });
+  it('opens the roots when every lamp of the row burns, and lets souls carry him up', () => {
+    const [row] = nava.lamps!,
+      { k, f } = alone(row.at[0].x - 900);
+    row.at.slice(1).forEach((_, i) => k.done.add(`${row.sign}${i + 1}`));
+    expect(k.done.has(row.sign)).toBe(false);
+    f.y = Math.max(0, row.at[0].y - k.floor - 1000);
+    press(k, 16, 14);
+    expect(k.done.has(row.sign)).toBe(true);
+    const d = nava.drafts![0],
+      up = alone(d.x + (d.w >> 1));
+    let top = 0;
+    for (let i = 0; i < 90; i++) {
+      step(up.k, 0);
+      top = Math.max(top, up.k.floor + up.f.y);
+    }
+    expect(top).toBeGreaterThan(d.to - 600);
+  });
+  it('chokes the shadow on a howl, and only then', () => {
+    const states = (howl: boolean) => {
+      const { k, f } = alone(446000, 'shadow'),
+        [e] = k.foes,
+        seen = new Set<string>();
+      k.locked = true;
+      Object.assign(e, { state: 'inhale', t: 0, x: f.x + 5000, y: k.floor });
+      for (let i = 0; i < 130; i++) {
         step(k, howl && i > 20 && i < 23 ? 64 : 0);
         seen.add(e.state);
       }

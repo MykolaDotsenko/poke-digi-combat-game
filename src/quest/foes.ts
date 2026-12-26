@@ -6,6 +6,8 @@ import { cinder, flame, kite, toad, warden } from './embers';
 import { lady } from './lady';
 import { leshy } from './leshy';
 import { serpent } from './serpent';
+import { hand, mare, moth, umbra } from './shades';
+import { shadow } from './shadow';
 import { boar, stump, weaver, wisp } from './woods';
 import type { Foe, Quest } from './types';
 
@@ -226,7 +228,28 @@ function mound(q: Quest, e: Foe) {
   }
 }
 
-const KINDS = { roller, straw, magpie, mound, lady, stump, wisp, weaver, boar, leshy, cinder, kite, warden, toad, serpent };
+const KINDS = {
+  roller,
+  straw,
+  magpie,
+  mound,
+  lady,
+  stump,
+  wisp,
+  weaver,
+  boar,
+  leshy,
+  cinder,
+  kite,
+  warden,
+  toad,
+  serpent,
+  umbra,
+  mare,
+  moth,
+  hand,
+  shadow,
+};
 export function foes(q: Quest) {
   const x = q.w.f[0].x;
   for (const e of [...q.foes]) {

@@ -27,7 +27,7 @@ type N = any;
 export type Parts = Map<string, THREE.BufferGeometry>;
 
 /** Reads a set of loose parts, each with its joint at zero. */
-export async function parts(file: 'steppe' | 'lady' | 'forest' | 'bridge'): Promise<Parts> {
+export async function parts(file: 'steppe' | 'lady' | 'forest' | 'bridge' | 'nava'): Promise<Parts> {
   const { scene } = await load(`arena/${file}.glb.gz`),
     all: Parts = new Map();
   scene.traverse((o) => {
@@ -55,14 +55,17 @@ export const mood = (hue = '#ffb347'): Mood => ({
 
 /**
  * Painted in three tones like the fighters: a clear shadow, a clear light, a bright edge.
- * uv.y tells the kind: 0 cloth and skin, 1 polished, 2 metal, 3 light, 4 straw, 5 stone, 6 earth; uv.x how loosely it hangs, on stone how much it glows.
+ * uv.y tells the kind: 0 cloth and skin, 1 polished, 2 metal, 3 light, 4 straw, 5 stone, 6 earth, 7 a root that stands, 8 one that lies;
+ * uv.x how loosely it hangs, on stone and on roots how much it glows.
  */
 export function stuff(t: N, k: Mood, frost: N = float(0) as N, sewn?: (at: N, cloth: N) => N): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }),
     way: N = attribute('uv', 'vec2'),
     at: N = vec2(way.x, way.y.oneMinus()), // the exporter turns this one upside down
     is = (n: number): N => step(at.y.sub(n).abs(), 0.45),
-    [wet, metal, light, straw, stone, soil] = [is(1), is(2), is(3), is(4), is(5), is(6)],
+    [wet, metal, light, straw, stone, soil, up, along] = [is(1), is(2), is(3), is(4), is(5), is(6), is(7), is(8)],
+    root: N = up.add(along),
+    hard: N = stone.add(root),
     raw: N = attribute('color', 'vec3'),
     q: N = positionLocal,
     w: N = positionWorld,
@@ -72,7 +75,7 @@ export function stuff(t: N, k: Mood, frost: N = float(0) as N, sewn?: (at: N, cl
     glow: N = k.glow,
     flash: N = k.flash,
     gone: N = k.gone,
-    loose: N = at.x.mul(stone.oneMinus());
+    loose: N = at.x.mul(hard.oneMinus());
   // Cloth and hair: slow waves run from where they are fastened to the hem.
   const wave: N = sin(t.mul(2.3).sub(loose.mul(4.2)).add(q.x.mul(3)).add(q.z.mul(2.4))),
     small: N = sin(t.mul(5.1).sub(loose.mul(8)).add(q.z.mul(9)).add(q.x.mul(7)));
@@ -89,6 +92,8 @@ export function stuff(t: N, k: Mood, frost: N = float(0) as N, sewn?: (at: N, cl
   // stone is chipped, earth is clods: both are read from the same rough noise
   const rough: N = stone.add(soil).clamp(0, 1),
     chips: N = mx_fractal_noise_float(q.mul(mix(float(7), float(4.4), soil)), 4),
+    // furrows run with the root
+    furrow: N = mx_fractal_noise_float(q.mul(mix(vec3(15, 1.9, 15), vec3(1.9, 15, 15), along)), 3).mul(root),
     crack: N = smoothstep(0.05, 0, abs(mx_noise_float(q.mul(2.6).add(11))).sub(0.012)).mul(stone);
   paint = paint
     .mul(
@@ -101,8 +106,9 @@ export function stuff(t: N, k: Mood, frost: N = float(0) as N, sewn?: (at: N, cl
         rough,
       ),
     )
-    .mul(crack.mul(0.32).oneMinus());
-  m.normalNode = bumpMap(chips.mul(0.045).sub(crack.mul(0.02)).mul(rough) as N);
+    .mul(crack.mul(0.32).oneMinus())
+    .mul(furrow.mul(0.62).add(1).clamp(0.35, 1.45));
+  m.normalNode = bumpMap(chips.mul(0.045).sub(crack.mul(0.02)).mul(rough).add(furrow.mul(0.04)) as N);
   // hoarfrost lies on whatever looks up
   const rime: N = smoothstep(0.25, 0.75, (normalWorld as N).y.add(mx_noise_float(w.mul(5)).mul(0.35)))
     .mul(frost)
@@ -112,7 +118,8 @@ export function stuff(t: N, k: Mood, frost: N = float(0) as N, sewn?: (at: N, cl
   const torn: N = mx_noise_float(q.mul(9)).mul(0.5).add(0.5),
     edge: N = smoothstep(gone.add(0.09), gone, torn).mul(step(0.001, gone));
   m.maskNode = torn.greaterThanEqual(gone.mul(1.12).sub(0.02));
-  const carved: N = stone.mul(at.x);
+  // on a root the light comes out of the furrows, on stone out of what is carved
+  const carved: N = hard.mul(at.x).mul(mix(float(1), smoothstep(0.06, -0.2, furrow).mul(0.85).add(0.06), root));
   m.colorNode = mix(paint, vec3(0, 0, 0), light.mul(0.6).max(carved.mul(0.5)));
   m.roughnessNode = mix(mix(float(0.86), float(0.34), wet), float(0.32), metal);
   m.metalnessNode = metal.mul(0.78);

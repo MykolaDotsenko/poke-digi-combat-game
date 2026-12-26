@@ -266,6 +266,37 @@ export class Marks extends Paints {
         size: 0.012 + Math.random() * 0.014,
       });
   }
+  /** Somebody on the way up: slow, winding a little. */
+  soul(x: number, tint: string, wide = 15) {
+    this.streak.add(hot(tint, 1.35), {
+      x: x + (Math.random() - 0.5) * wide,
+      y: 0.05 + Math.random() * 1.6,
+      z: -5.5 + Math.random() * 6.5,
+      vx: (Math.random() - 0.5) * 0.35,
+      vy: 0.45 + Math.random() * 0.9,
+      drag: 0.999,
+      life: 2.4 + Math.random() * 2.2,
+      size: 0.014 + Math.random() * 0.02,
+    });
+  }
+  /** A spark that is being drunk: from `far` metres away it flies into a mouth. */
+  drawn(x: number, y: number, far: number) {
+    const a = Math.random() * 6.28,
+      r = far * (0.45 + Math.random() * 0.55),
+      dx = Math.cos(a) * r,
+      dy = Math.abs(Math.sin(a)) * r * 0.6,
+      life = 0.5 + Math.random() * 0.3;
+    this.streak.add(hot(Math.random() < 0.6 ? '#9af4ff' : '#ffd98a', 1.6), {
+      x: x + dx,
+      y: Math.max(0.1, y + dy - 0.4),
+      z: (Math.random() - 0.3) * 1.6,
+      vx: -dx / life,
+      vy: -(dy - 0.4) / life,
+      drag: 1,
+      life,
+      size: 0.03 + Math.random() * 0.03,
+    });
+  }
   /** Ice dust that catches the light, or sparks sinking upwards into the Core. */
   mote(x: number, rift: boolean) {
     if (Math.random() < 0.5)

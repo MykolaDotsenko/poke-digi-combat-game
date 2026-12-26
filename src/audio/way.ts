@@ -322,6 +322,121 @@ export const WAY: Record<string, Play> = {
       d.tone('sine', 700 + 420 * Math.sin(i * 2.3), 1200 + 500 * Math.sin(i * 1.7), 1.4 + i * 0.17, 0.08, 0.09, 0.01);
     [392, 493.9, 587.3, 784].forEach((h, i) => chime(d, h, 1.6 + i * 0.24, 0.12, 2));
   },
+  // ---- under the roots ----
+  'warn umbra': (d) => {
+    d.tone('sawtooth', 84, 132, 0, 0.5, 0.09, 0.2);
+    d.air('hiss', 'bandpass', [300, 1100], 0, 0.5, 0.3, 2.4, 0.4);
+  },
+  'deed umbra': (d) => d.air('hiss', 'bandpass', [500, 2100, 400], 0, 0.4, 0.5, 1.2, 0.25),
+  'hurt umbra': (d) => {
+    d.tone('sine', 420, 130, 0, 0.24, 0.24);
+    d.air('hiss', 'bandpass', [1800, 500], 0, 0.22, 0.4);
+  },
+  /** a blow that has met only darkness */ smoke: (d) => d.air('hiss', 'lowpass', [900, 180], 0, 0.3, 0.3, 0.8, 0.12),
+  'warn mare': (d) => {
+    // a neigh through dry teeth
+    for (let i = 0; i < 7; i++) d.tone('sawtooth', 640 - i * 38 + (i % 2) * 90, 560 - i * 38, i * 0.06, 0.06, 0.09);
+    d.air('stone', 'bandpass', [2100, 900], 0.05, 0.4, 0.2, 2, 0.2);
+  },
+  'deed mare': (d) => {
+    for (let i = 0; i < 4; i++) d.tone('triangle', 260, 120, i * 0.16, 0.09, 0.3);
+  },
+  'hurt mare': (d) => {
+    d.tone('triangle', 540, 230, 0, 0.12, 0.34);
+    d.air('stone', 'bandpass', [2300, 900], 0, 0.1, 0.6, 1.6);
+  },
+  'warn moth': (d) => {
+    for (let i = 0; i < 8; i++) d.air('hiss', 'bandpass', [1400, 700], i * 0.045, 0.035, 0.26, 1.4);
+    d.tone('sine', 1244, 1480, 0, 0.4, 0.06, 0.2);
+  },
+  'deed moth': (d) => d.air('hiss', 'bandpass', [800, 2600, 700], 0, 0.42, 0.34, 1.4, 0.3),
+  'hurt moth': (d) => d.air('hiss', 'bandpass', [3000, 900], 0, 0.2, 0.5),
+  'warn hand': (d) => {
+    d.tone('sine', 48, 74, 0, 0.6, 0.6, 0.15);
+    for (let i = 0; i < 6; i++) d.air('stone', 'bandpass', [600 + i * 180, 400], i * 0.08, 0.07, 0.4, 2);
+  },
+  'deed hand': (d) => {
+    d.tone('sine', 140, 38, 0, 0.5, 0.9);
+    d.air('stone', 'lowpass', [2800, 300], 0, 0.6, 0.8);
+  },
+  'hurt hand': (d) => {
+    d.tone('triangle', 240, 110, 0, 0.16, 0.4);
+    d.air('stone', 'bandpass', [1300, 480], 0, 0.2, 0.6);
+  },
+  lit: (d, n) => {
+    d.air('fire', 'bandpass', [500, 1900, 900], 0, 0.7, 0.4, 1, 0.15);
+    chime(d, [493.9, 587.3, 740][n % 3], 0.05, 0.22, 1.6);
+  },
+  dim: (d) => {
+    d.tone('sine', 740, 185, 0, 0.7, 0.2);
+    d.air('hiss', 'lowpass', [2400, 200], 0, 0.6, 0.4);
+  },
+  hush: (d) => {
+    d.tone('sine', 330, 220, 0, 0.6, 0.12, 0.05);
+    d.air('hiss', 'lowpass', [1500, 200], 0, 0.7, 0.24);
+  },
+  draft: (d) => {
+    [493.9, 587.3, 740, 987.8].forEach((h, i) => d.tone('sine', h, h * 1.12, i * 0.08, 0.9, 0.07, 0.2));
+    d.air('hiss', 'bandpass', [400, 1700], 0, 0.8, 0.3, 1, 0.3);
+  },
+  'warn shadow': (d) => {
+    d.tone('sawtooth', 55, 92, 0, 0.7, 0.16, 0.2);
+    d.air('hiss', 'bandpass', [240, 900], 0, 0.7, 0.34, 2, 0.4);
+  },
+  'deed shadow': (d) => {
+    d.tone('sine', 98, 24, 0, 0.9, 1);
+    d.air('hiss', 'lowpass', [2000, 160], 0, 0.8, 0.7);
+  },
+  'hurt shadow': (d) => {
+    d.tone('sine', 230, 74, 0, 0.26, 0.4);
+    d.air('hiss', 'bandpass', [1500, 380], 0, 0.24, 0.5);
+  },
+  'shadow rise': (d) => {
+    [46.2, 61.7, 92.5].forEach((h, i) => d.tone('sawtooth', h, h * 1.003, i * 0.22, 2.4, 0.11, 0.6));
+    d.tone('sine', 196, 147, 0.5, 1.8, 0.12, 0.5);
+    d.air('hiss', 'lowpass', [160, 900, 200], 0, 2.4, 0.6, 1, 0.7);
+  },
+  'shadow gather': (d) => {
+    d.air('hiss', 'bandpass', [3600, 300], 0, 1.7, 0.5, 1.4, 1.2);
+    d.tone('sine', 370, 62, 0, 1.7, 0.2, 0.8);
+  },
+  'shadow flood': (d) => {
+    d.tone('sine', 82, 24, 0, 1.4, 1);
+    d.air('hiss', 'lowpass', [1800, 140], 0, 1.6, 0.9);
+  },
+  'shadow choke': (d) => {
+    [987.8, 740, 587.3].forEach((h, i) => chime(d, h, i * 0.07, 0.2, 1.2));
+    d.tone('sawtooth', 185, 70, 0, 0.8, 0.12);
+  },
+  'shadow grow': (d) => {
+    d.tone('sawtooth', 62, 98, 0, 1.2, 0.18, 0.3);
+    d.tone('sawtooth', 93, 147, 0.1, 1.1, 0.1, 0.3);
+  },
+  /** seven of them, each from its own place and in its own time */ 'shadow answer': (d) => {
+    [196, 247, 220, 294, 185, 330, 247].forEach((h, i) => {
+      d.tone('sine', h, h * 1.34, 0.25 + i * 0.19, 1.5, 0.075, 0.45);
+      d.tone('triangle', h * 2, h * 2.68, 0.25 + i * 0.19, 1.2, 0.012, 0.45);
+    });
+  },
+  'shadow kneel': (d) => {
+    d.tone('sine', 92, 38, 0, 2.6, 0.6);
+    d.air('hiss', 'lowpass', [2600, 140], 0, 2.4, 0.5);
+    [493.9, 587.3, 740, 987.8].forEach((h, i) => chime(d, h, 0.6 + i * 0.26, 0.16, 2));
+  },
+  /** at last */ pack: (d) => {
+    [
+      [220, 0],
+      [262, 0.9],
+      [294, 1.5],
+      [330, 2],
+      [247, 2.4],
+      [392, 2.8],
+      [175, 3.2],
+    ].forEach(([h, at]) => {
+      d.tone('sine', h * 0.8, h * 1.12, at, 2.8, 0.12, 0.7);
+      d.tone('triangle', h * 1.6, h * 2.24, at, 2.2, 0.02, 0.7);
+    });
+  },
   fallen: (d) => [293.7, 277.2, 220, 146.8].forEach((h, i) => d.tone('triangle', h, h * 0.99, i * 0.18, 0.9, 0.2)),
   back: (d) => [146.8, 220, 293.7].forEach((h, i) => chime(d, h, i * 0.1, 0.18, 1)),
   /** whoever hears it for the first time counts along */ cuckoo: (d) => {

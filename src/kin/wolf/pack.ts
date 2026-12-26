@@ -1,7 +1,7 @@
 import type { Flight, Guise } from '../../render/avatar';
 
 /** Two moments of a gallop: the back like a drawn bow, and the arrow. */
-const gathered: Flight = {
+export const gathered: Flight = {
   at: [0, 0.03],
   pitch: -9,
   bones: {
@@ -22,7 +22,7 @@ const gathered: Flight = {
     jaw: [-6],
   },
 };
-const stretched: Flight = {
+export const stretched: Flight = {
   at: [0, 0.17],
   pitch: 5,
   bones: {
@@ -44,7 +44,7 @@ const stretched: Flight = {
 };
 
 /** Those who wait for the word: on four feet, the head low, looking past him at the other one. */
-const waiting: Flight = {
+export const waiting: Flight = {
   at: [0, 0],
   pitch: 0,
   bones: { chest: [-5], neck: [-8], head: [10], armR: [6], armL: [-6], legR: [-6], legL: [7], tail1: [-10], tail2: [-6], jaw: [-3] },

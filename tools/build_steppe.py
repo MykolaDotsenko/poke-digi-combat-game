@@ -265,6 +265,10 @@ def bridge():
     import runpy; runpy.run_path(os.path.join(HERE, 'bridge_things.py'), {**{k: v for k, v in globals().items() if not k.startswith('__')}})
 
 
+def nava():
+    import runpy; runpy.run_path(os.path.join(HERE, 'nava_things.py'), {**{k: v for k, v in globals().items() if not k.startswith('__')}})
+
+
 def lady():
     import runpy; runpy.run_path(os.path.join(HERE, 'steppe_lady.py'), {'pack': pack, 'straws': straws, 'take_tufts': take_tufts})
 
@@ -276,3 +280,4 @@ if WANT[0] in ALL or WANT[0] == 'all':
 if WANT[0] in ('all', 'lady'): OUT.clear(); lady(); export('lady')
 if WANT[0] == 'forest': OUT.clear(); forest(); export('forest' if len(WANT) == 1 else '.try')
 if WANT[0] == 'bridge': OUT.clear(); bridge(); export('bridge' if len(WANT) == 1 else '.try')
+if WANT[0] == 'nava': OUT.clear(); nava(); export('nava' if len(WANT) == 1 else '.try')

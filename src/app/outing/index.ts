@@ -4,6 +4,7 @@ import { season } from '../../render/quest/season';
 import { script as meadows } from '../../tale/quest/meadows';
 import { script as forest } from '../../tale/quest/forest';
 import { script as bridge } from '../../tale/quest/bridge';
+import { script as nava } from '../../tale/quest/nava';
 import type { Script, Words } from '../../tale/quest';
 import type { Place } from '../../lands';
 import { VILLAINS } from '../../sim/types';
@@ -21,7 +22,7 @@ import '../../ui/outing.css';
 
 /** The adventure on the screen: it begins, somebody talks, somebody fights, somebody falls and gets up, and it ends. */
 
-export const SCRIPTS: readonly Script[] = [meadows, forest, bridge];
+export const SCRIPTS: readonly Script[] = [meadows, forest, bridge, nava];
 let q: Quest | null = null,
   script: Script = meadows;
 /** Grains taken one right after another sound like steps of a scale. */
@@ -220,7 +221,7 @@ async function back(here: Quest, won: boolean) {
   store();
 }
 /** Who sings first when it is over. */
-const SONGS: Partial<Record<Place, string>> = { forest: 'cuckoo', bridge: 'water' };
+const SONGS: Partial<Record<Place, string>> = { forest: 'cuckoo', bridge: 'water', nava: 'pack' };
 /** Whoever ruled here has found peace, and the country with him. */
 async function finale() {
   const here = q!;
@@ -299,10 +300,28 @@ function worm(e: Extract<QuestEvent, { type: 'serpent' }>) {
   else if (e.what === 'head') mutter({ who: 'she', text: HEADS[e.n] }, 3.5);
   else if (e.what === 'kneel') bow();
 }
+/** The one who has no face of its own, and those who answer. */
+let told = 0;
+const LIES = ['', 'Не вий! Вони сплять!', 'Лишайся. Будь ласка, лишайся.'];
+function gloom(e: Extract<QuestEvent, { type: 'shadow' }>) {
+  sound.way(`shadow ${e.what}`, e.x);
+  if (e.what === 'rise') {
+    told = 0;
+    say(script.boss, true);
+    mutter({ text: 'У темряві вона міцна. {special} виття дає їй тіло', hint: true }, 6);
+  } else if (e.what === 'gather') {
+    if (told < 2) mutter({ text: 'Вона втягує світло! {special} виття, зараз', hint: true }, 3);
+  } else if (e.what === 'answer') {
+    if (!told++) mutter({ who: '', text: 'З темряви відповіли. Семеро. Далеко, але відповіли.' }, 5);
+  } else if (e.what === 'choke') mutter({ who: 'she', text: 'Світло! Прибери!' }, 3);
+  else if (e.what === 'grow') mutter({ who: 'she', text: LIES[e.n] }, 3.5);
+  else if (e.what === 'kneel') bow();
+}
 /** The fire on the bridge. */
 function flee(what: Extract<QuestEvent, { type: 'chase' }>['what'], x: number) {
   sound.way(`chase ${what}`, x);
-  if (what === 'start') mutter({ text: '{special} виття притримає вогонь', hint: true }, 4);
+  if (what === 'start')
+    mutter({ text: script.level.dusk ? '{special} виття притримає темряву' : '{special} виття притримає вогонь', hint: true }, 4);
   else if (what === 'over') mutter({ who: 'me', text: 'Відстав. Хвіст цілий.' }, 3.5);
 }
 /** The last blow of the chapter goes by slowly. */
@@ -330,7 +349,15 @@ function react(here: Quest) {
     else if (e.type === 'grain') {
       sound.way('grain', e.x, run++);
       runT = 42;
-    } else if ('x' in e && e.type !== 'howl' && e.type !== 'lady' && e.type !== 'leshy' && e.type !== 'serpent' && e.type !== 'chase')
+    } else if (
+      'x' in e &&
+      e.type !== 'howl' &&
+      e.type !== 'lady' &&
+      e.type !== 'leshy' &&
+      e.type !== 'serpent' &&
+      e.type !== 'shadow' &&
+      e.type !== 'chase'
+    )
       sound.way(e.type, e.x);
     if (e.type === 'hurt' && e.heavy) input.buzz(16, 0.4);
     if (e.type === 'feather') {
@@ -369,6 +396,8 @@ function react(here: Quest) {
       else if (e.what === 'kneel') bow();
     } else if (e.type === 'leshy') master(e);
     else if (e.type === 'serpent') worm(e);
+    else if (e.type === 'shadow') gloom(e);
+    else if (e.type === 'hush') sound.way('hush');
     else if (e.type === 'chase') flee(e.what, e.x);
     else if (e.type === 'fallen') {
       sound.way('fallen');

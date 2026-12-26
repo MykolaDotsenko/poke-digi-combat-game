@@ -88,6 +88,18 @@ export abstract class Country {
   heat(_q: Quest) {
     return 0;
   }
+  /** How dark it is, from below zero (somebody has lit it) to 1. */
+  gloom(_q: Quest) {
+    return 0;
+  }
+  /** Seconds since the lord of the last field has found peace, or -1. */
+  freed = -1;
+  /** Somebody far away has answered. */
+  reply() {}
+  /** Where the lord of the last field opens his mouth, metres of the picture. */
+  get maw(): THREE.Vector3 | null {
+    return null;
+  }
   /** Something that answers to blows has been touched. */
   ring(_n: number, _hard: boolean) {}
   /** Something has thrown him up. */

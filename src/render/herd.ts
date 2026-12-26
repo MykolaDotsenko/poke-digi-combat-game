@@ -95,22 +95,30 @@ export function herdMat(seed = 0) {
   return m;
 }
 
+/** Which moment of the leap a wolf is in: `hold` below zero = it runs, 0..1 = gathered..stretched, 2 = it stands. `pace` = leaps for every metre. */
+export function leaping(seed: number) {
+  const off = uniform(seed),
+    hold = uniform(-1),
+    pace = uniform(1.9),
+    way: N = (modelPosition as N).x.mul(pace).add(off),
+    k: N = mix(way.sin().mul(0.5).add(0.5), hold.clamp(0, 1), hold.greaterThanEqual(0).select(float(1), float(0))),
+    still: N = hold.sub(1).clamp(0, 1),
+    body: N = mix(mix(positionLocal, attribute('leap', 'vec3'), k), attribute('post', 'vec3'), still),
+    turned: N = mix(mix(normalLocal, attribute('leapNormal', 'vec3'), k), attribute('postNormal', 'vec3'), still).normalize();
+  return { off, hold, pace, body, turned };
+}
+
 /**
  * A wolf made of the night over the steppe: stars in the coat, the moon along the back, eyes like two camp fires.
  * `userData`: seed; `gone` 0..1 = how much of it the wind has taken; `hold` = which moment of the leap to stay in (below zero: it runs, 2: it stands on its four feet).
  */
 export function houndMat(seed = 0) {
   const m = new THREE.MeshBasicNodeMaterial({ fog: false }),
-    off = uniform(seed),
     gone = uniform(0),
-    hold = uniform(-1),
-    way: N = (modelPosition as N).x.mul(1.9).add(off),
-    k: N = mix(way.sin().mul(0.5).add(0.5), hold.clamp(0, 1), hold.greaterThanEqual(0).select(float(1), float(0))),
-    still: N = hold.sub(1).clamp(0, 1),
-    body: N = mix(mix(positionLocal, attribute('leap', 'vec3'), k), attribute('post', 'vec3'), still),
-    turned: N = mix(mix(normalLocal, attribute('leapNormal', 'vec3'), k), attribute('postNormal', 'vec3'), still).normalize(),
+    { off, hold, body, turned } = leaping(seed),
     kind: N = attribute('uv', 'vec2'),
-    eye: N = smoothstep(5.5, 5.9, kind.y),
+    // the exporter turns this one upside down
+    eye: N = smoothstep(5.5, 5.9, kind.y.oneMinus()),
     n: N = normalView,
     rim: N = n.z.abs().oneMinus().clamp(0, 1),
     grey: N = (attribute('color', 'vec3') as N).dot(vec3(0.3, 0.55, 0.15)),

@@ -1,4 +1,4 @@
-import { any, one, thunder, trickle, wings, type Tone } from './nature';
+import { any, blob, one, thunder, trickle, wings, type Tone } from './nature';
 
 /** Country one can walk through: the arenas the adventure leads across. */
 export const COUNTRIES = {
@@ -83,6 +83,50 @@ export const COUNTRIES = {
       d.air('fire', 'lowpass', [1200, 240], 0.05, 0.8, 0.4 * k);
     },
     signs: { storm: (d, k) => thunder(d, k * 0.24, any(1.4, 2.2), 0.8) },
+  },
+
+  /** Under the roots nothing echoes twice: slow water far down, somebody breathing in the wood, small voices that go up, and a drop now and then. */
+  nava: {
+    bed: (b) => {
+      b.wind({ kind: 'lowpass', f: 120, vol: 0.42, gust: 0.35, slow: 14 });
+      b.wind({ f: 340, q: 7, vol: 0.34, sway: 0.3, gust: 0.9, slow: 10.5, pan: -0.5 });
+      b.wind({ f: 890, q: 9, vol: 0.16, sway: 0.35, gust: 0.95, slow: 8.2, pan: 0.5 });
+      b.hum({ type: 'sine', f: 61.7, vol: 0.045, beat: 0.25, slow: 12, pan: 0 });
+    },
+    life: [
+      // souls: two notes that nearly meet
+      [
+        3.2,
+        (d) => {
+          const f = one([493.9, 587.3, 740, 880]);
+          d.tone('sine', f, f * 1.06, 0, any(1.2, 2.2), 0.028, 0.5);
+          d.tone('sine', f * 1.5, f * 1.52, 0.4, 1.3, 0.012, 0.5);
+        },
+      ],
+      [4.1, (d) => blob(d, any(620, 980), 0, 0.05)],
+      // wood that turns over in its sleep
+      [
+        8,
+        (d) => {
+          d.tone('sawtooth', any(58, 74), any(50, 60), 0, any(0.9, 1.6), 0.03, 0.3);
+          d.air('stone', 'bandpass', [any(240, 380), any(160, 220)], 0, 1.1, 0.1, 4, 0.4);
+        },
+      ],
+      // very far away, so that one is not sure
+      [23, (d) => d.tone('sine', 196, 262, 0, 2.6, 0.02, 0.9)],
+    ],
+    step: (d, k) => {
+      d.air('stone', 'lowpass', [700, 260], 0, 0.1, 0.3 * k, 0.8, 0.1);
+      d.tone('sine', 78, 44, 0, 0.12, 0.34 * k);
+    },
+    struck: (d, k) => {
+      // the hollow under the world answers late
+      d.tone('sine', 55, 30, 0, 0.9, 0.7 * k);
+      d.air('stone', 'lowpass', [900, 160], 0, 0.6, 0.45 * k);
+      d.tone('sine', 110, 92, 0.34, 1.1, 0.12 * k, 0.2);
+      trickle(d, 0.3, Math.round(5 * k), 420, 0.24 * k);
+    },
+    signs: { storm: (d, k) => thunder(d, k * 0.16, any(2.4, 3.6), 2.2) },
   },
 
   /** Open country before the Oak: wind that has come a long way, dry stalks, and high up a lark that nobody has heard for a long time. */

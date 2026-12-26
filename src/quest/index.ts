@@ -9,6 +9,7 @@ import { answer, chosen, scorch, shaded } from './lady';
 import { search } from './leshy';
 import { ABYSS, ECHO, STEP, carry, ground, under, watched } from './land';
 import { fire, retreat } from './fire';
+import { answered, drafts, kindle, lamps } from './souls';
 import type { Foe, Level, Quest } from './types';
 
 export type { Foe, FoeKind, Level, Quest, QuestEvent } from './types';
@@ -388,18 +389,21 @@ export function step(q: Quest, input: number): Quest {
   }
   const was = f.x;
   steer(q, input);
+  drafts(q);
   move(q);
   circles(q, was);
   shy(q);
   const box = blows(q);
   runners(q);
   if (w.events.some((e) => e.type === 'howl')) {
-    q.echo = ECHO;
-    q.events.push({ type: 'howl', x: f.x, y: q.floor + 1900 });
+    kindle(q);
+    answered(q);
+    if (q.echo) q.events.push({ type: 'howl', x: f.x, y: q.floor + 1900 });
     const n = q.level.choirs.findIndex((g) => !q.done.has(g.sign) && Math.abs(g.x[1] - f.x) < 12000);
     q.choir = { n, heard: [], t: 0 };
   }
   choirs(q, box);
+  lamps(q, box, (id) => sign(q, id));
   foes(q);
   const n = chosen(q, box),
     her = q.foes.find((e) => e.kind === q.level.boss && !e.stray);

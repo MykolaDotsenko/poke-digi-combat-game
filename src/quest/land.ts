@@ -1,4 +1,4 @@
-import type { Level, Plank, PlankState, Quest } from './types';
+import type { Foe, Level, Plank, PlankState, Quest } from './types';
 
 /** The country itself: where the ground is, what one can stand on, what stops one. */
 
@@ -27,7 +27,7 @@ export function ground(l: Level, x: number, from: 1 | -1 = 1) {
 }
 /** Can one stand on it now? */
 export const firm = (q: Quest, p: Plank, s: PlankState) =>
-  p.shape === 'moon' || p.shape === 'crust' ? q.echo > 0 : p.shape !== 'crumb' || s.t < CRUMBLE;
+  p.shape === 'moon' || p.shape === 'crust' ? q.echo > 0 : p.shape === 'shade' ? !q.echo : p.shape !== 'crumb' || s.t < CRUMBLE;
 /** Heat at which iron begins to burn, and the most it takes. */
 export const HOT = 96,
   WHITE = 150;
@@ -60,6 +60,9 @@ export const barred = (q: Quest, x: number, was: number, y: number) =>
 
 /** Trees do not like to be looked at. */
 export const watched = (q: Quest, x: number) => (x - q.w.f[0].x) * q.look > 0;
+
+/** Is the hand of the roots still under the ground? */
+export const buried = (e: Foe) => ['sleep', 'roam', 'aim', 'sink'].includes(e.state);
 
 const ease = (u: number) => u * u * (3 - 2 * u);
 /** Lifts go to and fro, crumbled planks grow together again. */
