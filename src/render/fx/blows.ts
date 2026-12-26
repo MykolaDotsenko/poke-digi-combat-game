@@ -1,11 +1,11 @@
-import { Forge } from './forge';
+import { Sleep } from './sleep';
 import type { Element } from '../../sim/types';
 import { PALETTE, hot, type N } from './pool';
 import * as THREE from 'three/webgpu';
 import { mix, mx_noise_float, positionLocal, smoothstep, vec3 } from 'three/tsl';
 
 /** What a blow looks like where it lands, and what the strongest moves do to the ring. */
-export class Blows extends Forge {
+export class Blows extends Sleep {
   impact(x: number, y: number, el: Element, power: number, dir: number) {
     const p = PALETTE[el],
       z = 0.75,
@@ -89,6 +89,9 @@ export class Blows extends Forge {
     } else if (el === 'thread') {
       if (power > 0.25) this.stitch(x, y, 0.35 + power * 0.5, 0.28 + power * 0.12);
       this.fluff(x, y, Math.round(4 + power * 12), 3 + power * 4);
+    } else if (el === 'hush') {
+      this.down(x, y, Math.round(1 + power * 6), 2 + power * 3);
+      this.sand(x, y, Math.round(4 + power * 10), 0.9);
     } else if (el === 'forge') {
       this.sparks(x, y, Math.round(8 + power * 20), 4 + power * 5, dir);
       if (power > 0.5) this.spark8(x, y, 0.3 + power * 0.4, 0.2);
@@ -146,14 +149,9 @@ export class Blows extends Forge {
       if (Math.random() < (strong ? 0.8 : 0.3)) this.leaves(x + (Math.random() - 0.5) * 0.9, y + Math.random() * h * 0.5, 1, 2.4);
       return;
     }
-    if (el === 'sun') {
-      this.warmth(x, y, h, strong);
-      return;
-    }
-    if (el === 'thread') {
-      this.spun(x, y, h, strong);
-      return;
-    }
+    if (el === 'sun') return this.warmth(x, y, h, strong);
+    if (el === 'thread') return this.spun(x, y, h, strong);
+    if (el === 'hush') return this.lulled(x, y, h, strong);
     if (el === 'forge') this.embers(x, y + h * 0.4, strong ? 3 : 1);
     for (let i = 0; i < (strong ? 4 : 1); i++) {
       const s = (Math.random() - 0.5) * 1.3;
@@ -188,6 +186,7 @@ export class Blows extends Forge {
         size: 0.16 + Math.random() * 0.16,
         rot: (Math.random() - 0.5) * 0.5,
       });
+    else if (el === 'hush') this.sand(x, y, 1, 0.5);
     else
       this.streak.add(hot(p.mid, 1.3), {
         x,

@@ -2,7 +2,7 @@ import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type Fighter, ty
 import { backOf, def, defends, slick, waits } from './fighter';
 import { knotsOf } from './strings';
 import { set } from './state';
-import { AIM, ASCEND, BUFFER, BURST, CHAIN, EVOLVE, FREE, FREEZE, HUSH, METER, PARRY, SUPER, SURGE_TICKS } from './constants';
+import { AIM, ASCEND, BUFFER, BURST, CHAIN, EVOLVE, FREE, FREEZE, HUSH, METER, PARRY, PRESS, SHAKE, SUPER, SURGE_TICKS } from './constants';
 
 /** From buttons to moves: strings typed ahead, directions, jumps and dashes. */
 
@@ -117,6 +117,8 @@ export function control(w: World, i: 0 | 1, input: number) {
     f.raised = f.parryWait ? PARRY : 0;
     f.parryWait = 26;
   }
+  // Asleep: every press and every pull of the stick shakes a little of it off.
+  if (f.asleep && pressed & (PRESS | L | R | U | D)) f.stun = Math.max(f.t + 1, f.stun - SHAKE);
   f.prev = input;
   // Breaker: part of the meter buys a way out of any combo.
   if ((f.state === 'hit' || (f.state === 'launched' && f.combo > 1)) && f.bufT && f.buf === SURGE && f.meter >= BURST) {

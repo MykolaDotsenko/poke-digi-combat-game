@@ -52,7 +52,7 @@ export function wave(n: number, me: CharId, level: Level): { foe: CharId; level:
 }
 export const sum = (a: Partial<Mods>, b: Partial<Mods> = {}): Mods => {
   const m = { ...PLAIN, ...a } as unknown as Record<string, number>;
-  for (const [k, v] of Object.entries(b)) m[k] += v as number;
+  for (const [k, v] of Object.entries(b)) m[k] = (m[k] ?? 0) + (v as number);
   return m as unknown as Mods;
 };
 

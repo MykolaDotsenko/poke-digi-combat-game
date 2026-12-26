@@ -16,7 +16,7 @@ import {
   vec2,
   vec3,
 } from 'three/tsl';
-import type { Look } from '../look';
+import type { Look, RGB } from '../look';
 import { bump, drawn, quill, rgb, scatter, vivid, type N, type Power } from './parts';
 
 /**
@@ -77,6 +77,11 @@ const woven = (b: N, s: N): N => {
   return rhomb.add(hook).mul(step(v, 0.78)).add(line(0.05, 0.055)).add(line(0.95, 0.045)).clamp(0, 1).mul(step(b, 1)).mul(step(0, b));
 };
 
+/** Thread of an embroidered hem: gold on dyed cloth, red on linen. */
+const STITCH: readonly [RGB, RGB] = [
+  [0.95, 0.52, 0.09],
+  [0.6, 0.02, 0.035],
+];
 export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial(),
     p: N = positionGeometry,
@@ -98,7 +103,8 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
     pale: N = smoothstep(0.35, 0.6, raw.dot(W));
   // ---- cloth: a hem woven with rhombs, red on linen and gold on red ----
   const hem: N = woven(along.div(0.11), turn.mul(15).add(p.y.mul(8))).mul(cloth),
-    thread: N = mix(mix(vec3(0.95, 0.52, 0.09), vec3(0.6, 0.02, 0.035), pale), vec3(0.8, 0.84, 0.95), alt ? pale.oneMinus().mul(0.8) : 0);
+    [dark, light] = look.stitch ?? STITCH,
+    thread: N = mix(mix(vec3(...dark), vec3(...light), pale), vec3(0.8, 0.84, 0.95), alt ? pale.oneMinus().mul(0.8) : 0);
   let paint: N = raw.mul(broad.mul(0.07).add(1));
   paint = mix(paint, thread, hem.mul(0.94));
   // ---- a checked weave: `along` between 1 and 2. Dark and light squares in turn, a rhomb in every other one, a bright thread along each edge ----

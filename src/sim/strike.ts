@@ -1,5 +1,23 @@
 import type { Fighter, Move, Shot, World } from './types';
-import { BOUND, CLOUD, ECHO, ECHOES, FIXED, FORM_POWER, GUARD_MAX, HAUL, METER, PARRY, RIME, STAGE, TREAD } from './constants';
+import {
+  AWAKE,
+  BOUND,
+  CLOUD,
+  DROWSE,
+  ECHO,
+  ECHOES,
+  FIXED,
+  FORM_POWER,
+  GUARD_MAX,
+  HAUL,
+  METER,
+  PARRY,
+  RIME,
+  RUDE,
+  SHED,
+  STAGE,
+  TREAD,
+} from './constants';
 import { charge, def, defends, hurtbox, invulnerable, maxHp, moveOf, overlap, stageOf, waits } from './fighter';
 import { BLAZE, LOOSE, MILD, THUNDER, cloud, stoke, vent } from './calls';
 import { set } from './state';
@@ -39,6 +57,13 @@ function resound(w: World, v: Fighter, by: 0 | 1, m: Move, damage: number, y: nu
     wait: ECHO,
   });
   w.events.push({ type: 'echo', by, x: v.x, y });
+}
+
+/** A lullaby that got through: the measure fills, and sleep comes when he next stands free. */
+function lull(w: World, v: Fighter, by: 0 | 1, n: number, x: number, y: number) {
+  if (!n || v.drowse < 0 || w.boss) return;
+  v.drowse = Math.min(DROWSE, v.drowse + n);
+  w.events.push({ type: 'lull', by, x, y, n: v.drowse });
 }
 
 function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: number, dir: number, isShot: boolean) {
@@ -142,6 +167,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     w.hitstop = Math.max(w.hitstop, m.hitstop >> 1);
     w.events.push({ type: 'block', x, y, by });
     if (!MILD.has(m.id) && (!m.multi || a.nth === 1)) stoke(w, (1 - by) as 0 | 1, 1);
+    lull(w, v, by, m.lull ? m.lull >> 1 : 0, x, y);
     resound(w, v, by, m, baseDamage, y - v.y);
     return;
   }
@@ -150,6 +176,15 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   let dmg = Math.trunc((baseDamage * scale * a.mods.power) / 10000);
   if (a.form === 2 || (a.form === 1 && m.id !== 'finale')) dmg = Math.trunc((dmg * FORM_POWER[a.form]) / 100);
   if (counter) dmg = Math.trunc((dmg * 12) / 10);
+  const slept = v.asleep;
+  if (slept) {
+    // Woken by a blow: it is worth more, and for a while no lullaby will hold him.
+    dmg = Math.trunc((dmg * RUDE) / 100);
+    v.drowse = -AWAKE;
+    w.events.push({ type: 'wake', by: (1 - by) as 0 | 1, x: v.x, y: v.y + 1500, n: 1 });
+  }
+  // Whoever strikes is wide awake for it.
+  if (a.drowse > 0 && !isShot) a.drowse = Math.max(0, a.drowse - SHED);
   if (v.armor > 0 && v.state === 'attack' && !m.unblockable) {
     v.armor--;
     v.hp = Math.max(1, v.hp - (dmg >> 1));
@@ -188,6 +223,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     v.tied = Math.max(v.tied, m.tie);
   }
   if (opens) v.tied = 0;
+  else if (v.hp > 0) lull(w, v, by, m.lull ?? 0, x, y);
   v.facing = dir > 0 ? -1 : 1;
   v.armor = 0;
   const airborne = v.y > 0 || v.state === 'launched';

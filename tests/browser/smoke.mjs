@@ -29,7 +29,8 @@ async function fight(me, foe, place) {
   p.on('console', (m) => m.type() === 'error' && !/ERR_|Failed to load resource/.test(m.text()) && bad(m.text().slice(0, 300)));
   await p.addInitScript((m) => localStorage.setItem('riftfang', JSON.stringify(m)), { mode: 'duo', place, me, foe, gfx: 'low' });
   await p.goto(`http://localhost:${server.address().port}/#manual`);
-  await p.waitForSelector('#go', { state: 'visible', timeout: 15000 });
+  // two pages share one drawing process: while the other one prepares its fight, this menu waits for its first picture
+  await p.waitForSelector('#go', { state: 'visible', timeout: 45000 });
   await p.evaluate(() => document.querySelector('#go').click());
   await p.waitForFunction(() => globalThis.riftfang.screen === 'play', null, { polling: 50, timeout: 90000 });
   const moves = await p.evaluate(() => {

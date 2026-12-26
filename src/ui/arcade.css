@@ -1429,3 +1429,120 @@ legend {
     display: none;
   }
 }
+
+/* ---- drowsiness: a horned moon and the measure of sleep beside it ---- */
+.doze {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.p2 .doze {
+  flex-direction: row-reverse;
+}
+.doze.on {
+  opacity: 1;
+}
+.doze b {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  box-shadow: inset -5px -1px 0 0 #e9e6ff;
+  filter: drop-shadow(0 0 4px #8f86ff);
+}
+.p2 .doze b {
+  box-shadow: inset 5px -1px 0 0 #e9e6ff;
+}
+.doze span {
+  width: clamp(54px, 9vw, 110px);
+  height: 5px;
+  background: #1b1830;
+  outline: 1px solid #000;
+  overflow: hidden;
+}
+.doze i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #6f66d8, #c3bcff 70%, #fff);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.p2 .doze i {
+  transform-origin: right;
+}
+.doze.deep b {
+  animation: doze 0.9s ease-in-out infinite alternate;
+}
+.doze.deep i {
+  background: #fff;
+}
+@keyframes doze {
+  to {
+    transform: scale(1.35);
+    filter: drop-shadow(0 0 9px #c3bcff);
+  }
+}
+/* the eyelids of the one who plays: they come down as the measure fills, and leave a slit when sleep has come */
+#lids {
+  --k: 0;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+#lids i {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  height: 40%;
+  background: #07061a;
+  box-shadow: 0 0 44px 12px #07061a;
+  opacity: calc(0.3 + var(--k) * 0.55);
+  transition:
+    transform 0.35s ease-out,
+    opacity 0.35s;
+}
+#lids i:first-child {
+  top: 0;
+  border-radius: 0 0 50% 50% / 0 0 34% 34%;
+  transform: translateY(calc(-116% + var(--k) * 72%));
+}
+#lids i:nth-child(2) {
+  bottom: 0;
+  border-radius: 50% 50% 0 0 / 34% 34% 0 0;
+  transform: translateY(calc(116% - var(--k) * 72%));
+}
+#lids span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9%;
+  text-align: center;
+  font-size: clamp(15px, 2.6vw, 30px);
+  letter-spacing: 0.08em;
+  color: #e9e6ff;
+  text-shadow:
+    0 0 14px #8f86ff,
+    0 2px 0 #000;
+  opacity: 0;
+}
+#lids.shut span {
+  opacity: 1;
+  animation: lids 0.4s ease-in-out infinite alternate;
+}
+@keyframes lids {
+  to {
+    transform: scale(1.06);
+    opacity: 0.7;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #lids i {
+    transition: none;
+  }
+  #lids.shut span,
+  .doze.deep b {
+    animation: none;
+  }
+}

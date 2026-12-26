@@ -277,6 +277,18 @@ export class Sound extends Throat {
         this.body(whoIs(w.f[e.by]), e.type, e.x);
         if (e.type === 'rung' || e.type === 'thunder') this.dip(0.4, 0.16);
         break;
+      case 'lull':
+        // drowsiness is quiet: the nearer to sleep, the lower everything else gets
+        this.body(whoIs(w.f[e.by]), 'lull', e.x);
+        if (e.n > 60) this.dip(0.7, 0.3);
+        break;
+      case 'nod':
+      case 'wake':
+        // the sleeper makes no sound of its own: it is the one who sang it to sleep that is heard
+        if (!this.body(whoIs(w.f[1 - e.by]), e.type, e.x))
+          this.tone('sine', e.type === 'nod' ? 330 : 392, e.type === 'nod' ? 196 : 784, t, 0.3, 0.2);
+        if (e.type === 'nod') this.dip(0.35, 0.9);
+        break;
       case 'shotEnd':
         if (this.body(whoIs(w.f[e.by]), 'shatter', e.x)) break;
         this.hiss('bandpass', 1800, 400, t, 0.2, 0.3);

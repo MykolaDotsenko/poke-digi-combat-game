@@ -17,7 +17,9 @@ import type { Hazard } from './hazard';
 const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna', 'perun', 'veles', 'dazhboh', 'mokosha', 'svaroh'] as const;
 /** Those one meets on the road and cannot be. */
 export const BOSSES = ['nadrohryz'] as const;
-export type CharId = (typeof HEROES)[number] | (typeof BOSSES)[number];
+/** Those who fight like anybody else, but only on the other side. */
+export const VILLAINS = ['morana'] as const;
+export type CharId = (typeof HEROES)[number] | (typeof BOSSES)[number] | (typeof VILLAINS)[number];
 /** Everybody one can play as. */
 export const CAST: readonly CharId[] = HEROES;
 export const isBoss = (c: CharId) => (BOSSES as readonly CharId[]).includes(c);
@@ -25,7 +27,7 @@ export const isBoss = (c: CharId) => (BOSSES as readonly CharId[]).includes(c);
 export type Kin = 'lynx' | 'drake' | 'crane' | 'desman' | 'god' | 'mole';
 export type Form = -1 | 0 | 1 | 2;
 export type Level = 'mid' | 'low' | 'high';
-export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'sun' | 'thread' | 'forge' | 'amber';
+export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'sun' | 'thread' | 'forge' | 'hush' | 'amber';
 
 /** [left, bottom, right, top] in millimetres, relative to the feet, facing right. */
 export type Box = readonly [number, number, number, number];
@@ -104,6 +106,8 @@ export interface Move {
   ward?: boolean;
   /** Swims under the floor while winding up: nothing stops it on the way, and it comes up right in front of the opponent. */
   under?: boolean;
+  /** A lullaby: the one who is struck grows this much drowsier, half of it through a guard. A full measure is sleep. */
+  lull?: number;
   /** What the landing turns into. */
   then?: string;
   heavy?: boolean;
@@ -172,6 +176,8 @@ export interface Mods {
   fixed: 0 | 1 | 2;
   /** Fights as a cub. A full meter makes it grow up, the way it lifts the others one stage higher. */
   cub?: boolean;
+  /** The night is on this one's side: whoever stands still or guards against it grows drowsier by one every so many ticks. */
+  night?: number;
 }
 
 export interface Fighter {
@@ -232,6 +238,9 @@ export interface Fighter {
   /** Layers of heat in the hammer, 0..3, and the ticks until it is cold again. */
   heat: number;
   heatT: number;
+  /** Drowsiness, 0..DROWSE; below zero he has just woken and nothing lulls him. Asleep: standing in 'hit' until struck, shaken awake or rested. */
+  drowse: number;
+  asleep: boolean;
   /** Place marked by a move that seeks its target. */
   mark: number;
   /** One bounce off the edge of the ring per combo. */
@@ -287,6 +296,8 @@ export type GameEvent =
   | { type: 'tie' | 'snap' | 'ewe'; by: 0 | 1; x: number; y: number }
   /** Forge: the hammer is one layer hotter (`n` = how many now); it has given back all of them. */
   | { type: 'heat' | 'vent'; by: 0 | 1; x: number; y: number; n: number }
+  /** Hush: he is drowsier (`n` = how much now, of 100); he has fallen asleep; he is awake again (`n` = 1 if a blow woke him). */
+  | { type: 'lull' | 'nod' | 'wake'; by: 0 | 1; x: number; y: number; n: number }
   /** Part of the meter has changed hands: from the one at `x`, `y` to `by`. */
   | { type: 'steal'; by: 0 | 1; x: number; y: number; n: number }
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }

@@ -225,6 +225,12 @@ export class Pup extends Cub {
         return ['guard', 2];
       }
       case 'hit': {
+        if (f.asleep) {
+          // the young sleep the way they do everything: at once and all the way
+          const a = time * 1.6;
+          stand({ nod: -32 + 4 * Math.sin(a), sq: 0.9 + 0.025 * Math.sin(a), roll: 5 * Math.sin(a * 0.5), ear: -40, shut: 1, wing: 0.1 });
+          return ['doze', 3];
+        }
         const { zone, hard, side } = blow,
           u = Math.exp(-f.t / (hard ? 9 : 5)),
           a = hard ? 1.25 : 0.8;

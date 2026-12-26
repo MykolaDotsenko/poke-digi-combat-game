@@ -6,7 +6,7 @@ export interface Arena {
   name: string;
   /** danger at the edges */ ground?: Ground;
   /** theme from audio/score.ts */ tune: TuneId;
-  /** nobody comes here by chance: it opens with the chapter that leads to it */ deep?: boolean;
+  /** nobody comes here by chance: it opens once this chapter of the tale has been told */ deep?: string;
   /** how much the place echoes */ echo: number;
 }
 export const ARENAS = {
@@ -16,9 +16,12 @@ export const ARENAS = {
   forge: { name: 'Тераси', tune: 'forge', echo: 0.22, ground: 'forge' },
   mere: { name: 'Плесо', tune: 'mere', echo: 0.34, ground: 'mere' },
   rift: { name: 'Розлом', tune: 'rift', echo: 0.42, ground: 'rift' },
-  heart: { name: 'Осердя', tune: 'heart', echo: 0.62, deep: true },
+  heart: { name: 'Осердя', tune: 'heart', echo: 0.62, deep: 'below' },
+  kapyshche: { name: 'Капище', tune: 'kapyshche', echo: 0.2, deep: 'shrine' },
 } as const satisfies Record<string, Arena>;
 export type Place = keyof typeof ARENAS;
+/** What the story has changed in the arenas for good: the sixth stone of the shrine is no longer empty. */
+export const kept = { owl: false };
 export const PLACES = Object.keys(ARENAS) as Place[];
 /** The arenas a fight may be drawn to at random. */
 export const COMMON = PLACES.filter((p) => !(ARENAS[p] as Arena).deep);

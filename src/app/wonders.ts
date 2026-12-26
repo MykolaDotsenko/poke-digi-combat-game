@@ -18,6 +18,7 @@ const TINT: Record<Element, string> = {
   sun: '#ffc83d',
   thread: '#ff6f8a',
   forge: '#ff8a3c',
+  hush: '#c3bcff',
 };
 /** Seconds of light before the beast in it is gone. */
 const TAKEN = 1.15;

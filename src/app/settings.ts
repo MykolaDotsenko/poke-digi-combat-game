@@ -1,5 +1,5 @@
 import { CAST, type CharId } from '../sim/types';
-import { PLACES, type Place } from '../lands';
+import { PLACES, kept, type Place } from '../lands';
 import type { Level } from '../sim/ai';
 import type { Keys } from '../ui/input';
 import type { Ground } from '../sim/hazard';
@@ -69,7 +69,10 @@ function recall(cfg: typeof FRESH) {
 }
 /** What this player has chosen and reached; `save` keeps it for the next visit. */
 export const cfg = recall({ ...FRESH });
+const settle = () => (kept.owl = cfg.done.some((d) => d.endsWith('/shrine')));
+settle();
 export const save = () => {
+  settle();
   try {
     localStorage.setItem('riftfang', JSON.stringify(cfg));
   } catch {

@@ -178,6 +178,29 @@ function reel(f: Fighter, b: Blow, p: Poses, manner: Manner, stance: () => void,
   out.tail = -10 * s;
   return { key: `hit${f.combo}:${b.side}`, soft: b.hard ? 1.8 : 1.4 };
 }
+/** Asleep on the feet: the head has gone down, the arms hang, and the whole body breathes slowly and sways a little. */
+function doze(f: Fighter, p: Poses, manner: Manner, stance: () => void, time: number, out: Shape): Cue {
+  const w = ease(clamp(f.t / 16)),
+    up = ease(clamp((f.t - f.stun + 9) / 9)),
+    a = time * 1.5;
+  stance();
+  under.copy(out);
+  blend(under, grounded(p.daze), 0.5 * w, out);
+  bend(out, 1, 5 * w, 3 * Math.sin(a * 0.5) * w);
+  bend(out, 2, 9 * w + 2 * Math.sin(a) * w);
+  bend(out, 3, 30 * w + 5 * Math.sin(a) * w, 9 * Math.sin(a * 0.5 + 0.6) * w);
+  bend(out, 4, 6 * w);
+  bend(out, 7, 6 * w);
+  out.root.y -= (0.03 - 0.012 * Math.sin(a)) * w;
+  if (up) {
+    tmp.copy(out);
+    blend(tmp, under, up, out);
+  }
+  footed(manner.feet, out);
+  out.look = up;
+  out.squint = up < 0.5 ? 1 : 0;
+  return { key: 'doze', soft: 3 };
+}
 /** Off the feet: the body turns over with the speed the blow gave it, arms and legs come after. */
 function flung(f: Fighter, b: Blow, p: Poses, time: number, out: Shape): Cue {
   if (b.zone === 3) {
@@ -398,7 +421,7 @@ export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, 
     case 'backdash':
       return k.retreat({ f, p, stance, out, feet: k.feet });
     case 'hit':
-      return reel(f, blow, p, k, stance, time, out);
+      return f.asleep ? doze(f, p, k, stance, time, out) : reel(f, blow, p, k, stance, time, out);
     case 'launched':
     case 'ko':
       return f.state === 'ko' && f.y === 0 ? fallen(f, blow, blow.landed, p, k, time, out) : flung(f, blow, p, time, out);

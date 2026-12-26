@@ -1,6 +1,6 @@
-import { U, type Move, type World } from './types';
+import { U, type Move, type State, type World } from './types';
 import { def, drag, moveOf, own, rim, slick, stageOf } from './fighter';
-import { AIM, BUFFER, GUARD_MAX, LEASH, LISTEN, METER, PRESS, PULL, SPACE, STAGE } from './constants';
+import { AIM, AWAKE, BUFFER, DROWSE, FREE, GUARD_MAX, LEASH, LISTEN, METER, PRESS, PULL, SLEEP, SPACE, STAGE } from './constants';
 import { set } from './state';
 import { start } from './control';
 import { cloud, drive, kindle, stoke } from './calls';
@@ -35,6 +35,10 @@ function tether(w: World, i: 0 | 1) {
   } else if (Math.abs(way) > LEASH && f.state !== 'down') f.x += Math.sign(way) * PULL;
 }
 
+/** Where drowsiness stays: whoever stands, sits or hides behind a guard is not shaking anything off. */
+const STILL = new Set<State>(['idle', 'crouch', 'guard', 'blockstun']);
+const RESTS = new Set<State>(['idle', 'crouch', 'guard', 'blockstun', 'hit', 'down', 'getup', 'taunt', 'win', 'ko']);
+
 export function advance(w: World, i: 0 | 1) {
   const f = w.f[i];
   let d = def(f);
@@ -58,6 +62,20 @@ export function advance(w: World, i: 0 | 1) {
   } else if (f.rimeT < 0) f.rimeT++;
   if (f.tied) tether(w, i);
   if (f.heatT && --f.heatT === 0) f.heat = 0;
+  if (f.drowse < 0) f.drowse++;
+  else if (f.drowse >= DROWSE && FREE.has(f.state) && f.y === 0 && w.phase === 'fight') {
+    // The measure is full, and he has stopped for a moment: that is all sleep needs.
+    set(f, 'hit');
+    f.asleep = true;
+    f.stun = SLEEP;
+    f.vx = 0;
+    f.combo = 0;
+    f.comboDamage = 0;
+    w.events.push({ type: 'nod', by: i, x: f.x, y: 1500, n: 0 });
+  } else if (w.f[1 - i].mods.night && f.drowse < DROWSE && STILL.has(f.state) && w.phase === 'fight') {
+    // The night itself sings to those who stand and wait.
+    if (w.tick % w.f[1 - i].mods.night! === 0) f.drowse++;
+  } else if (f.drowse > 0 && !RESTS.has(f.state) && w.tick % 3 === 0) f.drowse--;
   if (f.state !== 'guard' && f.state !== 'blockstun' && w.tick % 6 === 0) f.guard = Math.min(GUARD_MAX, f.guard + 2);
   // The woken Core keeps charging on its own.
   if (f.form === 1 && f.state !== 'surging' && f.move !== 'finale') f.meter = Math.min(METER, f.meter + 1);
@@ -94,6 +112,10 @@ export function advance(w: World, i: 0 | 1) {
     case 'hit':
       f.vx = drag(w, f, 9);
       if (f.t >= f.stun) {
+        if (f.asleep) {
+          f.drowse = -AWAKE;
+          w.events.push({ type: 'wake', by: i, x: f.x, y: 1500, n: 0 });
+        }
         f.combo = 0;
         f.comboDamage = 0;
         f.bounced = false;

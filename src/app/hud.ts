@@ -5,7 +5,7 @@ import { SIGN } from './hazards';
 import { GUARD, HEAVY, LIGHT, SPECIAL, SURGE, type World } from '../sim/types';
 import { stringsOf } from '../sim/strings';
 import { keysOf } from './help';
-import { BURST, GUARD_MAX, METER, SUPER, SURGE_TICKS } from '../sim/constants';
+import { BURST, DROWSE, GUARD_MAX, METER, SUPER, SURGE_TICKS } from '../sim/constants';
 import { maxHp } from '../sim/fighter';
 import { FULL, open } from '../sim/giant';
 import { DEX } from '../story';
@@ -178,6 +178,18 @@ export function drawHud(dt: number) {
     ice.classList.toggle('on', layers > 0);
     ice.classList.toggle('full', layers > 2);
     if (ice.dataset.n !== String(layers)) ice.dataset.n = String(layers);
+    // Drowsiness: a moon that fills, and, for the one who plays alone, eyelids that come down over the whole picture.
+    const doze = $(`.side.${p} .doze`),
+      sleepy = f.asleep ? 1 : Math.max(0, f.drowse) / DROWSE;
+    doze.classList.toggle('on', sleepy > 0.02);
+    doze.classList.toggle('deep', f.asleep);
+    $('i', doze).style.transform = `scaleX(${sleepy})`;
+    if (!i) {
+      const lids = $('#lids'),
+        own = cfg.mode !== 'duo' && live.screen === 'play';
+      lids.style.setProperty('--k', (own ? (f.asleep ? 1 : Math.max(0, sleepy - 0.5) * 1.1) : 0).toFixed(3));
+      lids.classList.toggle('shut', own && f.asleep);
+    }
     const g = $(`.side.${p} .grd`);
     g.classList.toggle('on', f.guard < GUARD_MAX);
     g.classList.toggle('weak', f.guard < 40);

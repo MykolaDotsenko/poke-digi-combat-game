@@ -105,6 +105,13 @@ if (location.hash === '#core') {
   if (!deep.includes(cfg.chapter[cfg.me] ?? '')) cfg.chapter[cfg.me] = 'below';
   if (!deep.includes(cfg.trip?.chapter ?? '')) cfg.trip = null;
 }
+/** A link straight to the hill behind the temple. */
+if (location.hash === '#shrine') {
+  early.add('shrine');
+  cfg.mode = 'road';
+  cfg.chapter[cfg.me] = 'shrine';
+  if (cfg.trip?.chapter !== 'shrine') cfg.trip = null;
+}
 /** A link that opens all the last scenes in the story. */
 if (location.hash === '#finals') early.add('finals');
 const run = (seq: [number, number, number?][], until?: (w: World) => boolean) => {
@@ -131,6 +138,10 @@ Object.assign(window, {
     moves: (i: number) => CHARS[live.world.f[i].char].moves,
     auto: () => {
       manual = false;
+    },
+    /** The other one stops thinking, so that it can be looked at. */
+    still: () => {
+      live.ai[1] = undefined;
     },
     film: (c?: CharId) => (c ? play(chapterOf(c).film!, true, () => {}) : screen(() => void toHome())),
     seek,

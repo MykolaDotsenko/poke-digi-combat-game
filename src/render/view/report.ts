@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import type { World } from '../../sim/types';
 import { rite } from '../../sim/scene';
 import { inStrip } from '../../sim/hazard';
-import { ASCEND, BOUND, BREAK, HUSH, LEASH, STAGE } from '../../sim/constants';
+import { ASCEND, BOUND, BREAK, DROWSE, HUSH, LEASH, STAGE } from '../../sim/constants';
 import { MM } from '../units';
 import { weight } from '../../weight';
 import { deeds } from '../../kin/mole/show';
@@ -58,6 +58,13 @@ export class Report extends Camera {
           inStrip(w.hazard, f.x, STAGE)
         )
           fx.skid(f.x * MM, f.vx);
+    for (const f of w.f) {
+      // sleep is seen before it comes: sand in the eyes first, then breath in rings
+      const x = f.x * MM,
+        y = (f.y + (def(f).height * 9) / 10) * MM;
+      if (f.asleep) fx.slept(x + f.facing * 0.25, y - 0.25, f.t, f.facing);
+      else if (f.drowse > 25 && w.tick % 2 === 0 && f.state !== 'ko') fx.drowsy(x, y, f.drowse / DROWSE);
+    }
     for (const e of w.events) {
       if (e.type === 'boss') {
         deeds[e.what]?.(this, e.x * MM, e.y * MM, e.k);
@@ -87,6 +94,15 @@ export class Report extends Camera {
         this.bolt = Math.max(this.bolt, 0.6);
         this.shake = Math.max(this.shake, 0.17);
         this.punch = Math.max(this.punch, 0.22);
+      } else if (e.type === 'lull') {
+        fx.sand(e.x * MM, e.y * MM, 5, 0.8);
+      } else if (e.type === 'nod') {
+        fx.shock(e.x * MM, e.y * MM, PALETTE.hush.mid, 1.6, 0.5);
+        fx.down(e.x * MM, e.y * MM, 7, 2);
+        this.night = Math.max(this.night, 0.5);
+      } else if (e.type === 'wake') {
+        fx.woken(e.x * MM, e.y * MM, !!e.n);
+        if (e.n) this.punch = Math.max(this.punch, 0.6);
       } else if (e.type === 'glance') {
         fx.glance(e.x * MM, e.y * MM, w.f[e.by].facing);
         this.punch = Math.max(this.punch, 0.35);

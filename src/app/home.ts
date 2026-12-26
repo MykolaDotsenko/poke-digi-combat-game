@@ -83,6 +83,7 @@ export function home() {
   choose(both() ? side : 'me');
   reveal();
   menu.dataset.mode = cfg.mode;
+  shownPage();
   $('#go').onclick = async () => {
     sound.unlock();
     sound.ui(true);
@@ -123,6 +124,12 @@ const pages = () => {
 };
 const about = () =>
   `${cfg.mode === 'road' ? `${pages()}<h3>${chapter().trials[saved()?.at ?? 0].title}</h3>${steps(saved()?.at ?? 0)}` : cfg.mode === 'waves' ? `<h3>Рекорд: ${cfg.record}</h3>` : cfg.mode === 'train' ? '<h3>Уроки</h3>' : ''}<p>${cfg.mode === 'road' && chapter().trials[0].boss ? DEEP : ABOUT[cfg.mode]}</p>`;
+/** The open chapter is the one whose name is written out: with many chapters it must not hide beyond the edge of its row. */
+const shownPage = () => menu.querySelector('.pages [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+const retell = () => {
+  $('#about').innerHTML = about();
+  shownPage();
+};
 const goLabel = () =>
   saved() ? `${cfg.mode === 'road' ? 'Випробування' : 'Хвиля'} ${saved()!.at + 1}` : cfg.mode === 'road' ? 'У дорогу!' : 'До бою!';
 export function listen() {
@@ -157,7 +164,7 @@ export function listen() {
     cfg.chapter = { ...cfg.chapter, [cfg.me]: id };
     save();
     sound.ui();
-    $('#about').innerHTML = about();
+    retell();
     $('#go').textContent = goLabel();
     $(`[data-chapter="${id}"]`).focus();
     wander(scene());
@@ -182,7 +189,7 @@ export function listen() {
       if (grown('me') + grown('foe') !== before) return void begin(true);
     }
     if (t.name === 'level') {
-      $('#about').innerHTML = about();
+      retell();
       $('#go').textContent = goLabel();
     }
     if (t.name === 'mode' || t.name === 'place') wander(scene());

@@ -75,6 +75,7 @@ export const PALETTE: Record<Element, { core: string; mid: string; deep: string 
   sun: { core: '#fffdf0', mid: '#ffd04a', deep: '#ff8a1e' },
   thread: { core: '#fff4e0', mid: '#ff5a78', deep: '#c01c4a' },
   forge: { core: '#fff6d8', mid: '#ff8a3c', deep: '#5a5ea8' },
+  hush: { core: '#fbfaff', mid: '#c3bcff', deep: '#5a4bb8' },
   amber: { core: '#fff4d0', mid: '#ffb43c', deep: '#c0581e' },
 };
 /** What crumbles off when one of them breaks out of its old shape. */
@@ -88,6 +89,7 @@ export const SOIL: Record<Element, string> = {
   sun: '#7a5a34',
   thread: '#7a5a34',
   forge: '#5a4a52',
+  hush: '#565a7c',
   amber: '#6b3a20',
 };
 /** What sinks around it afterwards: often this, seldom that. */
@@ -101,6 +103,7 @@ export const DOWN: Record<Element, readonly [string, string]> = {
   sun: ['#ffe9a8', '#fff8e2'],
   thread: ['#ff9ab0', '#fff0dc'],
   forge: ['#ffb45a', '#ffe9b8'],
+  hush: ['#f4f2ff', '#c8b8ff'],
   amber: ['#9affe0', '#c9b8ff'],
 };
 

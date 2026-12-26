@@ -2,8 +2,8 @@ import { CUB } from '../sim/constants';
 import { $, call, coach, cut, game, hud, idle, input, live, menu, opt, sound, tip, touch, view } from './desk';
 import { cfg, save, type Stage } from './settings';
 import { chapterOf, foeOf, open } from '../tale';
-import { ARENAS, COMMON, PLACES, type Place } from '../lands';
-import { BOSSES, isBoss, type CharId, type Form, type Mods } from '../sim/types';
+import { ARENAS, COMMON, PLACES, type Arena, type Place } from '../lands';
+import { BOSSES, VILLAINS, isBoss, type CharId, type Form, type Mods } from '../sim/types';
 import { BEASTS } from '../cast';
 import { createWorld } from '../sim/world';
 import { ground } from './hazards';
@@ -58,6 +58,11 @@ function parley(a: CharId, b: CharId, grown: [Stage, Stage], guard?: string) {
 }
 /** Who used to knock from below, once he has been fed. */
 export const guest = () => (cfg.done.some((d) => d.endsWith('/root')) ? BOSSES[0] : undefined);
+/** Those met only in the tale, who have a page in the bestiary once their chapter has been told. */
+export const guests = (): CharId[] => [
+  ...(guest() ? [guest()!] : []),
+  ...(cfg.done.some((d) => d.endsWith('/shrine')) ? [VILLAINS[0]] : []),
+];
 /** The fight begins once more without a look at the two. */
 let retry = false;
 /** Every wish to see somebody else gets a number: only the last one may change the picture. */
@@ -238,7 +243,7 @@ export function show(s: 'menu' | 'play' | 'pause' | 'over') {
   }
 }
 /** Arenas one may choose: the cave opens for those who have been there. */
-export const shown = () => PLACES.filter((p) => COMMON.includes(p) || cfg.done.some((d) => d.endsWith('/below')));
+export const shown = () => PLACES.filter((p) => COMMON.includes(p) || cfg.done.some((d) => d.endsWith(`/${(ARENAS[p] as Arena).deep}`)));
 /** A random arena, never the one just seen. */
 const elsewhere = () => {
   const o = shown().filter((p) => p !== live.place);

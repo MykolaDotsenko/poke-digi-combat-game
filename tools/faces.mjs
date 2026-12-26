@@ -66,6 +66,12 @@ const CAMERA = {
     [0.2, 0.2, 5.6, 0.62, 0.3],
     [0.15, 0.45, 6.2, 0.62, 0.3],
   ],
+  morana: [
+    [0.02, 0.5, 2.2, 0.6, 0.12],
+    [0.04, 1.9, 2.9, 0.5, 0],
+    [0.04, 2.0, 3.3, 0.5, 0],
+    [0.02, 2.02, 3.7, 0.5, 0],
+  ],
   tykhovii: [
     [0.03, 0.52, 2.5, 0.6, 0.15],
     [0.2, 2.2, 3.2, 0.5, 0],
@@ -86,15 +92,19 @@ const MUZZLE = {
   dazhboh: 0.06,
   mokosha: 0.06,
   svaroh: 0.06,
+  morana: 0.06,
   nadrohryz: 0.3,
 };
 /** Hands that would hide the chin: which bones are turned away, and how far. */
 const LOWER = { mokosha: [['armL', 0.55]] };
 /** Those who are met only in a chapter of the tale, and how many times larger their heads are. */
 const GIANTS = { nadrohryz: { chapter: 'below', head: [0.72, 2.25, 2.25, 2.3] } };
+/** Those of ordinary size who are met only in a chapter: which one, and at which trial they stand on the far side. */
+const GUESTS = { morana: { chapter: 'shrine', at: 1 } };
 const [beast, address = 'http://localhost:4173/'] = process.argv.slice(2),
   shots = CAMERA[beast],
-  giant = GIANTS[beast];
+  giant = GIANTS[beast],
+  guest = GUESTS[beast];
 if (!shots) throw new Error(`No camera for “${beast}” in tools/faces.mjs`);
 const browser = await chromium.launch(),
   page = await browser.newPage({ viewport: { width: 640, height: 800 } }),
@@ -106,6 +116,19 @@ await page.addInitScript((m) => localStorage.setItem('riftfang', JSON.stringify(
   me: beast,
   foe: beast === 'kordrak' ? 'zivra' : 'kordrak',
   gfx: 'high',
+  ...(guest
+    ? {
+        mode: 'road',
+        me: 'zivra',
+        level: 0,
+        told: true,
+        taught: true,
+        fights: 9,
+        chapter: { zivra: guest.chapter },
+        done: ['zivra/road'],
+        trip: { kind: 'road', chapter: guest.chapter, at: guest.at, picks: [], me: 'zivra', level: 0 },
+      }
+    : {}),
   ...(giant
     ? {
         mode: 'road',
@@ -118,7 +141,7 @@ await page.addInitScript((m) => localStorage.setItem('riftfang', JSON.stringify(
 await page.goto(address + '#manual');
 await page.waitForSelector('#go', { state: 'visible' });
 await page.evaluate(() => document.querySelector('#go').click());
-if (giant)
+if (giant || guest)
   // past the talk and the page about the trial
   while (await page.evaluate(() => globalThis.riftfang.screen !== 'play')) {
     await page.evaluate(() => (document.querySelector('.talk #back:not([hidden])') ?? document.querySelector('#on'))?.click());
@@ -137,7 +160,7 @@ await page.evaluate(() =>
 if (giant) await page.evaluate(() => globalThis.riftfang.view.rigs[1].wear([0, -1, 1, 2]));
 for (let i = 0; i < 4; i++) {
   const all = await page.evaluate(
-    async ([i, cam, beast, moods, muzzle, big, lower]) => {
+    async ([i, cam, beast, moods, muzzle, big, lower, side]) => {
       const R = globalThis.riftfang,
         v = R.view,
         s = v.scene,
@@ -152,17 +175,26 @@ for (let i = 0; i < 4; i++) {
           Object.assign(w.boss, { wait: 9999, belly: 420 });
           w.f[0].x = 2600;
         });
-      else R.set((w) => Object.assign(w.f[0], { form: Math.max(0, i - 1), surge: i > 1 ? 1800 : 0, hp: 900 }));
+      else R.set((w) => Object.assign(w.f[side], { form: Math.max(0, i - 1), surge: i > 1 ? 1800 : 0, hp: 900 }));
+      if (side) {
+        // the guest stands where the player would, and does nothing
+        R.still();
+        R.set((w) => {
+          Object.assign(w.f[1], { x: -1200, facing: 1, state: 'idle', t: 0, move: '' });
+          w.f[0].x = 2600;
+          w.shots.length = 0;
+        });
+      }
       if (big) v.rigs[1].show(i - 1);
       R.run([[0, !big && i > 1 ? 140 : 20]]);
       R.draw();
       // its young one sits among the spectators
-      const who = big ? v.rigs[1].body : i ? v.rigs[0] : v.cubs.find((c) => c.char === beast),
+      const who = big ? v.rigs[1].body : i ? v.rigs[side] : v.cubs.find((c) => c.char === beast),
         g = big ? v.rigs[1].group : who.group;
       for (const o of s.children) if (o !== g && !o.isLight) o.visible = false;
       if (!i && !big) g.rotation.y = -0.35;
       // nothing in front of the face: what it holds stays outside
-      const held = !big && i && v.rigs[0].look.body.tool;
+      const held = !big && i && v.rigs[side].look.body.tool;
       if (held && lower) for (const [n, by] of lower) who.bones.get(n).b.rotateZ(by);
       if (held) for (const n of ['L', 'R']) for (const t of [held.bones, held.off]) who.bones.get(t + n)?.b.scale.setScalar(0.001);
       const [x, up, far, turn, lift] = cam,
@@ -223,7 +255,7 @@ for (let i = 0; i < 4; i++) {
       s.background = null;
       return urls;
     },
-    [i, shots[i], beast, ['calm', ...MOODS], MUZZLE[beast], giant?.head[i] ?? 0, LOWER[beast]],
+    [i, shots[i], beast, ['calm', ...MOODS], MUZZLE[beast], giant?.head[i] ?? 0, LOWER[beast], guest ? 1 : 0],
   );
   all.forEach((url, n) => {
     names[n * 4 + i] = join(dir, `${n}-${i}.png`);

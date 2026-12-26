@@ -76,5 +76,13 @@ export const PLAIN: Readonly<Mods> = {
   breath: 0,
   fixed: 0,
 };
+/** Sleep: a full measure of drowsiness, how long a sleeper sleeps, how long nothing lulls him afterwards, what one press shakes off,
+ * and what the blow that wakes him is worth, per cent. Moving sheds drowsiness, a blow of his own sheds more. */
+export const DROWSE = 100,
+  SLEEP = 132,
+  AWAKE = 260,
+  SHAKE = 9,
+  RUDE = 130,
+  SHED = 14;
 /** Feet higher than this do not wake a knock left in the floor. */
 export const TREAD = 220;

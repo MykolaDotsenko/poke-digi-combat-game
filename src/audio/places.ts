@@ -388,4 +388,51 @@ export const TONES: Readonly<Record<Place, Tone>> = {
       },
     },
   },
+  /** A hill before dawn: almost no wind, old wood, six small flames, and an owl that is in no hurry. */
+  kapyshche: {
+    bed: (b) => {
+      b.wind({ kind: 'lowpass', f: 210, vol: 0.2, gust: 0.5, slow: 14 });
+      b.wind({ f: 1700, q: 0.7, vol: 0.1, sway: 0.5, gust: 0.9, slow: 7.3, pan: -0.5 }); // dry grass
+      b.wind({ f: 2300, q: 0.7, vol: 0.08, sway: 0.5, gust: 0.9, slow: 9.1, pan: 0.5 });
+      b.hum({ f: 98, vol: 0.022, beat: 0.25, slow: 17, pan: -0.3 });
+      b.hum({ type: 'triangle', f: 146.8, vol: 0.012, beat: 0.4, slow: 11, pan: 0.4 });
+    },
+    life: [
+      // an owl, far off: two soft notes and a longer third
+      [
+        9,
+        (d) => {
+          const f = any(330, 392);
+          [0, 0.32, 0.7].forEach((at, i) => d.tone('sine', f * (i === 2 ? 0.94 : 1), f * 0.9, at, i === 2 ? 0.5 : 0.2, 0.05, 0.06));
+        },
+      ],
+      // a late cricket, slow with cold
+      [
+        3.4,
+        (d) => {
+          const f = any(3300, 3800);
+          for (let i = 0; i < 2 + Math.floor(Math.random() * 2); i++) d.tone('sine', f, f * 0.985, i * 0.11, 0.05, 0.022, 0.012);
+        },
+      ],
+      // old wood settles
+      [7, (d) => d.tone('triangle', any(150, 210), any(120, 150), 0, any(0.06, 0.12), any(0.04, 0.08), 0.01)],
+      [1.4, (d) => d.air('fire', 'bandpass', [any(900, 1800), any(600, 900)], 0, any(0.06, 0.2), any(0.03, 0.08), 0.8, 0.3)],
+      // hoarfrost lets go of a blade of grass
+      [4.5, (d) => ring(d, one([1568, 1760, 2093, 2349.3]), 0, any(0.3, 0.6), any(0.008, 0.016))],
+    ],
+    step: (d, k) => {
+      for (let i = 0; i < 3; i++) d.air('hiss', 'bandpass', [any(2200, 3600), 1500], i * 0.02, 0.03, (0.24 - i * 0.05) * k, 1.6, 0.2);
+      d.tone('sine', 112, 60, 0, 0.07, 0.22 * k);
+    },
+    struck: (d, k) => {
+      // frozen ground, then the wood of the sleepers answers, one after another, and frost comes down
+      d.tone('sine', 86, 36, 0, 0.36, 0.5 * k);
+      [147, 131, 165, 123, 175]
+        .slice(0, Math.round(2 + k * 2))
+        .forEach((f, i) => d.tone('triangle', f, f * 0.97, 0.12 + i * 0.09, 0.3, 0.09 * k, 0.012));
+      d.air('hiss', 'highpass', [3600, 5200], 0.2, 0.9, 0.13 * k, 0.7, 0.3);
+      ring(d, 2093, 0.3, 0.9, 0.03 * k);
+    },
+    signs: { flock: wings },
+  },
 };

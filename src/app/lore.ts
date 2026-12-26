@@ -5,7 +5,7 @@ import { start } from '../sim/control';
 import { COLOR, KIND, NAME, TITLE } from './words';
 import { BEASTS } from '../cast';
 import { temperOf } from '../sim/temper';
-import { begin, guest } from './match';
+import { begin, guests } from './match';
 import type { Mood } from '../render/face/mood';
 import { play, screen } from './film';
 import { chapterOf, early, mark } from '../tale';
@@ -74,7 +74,7 @@ export function beasts(c: CharId) {
   const d = DEX[c],
     b = BEASTS[c],
     giant = isBoss(c),
-    all: CharId[] = guest() ? [...CAST, guest()!] : [...CAST],
+    all: CharId[] = [...CAST, ...guests()],
     bare = (s: string) => s.replace(/!$/, '');
   menu.innerHTML = `<div class="spin" id="spin" role="slider" tabindex="0" aria-label="Повернути звіра" aria-valuemin="0" aria-valuemax="360" aria-valuenow="0"></div>
   <div class="row tabs"><div class="names">${all.map((k) => `<button class="btn" id="dex-${k}" aria-pressed="${k === c}">${NAME[k]}</button>`).join('')}</div><button class="btn" id="back">Назад</button></div>
