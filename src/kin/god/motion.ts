@@ -33,7 +33,7 @@ const hangs = (out: Shape) => {
   out.plant[0] = out.plant[1] = 0;
 };
 /** Most of his blows: far back, a breath there, and through. The body goes on a little after the stone has stopped. */
-function swing(x: Play): Cue {
+export function swing(x: Play): Cue {
   const { f, m, p, stance, time, out } = x,
     id = f.move,
     after = f.t - m.startup,

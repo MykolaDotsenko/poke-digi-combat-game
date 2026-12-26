@@ -5,6 +5,7 @@ import type { Habit, Whim } from '../render/habit';
 import { duet } from './score';
 import { KNEEL, gestures, kid } from './gestures';
 import { poses } from '../cast/veles/poses';
+import { poses as day } from '../cast/dazhboh/poses';
 
 /** What the gods are like with somebody small. The beasts have theirs in elders.ts. */
 const G = gestures(EASE);
@@ -187,6 +188,82 @@ export const veles = duet<Habit, Whim>(
       [398, kid.giggle],
       [470, kid.giggle],
       [620, {}],
+    ],
+  },
+);
+
+/** There is a very small hero in the shield. It waves back. */
+const D = gestures(day.ease);
+const show = mix(D.heed, { armF: [74, 4], foreF: [40], handF: [-14], head: [10, 0, -4] });
+export const dazhboh = duet<Habit, Whim>(
+  'Хто там, у щиті',
+  640,
+  {
+    feet: [...KNEEL],
+    mood: [
+      [0, 'glad'],
+      [90, 'keen'],
+      [230, 'glad'],
+      [330, 'proud'],
+      [430, 'glad'],
+    ],
+    sounds: [
+      [16, 'hail'],
+      [96, 'knock'],
+      [250, 'laugh'],
+      [420, 'glint'],
+      [440, 'laugh'],
+    ],
+    keys: [
+      [0, D.ease],
+      [50, D.kneel],
+      [90, show],
+      [400, show],
+      [430, D.heed],
+      [540, D.heed],
+      [640, D.ease],
+    ],
+    move: (t, out) => bend(out, 2, 2.5 * span(t, [436, 444, 480, 492]) * Math.sin(t * 0.8)),
+    gaze: (t) => span(t, [24, 42, 592, 610]) * 0.8,
+    show(k, { t, x, d }) {
+      if (t === 420) k.fx.dawn(x + d * 0.8, 1, 0.9, 0.7, 0.4);
+    },
+  },
+  {
+    way: [
+      [100, 0],
+      [180, 1.1],
+      [500, 1.1],
+      [600, 0],
+    ],
+    mood: [
+      [0, 'awe'],
+      [180, 'keen'],
+      [240, 'awe'],
+      [330, 'proud'],
+      [430, 'glad'],
+    ],
+    sounds: [
+      [96, 'peep'],
+      [206, 'sniff'],
+      [250, 'peep'],
+      [352, 'peep'],
+      [440, 'giggle'],
+    ],
+    frames: [
+      [0, {}],
+      [30, { nod: 20 }],
+      [96, { nod: 14 }],
+      [190, { bend: 10, nod: 6, x: 0.1 }],
+      [232, { bend: 10, nod: 6, x: 0.1, tilt: 14 }],
+      [250, { sq: 0.8, nod: 4 }],
+      [280, { nod: 6, tilt: 18 }],
+      [310, { nod: 6, tilt: -18 }],
+      [350, { sq: 1.1, nod: 20, fr: 50, jaw: 0.5 }],
+      [400, { sq: 1.08, nod: 18 }],
+      [438, kid.giggle],
+      [510, kid.giggle],
+      [640, {}],
     ],
   },
 );

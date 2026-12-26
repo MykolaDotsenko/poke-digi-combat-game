@@ -72,6 +72,7 @@ export const PALETTE: Record<Element, { core: string; mid: string; deep: string 
   hum: { core: '#fff3fa', mid: '#ff9fd2', deep: '#b06bff' },
   thunder: { core: '#fffbe6', mid: '#ffe27a', deep: '#5a55e0' },
   root: { core: '#f8ffd8', mid: '#b6ee5c', deep: '#3f8f3a' },
+  sun: { core: '#fffdf0', mid: '#ffd04a', deep: '#ff8a1e' },
   amber: { core: '#fff4d0', mid: '#ffb43c', deep: '#c0581e' },
 };
 

@@ -223,6 +223,7 @@ export class Rig extends Ground {
     this.dangle(p);
     this.flex(p);
     this.shine(p, element);
+    this.scene = scene;
     this.arm(f);
     this.become(f, scene, time);
   }
@@ -235,7 +236,27 @@ export class Rig extends Ground {
     for (const s of ['L', 'R']) this.bones.get(tool.bones + s)?.b.scale.setScalar(s === near(f) ? held : 0.001);
     const b = tool.ends && this.bones.get(tool.bones + near(f))?.b;
     if (b) this.prop(b, tool.ends!, f.facing);
+    if (tool.off)
+      for (const s of ['L', 'R']) {
+        const o = this.bones.get(tool.off + s)?.b;
+        if (!o) continue;
+        const shown = s !== near(f) && !tool.gone?.(f, this.scene);
+        o.scale.setScalar(shown ? 1 : 0.001);
+        if (shown) this.level(o, f.facing);
+      }
   }
+  /** Turns the face of a shield towards the opponent, most of the way. */
+  private level(o: THREE.Object3D, facing: number) {
+    const { from, onto } = this;
+    o.parent!.updateWorldMatrix(true, false);
+    from.set(0, 1, 0).applyQuaternion(o.getWorldQuaternion(this.sq));
+    onto.set(facing, 0.12, 0.3).normalize().lerp(from, 0.4).normalize();
+    this.sq.setFromUnitVectors(from, onto);
+    o.parent!.getWorldQuaternion(this.pq);
+    o.quaternion.premultiply(this.pq).premultiply(this.sq).premultiply(this.pq.invert());
+    o.updateMatrixWorld(true);
+  }
+  private scene = 0;
   private from = new THREE.Vector3();
   private onto = new THREE.Vector3();
   private grasp = new THREE.Vector3();

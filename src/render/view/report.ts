@@ -86,6 +86,12 @@ export class Report extends Camera {
         this.bolt = Math.max(this.bolt, 0.6);
         this.shake = Math.max(this.shake, 0.17);
         this.punch = Math.max(this.punch, 0.22);
+      } else if (e.type === 'glance') {
+        fx.glance(e.x * MM, e.y * MM, w.f[e.by].facing);
+        this.punch = Math.max(this.punch, 0.35);
+        this.shake = Math.max(this.shake, 0.06);
+      } else if (e.type === 'kindle') {
+        fx.hoof(e.x * MM, w.f[e.by].facing);
       } else if (e.type === 'steal') {
         const a = w.f[e.by];
         fx.drain(e.x * MM, e.y * MM, a.x * MM, (a.y + (def(a).height * 6) / 10) * MM, 6 + Math.round(e.n / 12));

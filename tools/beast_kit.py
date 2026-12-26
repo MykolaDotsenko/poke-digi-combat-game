@@ -27,11 +27,11 @@ def limb(pts):
     return out
 
 
-def solid(balls, vox, passes=6, ratio=1.0):
+def solid(balls, vox, passes=6, ratio=1.0, seg=20):
     """Melts ellipsoids (centre, radii, optional turn) into one smooth volume."""
     objs = []
     for p, s, *rot in balls:
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=14, location=p, rotation=rot[0] if rot else (0, 0, 0)); o = bpy.context.object; o.scale = s if hasattr(s, '__len__') else (s,) * 3; objs.append(o)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=int(seg * .7), location=p, rotation=rot[0] if rot else (0, 0, 0)); o = bpy.context.object; o.scale = s if hasattr(s, '__len__') else (s,) * 3; objs.append(o)
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]

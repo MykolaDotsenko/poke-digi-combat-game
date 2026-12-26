@@ -79,7 +79,11 @@ const PLAN = {
   crown,
   grab,
   // the elements
-  shot: (s) => !s.f.shotCooldown && !s.w.shots.some((x) => x.owner === s.w.f.indexOf(s.f) && !waits(x)) && hit(SPECIAL, 5),
+  shot: (s) =>
+    !(def(s.e).ward && s.shut) && // it would only come back
+    !s.f.shotCooldown &&
+    !s.w.shots.some((x) => x.owner === s.w.f.indexOf(s.f) && !waits(x)) &&
+    hit(SPECIAL, 5),
   rush: () => hit(F | SPECIAL, 4),
   rise: () => hit(D | SPECIAL, 4),
   trick: (s) => !def(s.f).moves.trick.projectile && !def(s.f).moves.trick.mirror && hit(B | SPECIAL, 4),

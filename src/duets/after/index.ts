@@ -6,7 +6,8 @@ import { mannerOf } from '../../render/manner';
 import { EASE } from '../../render/poses';
 import { gestures } from '../gestures';
 
-/** How a match ends between two who will meet again: `<kin>.ts` for a grown loser, `<kin>-young.ts` when a cub is in it. A new kin is found by itself, and so is one of a kin who goes by his own name. */
+/** How a match ends between two who will meet again: `<kin>.ts` for a grown loser, `<kin>-young.ts` when a cub is in it. A new kin is found by itself, and so is one of a kin who goes by his own name.
+ * How the older ones take leave of a newcomer they have beaten stands in his `<name>-beaten.ts`: nobody has to touch theirs. */
 const files = import.meta.glob<Record<string, unknown>>(['./*.ts', '!./index.ts'], { eager: true }),
   all = Object.values(files).reduce((a, f) => ({ ...a, ...f }), {}),
   endingsOf = (k: Kin | CharId): Endings | undefined =>
@@ -27,6 +28,7 @@ export function afterOf(who: readonly [CharId, CharId], young: readonly [boolean
   if (known) return known;
   const [won, lose] = who.map(kin),
     mine = endingsOf(who[0]) ?? endingsOf(won) ?? CAST.map(kin).map(endingsOf).find(Boolean)!,
+    beaten = all[`${who[1]}Beaten`] as Endings['over'] | undefined,
     s = (
       young[0]
         ? young[1]
@@ -34,7 +36,7 @@ export function afterOf(who: readonly [CharId, CharId], young: readonly [boolean
           : mine.big
         : young[1]
           ? mine.small
-          : (mine.over[who[1]] ?? mine.over[lose] ?? Object.values(mine.over)[0])
+          : (mine.over[who[1]] ?? beaten?.[who[0]] ?? beaten?.[won] ?? mine.over[lose] ?? Object.values(mine.over)[0])
     ) as End<Habit | Whim>,
     [a, b] = who.map((c) => gestures(mannerOf(c).poses.ease ?? EASE)),
     role = ({ way, ...act }: Part<Habit | Whim>): Role<Act> => ({ way, act: { name: s.name, time: s.time, ...act } }),

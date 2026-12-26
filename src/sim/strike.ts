@@ -59,6 +59,38 @@ export function cloud(w: World, by: 0 | 1, x: number, wait: number, damage: numb
   });
   w.events.push({ type: 'cloud', by, x, y: 0 });
 }
+/** A fire under the hoofs. It takes a moment to rise, burns whoever stands in it once, and goes out by itself. */
+export function kindle(w: World, by: 0 | 1, x: number, [, life, damage]: NonNullable<Move['trail']>) {
+  if (Math.abs(x) > STAGE + 300) return;
+  w.shots.push({
+    owner: by,
+    x,
+    y: 150,
+    vx: 0,
+    vy: 0,
+    r: 290,
+    life: life + 12,
+    damage,
+    element: def(w.f[by]).element,
+    move: 'blaze',
+    hits: 1,
+    wait: 12,
+  });
+  w.events.push({ type: 'kindle', by, x, y: 0 });
+}
+const BLAZE: Move = {
+  id: 'blaze',
+  startup: 1,
+  active: 1,
+  recovery: 1,
+  damage: 14,
+  hitstun: 13,
+  blockstun: 8,
+  push: 14,
+  level: 'mid',
+  box: [0, 0, 0, 0],
+  hitstop: 3,
+};
 const THUNDER: Move = {
   id: 'thunder',
   startup: 1,
@@ -77,7 +109,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   const a = w.f[by],
     v = w.f[1 - by],
     el = def(a).element,
-    solid = !!m.heavy || (isShot && m.id !== 'echo' && m.id !== 'thunder');
+    solid = !!m.heavy || (isShot && m.id !== 'echo' && m.id !== 'thunder' && m.id !== 'blaze');
   if (!isShot) a.nth++;
   const glass = moveOf(v);
   if (glass?.mirror && stageOf(glass, v.t) === 1 && !m.unblockable && m.id !== 'finale') {
@@ -137,6 +169,18 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     }
     w.hitstop = Math.max(w.hitstop, 14);
     w.events.push({ type: 'parry', x, y, by: (1 - by) as 0 | 1 });
+    return;
+  }
+  if (isShot && m.projectile?.speed && !m.multi && !m.cost && (blocked ? def(v).ward : fends(v, dir))) {
+    // The shield is a mirror: the missile goes home, a little weaker for the trip.
+    charge(v, 30);
+    if (blocked) {
+      set(v, 'blockstun');
+      v.stun = 7;
+      v.vx = dir * 20;
+    }
+    w.hitstop = Math.max(w.hitstop, 5);
+    w.events.push({ type: 'glance', x, y, by: (1 - by) as 0 | 1 });
     return;
   }
   if (blocked) {
@@ -288,6 +332,12 @@ function praise(w: World, by: 0 | 1, m: Move, x: number, y: number, isShot: bool
   }
 }
 
+/** A move that goes behind the shield, and the missile comes from ahead. */
+function fends(v: Fighter, dir: number) {
+  const m = moveOf(v);
+  return !!m?.ward && stageOf(m, v.t) < 2 && v.facing !== dir;
+}
+
 export function attacks(w: World) {
   // Decide first, apply after: simultaneous hits trade instead of favouring player one.
   const pending: (() => void)[] = [];
@@ -362,7 +412,8 @@ export function shots(w: World) {
     }
     if (!s.wait && !invulnerable(v) && meets(s, v)) {
       const n = w.events.length;
-      const src = s.move === 'thunder' ? THUNDER : (def(w.f[s.owner]).moves[s.move] ?? def(w.f[s.owner]).moves.shot),
+      const src =
+          s.move === 'thunder' ? THUNDER : s.move === 'blaze' ? BLAZE : (def(w.f[s.owner]).moves[s.move] ?? def(w.f[s.owner]).moves.shot),
         end = s.hits <= 1,
         m = end && src.last ? { ...src, ...src.last, multi: undefined } : src;
       strike(
@@ -376,10 +427,15 @@ export function shots(w: World) {
         true,
       );
       if (waits(s)) {
-        if (s.move !== 'echo' && s.move !== 'thunder' && !(w.boss && s.owner)) w.events.push({ type: 'rung', by: s.owner, x: s.x, y: s.y });
+        // One fire at a time: the next one waits until the feet have been pulled out of this one.
+        if (s.move === 'blaze') for (const o of w.shots) if (o.move === 'blaze' && o.owner === s.owner) o.wait = Math.max(o.wait, 26);
+        if (s.move !== 'echo' && s.move !== 'thunder' && s.move !== 'blaze' && !(w.boss && s.owner))
+          w.events.push({ type: 'rung', by: s.owner, x: s.x, y: s.y });
         continue;
       }
-      if (w.events[n]?.type === 'parry') {
+      const back = w.events[n]?.type;
+      if (back === 'parry' || back === 'glance') {
+        if (back === 'glance') s.damage = Math.trunc((s.damage * 7) / 10);
         s.owner = (1 - s.owner) as 0 | 1;
         s.vx = -Math.trunc((s.vx * 5) / 4);
         s.vy = -s.vy;

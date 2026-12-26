@@ -1,11 +1,11 @@
-import { Root } from './root';
+import { Sun } from './sun';
 import type { Element } from '../../sim/types';
 import { PALETTE, hot, type N } from './pool';
 import * as THREE from 'three/webgpu';
 import { mix, mx_noise_float, positionLocal, smoothstep, vec3 } from 'three/tsl';
 
 /** What a blow looks like where it lands, and what the strongest moves do to the ring. */
-export class Blows extends Root {
+export class Blows extends Sun {
   impact(x: number, y: number, el: Element, power: number, dir: number) {
     const p = PALETTE[el],
       z = 0.75,
@@ -83,6 +83,9 @@ export class Blows extends Root {
     } else if (el === 'root') {
       this.leaves(x, y, Math.round(3 + power * 11), 3 + power * 4);
       this.spray(x, y, Math.round(4 + power * 8), p.core, 6, 2, 0.3);
+    } else if (el === 'sun') {
+      this.dawn(x, y, 0.6 + power * 0.9, 0.26 + power * 0.1);
+      this.glints(x, y, Math.round(5 + power * 12), 3 + power * 4);
     } else
       for (let i = 0; i < 2 + power * 4; i++)
         this.bolt(
@@ -135,6 +138,10 @@ export class Blows extends Root {
       // A wood does not burn: the dark thickens around him, and leaves go up in it.
       this.murk(x, strong ? 2 : 1, 0.7);
       if (Math.random() < (strong ? 0.8 : 0.3)) this.leaves(x + (Math.random() - 0.5) * 0.9, y + Math.random() * h * 0.5, 1, 2.4);
+      return;
+    }
+    if (el === 'sun') {
+      this.warmth(x, y, h, strong);
       return;
     }
     for (let i = 0; i < (strong ? 4 : 1); i++) {

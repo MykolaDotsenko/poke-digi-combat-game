@@ -151,7 +151,11 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
   // ---- fur: strands run with the hide, dark between them, pale where they end ----
   const strand: N = mx_noise_float(vec3(turn.mul(70), along.mul(2.4), p.y.mul(5))).add(mx_noise_float(p.mul(vec3(42, 15, 42))).mul(0.8)),
     nap: N = smoothstep(-0.45, 0.55, strand);
-  paint = mix(paint, paint.mul(mix(float(0.58), float(1.22), nap)).mul(broad.mul(0.16).add(1)), fur);
+  // a horse's coat is short: it lies flat and shines, and keeps only a breath of the strands
+  const sleek: N = step(1.5, along).mul(fur),
+    shag: N = fur.sub(sleek);
+  paint = mix(paint, paint.mul(mix(float(0.58), float(1.22), nap)).mul(broad.mul(0.16).add(1)), shag);
+  paint = mix(paint, paint.mul(mix(float(0.93), float(1.05), nap)).mul(broad.mul(0.1).add(1)), sleek);
   // ---- skin: light goes a little way in, so its shadow is red ----
   const blush: N = smoothstep(0.35, -0.5, n.y.add(n.x.mul(0.3)));
   paint = mix(paint, paint.mul(mix(vec3(1, 1, 1), vec3(0.92, 0.7, 0.68), blush.mul(0.55))), flesh);
@@ -165,7 +169,8 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
       .sub(gold.mul(0.52))
       .sub(rough.mul(0.12))
       .sub(plume.mul(0.2))
-      .add(fur.mul(0.08));
+      .add(shag.mul(0.08))
+      .sub(sleek.mul(0.3));
   let height: N = fine
       .mul(0.0016)
       .mul(cloth.add(hide.mul(0.7)))
@@ -175,7 +180,7 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
       .add(vane.mul(0.0025).mul(lone))
       .add(lap.mul(-0.005).mul(small))
       .add(broad.mul(0.002).mul(gold))
-      .add(nap.mul(0.005).mul(fur)),
+      .add(nap.mul(0.005).mul(shag)),
     emit: N = paint.mul(vec3(0.055, 0.05, 0.075)).add(paint.mul(vec3(0.16, 0.055, 0.03)).mul(flesh));
   // The sky along the upper edge.
   emit = emit.add(
@@ -183,7 +188,7 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
       .add(0.05)
       .mul(rim.pow(2.6))
       .mul(smoothstep(-0.2, 0.7, n.y))
-      .mul(hair.max(fur).mul(0.4).add(0.14)),
+      .mul(hair.max(shag).mul(0.4).add(0.14)),
   );
   if (form === 1) {
     // ---- forged: plates that meet in fine seams, and a storm shut up inside ----
@@ -212,7 +217,13 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
     // The forged eagle: every feather a blade, its edge drawn in gold.
     paint = mix(paint, mix(vec3(0.1, 0.11, 0.17), vec3(0.62, 0.67, 0.8), smoothstep(0.05, 0.6, paint.dot(W))), plume.mul(0.7));
     paint = mix(paint, vec3(1, 0.62, 0.16), fringe.mul(0.8).max(quillLine.mul(0.7)));
-    shine = shine.add(plate.max(plume).mul(0.86));
+    // A forged beast keeps every hair, but they are drawn wire now.
+    paint = mix(
+      paint,
+      mix(rgb(look.gold.deep), rgb(look.gold.bright), smoothstep(0.02, 0.5, paint.dot(W)).mul(0.75).add(nap.mul(0.25))),
+      shag.mul(0.6).add(sleek.mul(0.8)),
+    );
+    shine = shine.add(plate.max(plume).mul(0.86)).add(shag.mul(0.45)).add(sleek.mul(0.8));
     dull = mix(dull, brushed.mul(0.06).add(0.34), plate.max(plume));
     paint = paint.mul(brushed.mul(0.1).add(1)).mul(seam.mul(-0.7).add(1)).mul(barb.mul(-0.2).add(1));
     paint = mix(paint, vec3(1, 0.62, 0.16), edge.mul(0.75).max(shaft.mul(0.6)));
@@ -224,12 +235,16 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
   } else if (pw.divine) {
     // ---- divine: his cloak is the thundercloud itself, his hair the light in it ----
     const D: N = pw.divine,
+      [night, day] = look.mantle ?? [
+        [0.012, 0.02, 0.085],
+        [0.17, 0.25, 0.62],
+      ],
       sky: N = mx_noise_float(p.mul(vec3(3.2, 2.2, 3.2)).add(vec3(0, pw.time.mul(-0.22), 0)))
         .add(mx_noise_float(p.mul(8).add(vec3(0, pw.time.mul(-0.4), 0))).mul(0.45))
         .mul(0.5)
         .add(0.5),
       dyed: N = cloth.max(hide).mul(pale.oneMinus()),
-      cloud: N = mix(vec3(0.012, 0.02, 0.085), vec3(0.17, 0.25, 0.62), smoothstep(0.3, 0.95, sky)),
+      cloud: N = mix(rgb(night), rgb(day), smoothstep(0.3, 0.95, sky)),
       bolt: N = veins(p, pw.time, 2.6).mul(dyed);
     paint = mix(paint, mix(cloud, vec3(1, 0.76, 0.3), hem), D.mul(dyed));
     paint = mix(paint, mix(vec3(1, 0.98, 0.9), vec3(1, 0.8, 0.36), hem), D.mul(cloth).mul(pale).mul(0.85));
@@ -242,7 +257,14 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
       smoothstep(0.02, 0.5, paint.dot(W)).mul(0.6).add(fringe.mul(0.4)).add(vane.mul(lone).mul(0.15)),
     );
     paint = mix(paint, bright, D.mul(plume).mul(0.92));
+    // A horse of light: the coat is a warm sky, and only the muscles still throw a shade.
+    paint = mix(
+      paint,
+      mix(vec3(1, 0.6, 0.16), vec3(1, 0.96, 0.8), smoothstep(0.1, 0.75, paint.dot(W)).mul(0.8).add(rim.mul(0.2))),
+      D.mul(sleek).mul(0.9),
+    );
     emit = emit
+      .add(paint.mul(sleek).mul(D).mul(0.42))
       .add(bright.mul(plume).mul(D).mul(0.5))
       .add(vec3(0.75, 0.88, 1).mul(bolt).mul(D).mul(2.2))
       .add(paint.mul(D).mul(hair.mul(0.42).add(dyed.mul(0.1)).add(0.05)))

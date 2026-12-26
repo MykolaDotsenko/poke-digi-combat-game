@@ -261,6 +261,8 @@ export class Sound extends Throat {
         break;
       }
       case 'steal':
+      case 'glance':
+      case 'kindle':
       case 'mark':
       case 'laid':
       case 'rung':

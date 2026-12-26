@@ -9,6 +9,7 @@ import type { Loose } from './rig/strand';
 import type { Smith } from './smith';
 import type { Features } from './face/muscles';
 import type { Temper } from './face/mood';
+import type { Fighter } from '../sim/types';
 import type { Guise } from './avatar';
 
 export type RGB = readonly [number, number, number];
@@ -64,6 +65,8 @@ export interface Look {
       bones: string;
       reach: Partial<Record<string, number>>;
       /** A long one never goes through the floor: metres from the hand to its foot and to its head. */ ends?: readonly [number, number];
+      /** What the farther hand carries: a shield, which looks ahead whatever the wrist does. */ off?: string;
+      /** It has been thrown, or given away. */ gone?(f: Fighter, scene: number): boolean;
     };
     /** Loose cloth hangs as a cape. */
     cape?: boolean;
@@ -79,6 +82,8 @@ export interface Look {
   echo: { dark: RGB; pale: RGB; glow: RGB; rim: number };
   gold: { deep: RGB; bright: RGB; engraving: 'wave' | 'net' };
   jewel: { low: RGB; high: RGB };
+  /** What the dyed cloth of a god turns into at the divine stage, from its darkest to its lightest; without it, a thundercloud. */
+  mantle?: readonly [RGB, RGB];
   halo: { rays: 'bolts' | 'snow' | 'sun' | 'pearl' | 'rosette' | 'boughs'; heart: RGB; rim: RGB };
   /** `sky`: colours of feathers from the root to the tip and their shaft; blades of the forge need none. */
   wings: { kind: 'feather' | 'blade'; rows: readonly Vanes[]; sky?: readonly [RGB, RGB, RGB]; shaft?: RGB; ribbons?: boolean };

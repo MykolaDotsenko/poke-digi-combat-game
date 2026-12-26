@@ -3,7 +3,7 @@ import { def, drag, moveOf, own, rim, slick, stageOf } from './fighter';
 import { AIM, BUFFER, GUARD_MAX, LISTEN, METER, PRESS, SPACE, STAGE } from './constants';
 import { set } from './state';
 import { start } from './control';
-import { cloud } from './strike';
+import { cloud, kindle } from './strike';
 
 /** What a tick does to a body: moves run on, falls end, gravity pulls. */
 
@@ -117,6 +117,11 @@ export function advance(w: World, i: 0 | 1) {
       if (m.rise && f.t < m.startup && (f.move === 'dive' || f.move === 'comet')) {
         f.vy = f.move === 'comet' ? 26 : 12;
         f.vx = 0;
+      }
+      if (m.trail && st === 1) {
+        // The run ends where the ring does; one step is left to turn round in.
+        if (Math.abs(f.x) >= rim(w) && Math.sign(f.x) === f.facing) f.t = m.startup + m.active;
+        else if ((f.t - m.startup) % m.trail[0] === 0) kindle(w, i, f.x - f.facing * 500, m.trail);
       }
       if (m.soar && f.t >= m.startup) soar(w, i, m.soar, f.t - m.startup);
       if (m.volley) {

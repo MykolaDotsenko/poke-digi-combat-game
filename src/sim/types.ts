@@ -14,7 +14,7 @@ import type { Boss, Deed } from './giant';
 import type { Hazard } from './hazard';
 
 /** Everyone who can be chosen, in the order of the menu. */
-const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna', 'perun', 'veles'] as const;
+const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna', 'perun', 'veles', 'dazhboh'] as const;
 /** Those one meets on the road and cannot be. */
 export const BOSSES = ['nadrohryz'] as const;
 export type CharId = (typeof HEROES)[number] | (typeof BOSSES)[number];
@@ -25,7 +25,7 @@ export const isBoss = (c: CharId) => (BOSSES as readonly CharId[]).includes(c);
 export type Kin = 'lynx' | 'drake' | 'crane' | 'desman' | 'god' | 'mole';
 export type Form = -1 | 0 | 1 | 2;
 export type Level = 'mid' | 'low' | 'high';
-export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'amber';
+export type Element = 'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'sun' | 'amber';
 
 /** [left, bottom, right, top] in millimetres, relative to the feet, facing right. */
 export type Box = readonly [number, number, number, number];
@@ -88,6 +88,10 @@ export interface Move {
   march?: readonly [number, number, number, number, number];
   /** Turned into another body: climbs to this height in so many ticks, hangs there, and falls on the opponent. */
   soar?: { height: number; up: number; hang: number; down: number };
+  /** Runs from edge to edge in another body and leaves the floor burning: ticks between two fires, how long each lives, what it costs to stand in one. */
+  trail?: readonly [number, number, number];
+  /** The shield goes ahead: whatever flies into this move flies back. */
+  ward?: boolean;
   /** Swims under the floor while winding up: nothing stops it on the way, and it comes up right in front of the opponent. */
   under?: boolean;
   /** What the landing turns into. */
@@ -107,6 +111,8 @@ export interface CharDef {
   jump: number;
   jumpX: number;
   gravity: number;
+  /** A guard like a mirror: a missile that meets it flies back. */
+  ward?: boolean;
   /** Holding up on the way down slows the fall to this speed. */
   glide?: number;
   width: number;
@@ -257,6 +263,8 @@ export type GameEvent =
   | { type: 'string'; by: 0 | 1; n: number; x: number; y: number }
   /** Hum: the floor remembers a knock, somebody has stepped on it, a blow comes back. */
   | { type: 'laid' | 'rung' | 'echo' | 'cloud' | 'thunder'; by: 0 | 1; x: number; y: number }
+  /** Sun: a missile flies back off the shield; the floor has caught fire here. */
+  | { type: 'glance' | 'kindle'; by: 0 | 1; x: number; y: number }
   /** Part of the meter has changed hands: from the one at `x`, `y` to `by`. */
   | { type: 'steal'; by: 0 | 1; x: number; y: number; n: number }
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }
