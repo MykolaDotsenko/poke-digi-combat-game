@@ -4,6 +4,7 @@ import { Strand } from './strand';
 import { def, moveOf } from '../../sim/fighter';
 import { mannerOf } from '../manner';
 import { beyond, bladeOf, homeOf, snap } from '../craft';
+import { drive, footOf, past } from '../kick';
 import { MM, span } from '../units';
 import { CHARS } from '../../sim/chars';
 import type { Fighter } from '../../sim/types';
@@ -57,8 +58,9 @@ export class Ground extends Poser {
     // A hand leaves the mark as fast as it came; the weight of the body follows it home later.
     const manner = mannerOf(this.char),
       blade = mv && !(f.y > 0) ? bladeOf(manner, mv.id) : undefined;
-    p.arm = mv && blade ? snap(blade, mv, f.t, homeOf(manner, mv)) : undefined;
-    p.on = mv && blade ? beyond(blade, mv, f.t) : undefined;
+    const foot = mv && !blade ? footOf(manner, mv.id) : undefined;
+    p.arm = mv && blade ? snap(blade, mv, f.t, homeOf(manner, mv)) : mv && foot ? drive(foot, mv, f.t, manner.school?.fold) : undefined;
+    p.on = mv && blade ? beyond(blade, mv, f.t) : mv && foot ? past(foot, mv, f.t) : undefined;
     if (mv?.id === 'dive' && f.y <= 0) force = 0;
     if (which && which !== 'body') this.limb = f.facing > 0 ? which : ((which.slice(0, 3) + (which.endsWith('L') ? 'R' : 'L')) as 'armL');
     const open = 0.42 - (which === 'armR' ? 0.16 : 0.3) * force; // shoulders swing into line with the blow
@@ -125,7 +127,7 @@ export class Ground extends Poser {
         const free = lunge;
         lunge = Math.max(leg ? (mv.id === 'sweep' ? -0.6 : -0.32) : mv.id === 'low' ? -0.85 : -0.42, Math.min(leg ? 0.42 : 0.6, lunge));
         // Too close for a straight arm: the hand goes deeper into the mark before the elbow has to give.
-        const deep = leg ? 0 : Math.max(0, Math.min(0.26, lunge - free));
+        const deep = leg && !p.on ? 0 : Math.max(0, Math.min(leg ? 0.2 : 0.26, lunge - free));
         this.target.set(
           f.x * MM + (end - tail + deep) * dir,
           Math.max(mv.box[1] * MM + f.y * MM + 0.12, Math.min(mv.box[3] * MM + f.y * MM - 0.1, y)),
@@ -135,7 +137,7 @@ export class Ground extends Poser {
           const [near, down, across] = p.on;
           this.target.x -= near * L * dir;
           this.target.y = Math.max(0.25, this.target.y - down * L);
-          this.target.z -= across * L * (this.limb === 'armR' ? 1 : -1);
+          this.target.z -= across * L * (this.limb.endsWith('R') ? 1 : -1);
         }
       }
       lunge *= force;
@@ -243,6 +245,13 @@ export class Ground extends Poser {
     this.beyond = (which && mv && this.look.body.tool?.reach[mv.id]) || 0;
     this.lashing = (mv?.id === 'sweep' || mv?.id === 'tail') && this.look.body.sweep === 'tail' && Math.abs(this.whip) > 9;
     if (force > 0 && which && which !== 'body') this.reachFor(this.limb, this.target, Math.min(1, p.arm ?? force));
+    // A folded leg on its way home, or a heel that turns, never goes through the floor.
+    if (mv && which?.startsWith('leg') && p.f.y <= 0)
+      for (const s of ['L', 'R'] as const) {
+        const at = this.bones.get(`foot${s}`)!.b.getWorldPosition(this.tmp),
+          least = this.restFoot + 0.1 * (1 - this.plant[s]); // toes hang from a foot that carries nothing
+        if (at.y < least - 0.01) this.reachFor(`leg${s}`, at.setY(least), 1);
+      }
     this.fondle(p);
   }
   /** A paw that washes, warms or knocks finds its place on the body or on the floor, wherever the head has gone meanwhile. */

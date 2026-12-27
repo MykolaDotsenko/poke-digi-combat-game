@@ -259,7 +259,7 @@ export const squirrel: Manner = {
   },
   other: (x) => (['light', 'light2', 'low', 'lift', 'airLight'].includes(x.f.move!) ? undefined : swing(x)),
   /** Many small blows, and the paws are never away from the chin for long. */
-  school: { hips: 13, chest: 20, cover: 0.9, sink: 0.03, home: 5 },
+  school: { hips: 13, chest: 20, cover: 0.9, sink: 0.03, home: 5, fold: 4, lean: 1.15 },
   limb: {
     ...lynx.limb,
     heavy: 'armR',

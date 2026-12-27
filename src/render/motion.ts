@@ -26,6 +26,7 @@ import {
 import { mannerOf, type Manner, type Cue } from './manner';
 import { footed } from './moves';
 import { bladeOf, craft } from './craft';
+import { footOf, kick } from './kick';
 import type { Pose, Poses } from './poses';
 import { EPICS } from './epic/book';
 import { epic } from './epic/body';
@@ -471,8 +472,11 @@ export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, 
   if (f.state !== 'attack' || scene || hold) return cue;
   const m = moveOf(f),
     k = mannerOf(f.char),
-    blade = m && bladeOf(k, m.id);
-  if (m && blade) craft(f, m, k, k.limb[m.id], blade, () => k.stance(f, k.poses, time, out), out);
+    blade = m && bladeOf(k, m.id),
+    foot = m && footOf(k, m.id),
+    stance = () => k.stance(f, k.poses, time, out);
+  if (m && blade) craft(f, m, k, k.limb[m.id], blade, stance, out);
+  if (m && foot) kick(f, m, k, k.limb[m.id], foot, stance, out);
   return cue;
 }
 

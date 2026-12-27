@@ -22,6 +22,8 @@ export interface School {
   /** how deep the legs give under the blow, in leg lengths */ sink: number;
   /** ticks in which the arm is home again */ home: number;
   /** degrees the forearm turns over on its way */ screw: number;
+  /** ticks in which a kicking leg is folded again, and how far the trunk leans away from it (1 = as usual) */ fold?: number;
+  lean?: number;
   /** other kinds than the usual ones */ blades?: Record<string, Blade | undefined>;
 }
 const COMMON: School = { hips: 15, chest: 17, cover: 0.8, sink: 0.05, home: 8, screw: 65 };

@@ -311,7 +311,7 @@ export const crane: Manner = {
   feet: [0.34, -0.36, 0],
   strikes: {}, // he moves by hand-made poses alone: `quiet` above
   /** A wing has no fist to turn over and guards nothing: it cuts. */
-  school: { hips: 12, chest: 16, cover: 0, sink: 0.03, home: 8, screw: 0 },
+  school: { hips: 12, chest: 16, cover: 0, sink: 0.03, home: 8, screw: 0, fold: 6, lean: 0.6 },
   limb: {
     light: 'armL',
     light2: 'armR',
