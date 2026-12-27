@@ -28,6 +28,8 @@ export interface Moment {
   mv?: Move;
   /** limb that carries the blow */ which?: string;
   /** how far the blow has gone out, 0…1 */ force: number;
+  /** the same for a striking hand alone, which comes home before the body */ arm?: number;
+  /** way of a swinging hand beyond the mark, in arm's lengths */ on?: readonly [number, number, number];
   lying: boolean;
 }
 /** The side that is closer to the camera. */

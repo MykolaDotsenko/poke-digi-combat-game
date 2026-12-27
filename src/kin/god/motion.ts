@@ -248,6 +248,8 @@ export const god: Manner = {
     light2: { clip: 'crossK', from: 3, to: 34, travel: 0.7 },
   },
   other: (x) => (x.f.move === 'light' || x.f.move === 'light2' ? undefined : swing(x)),
+  /** Taught in a line of warriors: the fist turns over at the end, the other hand holds the guard. */
+  school: { hips: 17, chest: 17, cover: 0.75, sink: 0.06, home: 8, screw: 80 },
   limb: {
     light: 'armL',
     light2: 'armR',

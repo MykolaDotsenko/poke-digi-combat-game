@@ -314,6 +314,8 @@ export const lynx: Manner = {
     rise: { clip: 'uppercut', from: 8, to: 52, jaw: -28, travel: 0 },
     airHeavy: { clip: 'jumpkick', from: 26, to: 62, jaw: -18, travel: 0 },
   },
+  /** Quick and straight: gone before it is seen. */
+  school: { hips: 17, chest: 19, sink: 0.05, home: 6 },
   limb: {
     light: 'armL',
     light2: 'armR',

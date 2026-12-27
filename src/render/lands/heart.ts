@@ -48,7 +48,7 @@ function clayfloor(k: Kit, m: THREE.MeshStandardNodeMaterial, carve: N, relief: 
     vein: N = ore(p),
     foot = (x: N, y: N): N => smoothstep(1.7, 0.1, length(vec2(p.x.sub(x), p.z.mul(1.4)))).mul(smoothstep(1.4, 0, y)),
     shade: N = max(foot(k.feet.x, k.feet.y), foot(k.feet.z, k.feet.w)).mul(-0.3).add(1);
-  m.colorNode = mix(vec3(0.085, 0.066, 0.088), vec3(0.24, 0.185, 0.2), lump.mul(0.5).add(0.5))
+  m.colorNode = mix(vec3(0.15, 0.115, 0.145), vec3(0.4, 0.305, 0.32), lump.mul(0.5).add(0.5))
     .mul(carve)
     .mul(crack.mul(-0.45).add(1))
     .mul(pool.mul(-0.5).add(1))
@@ -59,7 +59,7 @@ function clayfloor(k: Kit, m: THREE.MeshStandardNodeMaterial, carve: N, relief: 
   m.emissiveNode = AMBER.mul(
     vein
       .mul(ring.mul(2.2).add(breath.mul(0.1)))
-      .add(hot.mul(ring.mul(1.6).add(breath.mul(0.42))))
+      .add(hot.mul(ring.mul(1.6).add(breath.mul(0.62))))
       .add(ring.mul(crack).mul(0.4)),
   ).add(LAKE.mul(pool).mul(0.018));
   m.roughnessNode = mix(float(0.82), float(0.24), pool);
@@ -134,7 +134,7 @@ function roots(k: Kit, rnd: () => number) {
     go: N = fract(k.t.mul(0.11).add(a.y.mul(7))).mul(1.5),
     live: N = smoothstep(0.55, 0.62, fract(a.y.mul(13))),
     spark: N = smoothstep(0.05, 0, a.x.sub(go).abs()).mul(live);
-  m.colorNode = mix(vec3(0.05, 0.036, 0.05), vec3(0.24, 0.12, 0.08), wind);
+  m.colorNode = mix(vec3(0.1, 0.07, 0.09), vec3(0.42, 0.22, 0.14), wind);
   m.emissiveNode = AMBER.mul(
     spark
       .mul(1.5)
@@ -172,7 +172,7 @@ const grow: Land['grow'] = async (k) => {
       r: N = length(u.sub(vec2(0.523, 0.4)).mul(vec2(2.5, 1)));
     m.colorNode = raw
       .pow(vec3(1.2, 1.2, 1.16))
-      .mul(1.55)
+      .mul(2.35)
       .mul(warm.mul(beat.mul(0.32).sub(0.1)).add(1))
       .add(raw.mul(flash).mul(vec3(1.7, 1.1, 0.8)))
       .add(AMBER.mul(exp(r.mul(-9))).mul(flash.mul(0.28).add(beat.mul(0.05))));
@@ -212,7 +212,7 @@ const grow: Land['grow'] = async (k) => {
   }
   roots(k, rnd);
   // The ring stood on pillars once; they have been gnawed through, and every stump shows teeth.
-  const put = setter(k, k.masonry('#6b5a68', 0.55, true, 0.75, vec3(0.05, 0.05, 0.075)));
+  const put = setter(k, k.masonry('#94808e', 0.55, true, 0.75, vec3(0.05, 0.05, 0.075)));
   put('pillarC', -6.4, -1.4, -6.6, 0.7, 1);
   put('pillarB', 6.9, -1.1, -7.4, 2.2, 0.95);
   put('pillarA', -10.6, -0.5, -9.2, 1, 1.05);
@@ -250,26 +250,26 @@ const grow: Land['grow'] = async (k) => {
       g.add(o);
     }
   }
-  lamp(k, '#ffa53c', 15, -5.6, 1.1, -4.6);
-  lamp(k, '#ff9a34', 15, 6.2, 1.2, -4.4);
-  lamp(k, '#ffb45a', 9, 0.6, 3.6, -6.4, 14);
+  lamp(k, '#ffa53c', 26, -5.6, 1.1, -4.6);
+  lamp(k, '#ff9a34', 26, 6.2, 1.2, -4.4);
+  lamp(k, '#ffb45a', 24, 0.6, 3.6, -5.4, 16);
   return back;
 };
 
 /** The cave under the bottom of the lake, where all wires of Kodria hang like roots. */
 export const heart: Land = {
   air: {
-    sun: ['#ffe2bd', 3.3],
-    sky: ['#6464a8', 0.95],
-    ground: '#7a4a2e',
+    sun: ['#ffe8cc', 4],
+    sky: ['#7f82c4', 1.5],
+    ground: '#a0683e',
     rift: ['#ffb052', 4.4],
-    kick: ['#5fc0ea', 3.6],
-    fog: '#191424',
+    kick: ['#6fd0f6', 4.8],
+    fog: '#2a2338',
     shine: 1.35,
     wet: 0.3,
     warm: '#ffb866',
-    glare: [2.6, 6, 0.12, '#ffb45c'],
-    mist: ['#4a3a52', 0.4],
+    glare: [2.6, 6, 0.3, '#ffb45c'],
+    mist: ['#7a5a70', 0.5],
     tone: { dark: '#e6e0ff', light: '#fff4e2', punch: 1.1, rich: 1.05 },
   },
   // a little current is left: it flickers, and every blow wakes it up

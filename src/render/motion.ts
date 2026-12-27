@@ -25,6 +25,7 @@ import {
 } from './body';
 import { mannerOf, type Manner, type Cue } from './manner';
 import { footed } from './moves';
+import { bladeOf, craft } from './craft';
 import type { Pose, Poses } from './poses';
 import { EPICS } from './epic/book';
 import { epic } from './epic/body';
@@ -289,8 +290,8 @@ function arise(f: Fighter, p: Poses, k: Manner, out: Shape): Cue {
   out.plant[0] = out.plant[1] = 0;
   return { key: 'getup', soft: 2.6 };
 }
-/** What the body should do right now. `key` changes when a new movement begins; `soft` = ticks the change takes to settle. */
-export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, scene = 0, hold?: Hold): Cue {
+/** The movement itself, before the craft of the hand is laid over it. `key` changes when a new movement begins; `soft` = ticks the change takes to settle. */
+function movement(f: Fighter, time: number, out: Shape, blow: Blow, scene: number, hold?: Hold): Cue {
   out.loose = out.four = false;
   out.flat = 0;
   out.look = 1;
@@ -327,7 +328,7 @@ export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, 
           ? hit - (m.startup - f.t) * rate
           : st === 1
             ? hit + Math.min(f.t - m.startup, 3) * 0.5
-            : hit + hold + (s.to - hit - hold) * back ** 1.5,
+            : hit + hold + (s.to - hit - hold) * (1 - (1 - back) ** 1.6),
         out,
       );
       const start = c.root[Math.max(0, Math.round(hit - m.startup * rate)) * 3];
@@ -462,6 +463,17 @@ export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, 
   if (blow.landed < k.settle.until) return settle(f, blow.landed, p, k, stance, out);
   stance();
   return { key: 'stance', soft: 9 };
+}
+
+/** What the body should do right now. `key` changes when a new movement begins; `soft` = ticks the change takes to settle. */
+export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, scene = 0, hold?: Hold): Cue {
+  const cue = movement(f, time, out, blow, scene, hold);
+  if (f.state !== 'attack' || scene || hold) return cue;
+  const m = moveOf(f),
+    k = mannerOf(f.char),
+    blade = m && bladeOf(k, m.id);
+  if (m && blade) craft(f, m, k, k.limb[m.id], blade, () => k.stance(f, k.poses, time, out), out);
+  return cue;
 }
 
 /** Mirrors a body that faces right into one that faces left; the chest stays turned to the camera. */

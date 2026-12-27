@@ -10,6 +10,7 @@ import { aspect } from '../cast/aspect';
 import type { Fighter, Move } from '../sim/types';
 import type { ClipName, Shape } from './body';
 import type { Poses } from './poses';
+import type { School } from './craft';
 
 export interface Cue {
   key: string;
@@ -70,6 +71,8 @@ export interface Manner {
   strikes: Record<string, Strike>;
   /** The limb that lands each blow, on a body facing right. Moves that hit upwards or with the whole body only lunge. */
   limb: Record<string, Limb>;
+  /** The school of its hands. */
+  school?: Partial<School>;
   /** After a throw: the pose while letting go, and the share of the recovery after which the stance returns. */
   release: { pose(u: number, p: Poses, out: Shape): void; from: number };
   /** The run of an adventure, by the strides that lie behind it. Whoever has none goes there as in the ring. */

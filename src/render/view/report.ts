@@ -1,7 +1,7 @@
 import { Camera } from './camera';
 import { Rig } from '../rig';
 import * as THREE from 'three/webgpu';
-import type { World } from '../../sim/types';
+import type { Element, World } from '../../sim/types';
 import { rite } from '../../sim/scene';
 import { inStrip } from '../../sim/hazard';
 import { ASCEND, BOUND, BREAK, DROWSE, LEASH, STAGE } from '../../sim/constants';
@@ -46,6 +46,24 @@ export class Report extends Camera {
     this.play(w);
     const holy = rite(w);
     if (holy) this.ascend(w, holy);
+  }
+  private landed: { by: 0 | 1; x: number; y: number; element: Element; power: number; dir: number; mid: number }[] = [];
+  /** Sparks fly from where the fist really is, and that is known only once the bodies have taken their places. */
+  protected sparks() {
+    for (const s of this.landed) {
+      const r = this.rigs[s.by];
+      let { x, y } = s;
+      if (r instanceof Rig && r.blade(this.root, this.tip)) {
+        const way = this.tip.x + s.dir * r.beyond,
+          far = s.dir > 0 ? Math.min(way, s.mid) : Math.max(way, s.mid); // never behind the back of the one who is struck
+        if (Math.abs(far - x) < 1.3 && Math.abs(this.tip.y - y) < 1) {
+          x = far;
+          y = this.tip.y;
+        }
+      }
+      this.fx.impact(x, y, s.element, s.power, s.dir);
+    }
+    this.landed.length = 0;
   }
   /** Turns this tick's simulation events into pictures. */
   protected happen(w: World) {
@@ -191,7 +209,7 @@ export class Report extends Camera {
         b.zone = w.f[e.by].move === 'throw' ? 3 : up > 0.54 ? 0 : up > 0.34 ? 1 : 2;
         b.hard = e.heavy;
         b.side = -b.side;
-        fx.impact(e.x * MM, e.y * MM, e.element, pw, e.dir);
+        this.landed.push({ by: e.by, x: e.x * MM, y: e.y * MM, element: e.element, power: pw, dir: e.dir, mid: v.x * MM });
         this.rigs[1 - e.by].hitFlash(this.opt.flash ? 0.5 : 0.2, e.heavy ? 0.14 : 0.07);
         if (e.heavy) this.cheer(w, e.by);
         this.shake = Math.max(this.shake, pw * 0.24);

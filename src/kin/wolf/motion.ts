@@ -264,6 +264,8 @@ export const wolf: Manner = {
     airLight: { clip: 'cross', from: 2, to: 28, travel: 0 },
   },
   other: (x) => (['light', 'light2', 'low', 'airLight'].includes(x.f.move!) ? undefined : swing(x)),
+  /** Low, from the hips, and the shoulder goes with it. */
+  school: { hips: 18, chest: 18, sink: 0.07, home: 7 },
   limb: {
     ...lynx.limb,
     heavy: 'armR',

@@ -254,6 +254,8 @@ export const bear: Manner = {
     airLight: { clip: 'crossK', from: 2, to: 32, travel: 0 },
   },
   other: (x) => (['light', 'light2', 'airLight'].includes(x.f.move!) ? undefined : swing(x)),
+  /** The whole weight behind an open paw. */
+  school: { hips: 22, chest: 15, cover: 0.6, sink: 0.08, home: 10, screw: 40 },
   limb: {
     light: 'armL',
     light2: 'armR',

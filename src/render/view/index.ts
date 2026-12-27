@@ -59,7 +59,7 @@ export class View extends Report {
     const [m0, m1] = ([p, q] as const).map((f, i) => (this.judge.gone(w, i as 0 | 1) ? 60 : f.y * MM));
     this.stage.update(time, dt, this.look.x, this.orbit, [p.x * MM, m0, q.x * MM, m1]);
     this.lens.aim(this.cam, this.stage.slide);
-    this.lens.split.value = this.opt.shake ? this.punch * 0.022 : 0;
+    this.lens.split.value = this.opt.shake ? this.punch * 0.009 : 0;
     this.lens.frame(this.cam.aspect, this.pos.z, 1, LANDS[this.stage.place!].air.wet);
     this.cool -= dt;
     if (this.cool < 0) {
@@ -116,6 +116,7 @@ export class View extends Report {
       this.fx.swipe(i, blow, this.root, this.tip, CHARS[f.char].element, ticks);
       if (ticks) this.trace(i, blow && run > 0 && w.hitstop === 0);
     }
+    this.sparks();
     // A beaten echo goes back to sparks, and the sparks go to the winner.
     const lost =
         w.winner >= 0 && !this.judge.on(w) && w.doom?.stage !== 'fall' && this.rigs[1 - w.winner].echo && w.f[w.winner].rounds >= w.wins

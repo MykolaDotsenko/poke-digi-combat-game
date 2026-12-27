@@ -330,6 +330,8 @@ export const desman: Manner = {
   feet: [0.46, -0.44, 0],
   strikes: {},
   other: swing,
+  /** Short arms, so the whole trunk turns to lend them length. */
+  school: { hips: 20, chest: 22, cover: 0.7, sink: 0.05, home: 7 },
   limb: {
     light: 'armR',
     light2: 'armL',

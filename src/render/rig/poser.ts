@@ -93,8 +93,9 @@ export class Poser extends Wardrobe {
     aim.look = 1 - own * (1 - (h?.gaze?.(leisure.t) ?? 0));
     if (k > 0.5 || under.captured) aim.captured = true;
   }
-  /** Where the legs are in their round. */
+  /** Where the legs are in their round, and how far the body has gone over to walking. */
   protected gait = 0;
+  protected stride = 0;
   /** Goes somewhere without a fight in mind: the legs step as always, everything above them is at ease. */
   private stroll(f: Fighter, time: number) {
     const { aim } = this,
@@ -228,13 +229,21 @@ export class Poser extends Wardrobe {
     const breath = (p.breath = p.calm ? Math.sin(p.time * make.breath) : 0),
       lean = Math.max(-1, Math.min(1, this.speed * 9)),
       G = this.world.identity();
+    // Nobody walks with the legs alone: the hips swing with the step, the shoulders answer, the arms come a little later.
+    const w = this.stride,
+      step = Math.cos(this.gait) * w,
+      sway = Math.sin(this.gait) * w,
+      late = Math.cos(this.gait - 0.7) * w;
     const spread = aim.captured && !aim.free ? make.elbows : 0;
     JOINTS.forEach((n, i) => {
       const D = this.q.copy(shown.q[i]);
-      if (n === 'hips') D.premultiply(this.turn(0, 0, -lean * 0.1));
+      if (n === 'hips') D.premultiply(this.turn(0.045 * sway, 0.1 * step, -lean * 0.1));
       else if (n === 'spine') D.multiply(this.turn(0, 0, this.jerk * 0.5 - breath * 0.02));
-      else if (n === 'chest') D.multiply(this.turn(0, 0, this.jerk * 0.7 + breath * 0.035));
-      else if (n.startsWith('arm')) D.premultiply(this.turn((n === 'armR' ? -1 : 1) * spread, 0, -this.jerk * 0.8 + breath * 0.03));
+      else if (n === 'chest') D.multiply(this.turn(-0.05 * sway, -0.15 * step, this.jerk * 0.7 + breath * 0.035));
+      else if (n.startsWith('arm'))
+        D.premultiply(
+          this.turn((n === 'armR' ? -1 : 1) * spread, 0, -this.jerk * 0.8 + breath * 0.03 + 0.09 * (n === 'armR' ? late : -late)),
+        );
       // Muzzles are longer than faces: open the elbows a little so the guard does not hide them.
       if (aim.captured && n.startsWith('fore')) D.slerp(this.sq.identity(), make.reach);
       if (n === 'hips' || n === 'spine' || n === 'chest') G.multiply(D);

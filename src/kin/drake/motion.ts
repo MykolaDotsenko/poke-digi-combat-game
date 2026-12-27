@@ -402,6 +402,8 @@ export const drake: Manner = {
     airLight: { clip: 'crossK', from: 2, to: 32, travel: 0 },
     airHeavy: { clip: 'slam', from: 34, to: 104, jaw: -28, travel: 0 },
   },
+  /** Rooted: the floor does the work, the arm only passes it on. */
+  school: { hips: 19, chest: 17, cover: 0.7, sink: 0.08, home: 9 },
   limb: {
     light: 'armL',
     light2: 'armR',
