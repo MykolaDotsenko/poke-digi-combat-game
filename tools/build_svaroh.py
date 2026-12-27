@@ -7,6 +7,7 @@ import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from god_kit import *
 from god_face import *
+from god_style import *
 
 NAME = sys.argv[sys.argv.index('--') + 1]; NANO = NAME.endswith('3')
 begin()
@@ -42,10 +43,10 @@ beard = []
 for i in range(9):
     a = (i - 4) / 4; w = abs(a); l = .30 * (1 - .42 * w ** 1.5) + (.0, .035)[i % 2]
     beard.append([(at(.118 - .070 * w, .112 * a, -.095 + .060 * w), .026), (at(.160 - .085 * w, .118 * a, -.150 + .02 * w), .040), (at(.176 - .080 * w, .110 * a, -.150 - l * .45), .040), (at(.176 - .070 * w, .092 * a, -.150 - l * .78), .027), (at(.194 - .06 * w, .092 * a, -.155 - l), .003)])
-locks(beard, ['jaw', 'wisp1', 'wisp2'], glow(1.745, 1.50), .0085, 2, .5, 6)
+tresses(beard, ['jaw', 'wisp1', 'wisp2'], glow(1.745, 1.50), power=6)
 for y in (1, -1):   # moustache, short and thick, running into the beard; and whiskers up to the ears
-    locks([[(at(.129, .004 * y, -.0575), .0080), (at(.129, .026 * y, -.0650), .0150), (at(.121, .054 * y, -.0880), .0175), (at(.114, .078 * y, -.132), .0130), (at(.120, .090 * y, -.176), .003)]], HEADS, coal, .0055, 2, .75, 6)
-    locks([[(at(.004, .122 * y, .060), .014), (at(.012, .126 * y, -.010), .022), (at(.024, .120 * y, -.075), .028), (at(.050, .104 * y, -.120), .024)]], HEADS, coal, .0065, 2, .6, 6)
+    tresses([[(at(.129, .004 * y, -.0575), .0080), (at(.129, .026 * y, -.0650), .0150), (at(.121, .054 * y, -.0880), .0175), (at(.114, .078 * y, -.132), .0130), (at(.120, .090 * y, -.176), .003)]], HEADS, coal, power=6)
+    tresses([[(at(.004, .122 * y, .060), .014), (at(.012, .126 * y, -.010), .022), (at(.024, .120 * y, -.075), .028), (at(.050, .104 * y, -.120), .024)]], HEADS, coal, power=6)
 for q, r in (((.180, 0, -.330), .034), ((.160, .050, -.262), .030), ((.160, -.050, -.262), .030)): c = V(at(*q)); gilt(tube([c + V((math.cos(a) * r, math.sin(a) * r, 0)) for a in (i / 18 * math.tau for i in range(19))], .0085, 6), 'wisp1', 'c9803a')
 # hair: cropped by sparks on top, tied behind in one thick tail, whose end smoulders too
 if not NANO:
@@ -54,11 +55,11 @@ if not NANO:
         a = (i - 5) / 5; w = math.sin(a * 1.5); t = 1 - abs(a); mane.append([(at(.098 - .090 * abs(a) ** 1.6, .106 * w, .104 + .036 * t), .020), (at(.044 - .07 * abs(a), .128 * w, .160 + .016 * t - .05 * abs(a)), .034), (at(-.060, .134 * w, .140 - .040 * abs(a)), .042), (at(-.128, .096 * w, .066), .040), (at(-.158, .040 * w, .036), .026)])
     for i in range(9):   # the nape: short locks that gather into the tail
         a = (i - 4) / 4; w = math.sin(a * 1.45); mane.append([(at(-.066 + .05 * abs(a), .138 * w, .085), .036), (at(-.118 + .07 * abs(a), .138 * w, .010), .036), (at(-.112 + .07 * abs(a), .124 * w, -.070), .032), (at(-.084 + .05 * abs(a), .100 * w, -.128), .020), (at(-.090 + .05 * abs(a), .092 * w, -.160), .003)])
-    locks(mane, 'head', coal, .0100, 2, .42, 5)
+    scalp(at, coal); tresses(mane, 'head', coal, power=5)
     band = [V(at(-.026 + .166 * math.cos(a), .152 * math.sin(a), .088 + .012 * math.cos(a))) for a in (i / 40 * math.tau for i in range(41))]
     c_ = TAN; take(tube(band, .0150, 8), 'head', lambda p, n: c_, kind(6, lambda p: .5), mark=lambda p, n: .5); gilt(ball(at(.146, 0, .101), (.012, .026, .024)), 'head', 'c9803a')
 tail = [[(at(-.150, .012 * k, .040), .026), (at(-.195, .024 * k, -.02), .037), (at(-.215, .026 * k, -.12), .034), (at(-.212, .018 * k, -.21), .022), (at(-.235, .030 * k, -.29), .003)] for k in (-1, 0, 1)]
-locks(tail, ['head', 'hair1', 'hair2'], glow(1.86, 1.70), .0085, 2, .5, 6); gilt(tube([V(at(-.168 + .010 * math.sin(a), .040 * math.cos(a), .030 + .038 * math.sin(a))) for a in (i / 20 * math.tau for i in range(21))], .0095, 7), 'head', 'c9803a')
+tresses(tail, ['head', 'hair1', 'hair2'], glow(1.86, 1.70), power=6); gilt(tube([V(at(-.168 + .010 * math.sin(a), .040 * math.cos(a), .030 + .038 * math.sin(a))) for a in (i / 20 * math.tau for i in range(21))], .0095, 7), 'head', 'c9803a')
 
 # ---- trunk: as broad as a door ----
 trunk = limb([((0, 0, 1.04), (.180, .215, .09)), ((.012, 0, 1.18), (.188, .212, .10)), ((.016, 0, 1.34), (.190, .235, .10)), ((.012, 0, 1.52), (.205, .300, .11)), ((-.010, 0, 1.64), (.168, .275, .080))])[::2]
@@ -119,13 +120,13 @@ for s, y in SIDES:
         for i in range(3):
             c1 = c0 + V((0, .040 * y * i, -.055 * i)); take(lathe(c1 + o_ * .035, o_, [(.098, .004), (.094, .06), (.072, .108), (.03, .146), (-.02, .164 - .006 * i), (-.032, .160 - .006 * i)], 40, .013), 'arm' + s if i else ['chest', 'arm' + s], lambda p, n, i=i: mix(SLATE, STEEL, .85 - .2 * i), kind(2, lambda p: 0), mark=lambda p, n, c1=c1, o_=o_: 1 - (p - c1).dot(o_) / .15)
         for k, h in ((0, .19), (1, .15)): t0 = A + V((-.115, (-.045 + .075 * k) * y, .045)); take(lathe(t0, (-.42, .10 * y, 1), [(0, .030), (h * .8, .027), (h * .82, .036), (h, .036)], 22, .010), 'chest', lambda p, n: mix(SLATE, STEEL, .4), kind(2, lambda p: 0), mark=lambda p, n: .4); part(ball(t0 + V((-.42, .10 * y, 1)).normalized() * h * .94, (.024, .024, .010)), mat('gem', 'ffb060'), 'chest')
-    fist(s, y, (lambda p, n: mix(SLATE, STEEL, .5 + .4 * smooth(-.3, .7, n.x))) if NANO else (lambda p, n: mix(HIDE * .6, TAN * .8, smooth(-.7, .5, n.x * .7 + n.z * .3 + n.y * y * .5))), 1.24, kind(2 if NANO else 6, lambda p: .5))
+    hand(s, y, (lambda p, n: mix(SLATE, STEEL, .5 + .4 * smooth(-.3, .7, n.x))) if NANO else (lambda p, n: mix(HIDE * .6, TAN * .8, smooth(-.7, .5, n.x * .7 + n.z * .3 + n.y * y * .5))), 1.24, kind(2 if NANO else 6, lambda p: .5))
 
 # ---- legs: short for such a man, and planted ----
 for s, y in SIDES:
     legs = limb([((0, .110 * y, 1.01), (.130, .112, .10)), ((.02, .148 * y, .78), (.126, .114, .10)), ((.035, .167 * y, .55), (.116, .110, .10)), ((.018, .170 * y, .44), (.098, .092, .06)), ((.005, .173 * y, .36), (.078, .074, .05))])
     if NANO: take(solid(legs, .0130, 6, .4), ['hips', 'leg' + s, 'shin' + s], lambda p, n: mix(NIGHT, SLATE, .3 + .5 * smooth(-.4, .8, n.x)), kind(2, around((0, .16 * y))), 6, lambda p, n: p.z, 2)
-    else: take(solid(legs, .0130, 6, .4), ['hips', 'leg' + s, 'shin' + s], lambda p, n: mix(NIGHT, WOOL, .35 + .65 * smooth(-.7, .6, n.x + n.z * .4)), kind(0, around((0, .16 * y))), 6, lambda p, n: 1, 2)
+    else: take(folds(solid(slim(legs, 0.88), .0105, 3, .62), joints('leg', s), 0.012, .085, bend=-1, seed=y), ['hips', 'leg' + s, 'shin' + s], lambda p, n: mix(NIGHT, WOOL, .35 + .65 * smooth(-.7, .6, n.x + n.z * .4)), kind(0, around((0, .16 * y))), 6, lambda p, n: 1, 2)
     boot = limb([((.012, .171 * y, .41), (.098, .094, .03)), ((-.008, .177 * y, .26), (.080, .076, .06)), ((-.018, .181 * y, .13), (.072, .068, .05)), ((-.012, .182 * y, .07), (.084, .068, .06))]) + limb([((.0, .184 * y, .062), (.084, .068, .054)), ((.09, .192 * y, .056), (.084, .074, .050)), ((.175, .200 * y, .054), (.070, .068, .050)), ((.215, .204 * y, .052), (.050, .054, .044))])
     take(solid(boot, .0110, 5, .42), ['shin' + s, 'foot' + s], (lambda p, n: mix(SLATE, STEEL, .3 + .6 * smooth(-.5, .7, n.x + n.z))) if NANO else (lambda p, n: mix(mix(SOOT, HIDE, .5 + .5 * smooth(-.7, .6, n.x + n.z * .5)), STEEL * .8, smooth(.165, .180, p.x) * smooth(.14, .10, p.z))), kind(2 if NANO else 6, around((-.01, .176 * y))), 6, lambda p, n: p.z / .42, 2)
     if not NANO:

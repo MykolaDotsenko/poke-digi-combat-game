@@ -263,6 +263,21 @@ for (let i = 0; i < 4; i++) {
           for (let j = 0; j < 3; j++) out.data[q + j] = a ? Math.min(255, dark[q + j] / a) : 0;
           out.data[q + 3] = a < 0.03 ? 0 : a * 255;
         }
+        // layers of fur let a little ground through at their edges: inside the figure nothing may be clear
+        const seen = new Uint8Array(W * H).map((_, q) => (out.data[q * 4 + 3] > 0 ? 1 : 0)),
+          R = 3;
+        for (let y = R; y < H - R; y++)
+          for (let x = R; x < W - R; x++) {
+            const q = y * W + x;
+            if (!seen[q] || out.data[q * 4 + 3] === 255) continue;
+            let inside = true;
+            for (let k = 0; inside && k < 8; k++) {
+              const u = Math.round(Math.cos((k * Math.PI) / 4) * R),
+                w = Math.round(Math.sin((k * Math.PI) / 4) * R);
+              inside = !!seen[q + w * W + u];
+            }
+            if (inside) out.data[q * 4 + 3] = 255;
+          }
         t.putImageData(out, 0, 0);
         urls.push(t.canvas.toDataURL('image/png'));
       }

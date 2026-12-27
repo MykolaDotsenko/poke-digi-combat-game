@@ -6,6 +6,7 @@ import {
   floor,
   Fn,
   fract,
+  fwidth,
   mix,
   mx_noise_float,
   mx_worley_noise_float,
@@ -125,16 +126,17 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
   weave = mix(weave, mix(vec3(0.03, 0.2, 0.2), vec3(0.95, 0.5, 0.1), step(0.47, abs(q.x).max(abs(q.y)))), border.mul(0.85));
   paint = mix(paint, weave.mul(broad.mul(0.07).add(1)), check);
   // ---- hair: broad strokes and a band of light across them, as it is painted by hand ----
-  const stroke: N = sin(turn.mul(46).add(mx_noise_float(vec3(turn.mul(9), along.mul(2.2), 1)).mul(5)))
+  const stroke: N = sin(turn.mul(17).add(mx_noise_float(vec3(turn.mul(4), along.mul(2.2), p.y.mul(9))).mul(3)))
       .mul(0.5)
       .add(0.5),
-    // single hairs run along the lock; between them it is darker
-    fibre: N = mx_noise_float(p.mul(vec3(170, 9, 170))).add(mx_noise_float(p.mul(vec3(75, 4, 75))).mul(0.6)),
+    // single hairs run along the blade; from afar they melt into one tone
+    close: N = smoothstep(0.9, 0.25, fwidth(turn.mul(26))),
+    fibre: N = mx_noise_float(vec3(turn.mul(26), along.mul(1.6), p.y.mul(3))).mul(close),
     gloss: N = smoothstep(0.3, 0.05, abs(n.y.sub(0.42).add(fibre.mul(0.12)).add(stroke.mul(0.16)))).mul(smoothstep(0.02, 0.2, along));
   paint = mix(
     paint,
     paint
-      .mul(mix(vec3(0.66, 0.68, 0.8), vec3(1.05, 1.05, 1.03), smoothstep(0.1, 0.65, stroke)))
+      .mul(mix(vec3(0.84, 0.84, 0.92), vec3(1.05, 1.05, 1.03), smoothstep(0.1, 0.65, stroke)))
       .mul(mix(vec3(0.84, 0.82, 0.86), vec3(1.05, 1.05, 1.04), smoothstep(-0.45, 0.4, fibre)))
       .add(gloss.mul(0.14)),
     hair,
@@ -200,10 +202,9 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
       .add(shag.mul(0.08))
       .sub(sleek.mul(0.3));
   let height: N = fine
-      .mul(0.0016)
-      .mul(cloth.add(hide.mul(0.7)))
+      .mul(0.0009)
+      .mul(hide)
       .add(tongue.mul(-0.007).mul(scale))
-      .add(stroke.mul(0.0035).mul(hair))
       .add(chip.mul(0.004).mul(rough).mul(wood.oneMinus()))
       .add(vane.mul(0.0025).mul(lone))
       .add(lap.mul(-0.005).mul(small))

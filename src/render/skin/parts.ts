@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import {
+  cameraViewMatrix,
   cross,
   dFdx,
   dFdy,
@@ -90,13 +91,36 @@ export function drawn(m: THREE.MeshStandardNodeMaterial, paint: N, real: N = flo
   // Shadow is a colour, not the absence of one: it leans to violet, the light to amber.
   const deep: N = smoothstep(1.5, 0.35, tone).mul(real.oneMinus()),
     cool: N = flesh ? mix(vec3(0.9, 0.9, 1.22), vec3(1.06, 0.93, 1.0), flesh) : vec3(0.9, 0.9, 1.22),
-    toned: N = flat.mul(mix(vec3(1.035, 1.0, 0.95), cool, deep));
+    // Where light turns into shadow the colour is at its fullest, as if it glowed through the edge.
+    brink: N = smoothstep(0.28, 0.5, f)
+      .mul(smoothstep(0.74, 0.5, f))
+      .mul(smoothstep(1.7, 0.9, tone))
+      .mul(smoothstep(0.12, 0.3, tone))
+      .mul(real.oneMinus()),
+    shaded: N = flat.mul(mix(vec3(1.035, 1.0, 0.95), cool, deep)),
+    toned: N = mix(shaded, vivid(shaded, 1.45).mul(vec3(1.14, 0.98, 0.94)), brink.mul(0.6));
   // A crisp line of sky along the upper edge lifts the beast off its background.
   const n: N = normalViewGeometry,
     edge: N = smoothstep(0.66, 0.78, n.z.abs().oneMinus())
       .mul(smoothstep(0.05, 0.45, n.y.add(n.x.abs().mul(0.35))))
       .mul(real.mul(-0.6).add(1));
-  m.outputNode = vec4(mix(toned, out.rgb, real.mul(0.8).add(0.2)).add(paint.add(0.05).mul(edge).mul(0.62)), out.a);
+  // And a thin cold line on the side the sun does not reach.
+  const sun: N = cameraViewMatrix.mul(vec4(SUN, 0)).xyz,
+    back: N = smoothstep(0.7, 0.8, n.z.abs().oneMinus())
+      .mul(smoothstep(0.1, -0.35, n.dot(sun)))
+      .mul(real.mul(-0.5).add(1));
+  m.outputNode = vec4(
+    mix(toned, out.rgb, real.mul(0.8).add(0.2))
+      .add(paint.add(0.05).mul(edge).mul(0.62))
+      .add(
+        paint
+          .add(0.07)
+          .mul(vec3(0.5, 0.72, 1.15))
+          .mul(back)
+          .mul(0.55),
+      ),
+    out.a,
+  );
 }
 /**
  * Edges of hair and feathers cover a part of a pixel instead of all or none of it, so they stay soft without being

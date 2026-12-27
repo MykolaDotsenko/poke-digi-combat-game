@@ -7,6 +7,7 @@ import os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from god_kit import *
 from god_face import *
+from god_style import *
 
 NAME = sys.argv[sys.argv.index('--') + 1]; NANO = NAME.endswith('3')
 begin(); random.seed(23)
@@ -43,8 +44,8 @@ strands = []
 for y in (1, -1):
     strands += [[(at(.106, .006 * y, .098), .010), (at(.114, .040 * y, .092), .019), (at(.098, .080 * y, .082), .024), (at(.058, .110 * y, .044), .023), (at(.020, .122 * y, .000), .012)],
                 [(at(.100, .020 * y, .096), .010), (at(.096, .064 * y, .096), .020), (at(.062, .102 * y, .082), .024), (at(.010, .124 * y, .050), .020), (at(-.020, .126 * y, .010), .006)]]
-locks(strands, 'head', dark, .0076, 2, .5)
-for s, y in SIDES: locks([[(at(.066, .116 * y, .030), .010), (at(.062, .134 * y, -.030), .013), (at(.050, .138 * y, -.090), .011), (at(.064, .144 * y, -.140), .007), (at(.084, .142 * y, -.158), .002)]], ['head', 'wisp' + s], dark, .0062, 2, .55, 6)
+tresses(strands, 'head', dark)
+for s, y in SIDES: tresses([[(at(.066, .116 * y, .030), .010), (at(.062, .134 * y, -.030), .013), (at(.050, .138 * y, -.090), .011), (at(.064, .144 * y, -.140), .007), (at(.084, .142 * y, -.158), .002)]], ['head', 'wisp' + s], dark, power=6)
 
 # ---- namitka: a long white cloth, wound round the head and left to fall down the back ----
 clothy = lambda c, side=1: c * (.80 if side < 0 else 1)
@@ -146,7 +147,7 @@ for s, y in SIDES:
     else:
         def sleeve(p, n, A=A, up=up):
             h = (p - A).dot(up); c = LINEN * (.85 + .15 * smooth(-.6, .4, n.z + n.x * .2)); return c
-        take(solid(limb([(A + V((0, .0, .012)), .088), (A.lerp(B, .35), (.092, .088, .09)), (A.lerp(B, .8), (.104, .100, .09)), (B.lerp(C, .12), (.108, .104, .09)), (B.lerp(C, .42), (.098, .094, .08)), (B.lerp(C, .62), (.066, .063, .05))]), .0125, 5, .42), ['chest', 'arm' + s, 'fore' + s], sleeve, kind(0, turn), 6, lambda p, n, A=A, up=up: .11 * ((p - A).dot(up) - .055) / .115, 2)
+        take(folds(solid(limb([(A + V((0, .0, .012)), .088), (A.lerp(B, .35), (.092, .088, .09)), (A.lerp(B, .8), (.104, .100, .09)), (B.lerp(C, .12), (.108, .104, .09)), (B.lerp(C, .42), (.098, .094, .08)), (B.lerp(C, .62), (.066, .063, .05))]), .0105, 3, .62), joints('arm', s), 0.0095, 0.135, seed=y), ['chest', 'arm' + s, 'fore' + s], sleeve, kind(0, turn), 6, lambda p, n, A=A, up=up: .11 * ((p - A).dot(up) - .055) / .115, 2)
         for h in (.040, .185): gilt(tube([A + up * h + (V((1, 0, 0)) - up * up.x).normalized() * math.cos(a) * .100 + up.cross(V((1, 0, 0))).normalized() * math.sin(a) * .097 for a in (i / 30 * math.tau for i in range(31))], .0058, 6), 'arm' + s, 'c4283a', 0)
     w_ = (B - C).normalized(); e1 = (V((1, 0, 0)) - ax * ax.x).normalized(); e2 = ax.cross(V((1, 0, 0))).normalized()
     take(lathe(C, B - C, [(-.004, .040), (.0, .046), (.05, .049), (.10, .055), (.115, .057)] if not NANO else [(-.004, .040), (.0, .046), (.07, .052), (.15, .066), (.20, .072)], 32, .010, .96), 'fore' + s, flat(MADDER if not NANO else SILVER), kind(5 if NANO else 0, turn), mark=(lambda p, n, C=C, w_=w_: (p - C).dot(w_) / .115 * .11) if not NANO else None)
@@ -156,13 +157,13 @@ for s, y in SIDES:
         for j in range(3):
             for i in range(3): a = (i - 1) * .62; pinion(c_ + o_ * (.080 - .006 * j) + V((math.sin(a) * .040, 0, 0)) + V((0, .5 * y, -.60)) * (.030 * j), (math.sin(a) * .8, .74 * y, -.34 - .22 * j), (1, 0, 0) if abs(a) < .1 else (.8, 0, .3), .155 + .012 * j, .036, 'arm' + s, (lambda u, v, side: mix(DUSK, PEARL, v)) if j != 1 else (lambda u, v, side: mix(WINE, ROSE, v)), .016, 7)
         part(ball(c_ + o_ * .086, .018), mat('gem', 'ff6a7c'), 'arm' + s)
-    fist(s, y, (lambda p, n: mix(DUSK, SILVER, .5 + .5 * smooth(-.3, .7, n.x))) if NANO else (lambda p, n: mix(SKIN * .80, SKIN, smooth(-.7, .5, n.x * .7 + n.z * .3 + n.y * y * .5))), .90, kind(2) if NANO else None)
+    hand(s, y, (lambda p, n: mix(DUSK, SILVER, .5 + .5 * smooth(-.3, .7, n.x))) if NANO else (lambda p, n: mix(SKIN * .80, SKIN, smooth(-.7, .5, n.x * .7 + n.z * .3 + n.y * y * .5))), .90, kind(2) if NANO else None)
 
 # ---- legs: white wool, red boots, laces ----
 for s, y in SIDES:
     legs = limb([((0, .088 * y, Z(1.02)), (.100, .090, .10)), ((.02, .134 * y, Z(.78)), (.090, .082, .10)), ((.032, .163 * y, Z(.555)), (.062, .058, .07)), ((.012, .170 * y, Z(.42)), (.066, .062, .07)), ((-.004, .175 * y, Z(.26)), (.050, .047, .05)), ((-.012, .179 * y, Z(.15)), (.042, .040, .05))])
     if NANO: take(solid(legs, .0110, 6, .45), ['hips', 'leg' + s, 'shin' + s], lambda p, n: mix(DUSK, PEARL, .2 + .8 * smooth(-.4, .7, n.x)), kind(2, around((0, .16 * y))), 6, lambda p, n: p.z, 2)
-    else: take(solid(legs, .0110, 6, .45), ['hips', 'leg' + s, 'shin' + s], lambda p, n: LINEN * (.80 + .2 * smooth(-.7, .6, n.x + n.z * .4)), kind(0, around((0, .16 * y))), 6, lambda p, n: 1, 2)
+    else: take(solid(legs, .0110, 5, .5), ['hips', 'leg' + s, 'shin' + s], lambda p, n: LINEN * (.80 + .2 * smooth(-.7, .6, n.x + n.z * .4)), kind(0, around((0, .16 * y))), 6, lambda p, n: 1, 2)
     boot = limb([((.004, .172 * y, .345), (.064, .060, .03)), ((-.008, .176 * y, .24), (.055, .052, .06)), ((-.016, .180 * y, .12), (.048, .045, .05)), ((-.012, .181 * y, .07), (.058, .048, .055))]) + limb([((.0, .183 * y, .054), (.058, .046, .046)), ((.08, .192 * y, .046), (.058, .049, .039)), ((.155, .200 * y, .040), (.044, .041, .032)), ((.210, .205 * y, .046), (.018, .019, .018))])
     take(solid(boot, .0092, 5, .45), ['shin' + s, 'foot' + s], (lambda p, n: mix(DUSK, SILVER, .3 + .7 * smooth(-.5, .7, n.x + n.z))) if NANO else (lambda p, n: mix(WINE, MADDER, smooth(-.7, .5, n.x + n.z * .5))), kind(2 if NANO else 6, around((-.01, .176 * y))), 6, lambda p, n: p.z / .36, 2)
     gilt(tube([(.004 + .069 * math.cos(a), .172 * y + .065 * math.sin(a), .355 + .012 * math.cos(a)) for a in (i / 30 * math.tau for i in range(31))], .0095, 8), 'shin' + s, 'e8eef8' if NANO else 'faf3e6', 5 if NANO else 0)
