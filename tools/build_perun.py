@@ -6,6 +6,7 @@ What is known of him is old: a head of silver, a moustache of gold, an axe of st
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from god_kit import *
+from god_face import *
 
 NAME = sys.argv[sys.argv.index('--') + 1]; NANO = NAME.endswith('3')
 begin()
@@ -28,22 +29,18 @@ for s, y in SIDES:
               'axe' + s: ('hand' + s, (.05, .53 * y, .95), (.25, .53 * y, .95))}
 
 # ---- face ----
-head, at = face(H, ratio=.36)
-def complexion(p, n):
-    x, y, z = p.x - H[0], abs(p.y), p.z - H[2]; c = mix(SKIN * .80, SKIN, smooth(-.7, .5, n.z + .5 * n.x))
-    c = mix(c, WARM, .55 * smooth(.055, .015, V((x - .104, y - .070, z + .046)).length) + .5 * smooth(.03, .008, V((x - .178, y, z + .034)).length) + .4 * smooth(.03, .01, abs(y - .125)) * smooth(.06, .02, abs(z + .01)))   # cheeks, tip of the nose, ears
-    return mix(c, SKIN * .62, .55 * smooth(.046, .02, V((x - .108, y - .050, z - .002)).length) + .5 * smooth(-.10, -.2, z))
-take(head, HEADS, complexion, kind(1), 6)
+head, at, on = visage(H, jaw=1.20, chin=1.15, nose=1.18, bridge=1.8, broad=1.05, brow=1.25, cheek=1.35, lips=.85)
+tan = skin(H, 1, SKIN, WARM, lin('b8604e'), .34)
+take(head, HEADS, tan, kind(1), 6); take(lobes(H), 'head', tan, kind(1))
 take(solid(limb([((-.01, 0, 1.70), (.100, .105, .06)), ((.0, 0, 1.80), (.080, .080, .05)), ((.02, 0, 1.90), (.082, .080, .05))]), .011, 4, .5), ['chest', 'head'], lambda p, n: SKIN * .78, kind(1))
-for y in (1, -1): eye(at(.1035, .0500 * y, -.002), y, .40, 1.0, '4fa8ff' if not NANO else '8fe0ff')
-part(ball(at(.1290, 0, -.0905), (.010, .024, .0065)), mat('mouth', '6e1f2a'), 'jaw')
+for y in (1, -1): gaze(on, y, '4fa8ff' if not NANO else '8fe0ff', high=.94)
+mouth(on, 1, -.0006); lashes(on, high=.94, thick=.8)
 # brows: two strokes of silver that meet the bridge of the nose like a bird's wings
-for y in (1, -1):
-    locks([[(at(.149, .015 * y, .036), .0075), (at(.140, .040 * y, .056), .0130), (at(.114, .076 * y, .070), .0120), (at(.070, .110 * y, .062), .003)]], 'head', lambda p, n: SILVER, .0045, 1, .7)
+brows(on, lambda p, n: mix(ASH, SILVER, smooth(-.9, .3, n.z)), [(.0125, .0335, .0052), (.0300, .0440, .0088), (.0560, .0560, .0082), (.0800, .0560, .0050), (.1000, .0430, .0006)])
 # moustache: gold, long, and heavy enough to move by itself
 for s, y in SIDES:
-    root = [[(at(.164, .005 * y, -.060), .0120), (at(.160, .030 * y, -.069), .0205), (at(.138, .062 * y, -.094), .0215), (at(.116, .090 * y, -.142), .0175), (at(.110, .110 * y, -.196), .0125), (at(.124, .130 * y, -.238), .0075), (at(.146, .142 * y, -.258), .002)],
-            [(at(.156, .010 * y, -.068), .010), (at(.147, .038 * y, -.088), .0175), (at(.122, .064 * y, -.132), .0150), (at(.108, .080 * y, -.184), .0080), (at(.110, .090 * y, -.214), .002)]]
+    root = [[(at(.128, .004 * y, -.0585), .0070), (at(.127, .022 * y, -.0630), .0125), (at(.117, .046 * y, -.0790), .0140), (at(.104, .068 * y, -.112), .0125), (at(.098, .084 * y, -.160), .0100), (at(.106, .100 * y, -.204), .0062), (at(.124, .110 * y, -.230), .0015)],
+            [(at(.125, .010 * y, -.0640), .0065), (at(.119, .034 * y, -.0790), .0110), (at(.106, .054 * y, -.112), .0100), (at(.097, .066 * y, -.156), .0060), (at(.100, .074 * y, -.186), .0015)]]
     locks(root, ['head', 'wisp' + s], lambda p, n: mix(OCHRE, GOLD, smooth(-.8, .5, n.z + .3 * n.x)), .0055, 2, .75, 6)
 # hair: a silver mane combed back from the brow, to the shoulders
 mane = []

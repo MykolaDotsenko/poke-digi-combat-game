@@ -31,9 +31,9 @@ export function lidsOf(eye: Eye, face: Face, how: { alt?: boolean; divine?: N } 
 /**
  * Lids are drawn, not modelled: everything inside the eye that lies above the edge of the upper lid, or below that of the lower
  * one, is skin. So a painted eye and one made of balls shut in the same way. `p` = place on the resting body.
- * Answers with how much of the eye is covered, the dark line of lashes along the edge, and which glints lie under a closed lid.
+ * Answers with how much of the eye is covered, the dark line of lashes along the edge, the shade they throw, and which glints lie under a closed lid.
  */
-export function lids(p: N, l: Lids): { cover: N; lash: N; stray: N } {
+export function lids(p: N, l: Lids): { cover: N; lash: N; stray: N; shadow: N } {
   const q: N = vec3(p.x, p.y, p.z.abs()).sub(l.at),
     out: N = q.x.mul(l.way.x).add(q.z.mul(l.way.y)),
     // across the eye, towards the nose
@@ -61,7 +61,9 @@ export function lids(p: N, l: Lids): { cover: N; lash: N; stray: N } {
     lash: N = smoothstep(shut.mul(0.08).add(0.17), 0.07, v.sub(edge).abs().add(arch.mul(0.05)))
       .mul(smoothstep(-1.2, -0.9, edge.mul(-1)))
       .mul(eye);
-  return { cover, lash, stray: cover.greaterThan(0.5).and(out.greaterThan(l.bulge)) };
+  // what the upper lid and its lashes throw on the eye
+  const shadow: N = smoothstep(-0.62, 0.02, v.sub(edge)).mul(eye).mul(cover.oneMinus());
+  return { cover, lash, shadow, stray: cover.greaterThan(0.5).and(out.greaterThan(l.bulge)) };
 }
 /** The lid itself: rounder where the eye bulges, darker in the fold. */
 export const lidded = (l: Lids, p: N): N => l.skin.mul(smoothstep(-1.1, 0.6, p.y.sub(l.at.y).div(l.size.y)).mul(0.3).add(float(0.78)));

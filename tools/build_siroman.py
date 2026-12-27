@@ -20,9 +20,7 @@ SIDES = (('L', 1), ('R', -1))
 def eye(e, y, turn, k, bone):
     """Almond, amber, under a heavy brow: the dark rim makes it readable from across the ring."""
     f = V((math.cos(turn), math.sin(turn) * y, 0)); r = (.20 * -y, 0, turn * y); e = V(e)
-    part(ball(e, (.026 * k, .052 * k, .036 * k), r), mat('dark', '10121c'), bone); part(ball(e + f * .010 * k, (.024 * k, .043 * k, .030 * k), r), mat('iris', 'ffa526'), bone)
-    part(ball(e + f * .025 * k, (.011 * k, .0145 * k, .0155 * k), r), mat('dark', '10121c'), bone)
-    part(ball(e + f * .036 * k + V((0, .008 * k, .013 * k)), (.005 * k, .008 * k, .009 * k), r, 10), mat('white', 'ffffff'), bone)
+    orb(e + f * .004 * k, y, turn, (.034, .052, .038), 'ffa526', bone, k, .20, (.84, .86), (.30, .42), '10121c', .002)
 
 
 def glare(e, y, turn, k, bone):
@@ -30,9 +28,7 @@ def glare(e, y, turn, k, bone):
     f = V((math.cos(turn), math.sin(turn) * y, 0)); r = (.36 * -y, 0, turn * y); e = V(e); q = V((-math.sin(turn), math.cos(turn) * y, 0))
     part(ball(e - f * .004 * k, (.024 * k, .060 * k, .031 * k), r), mat('dark', '10121c'), bone)
     part(ball(e + q * .050 * k + V((0, 0, .020 * k)) - f * .012 * k, (.016 * k, .036 * k, .010 * k), (.62 * -y, 0, turn * y)), mat('dark', '10121c'), bone)      # the line runs on to the temple
-    part(ball(e + f * .008 * k, (.021 * k, .041 * k, .0225 * k), r), mat('iris', 'ffa526'), bone)
-    part(ball(e + f * .0215 * k - q * .003 * k, (.009 * k, .0115 * k, .0135 * k), r), mat('dark', '10121c'), bone)
-    part(ball(e + f * .030 * k + V((0, .007 * k, .0095 * k)), (.004 * k, .0065 * k, .006 * k), r, 10), mat('white', 'ffffff'), bone)
+    orb(e + f * .003 * k, y, turn, (.024, .051, .0315), 'ffa526', bone, k, .36, (.86, .93), (.25, .44), '10121c', .003)
 
 
 def paw(at, fwd, side, out, k, bone, skin, fingers, thumb=0, claw=(1, .5), hand=True):

@@ -6,6 +6,7 @@ What is known of her is little: the chronicle names her last among the idols on 
 import os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from god_kit import *
+from god_face import *
 
 NAME = sys.argv[sys.argv.index('--') + 1]; NANO = NAME.endswith('3')
 begin(); random.seed(23)
@@ -27,28 +28,14 @@ for s, y in SIDES:
 GIRTH.update({'cloth1': .16, 'cloth2': .16, 'cloth3': .16, 'hair1': .13, 'hair2': .13, 'hips': .24, 'chest': .20, 'spine': .19})
 
 # ---- face: calm, and it has noticed you already ----
-head, at = face(H, .935, ratio=.36, young=1, nose=.72)
-for v in head.data.vertices: t = smooth(.01, -.13, v.co.z - H[2]); v.co.y *= 1 - .15 * t; v.co.x -= .010 * t   # a narrower chin
-me = head.data; near = [[] for _ in me.vertices]   # the hollows beside the mouth are filled: she is calm, not stern
-for q in me.edges: i, j = q.vertices; near[i].append(j); near[j].append(i)
-for _ in range(44):
-    was = [v.co.copy() for v in me.vertices]
-    for v in me.vertices:
-        d = v.co - V(H); w = .62 * smooth(.012, -.018, d.z) * smooth(.020, .046, abs(d.y) + .35 * max(0, -.05 - d.z)) * smooth(-.02, .03, d.x)
-        if w > .01 and near[v.index]: v.co = was[v.index].lerp(sum((was[i] for i in near[v.index]), V((0, 0, 0))) / len(near[v.index]), w)
-me.update()
-def complexion(p, n):
-    x, y, z = p.x - H[0], abs(p.y), p.z - H[2]; c = mix(SKIN * .97, SKIN, smooth(-.7, .5, n.z + .5 * n.x))
-    c = mix(c, WARM, .09 * smooth(.064, .010, V((x - .098, y - .066, z + .046)).length) + .14 * smooth(.026, .008, V((x - .150, y, z + .034)).length))
-    return mix(c, SKIN * .70, .34 * smooth(.042, .02, V((x - .101, y - .047, z - .002)).length) + .45 * smooth(-.11, -.2, z))
-take(head, HEADS, complexion, kind(1), 6)
+head, at, on = visage(H, .935, jaw=.90, chin=.72, nose=.66, broad=.82, bridge=.8, brow=.25, cheek=.7, round=.42, lips=1.25, wide=.985)
+fair = skin(H, .935, SKIN, WARM, lin('c8404c'), 0.4, .86, lambda c, p, n, x, y, z: mix(c, mix(UMBER, HAIR, .3), smooth(.108, .120, z)))
+take(head, HEADS, fair, kind(1), 6)
 take(solid(limb([((-.012, 0, Z(1.69)), (.078, .084, .06)), ((-.002, 0, Z(1.79)), (.058, .056, .05)), ((.018, 0, Z(1.89)), (.064, .062, .05))]), .010, 4, .5), ['chest', 'head'], lambda p, n: SKIN * .82, kind(1))
 for y in (1, -1):
-    eye(at(.1035, .0505 * y, -.004), y, .40, 1.10, '3fb0a0' if not NANO else 'ff7a8a')
-    part(tube([at(.1205, .0230 * y, .024), at(.1235, .046 * y, .0385), at(.1085, .076 * y, .030), at(.0905, .0965 * y, .0135)], [.0018, .0046, .0056, .0010], 6), mat('dark', '1b1016'), 'head')   # lashes
-    locks([[(at(.140, .021 * y, .067), .0032), (at(.131, .046 * y, .080), .0060), (at(.107, .078 * y, .077), .0046), (at(.087, .098 * y, .058), .0012)]], 'head', lambda p, n: mix(UMBER, HAIR, .4), .0036, 1, .75)
-lip = lambda t, up: at(.1385 - .012 * (t * 2 - 1) ** 2 * 1.4, .027 * (t * 2 - 1), -.0880 + up + .0035 * (t * 2 - 1) ** 2)
-part(tube([lip(i / 10, 0) for i in range(11)], [.0022 + .0046 * math.sin(math.pi * i / 10) for i in range(11)], 7), mat('mouth', 'b03a44'), 'jaw')
+    gaze(on, y, '3fb0a0' if not NANO else 'ff7a8a', .935, z=-.004, wide=1.06, high=1.14, iris=1.13)
+lashes(on, -.004, wide=1.06, high=1.14, thick=1.5, col='1b1016'); mouth(on, .86, .0030, '7a2030')
+brows(on, lambda p, n: mix(UMBER, HAIR, .4), [(.0190, .0490, .0018), (.0360, .0560, .0042), (.0620, .0620, .0034), (.0840, .0560, .0016), (.0960, .0480, .0004)])
 
 # ---- hair, as much of it as a married woman shows ----
 dark = lambda p, n: mix(UMBER, HAIR, smooth(-.7, .6, n.z + .4 * n.x))

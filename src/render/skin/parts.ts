@@ -68,26 +68,29 @@ export function bump(h: N, strength: number | N): N {
 /**
  * Light laid on in steps, the way an animator paints it: what the sun gives is measured against the paint underneath and
  * gathered into a few flat tones with soft edges. `real` (0..1) keeps the true light where a thing must shine: metal, ice.
+ * `flesh` (0..1) is the skin of a face: its light turns slowly, its shadow is shallow and warm, as if some of it came through.
  */
-export function drawn(m: THREE.MeshStandardNodeMaterial, paint: N, real: N = float(0)) {
+export function drawn(m: THREE.MeshStandardNodeMaterial, paint: N, real: N = float(0), flesh?: N) {
   const W = vec3(0.3, 0.55, 0.15),
     out: N = output,
     light: N = out.rgb.dot(W).div(paint.dot(W).add(0.035)).clamp(0.02, 6),
     // steps grow with the light, so that dim arenas get as many as bright ones
     s: N = light.log2().mul(1.15),
     f: N = s.fract(),
-    tone: N = s
+    steps: N = s
       .floor()
       .add(smoothstep(0.36, 0.64, f))
       .add(0.02)
       .div(1.15)
       .exp2(),
+    tone: N = flesh ? mix(steps, mix(steps, light, 0.6).pow(0.62).mul(1.06), flesh) : steps,
     lit: N = out.rgb.mul(tone.div(light)),
     // An arena may be all teal or all amber; a beast still keeps a good part of its own colour, as a drawn one does.
     flat: N = mix(lit, paint.mul(tone.min(1.7)), real.oneMinus().mul(0.36));
   // Shadow is a colour, not the absence of one: it leans to violet, the light to amber.
   const deep: N = smoothstep(1.5, 0.35, tone).mul(real.oneMinus()),
-    toned: N = flat.mul(mix(vec3(1.035, 1.0, 0.95), vec3(0.9, 0.9, 1.22), deep));
+    cool: N = flesh ? mix(vec3(0.9, 0.9, 1.22), vec3(1.06, 0.93, 1.0), flesh) : vec3(0.9, 0.9, 1.22),
+    toned: N = flat.mul(mix(vec3(1.035, 1.0, 0.95), cool, deep));
   // A crisp line of sky along the upper edge lifts the beast off its background.
   const n: N = normalViewGeometry,
     edge: N = smoothstep(0.66, 0.78, n.z.abs().oneMinus())

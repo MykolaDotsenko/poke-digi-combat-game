@@ -110,6 +110,27 @@ def tube(pts, radii, seg=8):
     me = bpy.data.meshes.new('t'); me.from_pydata(vs, [], fs); o = bpy.data.objects.new('t', me); bpy.context.collection.objects.link(o); return o
 
 
+def leaves(e, r, ball_, bone, k=1.0):
+    """Drawing on an eyeball. Gives leaf(u, v, ru, rv, lift, material, colour): a thin oval that lies on the ball, u across, v up, metres."""
+    from mathutils import Euler
+    m = Euler(r).to_matrix(); f, s, up = (m @ V(q) for q in ((1, 0, 0), (0, 1, 0), (0, 0, 1))); D, W, T = ball_; e = V(e)
+    def leaf(u0, v0, ru, rv, lift, name, col, rings=5, seg=28):
+        vs, fs = [], []
+        for i in range(rings + 1):
+            for j in range(seg):
+                a = j / seg * math.tau; u, v = u0 + ru * i / rings * math.cos(a), v0 + rv * i / rings * math.sin(a); d = D * math.sqrt(max(0, 1 - (u / W) ** 2 - (v / T) ** 2)) + lift - .0004 * (i == rings); vs.append(tuple(e + (f * d + s * u + up * v) * k))
+        for i in range(rings): fs += [(i * seg + j, (i + 1) * seg + j, (i + 1) * seg + (j + 1) % seg, i * seg + (j + 1) % seg) for j in range(seg)]
+        me = bpy.data.meshes.new('leaf'); me.from_pydata(vs, [], fs); me.update(); o = bpy.data.objects.new('leaf', me); bpy.context.collection.objects.link(o); part(o, mat(name, col), bone)
+    return leaf
+
+
+def orb(e, y, turn, size, col, bone='eyes', k=1.0, tilt=0, iris=(.8, .84), pupil=(.3, .42), rim='14101a', inn=.0):
+    """The eye of a beast: a dark ball, and on it an iris, a pupil and two lights. `iris` and `pupil` are shares of the ball, `inn` = how far it looks towards the nose."""
+    r = (tilt * -y, 0, turn * y); D, W, T = size; part(ball(e, tuple(q * k for q in size), r, 24), mat('dark', rim), bone); leaf = leaves(e, r, size, bone, k); u = -inn * y
+    leaf(u, 0, W * iris[0], T * iris[1], .0018, 'iris', col, 7); leaf(u, 0, W * pupil[0], T * pupil[1], .0030, 'dark', rim, 4, 20)
+    leaf(u + W * .24, T * .36, W * .20, T * .22, .0042, 'white', 'ffffff', 3, 16); leaf(u - W * .26, -T * .40, W * .10, T * .11, .0042, 'white', 'ffffff', 2, 12)
+
+
 def finish(name):
     """Skin, skeleton and weights into src/assets/models/<name>.glb.gz."""
     skin = bpy.data.meshes.new('skin'); skin.from_pydata([tuple(p) for p in P], [], F); body = bpy.data.objects.new(name, skin); bpy.context.collection.objects.link(body)

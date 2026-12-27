@@ -268,7 +268,7 @@ const look: Partial<Look> = {
   face: {
     cub: { eye: { at: [0.186, 0.563, 0.066], aside: 24, bulge: 0.03, size: [0.04, 0.037], lid: [0.42, 0.24, 0.12] }, muscles: [] },
     body: {
-      eye: { at: [0.1945, 2.2204, 0.0677], aside: 23, bulge: 0.033, size: [0.0445, 0.0408], lid: [1.05, 0.5, 0.32] },
+      eye: { at: [0.1734, 2.2198, 0.0622], aside: 23, size: [0.044, 0.0375], lid: [1.05, 0.5, 0.32] },
       muscles: [
         {
           name: 'brow',
@@ -279,7 +279,7 @@ const look: Partial<Look> = {
         },
       ],
     },
-    nano: { eye: { at: [0.1945, 2.2204, 0.0677], aside: 23, size: [0.0445, 0.0408], lid: [1.05, 0.5, 0.32] } },
+    nano: { eye: { at: [0.1734, 2.2198, 0.0622], aside: 23, size: [0.044, 0.0375], lid: [1.05, 0.5, 0.32] } },
     temper: {
       calm: { up: 0.36, low: 0.12, tilt: 0.1 },
       keen: { up: 0.34, low: 0.3, tilt: 0.3, smile: 0.3 },

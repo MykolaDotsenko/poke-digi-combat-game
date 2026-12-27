@@ -7,7 +7,7 @@ export const face: Look['face'] = {
     muscles: [],
   },
   body: {
-    eye: { at: [0.1902, 2.2923, 0.0677], aside: 23, bulge: 0.033, size: [0.0451, 0.0413], lid: [1.25, 0.6, 0.38] },
+    eye: { at: [0.1709, 2.2919, 0.0616], aside: 23, size: [0.0445, 0.0385], lid: [1.25, 0.6, 0.38] },
     muscles: [
       {
         name: 'brow',
@@ -18,7 +18,7 @@ export const face: Look['face'] = {
       },
     ],
   },
-  nano: { eye: { at: [0.1902, 2.2923, 0.0677], aside: 23, size: [0.0451, 0.0413], lid: [1.25, 0.6, 0.38] } },
+  nano: { eye: { at: [0.1709, 2.2919, 0.0616], aside: 23, size: [0.0445, 0.0385], lid: [1.25, 0.6, 0.38] } },
   temper: {
     calm: { up: 0.3, tilt: 0.3 },
     keen: { up: 0.26, low: 0.12, tilt: 0.6 },

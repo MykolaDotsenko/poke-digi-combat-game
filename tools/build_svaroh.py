@@ -6,6 +6,7 @@ The old books say only that he forged and that fire is his son. The apron, the s
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from god_kit import *
+from god_face import *
 
 NAME = sys.argv[sys.argv.index('--') + 1]; NANO = NAME.endswith('3')
 begin()
@@ -26,19 +27,15 @@ for s, y in SIDES:
 GIRTH.update({'hips': .25, 'spine': .25, 'chest': .28})
 
 # ---- face: broad, sooty, kind around the eyes when he forgets himself ----
-head, at = face(H, 1.03, ratio=.36, nose=1.08)
-def complexion(p, n):
-    x, y, z = p.x - H[0], abs(p.y), p.z - H[2]; c = mix(SKIN * .80, SKIN, smooth(-.7, .5, n.z + .5 * n.x))
-    c = mix(c, WARM, .50 * smooth(.060, .015, V((x - .106, y - .072, z + .046)).length) + .55 * smooth(.034, .008, V((x - .185, y, z + .034)).length) + .4 * smooth(.03, .01, abs(y - .128)) * smooth(.06, .02, abs(z + .01)))
-    c = mix(c, SOOT, .42 * smooth(.030, .010, abs(z + .020 + (p.y - .07) * .35)) * smooth(.030, .055, p.y) * smooth(.125, .095, p.y))   # one stroke of soot, where he has wiped his cheek
-    return mix(c, SKIN * .62, .5 * smooth(.046, .02, V((x - .110, y - .051, z - .002)).length) + .5 * smooth(-.10, -.2, z))
-take(head, HEADS, complexion, kind(1), 6)
+head, at, on = visage(H, 1.03, jaw=1.28, chin=1.05, nose=1.12, broad=1.24, bridge=1.7, brow=1.4, cheek=1.25)
+def sooty(c, p, n, x, y, z): return mix(c, SOOT, .38 * smooth(.016, .006, abs(z + .030 + (p.y - .07) * .35)) * smooth(.034, .055, p.y) * smooth(.112, .090, p.y))   # one stroke of soot, where he has wiped his cheek
+tan = skin(H, 1.03, SKIN, WARM, lin('a85444'), .38, .78, sooty)
+take(head, HEADS, tan, kind(1), 6); take(lobes(H, 1.03), 'head', tan, kind(1))
 take(solid(limb([((-.02, 0, 1.69), (.125, .140, .07)), ((.0, 0, 1.78), (.100, .108, .05)), ((.03, 0, 1.87), (.090, .092, .05))]), .011, 4, .5), ['chest', 'head'], lambda p, n: SKIN * .80, kind(1))
-for y in (1, -1): eye(at(.1035, .0500 * y, -.002), y, .40, 1.0, 'f08a2a' if not NANO else 'ffc860')
-part(ball(at(.1290, 0, -.0905), (.010, .024, .0065)), mat('mouth', '6e1f2a'), 'jaw')
+for y in (1, -1): gaze(on, y, 'f08a2a' if not NANO else 'ffc860', 1.03, high=.92)
+mouth(on, 1, -.0004); lashes(on, high=.92, thick=.9)
 coal = lambda p, n: mix(COAL * .75, IRON, smooth(-.5, .8, n.z + .35 * n.x))
-for y in (1, -1):
-    locks([[(at(.150, .013 * y, .034), .0095), (at(.144, .040 * y, .050), .0170), (at(.118, .078 * y, .062), .0155), (at(.074, .114 * y, .050), .004)]], 'head', coal, .0045, 1, .7)
+brows(on, coal, [(.0115, .0330, .0070), (.0300, .0420, .0112), (.0570, .0540, .0104), (.0820, .0530, .0062), (.1010, .0400, .0008)])
 # the beard: iron at the root, live coals at the ends; three locks held by rings
 glow = lambda lo, hi: lambda p, n: mix(mix(coal(p, n), EMBER, smooth(lo, (lo + hi) / 2, p.z)), FLAME, smooth((lo + hi) / 2, hi, p.z))
 beard = []
@@ -47,7 +44,7 @@ for i in range(9):
     beard.append([(at(.118 - .070 * w, .112 * a, -.095 + .060 * w), .026), (at(.160 - .085 * w, .118 * a, -.150 + .02 * w), .040), (at(.176 - .080 * w, .110 * a, -.150 - l * .45), .040), (at(.176 - .070 * w, .092 * a, -.150 - l * .78), .027), (at(.194 - .06 * w, .092 * a, -.155 - l), .003)])
 locks(beard, ['jaw', 'wisp1', 'wisp2'], glow(1.745, 1.50), .0085, 2, .5, 6)
 for y in (1, -1):   # moustache, short and thick, running into the beard; and whiskers up to the ears
-    locks([[(at(.170, .005 * y, -.060), .012), (at(.166, .034 * y, -.072), .021), (at(.146, .068 * y, -.100), .021), (at(.128, .090 * y, -.150), .014), (at(.130, .100 * y, -.190), .003)]], HEADS, coal, .0055, 2, .75, 6)
+    locks([[(at(.129, .004 * y, -.0575), .0080), (at(.129, .026 * y, -.0650), .0150), (at(.121, .054 * y, -.0880), .0175), (at(.114, .078 * y, -.132), .0130), (at(.120, .090 * y, -.176), .003)]], HEADS, coal, .0055, 2, .75, 6)
     locks([[(at(.004, .122 * y, .060), .014), (at(.012, .126 * y, -.010), .022), (at(.024, .120 * y, -.075), .028), (at(.050, .104 * y, -.120), .024)]], HEADS, coal, .0065, 2, .6, 6)
 for q, r in (((.180, 0, -.330), .034), ((.160, .050, -.262), .030), ((.160, -.050, -.262), .030)): c = V(at(*q)); gilt(tube([c + V((math.cos(a) * r, math.sin(a) * r, 0)) for a in (i / 18 * math.tau for i in range(19))], .0085, 6), 'wisp1', 'c9803a')
 # hair: cropped by sparks on top, tied behind in one thick tail, whose end smoulders too

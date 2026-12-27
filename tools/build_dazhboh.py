@@ -6,6 +6,7 @@ What is known of him is little: the chronicle calls him the Sun, son of Svaroh, 
 import os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from god_kit import *
+from god_face import *
 
 NAME = sys.argv[sys.argv.index('--') + 1]; NANO = NAME.endswith('3')
 begin(); random.seed(11)
@@ -27,18 +28,17 @@ for s, y in SIDES:
 GIRTH.update({'cloth1': .14, 'cloth2': .14})
 
 # ---- face: young, open, and quite sure that everybody is glad to see it ----
-head, at = face(H, .985, ratio=.36, young=1)
-def complexion(p, n):
-    x, y, z = p.x - H[0], abs(p.y), p.z - H[2]; c = mix(SKIN * .82, SKIN, smooth(-.7, .5, n.z + .5 * n.x))
-    c = mix(c, WARM, .50 * smooth(.050, .014, V((x - .104, y - .070, z + .046)).length) + .30 * smooth(.028, .008, V((x - .176, y, z + .034)).length) + .35 * smooth(.03, .01, abs(y - .122)) * smooth(.06, .02, abs(z + .01)))
-    for fx, fy, fz in ((.128, .052, -.030), (.120, .068, -.026), (.124, .060, -.040), (.112, .078, -.036)): c = mix(c, HONEY * .62, .5 * smooth(.0052, .002, V((x - fx, y - fy, z - fz)).length))   # freckles, naturally
-    return mix(c, SKIN * .66, .50 * smooth(.044, .02, V((x - .108, y - .050, z - .002)).length) + .45 * smooth(-.11, -.2, z))
-take(head, HEADS, complexion, kind(1), 6)
+head, at, on = visage(H, .985, jaw=1.16, chin=1.05, nose=.98, broad=1.0, bridge=1.4, brow=1.0, cheek=1.0, round=.16, lips=.8)
+def freckled(c, p, n, x, y, z):
+    for fy, fz in ((.046, -.040), (.058, -.034), (.052, -.049), (.070, -.041), (.064, -.050), (.022, -.018)): c = mix(c, HONEY * .62, .45 * smooth(.0040, .0014, math.hypot(y - fy, z - fz)) * smooth(.05, .07, x))   # freckles, naturally
+    return c
+tan = skin(H, .985, SKIN, WARM, lin('d0826a'), .38, .82, freckled)
+take(head, HEADS, tan, kind(1), 6); take(lobes(H, .985), 'head', tan, kind(1))
 take(solid(limb([((-.01, 0, 1.70), (.092, .096, .06)), ((.0, 0, 1.80), (.072, .070, .05)), ((.02, 0, 1.90), (.076, .074, .05))]), .011, 4, .5), ['chest', 'head'], lambda p, n: SKIN * .80, kind(1))
-for y in (1, -1): eye(at(.1035, .0500 * y, -.002), y, .40, 1.05, 'ffb02e' if not NANO else 'ffd76a')
-part(tube([at(.1385 - .012 * (t * 2 - 1) ** 2 * 1.6, .034 * (t * 2 - 1), -.0895 + .0085 * (t * 2 - 1) ** 2) for t in (i / 10 for i in range(11))], [.0035 + .0032 * math.sin(math.pi * i / 10) for i in range(11)], 6), mat('mouth', '8a2a2c'), 'jaw')   # a smile that stays
+for y in (1, -1): gaze(on, y, 'ffb02e' if not NANO else 'ffd76a', .985, high=1.04, iris=1.04)
+mouth(on, 1.16, .0052, '7a2a30'); lashes(on, high=1.04, thick=.75, col='4a2410')   # a smile that stays
 wheat = lambda p, n: mix(UMBRA, mix(HONEY, HAIR, smooth(-.25, .55, n.z + .35 * n.x)), smooth(-1.0, .1, n.z + .3 * n.x))
-for y in (1, -1): locks([[(at(.147, .018 * y, .040), .0055), (at(.138, .044 * y, .058), .0098), (at(.110, .078 * y, .070), .0085), (at(.080, .104 * y, .062), .002)]], 'head', lambda p, n: mix(UMBRA, HONEY, .5), .0043, 1, .75)
+brows(on, lambda p, n: mix(UMBRA, HONEY, .55), [(.0145, .0400, .0044), (.0320, .0485, .0082), (.0580, .0580, .0074), (.0820, .0560, .0042), (.0980, .0460, .0005)])
 # hair: the wind of a gallop never leaves it; every lock ends like a small flame
 mane = []
 for i in range(11):

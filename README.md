@@ -122,7 +122,7 @@ npx vite preview # подивитися зібране; просто відкр�
 
 - `tools/build_crane.py`: будує журавля кодом, перо за пером: `python tools/build_crane.py -- tykhovii`, `tykhovii3` або `viiko`.
 - `tools/build_desman.py`: будує вихухоль: `python tools/build_desman.py -- vykhluna`, `vykhluna3` або `khliupka`. Спільні інструменти для нових звірів у `tools/beast_kit.py`.
-- `tools/build_perun.py`: будує бога: `python tools/build_perun.py -- perun`, `perun3`, `hromyk` або `perun-eagle` (орел, на якого він обертається). Людське тіло для наступних богів у `tools/god_kit.py`.
+- `tools/build_perun.py`: будує бога: `python tools/build_perun.py -- perun`, `perun3`, `hromyk` або `perun-eagle` (орел, на якого він обертається). Людське тіло для наступних богів у `tools/god_kit.py`. Обличчя в `tools/god_face.py`: гладка поверхня за профілем, де ніс, щелепа, вилиці, губи й брови задаються числами для кожного бога окремо; очі всіх героїв малює `src/render/skin/features.ts`.
 - `tools/build_veles.py`: так само будує `veles`, `veles3`, `moshko` або `veles-bear` (ведмідь).
 - `tools/build_dazhboh.py`: `dazhboh`, `dazhboh3`, `prominchyk` або `dazhboh-horse` (кінь).
 - `tools/build_mokosha.py`: `mokosha`, `mokosha3`, `nytochka` або `mokosha-ewe` (вівця; з неї ж складається отара).

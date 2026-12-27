@@ -6,6 +6,7 @@ What is known of him is little: the chronicle calls him the god of cattle, the l
 import os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from god_kit import *
+from god_face import *
 
 NAME = sys.argv[sys.argv.index('--') + 1]; NANO = NAME.endswith('3')
 begin(); random.seed(7)
@@ -33,23 +34,22 @@ def scute(q, way, across, long, wide, bone, colour, up=.02, rows=7):
     sheet(rows, 4, at, .011, bone, colour, lambda u, v, side: 5.45, lambda u, v, side: .5, 0)
 
 # ---- face: older than anybody, and amused by it ----
-head, at = face(H, ratio=.36)
-def complexion(p, n):
-    x, y, z = p.x - H[0], abs(p.y), p.z - H[2]; c = mix(SKIN * .78, SKIN, smooth(-.7, .5, n.z + .5 * n.x))
-    c = mix(c, WARM, .6 * smooth(.055, .015, V((x - .104, y - .070, z + .046)).length) + .7 * smooth(.036, .010, V((x - .176, y, z + .032)).length))
-    for k in range(3): c = mix(c, SKIN * .55, .5 * smooth(.0045, .001, abs(z + .010 + (y - .098) * (k - 1) * .75)) * smooth(.088, .096, y) * smooth(.125, .112, y) * smooth(.03, .05, x))   # he has laughed a lot: lines at the corners
-    return mix(c, SKIN * .60, .55 * smooth(.046, .02, V((x - .108, y - .050, z - .002)).length))
-take(head, HEADS, complexion, kind(1), 6)
-take(solid([((.166 + H[0], 0, H[2] - .030), (.030, .030, .026)), ((.158 + H[0], .021, H[2] - .042), (.020, .016, .015)), ((.158 + H[0], -.021, H[2] - .042), (.020, .016, .015))], .0055, 3, .6), 'head', lambda p, n: mix(WARM * .85, SKIN, smooth(-.3, .8, n.z)), kind(1))   # a nose like a potato
+head, at, on = visage(H, jaw=1.15, chin=1.05, nose=1.32, broad=1.38, bridge=1.5, brow=1.35, cheek=1.6, hollow=1.15)
+def laughed(c, p, n, x, y, z):
+    for q in range(3): c = mix(c, SKIN * .60, .5 * smooth(.0040, .001, abs(z + .008 + (y - .092) * (q - 1) * .75)) * smooth(.088, .094, y) * smooth(.112, .104, y) * smooth(.02, .04, x))   # he has laughed a lot: lines at the corners
+    return c
+tan = skin(H, 1, SKIN, WARM, lin('9a4a3c'), .50, .74, laughed)
+take(head, HEADS, tan, kind(1), 6)
 take(solid(limb([((-.01, 0, 1.65), (.11, .125, .06)), ((.0, 0, 1.745), (.088, .088, .05)), ((.02, 0, 1.84), (.086, .084, .05))]), .011, 4, .5), ['chest', 'head'], lambda p, n: SKIN * .74, kind(1))
-for y in (1, -1): eye(at(.1035, .0500 * y, -.002), y, .40, .98, '7fcf3a' if not NANO else 'ffc25a')
-part(ball(at(.1290, 0, -.0905), (.010, .024, .0065)), mat('mouth', '6e1f2a'), 'jaw')
+for y in (1, -1): gaze(on, y, '7fcf3a' if not NANO else 'ffc25a', high=.92)
+mouth(on, 1, .001); lashes(on, high=.92, thick=.8)
 grey = lambda p, n: mix(ASH, BEARD, smooth(-.75, .55, n.z + .45 * n.x))
 def aged(p, n): return mix(grey(p, n), MOSS, .85 * smooth(1.50, 1.32, p.z))   # the end of the beard has been green for a long time
 for y in (1, -1):   # brows that need combing
-    locks([[(at(.151, .014 * y, .038), .009), (at(.146, .042 * y, .058), .0165), (at(.122, .080 * y, .068), .0155), (at(.092, .118 * y, .048), .003)], [(at(.146, .034 * y, .060), .010), (at(.128, .072 * y, .082), .011), (at(.104, .108 * y, .084), .002)]], 'head', grey, .0048, 1, .7)
+    locks([[(on(.050 * y, .062, .003)[0], .005), (on(.080 * y, .076, .009)[0], .0062), (on(.104 * y, .072, .018)[0], .0015)], [(on(.076 * y, .058, .003)[0], .005), (on(.098 * y, .058, .012)[0], .0052), (on(.112 * y, .044, .022)[0], .0015)]], 'head', grey, .0040, 1, .7)
+brows(on, grey, [(.0115, .0350, .0062), (.0310, .0470, .0112), (.0580, .0590, .0108), (.0840, .0580, .0070), (.1040, .0420, .0010)])
 for y in (1, -1):   # moustache flows into the beard
-    locks([[(at(.166, .006 * y, -.062), .0125), (at(.160, .034 * y, -.076), .0225), (at(.136, .070 * y, -.112), .0235), (at(.120, .098 * y, -.172), .018), (at(.128, .112 * y, -.232), .010), (at(.146, .118 * y, -.272), .002)]], ['head', 'beard1'], grey, .0056, 2, .75, 6)
+    locks([[(at(.130, .004 * y, -.0580), .0085), (at(.128, .026 * y, -.0660), .0160), (at(.119, .054 * y, -.0900), .0190), (at(.110, .080 * y, -.146), .0165), (at(.122, .096 * y, -.210), .010), (at(.142, .104 * y, -.258), .002)]], ['head', 'beard1'], grey, .0056, 2, .75, 6)
 rope = []
 for i in range(9):   # nine locks, the middle ones to the belt
     a = (i - 4) / 4; k = 1 - abs(a) ** 1.5; l = .16 + .40 * k + (.05 if i % 2 else 0)

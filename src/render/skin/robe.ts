@@ -4,6 +4,7 @@ import {
   attribute,
   float,
   floor,
+  Fn,
   fract,
   mix,
   mx_noise_float,
@@ -127,10 +128,15 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
   const stroke: N = sin(turn.mul(46).add(mx_noise_float(vec3(turn.mul(9), along.mul(2.2), 1)).mul(5)))
       .mul(0.5)
       .add(0.5),
-    gloss: N = smoothstep(0.3, 0.05, abs(n.y.sub(0.42).add(stroke.mul(0.16)))).mul(smoothstep(0.02, 0.2, along));
+    // single hairs run along the lock; between them it is darker
+    fibre: N = mx_noise_float(p.mul(vec3(170, 9, 170))).add(mx_noise_float(p.mul(vec3(75, 4, 75))).mul(0.6)),
+    gloss: N = smoothstep(0.3, 0.05, abs(n.y.sub(0.42).add(fibre.mul(0.12)).add(stroke.mul(0.16)))).mul(smoothstep(0.02, 0.2, along));
   paint = mix(
     paint,
-    paint.mul(mix(vec3(0.66, 0.68, 0.8), vec3(1.05, 1.05, 1.03), smoothstep(0.1, 0.65, stroke))).add(gloss.mul(0.14)),
+    paint
+      .mul(mix(vec3(0.66, 0.68, 0.8), vec3(1.05, 1.05, 1.03), smoothstep(0.1, 0.65, stroke)))
+      .mul(mix(vec3(0.84, 0.82, 0.86), vec3(1.05, 1.05, 1.04), smoothstep(-0.45, 0.4, fibre)))
+      .add(gloss.mul(0.14)),
     hair,
   );
   // gold among silver
@@ -327,7 +333,9 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
       pw.tint.mul(edge).mul(1.4),
     );
   }
-  drawn(m, (m as any).colorNode, shine);
+  // Brows, hoops and noses throw no hard shadow on a face; the light of the arena still turns on it.
+  m.receivedShadowNode = Fn(([shadow]: [N]) => mix(shadow, float(1), flesh.mul(0.62))) as any;
+  drawn(m, (m as any).colorNode, shine, flesh);
   scatter(m, p, pw);
   return m;
 }

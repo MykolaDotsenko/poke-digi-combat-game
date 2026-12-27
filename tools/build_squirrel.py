@@ -22,9 +22,7 @@ def eye(e, y, turn, k, bone):
     f = V((math.cos(turn), math.sin(turn) * y, 0)); r = (.24 * -y, 0, turn * y); e = V(e); q = V((-math.sin(turn), math.cos(turn) * y, 0))
     part(ball(e - f * .003 * k, (.026 * k, .057 * k, .050 * k), r), mat('dark', '120f1a'), bone)
     part(ball(e + q * .050 * k + V((0, 0, .030 * k)) - f * .014 * k, (.014 * k, .030 * k, .010 * k), (.7 * -y, 0, turn * y)), mat('dark', '120f1a'), bone)
-    part(ball(e + f * .010 * k, (.022 * k, .044 * k, .039 * k), r), mat('iris', '7df0cf'), bone)
-    part(ball(e + f * .024 * k, (.011 * k, .019 * k, .024 * k), r), mat('dark', '120f1a'), bone)
-    part(ball(e + f * .0275 * k + V((0, .008 * k, .015 * k)), (.006 * k, .010 * k, .011 * k), r, 10), mat('white', 'ffffff'), bone)
+    orb(e + f * .006 * k, y, turn, (.025, .053, .0465), '6fe6c6', bone, k, .24, (.90, .91), (.33, .46), '120f1a', .002)
 
 
 def paw(at, fwd, side, out, k, bone, skin, fingers):

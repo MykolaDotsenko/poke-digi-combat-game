@@ -13,16 +13,12 @@ begin()
 NUT, DEEP, SILVER, ROSE, TAIL, PEARL, WINE = map(lin, ('8a4632', '4c2430', 'efe9f2', 'd98f9b', '6d4a5a', 'ffc2de', '2e1a2a'))
 STEEL, NIGHT, BELL, GLOW = map(lin, ('6a5a78', '1c1526', 'd8bccb', 'ffd0e8'))
 SIDES = (('L', 1), ('R', -1))
-eye = lambda e, r, f, k, bone, pupil=True: [
-    part(ball(e, (.030 * k, .050 * k, .054 * k), r), mat('dark', '1a1018'), bone), part(ball(e + f * .013 * k, (.024 * k, .039 * k, .043 * k), r), mat('iris', 'ff9ccf'), bone),
-    pupil and part(ball(e + f * .027 * k, (.013 * k, .020 * k, .026 * k), r), mat('dark', '1a1018'), bone),
-    part(ball(e + f * .040 * k + V((0, 0, .019 * k)), (.006, .013 * k, .014 * k), r, 10), mat('white', 'ffffff'), bone), part(ball(e + f * .041 * k + V((0, -.012 * k, -.016 * k)), (.005, .007 * k, .007 * k), r, 8), mat('white', 'ffffff'), bone)]
 
 
 
 def lid(e, y, turn, k, bone):
     """A heavy upper lid: it hears better than it sees."""
-    f = V((math.cos(turn), math.sin(turn) * y, 0)); take(solid([(V(e) - f * .002 * k + V((0, 0, .050 * k)), (.040 * k, .062 * k, .022 * k), (-.26 * y, .30, turn * y))], .0065, 2, .6), bone, lambda p, n: mix(NUT, SILVER, .30), 0)
+    f = V((math.cos(turn), math.sin(turn) * y, 0)); take(solid([(V(e) - f * .006 * k + V((0, 0, .058 * k)), (.034 * k, .054 * k, .0125 * k), (-.26 * y, .30, turn * y))], .0055, 2, .6), bone, lambda p, n: mix(NUT, SILVER, .16), 1)
 
 
 def ripples(spots):
@@ -66,7 +62,7 @@ if not CUB:
         body += [((.150, .095 * y, 1.60), (.115, .095, .085)), ((-.045, .155 * y, 1.77), (.035, .055, .058))]   # cheeks, ears that hardly show
         body += limb([((0, .235 * y, 1.355), .125), ((.02, .405 * y, 1.10), .095), ((.05, .47 * y, .94), .086), ((.07, .505 * y, .84), .066)])
         body += limb([((-.01, .155 * y, .80), (.185, .155, .17)), ((.055, .19 * y, .48), .115), ((.01, .197 * y, .28), .078), ((-.02, .20 * y, .14), .068)])
-    snout = limb([((.22, 0, 1.635), (.10, .105, .085)), ((.33, 0, 1.612), (.075, .083, .066)), ((.46, 0, 1.592), (.058, .063, .053)), ((.60, 0, 1.572), (.050, .056, .046))])
+    snout = limb([((.22, 0, 1.635), (.10, .105, .085)), ((.33, 0, 1.612), (.075, .083, .066)), ((.46, 0, 1.592), (.050, .056, .046)), ((.60, 0, 1.572), (.033, .039, .031))])
     spots = [((.02, .385 * y, 1.345), .185) for y in (1, -1)] + [((-.08, .315 * y, .88), .215) for y in (1, -1)] + [((.10, 0, 1.86), .115)]
     marks = ripples(spots)
     ALL = ['hips', 'spine', 'chest', 'head', 'nose1', 'nose2', 'jaw'] + [b + s for s in 'LR' for b in ('arm', 'fore', 'hand', 'leg', 'shin', 'foot')]
@@ -77,7 +73,7 @@ if not CUB:
         c = mix(c, SILVER, belly * smooth(.1, .55, n.x + .15))
         if abs(y) < .24 and z > 1.45: c = mix(c, SILVER, smooth(1.625, 1.565, z) * smooth(.04, .14, x)); c = mix(c, mix(SILVER, PEARL, .3), smooth(.075, .035, V((x - .205, abs(y) - .115, z - 1.775)).length) * .85)   # chin, and a pale brow over each eye
         if abs(y) < .26 and z > 1.45: c = mix(c, DEEP, smooth(.12, .05, V((x - .235, abs(y) - .115, z - 1.695)).length) * .8)                                          # a dark mask for the eyes
-        c = mix(c, ROSE * .8, smooth(.36, .57, x) * smooth(1.45, 1.5, z) * (1 if abs(y) < .1 else 0))
+        c = mix(c, DEEP * .8, .75 * smooth(.30, .50, x) * smooth(-.1, .6, n.z) * (1 if abs(y) < .1 and z > 1.45 else 0)); c = mix(c, ROSE * .85, smooth(.545, .610, x) * smooth(1.45, 1.5, z) * (1 if abs(y) < .1 else 0))
         if abs(y) > .33: c = mix(c, DEEP, smooth(1.12, .88, z))
         elif z < .5: c = mix(c, DEEP, smooth(.5, .2, z))
         return c
@@ -85,9 +81,9 @@ if not CUB:
     take(solid(body + snout, .0125, 12, .5), ALL, plate if NANO else fur, 2 if NANO else 0, 6, marks, 5)
     skin = plate if NANO else lambda p, n: mix(ROSE * .72, ROSE, smooth(-.3, .7, n.x))
     # ---- nose: two round nostrils that never rest ----
-    tip = mix(ROSE, PEARL, .25)
-    take(solid([((.650, 0, 1.570), (.044, .064, .051)), ((.672, .030, 1.572), (.037, .035, .040)), ((.672, -.030, 1.572), (.037, .035, .040))], .008, 3, .7), 'nose2', (lambda p, n: BELL) if NANO else (lambda p, n: tip), 1)
-    for y in (1, -1): part(ball((.7025, .031 * y, 1.574), (.010, .013, .015)), mat('dark', '1a1018'), 'nose2')
+    tip = lin('6e2438')
+    take(solid([((.632, 0, 1.572), (.030, .042, .035)), ((.648, .019, 1.577), (.025, .026, .028)), ((.648, -.019, 1.577), (.025, .026, .028)), ((.644, 0, 1.553), (.020, .020, .018))], .0055, 3, .7), 'nose2', (lambda p, n: BELL) if NANO else (lambda p, n: mix(tip * .7, mix(tip, ROSE, .45), smooth(.2, .95, n.z))), 1)
+    for y in (1, -1): part(ball((.6665, .0215 * y, 1.575), (.0065, .0085, .0100), (0, 0, .35 * y)), mat('dark', '1a1018'), 'nose2')
     # ---- jaw, front teeth ----
     take(solid(limb([((.17, 0, 1.555), (.085, .085, .045)), ((.30, 0, 1.535), (.06, .052, .030)), ((.40, 0, 1.532), .022)]), .010, 4, .6), 'jaw', plate if NANO else lambda p, n: SILVER * .95, 2 if NANO else 0)
     part(ball((.315, 0, 1.553), (.085, .036, .012)), mat('mouth', '7a2440'), 'jaw')
@@ -109,7 +105,7 @@ if not CUB:
     for y in (1, -1):
         r = (0, 0, .62 * y); f = V((math.cos(.62), math.sin(.62) * y, 0)); e = V((.236, .112 * y, 1.695))
         if NANO: part(ball(V((.262, .108 * y, 1.685)) , (.030, .062, .021), r), mat('iris', 'ffc4e4'), 'eyes')
-        else: eye(e + f * .012, r, f, 1.42, 'eyes'); lid(e + f * .012, y, .62, 1.42, 'head')
+        else: orb(e + f * .024, y, .62, (.024, .050, .054), 'ff8cc6', k=1.42, inn=.003, iris=(.86, .88)); lid(e + f * .012, y, .62, 1.42, 'head')
     if not NANO:
         for y in (1, -1):   # whiskers
             for i, (z, l, up) in enumerate(((1.60, .20, .06), (1.585, .23, -.01), (1.57, .19, -.08))):
@@ -148,15 +144,15 @@ else:
     for s in 'LR': GIRTH |= {'legF' + s: .062, 'legB' + s: .068, 'ear' + s: .04}
     body = [((-.13, 0, .23), (.20, .185, .17)), ((.03, 0, .25), (.165, .165, .155)), ((.15, 0, .455), (.195, .19, .175)), ((.22, .09, .40), (.10, .09, .08)), ((.22, -.09, .40), (.10, .09, .08))]
     for _, y in SIDES: body += [((.10, .13 * y, .13), (.07, .06, .10)), ((-.16, .135 * y, .12), (.085, .068, .10)), ((.05, .165 * y, .575), (.030, .042, .045))]
-    body += limb([((.28, 0, .400), (.075, .080, .060)), ((.37, 0, .385), (.050, .055, .042)), ((.50, 0, .372), (.036, .041, .032))])
+    body += limb([((.28, 0, .400), (.075, .080, .060)), ((.37, 0, .385), (.046, .051, .039)), ((.50, 0, .372), (.026, .030, .024))])
     spots = [((-.17, .185 * y, .27), .13) for y in (1, -1)] + [((.17, 0, .635), .08)]
     def fluff(p, n):
         x, y, z = p; c = mix(NUT * 1.12, DEEP, smooth(.0, -.3, x) * .5); c = mix(c, SILVER, smooth(.02, .14, x - abs(y) * .5) * smooth(.33, .24, z) * smooth(.1, .5, n.x + .2)); c = mix(c, SILVER, smooth(.405, .35, z) * smooth(.12, .24, x))
         c = mix(c, mix(SILVER, PEARL, .3), smooth(.06, .025, V((x - .27, abs(y) - .10, z - .565)).length) * .85); c = mix(c, DEEP, smooth(.115, .06, V((x - .31, abs(y) - .105, z - .475)).length) * .7)
-        return mix(mix(c, ROSE * .85, smooth(.38, .50, x)), DEEP, smooth(.12, .04, z) * .6)
+        return mix(mix(c, ROSE * .85, smooth(.455, .505, x)), DEEP, smooth(.12, .04, z) * .6)
     take(solid(body, .0105, 6, .7), list(BONES)[:3] + ['nose1', 'nose2'] + [b + s for s in 'LR' for b in ('legF', 'legB', 'ear')], fluff, 0, 6, ripples(spots), 5)
-    take(solid([((.535, 0, .372), (.032, .046, .037)), ((.550, .021, .374), (.026, .025, .028)), ((.550, -.021, .374), (.026, .025, .028))], .0065, 3, .7), 'nose2', lambda p, n: mix(ROSE, PEARL, .25), 1)
-    for y in (1, -1): part(ball((.572, .021 * y, .375), (.007, .009, .010), seg=10), mat('dark', '1a1018'), 'nose2')
+    take(solid([((.524, 0, .373), (.024, .033, .028)), ((.536, .015, .377), (.020, .020, .022)), ((.536, -.015, .377), (.020, .020, .022))], .005, 3, .7), 'nose2', lambda p, n: mix(lin('6e2438') * .7, mix(lin('6e2438'), ROSE, .45), smooth(.2, .95, n.z)), 1)
+    for y in (1, -1): part(ball((.5515, .0165 * y, .376), (.005, .0066, .0076), seg=10), mat('dark', '1a1018'), 'nose2')
     take(solid(limb([((.22, 0, .345), (.06, .065, .032)), ((.32, 0, .330), (.045, .038, .022))]), .008, 4, .6), 'jaw', lambda p, n: SILVER * .95, 0)
     part(ball((.31, 0, .345), (.06, .028, .009)), mat('mouth', '7a2440'), 'jaw')
     for y in (1, -1): part(ball((.365, .010 * y, .345), (.007, .009, .018), seg=10), mat('teeth', 'fff4ea'), 'head')
@@ -167,6 +163,6 @@ else:
     for a, l in ((-.4, .11), (0, .16), (.4, .11)):
         b = V((.13, a * .08, .605)); take(solid(limb([(b, .026), (b + V((-.03, a * .08, l * .55)), .019), (b + V((-.10, a * .18, l * .85)), .003)]), .007, 2, .6), 'crest', lambda p, n: mix(DEEP, NUT, .5), 0)
     for y in (1, -1):
-        a = .60; f = V((math.cos(a), math.sin(a) * y, 0)); eye(V((.302, .108 * y, .470)), (0, 0, a * y), f, 1.12, 'eyes'); lid((.302, .108 * y, .470), y, a, 1.12, 'head')
+        a = .60; f = V((math.cos(a), math.sin(a) * y, 0)); orb(V((.302, .108 * y, .470)) + f * .012, y, a, (.025, .050, .054), 'ff8cc6', k=1.12, inn=.003, iris=(.86, .88)); lid((.302, .108 * y, .470), y, a, 1.12, 'head')
         for i, (z, l, up) in enumerate(((.39, .13, .05), (.375, .15, -.01))): b = V((.41 - .03 * i, .046 * y, z)); part(tube([b, b + V((.02, l * .5 * y, up * .6)), b + V((-.02, l * y, up))], [.0032, .0024, .001], 5), mat('line', 'f4e6ee'), 'nose1')
 finish(NAME)

@@ -75,7 +75,7 @@ const look: Partial<Look> = {
   face: {
     cub: { eye: { at: [0.18, 0.56, 0.066], aside: 24, bulge: 0.03, size: [0.044, 0.042], lid: [0.9, 0.56, 0.36] }, muscles: [] },
     body: {
-      eye: { at: [0.1729, 2.1726, 0.0609], aside: 23, bulge: 0.033, size: [0.0477, 0.0438], lid: [1.1, 0.72, 0.5] },
+      eye: { at: [0.1557, 2.1719, 0.0556], aside: 23, size: [0.0475, 0.0445], lid: [1.1, 0.72, 0.5] },
       muscles: [
         {
           name: 'brow',
@@ -86,15 +86,15 @@ const look: Partial<Look> = {
         },
       ],
     },
-    nano: { eye: { at: [0.1729, 2.1726, 0.0609], aside: 23, size: [0.0477, 0.0438], lid: [1.1, 0.72, 0.5] } },
+    nano: { eye: { at: [0.1557, 2.1719, 0.0556], aside: 23, size: [0.0475, 0.0445], lid: [1.1, 0.72, 0.5] } },
     // She has not slept since the others lay down: the lids are never quite up, and nothing is funny.
     temper: {
-      calm: { up: 0.52, low: 0.14, tilt: -0.25 },
-      keen: { up: 0.44, low: 0.18, tilt: 0 },
+      calm: { up: 0.33, low: 0.06, tilt: -0.25 },
+      keen: { up: 0.29, low: 0.1, tilt: 0 },
       strike: { up: 0.3, low: 0.2, tilt: 0.5 },
       awe: { wide: 0.7, tilt: -0.4, gape: 4 },
       glad: { up: 0.56, low: 0.4, tilt: -0.3, smile: 0.45 },
-      proud: { up: 0.6, low: 0.2, tilt: -0.2, smile: 0.25 },
+      proud: { up: 0.42, low: 0.14, tilt: -0.2, smile: 0.25 },
     },
   },
   body: {

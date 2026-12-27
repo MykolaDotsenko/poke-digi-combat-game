@@ -266,6 +266,7 @@ def mat(name, hexcol):
 
 sm = mat('skin', 'ffffff'); vc = sm.node_tree.nodes.new('ShaderNodeVertexColor'); vc.layer_name = 'Col'; sm.node_tree.links.new(vc.outputs[0], sm.node_tree.nodes['Principled BSDF'].inputs['Base Color']); skin.materials.append(sm)
 PARTS = [(body, None)]
+sys.path.insert(0, HERE); import beast_kit; from beast_kit import orb; beast_kit.PARTS = PARTS   # the eye of every beast is drawn the same way
 
 
 def part(o, m, bone): o.data.materials.clear(); o.data.materials.append(m); o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons)); PARTS.append((o, bone)); return o
@@ -282,15 +283,13 @@ def shard(p, d, length, r, bone, name='gem', col='8fe2ff', sides=6):
 if CHICK:
     for y in (1, -1):
         r = (0, 0, y * .72); e = V((.232, .115 * y, .735)); f = V((math.cos(.72), math.sin(.72) * y, 0))
-        part(ball(e, (.03, .062, .07), r), mat('dark', '12141f'), 'eyes'); part(ball(e + f * .012, (.026, .048, .056), r), mat('iris', '56d4ff'), 'eyes'); part(ball(e + f * .026, (.016, .026, .036), r), mat('dark', '12141f'), 'eyes')
-        for dy, dz, k in ((-.012, .026, 1), (.014, -.022, .55)): part(ball(e + f * .042 + V((0, dy, dz)), (.006, .014 * k, .016 * k), r, 10), mat('white', 'ffffff'), 'eyes')
+        orb(e + f * .010, y, .72, (.036, .062, .070), '4fcaf6', pupil=(.32, .42), rim='12141f', inn=.003)
 else:
     # ---- eyes, the splinter of the Core, frost that grows when he wakes, the red thread ----
     for y in (1, -1):
         r = (0, 0, y * 1.12); e = V((.195, .092 * y, 2.572))
         if not NANO:
-            part(ball(e, (.03, .056, .048), r), mat('dark', '12141f'), 'eyes'); f = V((math.cos(1.12), math.sin(1.12) * y, 0)); part(ball(e + f * .014, (.024, .041, .038), r), mat('iris', '56d4ff'), 'eyes')
-            part(ball(e + f * .029, (.013, .017, .025), r), mat('dark', '12141f'), 'eyes'); part(ball(e + f * .040 + V((.012, 0, .017)), (.006, .010, .010), r, 10), mat('white', 'ffffff'), 'eyes')
+            f = V((math.cos(1.12), math.sin(1.12) * y, 0)); orb(e + f * .008, y, 1.12, (.036, .054, .048), '4fcaf6', iris=(.80, .82), pupil=(.30, .42), rim='12141f', inn=.004)
         else: part(ball(e + V((.01, 0, 0)), (.022, .066, .017), r), mat('iris', '9df0ff'), 'eyes')
     core = V((.335, 0, 1.80)); shard(core + V((0, 0, -.13)), (-.02, 0, 1), .27, .058, 'chest'); shard(core + V((-.02, .06, -.09)), (-.02, .30, 1), .16, .032, 'chest'); shard(core + V((-.02, -.06, -.07)), (-.02, -.34, 1), .13, .028, 'chest')
     for y in (1, -1):
