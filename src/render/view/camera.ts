@@ -27,7 +27,8 @@ interface Aim {
 }
 
 /** How far the camera keeps from a fight: the beasts take up two fifths of the height, the arena the rest. */
-const FAR = 11.8;
+const FAR = 11.8,
+  /** what the lens sees from top to bottom, m for every metre of distance */ SPREAD = 0.536;
 
 /** Where the camera stands and how it moves. */
 export class Camera extends Troupe {
@@ -208,6 +209,12 @@ export class Camera extends Troupe {
       tz = wide ? FAR : 23.5;
       ty = wide ? 0.62 : 1;
       tx = 0;
+      if (this.opt.window) {
+        // as large as the free part of the page lets them be
+        const [top, bottom] = this.opt.window;
+        tz = Math.max(2.9 / (SPREAD * (bottom - top)), (wide ? 5.4 : 4.5) / (SPREAD * this.cam.aspect), 7);
+        ty = 0.9;
+      }
       if (this.staged) {
         // The menu is out of the way: come closer, but keep both of them in the picture.
         const small = w.f[0].form < 0 && w.f[1].form < 0;
@@ -290,7 +297,7 @@ export class Camera extends Troupe {
   }
   /** somebody fell asleep at the feet of the winner: the words must not cover him */ private pair = false;
   private raised = 0;
-  /** 1 = the menu lies over the lower part of a tall screen */ private lifted = 1;
+  /** how far a menu has pushed the picture up, in heights of the screen */ private lifted = 0;
   /** Somebody is being judged: where the camera stands meanwhile. */
   protected judged(_w: World): Aim | null {
     return null;
@@ -333,14 +340,16 @@ export class Camera extends Troupe {
       deep = this.opt.film?.deep ?? 0;
     this.cam.position.set(this.pos.x + Math.sin(this.orbit) * far + sx, this.pos.y + sy, Math.cos(this.orbit) * far - deep);
     this.cam.lookAt(this.look.x + sx * 0.6, this.look.y + sy * 0.6, -deep);
-    // Tall screens: slide the picture up, clear of the menu, without sinking the camera.
-    this.lifted += ((this.staged ? 0 : 1) - this.lifted) * (1 - Math.exp(-(this.staged ? 1.7 : 6) * dt));
-    const tall = this.opt.menu && this.cam.aspect <= 1,
-      asp = this.cam.aspect;
+    // A menu wants the feet of the two on its own upper edge: slide the picture there without sinking the camera.
+    const asp = this.cam.aspect,
+      free = this.opt.window;
+    let lift = 0;
+    if (this.opt.menu && !this.staged) lift = free ? 0.5 + ty / (SPREAD * tz) - free[1] + (free[1] - free[0]) * 0.05 : asp <= 1 ? 0.215 : 0;
+    this.lifted += (lift - this.lifted) * (1 - Math.exp(-(this.staged ? 1.7 : 6) * dt));
     // The beast of the bestiary stands beside its page, or above it on a tall screen.
     if (this.opt.dex) this.cam.setViewOffset(asp, 1, asp > 1 ? asp * 0.2 : 0, asp > 1 ? 0.045 : 0.2, asp, 1);
     else if (this.raised > 0.002) this.cam.setViewOffset(asp, 1, 0, 0.2 * this.raised, asp, 1);
-    else if (tall) this.cam.setViewOffset(asp, 1, 0, 0.215 * this.lifted, asp, 1);
+    else if (this.opt.menu && Math.abs(this.lifted) > 0.001) this.cam.setViewOffset(asp, 1, 0, this.lifted, asp, 1);
     else if (this.cam.view?.enabled) this.cam.clearViewOffset();
   }
 }

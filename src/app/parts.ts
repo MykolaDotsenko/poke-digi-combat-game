@@ -1,10 +1,27 @@
 import { chapter } from './match';
 import { cfg, save } from './settings';
-import { $, go, live, sound } from './desk';
+import { $, go, live, opt, sound } from './desk';
 import { temperOf } from '../sim/temper';
 
 /** Small pieces that several pages share. */
 
+export const radio = (name: keyof typeof cfg, legend: string, o: [string, string][]) =>
+  `<fieldset class="of-${name}"><legend>${legend}</legend>${o.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}" ${String(cfg[name]) === v ? 'checked' : ''}>${t}</label>`).join('')}</fieldset>`;
+export const levels = () =>
+  radio('level', 'Складність', [
+    ['0', 'Легка'],
+    ['1', 'Середня'],
+    ['2', 'Важка'],
+  ]);
+/** The empty part of a page in which the two fighters are to stand: the camera follows it through every size of the screen. */
+const watcher = new ResizeObserver(([e]) => {
+  const { top, bottom, height } = e.target.getBoundingClientRect();
+  opt.window = height > 40 ? [top / innerHeight, bottom / innerHeight] : null;
+});
+export function frame(page: string) {
+  watcher.disconnect();
+  watcher.observe($(page));
+}
 export const steps = (at: number) =>
   `<ol class="road">${chapter()
     .trials.map(

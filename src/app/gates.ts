@@ -109,13 +109,17 @@ const over = (all: HTMLElement[], from: HTMLElement, way: number) => {
     far = (e: HTMLElement) => (box(e).y - a.y) * way * 3 + Math.abs(box(e).x - a.x);
   return all.filter((e) => (box(e).y - a.y) * way > 8).sort((p, q) => far(p) - far(q))[0];
 };
-/** Escape leads from the choice of fighters back to the doors; the arrows walk between the doors. */
+/** Escape leads from the arenas to the fighters, and from them back to the doors; the arrows walk between the doors. */
 export function hinges() {
   addEventListener('keydown', (e) => {
     if (live.screen !== 'menu' || menu.inert || e.defaultPrevented) return;
     if (e.key === 'Escape' && menu.classList.contains('heroes')) {
       sound.ui();
       return chapters();
+    }
+    if (e.key === 'Escape' && menu.classList.contains('field')) {
+      sound.ui();
+      return home();
     }
     if (e.key === 'Escape' && (menu.classList.contains('pick') || menu.classList.contains('chapters'))) {
       sound.ui();

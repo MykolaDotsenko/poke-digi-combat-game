@@ -1,0 +1,158 @@
+/* The choice of an arena: the place itself is the picture, the cards below lead from one to the next. */
+.panel.field {
+  background: linear-gradient(#0c0912cc 0, #0c091200 22%, #0c091200 58%, #0c0912cc 74%, #0c0912f2);
+}
+.field .plates {
+  display: grid;
+  align-items: stretch;
+}
+.field .plates > * {
+  grid-area: 1/1;
+}
+.field .land {
+  align-self: end;
+  justify-self: start;
+  max-width: 44%;
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: clamp(6px, 1.4vh, 16px) clamp(12px, 1.6vw, 28px);
+  border-left: 6px solid #ff8f3c;
+  background: linear-gradient(90deg, #0c0912d9, #0c091200);
+  text-shadow:
+    0 2px 0 #14060a,
+    0 0 9px #000;
+}
+.land b {
+  font: 400 clamp(26px, 4.4vw, 78px)/1 var(--display);
+  text-transform: uppercase;
+  color: var(--bone);
+}
+.land span {
+  font-size: clamp(14px, 1.4vw, 23px);
+  line-height: 1.3;
+}
+.land em {
+  font: 400 clamp(13px, 1.25vw, 20px)/1.2 var(--display);
+  color: #ffb566;
+}
+.places {
+  display: grid;
+  grid-template-columns: repeat(var(--wide), minmax(0, 1fr));
+  gap: clamp(4px, 0.5vw, 9px);
+  width: 100%;
+  max-width: 1720px;
+  margin: 0 auto;
+}
+.places label {
+  min-height: 0;
+  height: clamp(52px, min(16vh, 7.4vw), 176px);
+  padding: 0;
+  overflow: hidden;
+  place-items: end stretch;
+  background-size: cover;
+  background-position: 50% 45%;
+  font: 400 clamp(11.5px, 1.2vw, 21px)/1 var(--display);
+}
+.places label.any {
+  grid-column-end: span var(--rest, 1);
+  background: var(--grain), radial-gradient(#7a3a1c, #1d1217 78%);
+}
+.places i {
+  position: absolute;
+  inset: 0 0 22%;
+  display: grid;
+  place-items: center;
+  font: 400 clamp(26px, 4vw, 72px)/1 var(--display);
+  color: #ffd884;
+  text-shadow: 0 3px 0 #5a1408;
+}
+.places span {
+  position: relative;
+  padding: 1.2em 2px 5px;
+  background: var(--edge);
+}
+.places label:has(:checked) {
+  background-size: cover;
+  background-position: 50% 45%;
+  box-shadow:
+    inset 0 0 0 3px #ffcf7a,
+    0 0 20px #ff8f3c99;
+  z-index: 1;
+}
+.places label:has(:checked) span {
+  color: #ffe2ae;
+}
+.field .bar .of-level {
+  flex: 1 1 0;
+}
+.field .bar .of-level label {
+  font-size: clamp(12px, 1.15vw, 17px);
+  padding-inline: 4px;
+}
+.field .bar :is(#back, #haz) {
+  flex: 0 1 clamp(90px, 14vw, 230px);
+}
+@media (max-width: 760px) and (min-height: 481px), (max-aspect-ratio: 1/1) and (min-height: 481px) {
+  .field .plates {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .field #stand {
+    grid-row: 2;
+  }
+  .field .land {
+    justify-self: stretch;
+    max-width: none;
+    width: 100%;
+    gap: 2px;
+    padding: 4px 10px;
+    border: 0;
+    justify-items: center;
+    text-align: center;
+    background: none;
+  }
+  .land b {
+    font-size: clamp(26px, 8vw, 52px);
+  }
+  .places {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .places label {
+    height: clamp(54px, 9.6vh, 120px);
+    font-size: clamp(12px, 3.4vw, 20px);
+  }
+  .places label.any {
+    grid-column: 1 / -1;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .places i {
+    position: static;
+    font-size: 24px;
+  }
+  .places .any span {
+    padding: 0;
+    background: none;
+  }
+  .field .bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .field .bar .of-level {
+    order: -1;
+    grid-column: 1 / -1;
+  }
+  .field .bar .of-level label {
+    font-size: 14px;
+  }
+  .field .bar .go {
+    grid-column: 3 / -1;
+    order: 1;
+  }
+  .field .bar:not(:has(#haz)) .go {
+    grid-column: 2 / -1;
+  }
+}

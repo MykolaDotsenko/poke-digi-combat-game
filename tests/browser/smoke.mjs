@@ -31,7 +31,9 @@ async function fight(me, foe, place) {
   await p.goto(`http://localhost:${server.address().port}/#manual`);
   // two pages share one drawing process: while the other one prepares its fight, this menu waits for its first picture
   await p.waitForSelector('#go', { state: 'visible', timeout: 45000 });
-  await p.evaluate(() => document.querySelector('#go').click());
+  // the fighters first, then the arena
+  for (const page of ['.pick:not(.field)', '.field'])
+    await p.waitForSelector(`${page} #go`).then(() => p.evaluate(() => document.querySelector('#go').click()));
   await p.waitForFunction(() => globalThis.riftfang.screen === 'play', null, { polling: 50, timeout: 90000 });
   const moves = await p.evaluate(() => {
     const g = globalThis.riftfang;

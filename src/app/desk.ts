@@ -69,6 +69,7 @@ export const sound = new Sound(cfg.sfx, cfg.music),
     film: null as Pose | null,
     third: null as { f: Fighter; z: number } | null,
     quiet: false,
+    window: null as [number, number] | null,
   };
 export const coach = new Coach(),
   tip = $('#coach');

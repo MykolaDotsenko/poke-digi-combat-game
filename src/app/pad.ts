@@ -1,5 +1,6 @@
 import { input, live, menu } from './desk';
 import { pause } from './pause';
+import { nearest } from './steer';
 import { show } from './match';
 import { D, HEAVY, L, LIGHT, R, U } from '../sim/types';
 
@@ -17,7 +18,7 @@ export function padMenu(knock: (all: boolean) => boolean) {
   if (live.screen === 'play') return;
   // of the two sides of the roster only the one that is being chosen answers
   const all = [...menu.querySelectorAll<HTMLElement>('button,input')].filter(
-      (e) => e.checkVisibility() && !(e.matches('[name=me],[name=foe]') && (e as HTMLInputElement).name !== menu.dataset.side),
+      (e) => e.checkVisibility() && !(e.matches('.tile input') && (e as HTMLInputElement).name !== menu.dataset.side),
     ),
     now = all.includes(document.activeElement as HTMLElement) ? (document.activeElement as HTMLElement) : undefined;
   if (p & HEAVY) return void (menu.querySelector<HTMLElement>('#back') ?? menu.querySelector<HTMLElement>('#on'))?.click();
@@ -26,22 +27,5 @@ export function padMenu(knock: (all: boolean) => boolean) {
   const dx = p & R ? 1 : p & L ? -1 : 0,
     dy = p & D ? 1 : p & U ? -1 : 0;
   if (!dx && !dy) return;
-  const mid = (e: HTMLElement) => {
-      const q = (e.closest('label') ?? e).getBoundingClientRect();
-      return [q.left + q.width / 2, q.top + q.height / 2];
-    },
-    [x, y] = mid(now);
-  let best: HTMLElement | undefined,
-    cost = 1e9;
-  for (const e of all) {
-    if (e === now) continue;
-    const [ex, ey] = mid(e),
-      along = (ex - x) * dx + (ey - y) * dy,
-      off = Math.abs((ex - x) * dy) + Math.abs((ey - y) * dx);
-    if (along > 4 && along + off * 2.2 < cost) {
-      cost = along + off * 2.2;
-      best = e;
-    }
-  }
-  best?.focus();
+  nearest(all, now, dx, dy)?.focus();
 }

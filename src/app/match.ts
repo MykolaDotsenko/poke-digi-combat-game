@@ -143,8 +143,10 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
   live.sign = 0;
   if (demo) {
     live.world.phase = 'fight';
-    live.world.f[0].x = -1550;
-    live.world.f[1].x = 1550;
+    // on a tall screen they stand closer, so that both can be larger
+    const wide = innerWidth < innerHeight ? 1200 : 1550;
+    live.world.f[0].x = -wide;
+    live.world.f[1].x = wide;
   }
   if (dex) {
     live.world.f[0].x = opt.focus > 1 ? 7000 : 0;

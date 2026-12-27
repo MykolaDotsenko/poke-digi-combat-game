@@ -174,6 +174,8 @@ await page.waitForFunction(
   { timeout: 60000, polling: 500 },
 );
 await page.evaluate(() => document.querySelector('#go').click());
+// a free fight asks for the arena on a page of its own
+if (!giant && !guest) await page.evaluate(() => document.querySelector('.field #go').click());
 if (giant || guest)
   // past the talk and the page about the trial
   while (await page.evaluate(() => globalThis.riftfang.screen !== 'play')) {

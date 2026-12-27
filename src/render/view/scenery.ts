@@ -20,6 +20,7 @@ export interface ViewOptions {
   /** stage of growth on show in the bestiary */ focus: number;
   /** how far the visitor has turned the beast */ spin: number;
   /** nobody has touched the menu for a while: the two behind it may play */ quiet: boolean;
+  /** the part of the screen, from the top, that a menu leaves free for the two */ window: readonly [number, number] | null;
   /** a film moves the camera itself */ film: Pose | null;
   /** and may have a third one stand behind the two, so many metres away */ third: { f: Fighter; z: number } | null;
 }
