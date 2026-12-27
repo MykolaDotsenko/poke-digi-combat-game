@@ -420,6 +420,19 @@ export const veles: Beast = {
   ],
   great: { super: 'Ведмежа ніч!', comet: 'Ведмідь із неба!' },
   last: 'Стань деревом!',
+  doom: {
+    name: 'Місце в гаю',
+    time: 292,
+    gap: 2250,
+    beats: [
+      [28, 'crack'],
+      [42, 'turn'],
+      [74, 'crack'],
+      [120, 'glow'],
+      [200, 'wind'],
+      [214, 'home'],
+    ],
+  },
   /** The crook goes round the neck, the old man turns on his heel, and the floor does the rest. */
   grab: {
     path: [

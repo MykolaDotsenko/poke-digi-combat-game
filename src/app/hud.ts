@@ -1,5 +1,7 @@
+import { OFFER } from '../sim/doom';
+import { BEASTS } from '../cast';
 import { cfg } from './settings';
-import { $, coach, input, live, sound, tip } from './desk';
+import { $, game, coach, input, live, sound, tip } from './desk';
 import { LESSONS } from '../ui/coach';
 import { SIGN } from './hazards';
 import { GUARD, HEAVY, LIGHT, SPECIAL, SURGE, type World } from '../sim/types';
@@ -16,6 +18,8 @@ import { feel, type Mood } from '../render/face/mood';
 /** Bars, clock, strings of blows and the line of advice, drawn every frame. */
 
 const hits = (n: number) => (n % 10 > 1 && n % 10 < 5 && (n < 10 || n > 20) ? 'удари' : n % 10 === 1 && n !== 11 ? 'удар' : 'ударів');
+/** Ticks the call stands where the line would be. */
+const CALLED = 56;
 /** The line under the clock: the current lesson, or a reminder of the buttons in the first fights. */
 function drawTip() {
   const l = cfg.mode === 'train' ? coach.lesson : undefined,
@@ -23,7 +27,15 @@ function drawTip() {
     row = cfg.mode === 'train' && live.world.phase === 'fight' && (coach.resting || !live.hint) ? coach.string(live.world) : undefined;
   let head = '',
     text = '';
-  if (live.world.boss) {
+  const { doom } = live.world,
+    judge = doom?.stage === 'offer' && !live.ai[doom.by] ? doom.by : undefined;
+  if (judge !== undefined && doom!.t < CALLED) {
+    // the call itself is still on the screen
+  } else if (judge !== undefined) {
+    // the clock of the choice stands in the line itself
+    head = `${cfg.mode === 'duo' ? `Гравець ${judge + 1}. ` : ''}Обери за ${Math.max(1, Math.ceil((OFFER - doom!.t) / 60))} с`;
+    text = `${input.name(SURGE, judge)}: присуд «${BEASTS[live.world.f[judge].char].doom!.name}». ${input.name(GUARD, judge)}: милість`;
+  } else if (live.world.boss) {
     if (live.world.phase === 'fight') [head, text] = whisper(live.world);
   } else if (l && live.world.phase === 'fight') {
     head = coach.resting ? 'Є!' : `${coach.i + 1}/${LESSONS.length}. ${l.task}${coach.progress()}`;
@@ -146,9 +158,13 @@ function heatOf(i: number, now: number) {
 export function drawHud(dt: number) {
   const now = performance.now();
   if (live.screen === 'play') drawTip();
+  game.toggleAttribute('data-doom', live.screen === 'play' && live.world.doom?.stage === 'play');
   $('#pad [data-b=surge]').classList.toggle(
     'ready',
-    live.world.f[0].meter >= SUPER || live.world.f[0].surge > 0 || (live.world.f[0].combo > 1 && live.world.f[0].meter >= BURST),
+    live.world.doom?.stage === 'offer' ||
+      live.world.f[0].meter >= SUPER ||
+      live.world.f[0].surge > 0 ||
+      (live.world.f[0].combo > 1 && live.world.f[0].meter >= BURST),
   );
   live.world.f.forEach((f, i) => {
     const p = `p${i + 1}`,

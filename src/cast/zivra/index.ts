@@ -399,6 +399,21 @@ export const zivra: Beast = {
   ],
   great: { super: 'Сім іскор!', comet: 'Грозовий град!' },
   last: 'Небо в іклах!',
+  doom: {
+    name: 'Громове скло',
+    time: 274,
+    gap: 2100,
+    beats: [
+      [8, 'gather'],
+      [52, 'strike'],
+      [60, 'turn'],
+      [78, 'strike'],
+      [104, 'strike'],
+      [178, 'bell'],
+      [190, 'burst'],
+      [204, 'home'],
+    ],
+  },
   /** Yank, roll on the back, feet in the belly, and over the head. */
   grab: {
     path: [

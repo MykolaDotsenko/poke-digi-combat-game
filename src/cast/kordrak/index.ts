@@ -421,6 +421,19 @@ export const kordrak: Beast = {
   ],
   great: { super: 'Мале сонце!', comet: 'Камінь із неба!' },
   last: 'Горно світанку!',
+  doom: {
+    name: 'Обпалена глина',
+    time: 286,
+    gap: 2300,
+    beats: [
+      [52, 'glow'],
+      [60, 'turn'],
+      [188, 'wind'],
+      [194, 'crack'],
+      [195, 'burst'],
+      [208, 'home'],
+    ],
+  },
   /** Scoop, press overhead, hold for a breath, and down. */
   grab: {
     path: [

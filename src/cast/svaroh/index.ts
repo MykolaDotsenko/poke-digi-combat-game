@@ -419,6 +419,20 @@ export const svaroh: Beast = {
   ],
   great: { super: 'Небесна іскра!', comet: 'Обережно, ковадло!' },
   last: 'Куй, поки гаряче!',
+  doom: {
+    name: 'Перекувати',
+    time: 278,
+    gap: 1950,
+    beats: [
+      [14, 'glow'],
+      [24, 'turn'],
+      [90, 'clang'],
+      [122, 'clang'],
+      [154, 'clang'],
+      [156, 'burst'],
+      [170, 'home'],
+    ],
+  },
   /** By the collar, onto the anvil, and one blow, because more is a waste of coal. */
   grab: {
     path: [

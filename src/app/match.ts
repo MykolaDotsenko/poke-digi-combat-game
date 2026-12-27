@@ -74,6 +74,12 @@ export const guests = (): CharId[] => [
 ];
 /** The fight begins once more without a look at the two. */
 let retry = false;
+/** May the winner choose what becomes of the other one? Not in a lesson, not in a duel of the way, and not where the two still have to talk. */
+function sentenced() {
+  const { trip } = live;
+  if (cfg.mode === 'train' || go.quest) return false;
+  return trip?.kind !== 'road' || !(last() || chapter().trials[trip.at].after);
+}
 /** Every wish to see somebody else gets a number: only the last one may change the picture. */
 let turn = 0;
 /** Somebody else takes the picture over, for a film; answers whether it is still his. */
@@ -130,6 +136,7 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
     ...next?.setup,
     entry: rehearse(demo ? undefined : parley(a, b, grown, next?.name), !demo && cfg.mode !== 'train' && !isBoss(b)),
     ground: demo ? undefined : ground(where),
+    doom: !demo && sentenced(),
     seed,
   });
   live.sign = 0;

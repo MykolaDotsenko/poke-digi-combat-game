@@ -11,6 +11,7 @@ import type { Deed } from '../sim/giant';
 import { cfg, save } from './settings';
 import { warn } from './hazards';
 import { BEASTS } from '../cast';
+import { judging } from '../sim/doom';
 import { over } from './result';
 import { stringsOf } from '../sim/strings';
 import { LESSONS } from '../ui/coach';
@@ -31,7 +32,7 @@ function page() {
   sound.events(live.world);
 }
 /** After the fall the winner is named, and one without a scratch gets a word more. */
-function acclaim(w: World) {
+function acclaim(w: World, late = 2100) {
   const f = w.f[w.winner],
     { round } = w;
   setTimeout(() => {
@@ -40,7 +41,7 @@ function acclaim(w: World) {
     say(`${name} перемагає`, true);
     sound.hail('winner', name, { good: !w.winner || cfg.mode === 'duo', clean: f.hp >= maxHp(f) });
     if (f.hp >= maxHp(f)) note(w.winner, 'Ані подряпини!', true, true);
-  }, 2100);
+  }, late);
 }
 /** What the giant from under the bottom does, in a word: praise for the player on the left, a warning on the right. */
 const DEEDS: Partial<Record<Deed, readonly [by: 0 | 1, text: string]>> = {
@@ -114,9 +115,23 @@ export function react() {
       // nobody has knocked the little one out: he is asleep
       const asleep = live.world.boss?.stage === 3 && !live.world.winner;
       say(asleep ? 'Заснув' : live.world.winner < 0 ? 'Нічия!' : 'Нокаут!', true);
-      if (live.world.winner >= 0) acclaim(live.world);
+      // whoever may still pass a sentence is praised afterwards
+      if (live.world.winner >= 0 && !judging(live.world)) acclaim(live.world);
       live.slowmo = live.world.f.some((f) => f.rounds >= live.world.wins) ? 1.9 : 0.9;
       if (opt.flash && !asleep) flash.animate([{ opacity: 0.75 }, { opacity: 0 }], 260);
+    } else if (e.type === 'judge') {
+      say(e.by && cfg.mode !== 'duo' ? 'Чекає на присуд' : 'Твій присуд', true);
+      if (!e.by && cfg.mode !== 'duo') input.buzz(40, 0.6);
+    } else if (e.type === 'doom') banner(e.by, BEASTS[live.world.f[e.by].char].doom!.name, 'Присуд');
+    else if (e.type === 'toll') {
+      if (e.id === 'burst' || e.id === 'strike') {
+        if (opt.flash) flash.animate([{ opacity: 0.4 }, { opacity: 0 }], 260);
+        if (cfg.mode !== 'duo') input.buzz(80, 0.9);
+      }
+    } else if (e.type === 'doomed') acclaim(live.world, 250);
+    else if (e.type === 'spare') {
+      note(e.by, 'Милість', true);
+      acclaim(live.world, 1000);
     } else if (e.type === 'timeup') say('Час!', true);
     else if (e.type === 'super') {
       banner(

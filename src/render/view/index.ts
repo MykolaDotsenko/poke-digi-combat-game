@@ -16,6 +16,7 @@ import { PALETTE } from '../fx/pool';
 import { CHARS } from '../../sim/chars';
 import { MM } from '../units';
 import { Coda } from '../coda';
+import { Judge } from '../doom';
 import { Duo, type Player } from '../duet';
 
 /** The whole picture, frame by frame. */
@@ -28,9 +29,21 @@ export class View extends Report {
     const m = this.moment(w);
     this.steps = ticks;
     this.stage.rays.value +=
-      ((w.freeze > 0 ? 1 : m.cinema || m.after ? 0 : this.stage.rays.value) - this.stage.rays.value) * Math.min(1, dt * 12);
+      ((w.freeze > 0 ? 1 : m.cinema || m.after || w.doom?.stage === 'play' ? 0 : this.stage.rays.value) - this.stage.rays.value) *
+      Math.min(1, dt * 12);
     if (m.holy) this.stage.rays.value *= m.holy < BREAK ? 0.15 : 0.55; // still air first, then the light breaks out
-    this.drama += ((w.freeze > 0 ? 1 : m.cinema ? 0.86 : m.after ? 0.7 : this.night * 0.8) - this.drama) * Math.min(1, dt * 14);
+    this.drama +=
+      ((w.freeze > 0
+        ? 1
+        : m.cinema
+          ? 0.86
+          : w.doom?.stage === 'play'
+            ? Math.max(0.12, this.night * 0.85)
+            : m.after
+              ? 0.7
+              : this.night * 0.8) -
+        this.drama) *
+      Math.min(1, dt * 14);
     this.stage.drama.value = this.drama;
     this.night = Math.max(0, this.night - dt * 2.4);
     this.figures(w, m, ticks, dt, time);
@@ -38,7 +51,9 @@ export class View extends Report {
     this.follow(this.shot(w, m), dt, time);
     this.lamps(w, m, dt);
     const [p, q] = w.f;
-    this.stage.update(time, dt, this.look.x, this.orbit, [p.x * MM, p.y * MM, q.x * MM, q.y * MM]);
+    // no shadow under somebody who is not there
+    const [m0, m1] = ([p, q] as const).map((f, i) => (this.judge.gone(w, i as 0 | 1) ? 60 : f.y * MM));
+    this.stage.update(time, dt, this.look.x, this.orbit, [p.x * MM, m0, q.x * MM, m1]);
     this.lens.aim(this.cam, this.stage.slide);
     this.lens.split.value = this.opt.shake ? this.punch * 0.022 : 0;
     this.lens.frame(this.cam.aspect, this.pos.z, 1, LANDS[this.stage.place!].air.wet);
@@ -75,6 +90,10 @@ export class View extends Report {
       const r = this.rigs[i];
       if (r instanceof Brute) r.boss = w.boss;
       else if (!this.opt.film) (r as Rig).lounge(this.idle(w, i), i);
+      if (!this.judge.lives(w, i)) {
+        this.judge.shape(w, i);
+        continue;
+      }
       r.group.rotation.y = 0;
       r.update(
         f,
@@ -87,12 +106,16 @@ export class View extends Report {
         hold && { ...hold, t: w.scene, by: w.sceneBy === i, char: w.f[w.sceneBy].char },
         this.rigs[1 - i] as Rig,
       );
+      this.judge.shape(w, i);
       const blow = this.rigs[i].blade(this.root, this.tip);
       this.fx.swipe(i, blow, this.root, this.tip, CHARS[f.char].element, ticks);
       if (ticks) this.trace(i, blow && run > 0 && w.hitstop === 0);
     }
     // A beaten echo goes back to sparks, and the sparks go to the winner.
-    const lost = w.winner >= 0 && this.rigs[1 - w.winner].echo && w.f[w.winner].rounds >= w.wins ? 1 - w.winner : -1,
+    const lost =
+        w.winner >= 0 && !this.judge.on(w) && w.doom?.stage !== 'fall' && this.rigs[1 - w.winner].echo && w.f[w.winner].rounds >= w.wins
+          ? 1 - w.winner
+          : -1,
       fade = lost < 0 ? 0 : w.phase === 'end' ? 1 : w.phase === 'ko' ? Math.max(0, Math.min(1, (w.phaseT - 74) / 70)) : 0;
     if (lost >= 0) {
       this.rigs[lost].dissolve(fade);
@@ -107,6 +130,7 @@ export class View extends Report {
     } else this.crown?.update({ ...b, form: 2 }, run, time + 1.3, this.col.set('#ffd884'), false);
     if (this.opt.dex) this.display();
     this.fidget(w);
+    this.judge.show(w, this);
     this.shake = Math.max(this.shake, this.peril.frame(w.hazard, w.freeze || w.sceneOn ? 0 : ticks, w.freeze ? 0 : dt, time, this.fx));
     this.rigs.forEach((r, i) => (this.fx.herds[i] = r instanceof Rig ? r.herd : undefined));
     this.fx.shots(w.shots);
@@ -116,6 +140,7 @@ export class View extends Report {
   private direct(w: World, ticks: number) {
     const { menu, dex, film } = this.opt,
       [a, b] = this.rigs;
+    if (this.judge.on(w)) return this.judge.direct(w, this.rigs as unknown as [Rig, Rig]);
     if (this.coda.on(w)) return this.coda.direct(w, this.rigs as unknown as [Player, Player], ticks);
     return this.duo.direct(
       w,
@@ -130,10 +155,14 @@ export class View extends Report {
   protected resting(w: World) {
     return this.breather.on(w) ? this.breather.turn(w) : null;
   }
+  private readonly judge = new Judge();
+  protected judged(w: World) {
+    return this.judge.film(w, this.cam.aspect);
+  }
   private readonly coda = new Coda();
   /** The match is over: plays what happens between the two, if they have something to play, and answers with its length in ticks. */
   epilogue(w: World) {
-    if (w.winner < 0 || w.boss || this.rigs.some((r) => !(r instanceof Rig) || r.echo)) return 0;
+    if (w.winner < 0 || w.boss || w.doom?.stage === 'done' || this.rigs.some((r) => !(r instanceof Rig) || r.echo)) return 0;
     return this.coda.begin(w, this.rigs as unknown as [Player, Player]);
   }
   /** The name of the scene that is being played now. */
@@ -154,6 +183,7 @@ export class View extends Report {
   /** Nobody asks anything of this one: the menu, the bestiary, and the entrance of the other. */
   private idle(w: World, i: 0 | 1) {
     if (this.opt.menu || this.opt.dex || this.coda.now || this.breather.on(w)) return true;
+    if (this.judge.idle(w, i)) return true;
     const { first, t } = w.entry ?? ENTRY;
     return w.phase === 'intro' && w.round === 1 && w.phaseT < 10 + (i === first ? 0 : t[0]);
   }

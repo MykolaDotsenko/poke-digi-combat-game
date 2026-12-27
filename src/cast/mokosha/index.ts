@@ -414,6 +414,19 @@ export const mokosha: Beast = {
   ],
   great: { super: 'Золоте руно!', comet: 'Веретено з неба!' },
   last: 'Вузол долі!',
+  doom: {
+    name: 'Клубок',
+    time: 284,
+    gap: 2100,
+    beats: [
+      [30, 'wind'],
+      [38, 'turn'],
+      [112, 'wind up'],
+      [176, 'bell'],
+      [206, 'burst'],
+      [220, 'home'],
+    ],
+  },
   /** Thrown out on a thread, wound up again, and let go on the other side: it is the way one plays with a spindle. */
   grab: {
     path: [

@@ -9,6 +9,7 @@ import { control, remember } from './control';
 import { outbreak, scene, separate } from './scene';
 import { advance } from './advance';
 import { attacks, shots } from './strike';
+import { accuse, judge, judgement, judging } from './doom';
 
 const NOTHING: Entry = { first: 0, t: [0, 0] },
   /** Whoever still hammers the buttons after a knockout has not asked to skip anything, ticks. */ DEAF = 24;
@@ -20,6 +21,7 @@ export interface Setup {
   /** arena with a danger of its own, and the number that decides when it strikes */ ground?: Ground;
   seed?: number;
   /** the foe is the one from under the bottom: how hard he is */ boss?: 0 | 1 | 2;
+  /** the winner of the match may choose what becomes of the other one, see doom.ts */ doom?: boolean;
   /** who comes out first, and how many ticks each of the two takes */ entry?: Entry;
 }
 export function createWorld(a: CharId, b: CharId, o: Setup = {}): World {
@@ -51,7 +53,7 @@ export function createWorld(a: CharId, b: CharId, o: Setup = {}): World {
     shots: [],
     events: [],
     ...(o.entry && { entry: o.entry }),
-    ...(giant && { boss: giant }),
+    ...(giant ? { boss: giant } : o.doom && { doom: judgement() }),
     ...(o.ground && { hazard: hazard(o.ground, o.seed) }),
   };
 }
@@ -63,6 +65,7 @@ function endRound(w: World, winner: number) {
   if (w.hazard) calm(w.hazard);
   if (winner >= 0) w.f[winner].rounds++;
   else for (const f of w.f) f.rounds = Math.min(w.wins - 1, f.rounds + 1);
+  accuse(w);
 }
 
 /** Advances the match by 1/60 s. Mutates and returns the world. */
@@ -122,6 +125,10 @@ export function step(w: World, a: number, b: number): World {
     return w;
   }
 
+  if (judging(w)) {
+    judge(w, input[w.doom!.by]);
+    return w;
+  }
   if (w.sceneOn) {
     for (const i of [0, 1] as const) w.f[i].prev = input[i];
     scene(w);

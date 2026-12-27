@@ -431,6 +431,18 @@ export const perun: Beast = {
   ],
   great: { super: 'Орлиний грім!', comet: 'Кам’яна гроза!' },
   last: 'Суд неба!',
+  doom: {
+    name: 'Пам’ятник хоробрості',
+    time: 270,
+    gap: 2150,
+    beats: [
+      [8, 'gather'],
+      [40, 'turn'],
+      [152, 'strike'],
+      [158, 'burst'],
+      [172, 'home'],
+    ],
+  },
   /** By the belt, over the head, up into the air, and the sky does the rest. */
   grab: {
     path: [

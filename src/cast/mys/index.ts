@@ -406,6 +406,21 @@ export const mys: Beast = {
   ],
   great: { super: 'Мисію по древу!', comet: 'Шишкопад!' },
   last: 'Від корон до коріння!',
+  doom: {
+    name: 'Бурштиновий скарб',
+    time: 290,
+    gap: 1950,
+    beats: [
+      [16, 'gather'],
+      [30, 'turn'],
+      [128, 'crack'],
+      [142, 'crack'],
+      [154, 'crack'],
+      [160, 'burst'],
+      [204, 'bell'],
+      [226, 'home'],
+    ],
+  },
   /** Up his back like up a trunk, round the neck with the tail, and over. */
   grab: {
     path: [

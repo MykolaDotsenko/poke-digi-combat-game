@@ -431,6 +431,20 @@ export const vykhluna: Beast = {
   ],
   great: { super: 'Сім стуків!', comet: 'Дзвін із дна!' },
   last: 'Хто там?',
+  doom: {
+    name: 'Озерний дзвін',
+    time: 268,
+    gap: 2100,
+    beats: [
+      [42, 'turn'],
+      [45, 'bell'],
+      [83, 'bell'],
+      [121, 'bell'],
+      [142, 'gather'],
+      [164, 'burst'],
+      [178, 'home'],
+    ],
+  },
   /** A hug that nobody asked for, a turn and a half on the heel, up, and down with her whole weight. */
   grab: {
     path: [

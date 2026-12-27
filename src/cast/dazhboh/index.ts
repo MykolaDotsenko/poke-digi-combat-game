@@ -419,6 +419,18 @@ export const dazhboh: Beast = {
   ],
   great: { super: 'Сонячний гін!', comet: 'Стовп світла!' },
   last: 'Полудень!',
+  doom: {
+    name: 'Місце під сонцем',
+    time: 280,
+    gap: 2250,
+    beats: [
+      [14, 'glow'],
+      [48, 'turn'],
+      [126, 'wind up'],
+      [204, 'bell'],
+      [218, 'home'],
+    ],
+  },
   /** The shield goes under the arm, one turn of a dance, and the guest is shown the way out. */
   grab: {
     path: [

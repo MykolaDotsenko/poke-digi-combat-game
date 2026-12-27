@@ -86,6 +86,11 @@ export class Ai {
   }
 
   think(w: World): number {
+    if (w.doom?.stage === 'offer' && w.doom.by === this.me) {
+      // it thinks for a moment, like anybody would; the better it plays, the less mercy
+      const { t } = w.doom;
+      return t === 80 && this.chance([30, 55, 80][this.level]) ? SURGE : t === 130 ? GUARD : 0;
+    }
     if (w.phase !== 'fight') {
       this.plan = [];
       this.habits = [];

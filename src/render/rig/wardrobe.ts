@@ -1,3 +1,4 @@
+import { Coat, cover } from '../skin/matter';
 import * as THREE from 'three/webgpu';
 import { Skeleton, type Bone } from './skeleton';
 import { Halo } from '../halo';
@@ -85,6 +86,11 @@ export class Wardrobe extends Skeleton {
     }
   }
   protected pw!: Power;
+  /** What a sentence turns it into, laid over every material it has. */
+  readonly coat = new Coat();
+  protected covered() {
+    for (const b of this.bodies) cover(b.model, this.coat);
+  }
   protected alt = false;
   protected whole?: Promise<void>;
   /** Everything it can turn into. Must be ready before a fight, so that no evolution waits for the network. */
@@ -96,6 +102,7 @@ export class Wardrobe extends Skeleton {
         this.armour();
         this.guise = guise;
         if (guise) this.group.add(guise.group);
+        this.covered();
         this.wear(this.worn);
       },
       (e) => {

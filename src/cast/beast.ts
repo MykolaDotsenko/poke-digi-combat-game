@@ -4,6 +4,7 @@ import type { Chapter } from '../tale';
 import type { Place } from '../lands';
 import type { Str } from '../sim/strings';
 import type { Score } from '../sim/finale';
+import type { Doom } from '../sim/doom';
 import type { CharDef, Move } from '../sim/types';
 
 export interface Stage {
@@ -44,6 +45,7 @@ export interface Beast {
   /** name of the finale */ last: string;
   grab: { path: readonly Key[]; score: Score };
   finale: Score;
+  /** what it may do to one it has beaten, see sim/doom.ts; how it looks stands in its doom.ts */ doom?: Doom;
   dex: { home: string; mind: string; habit: string; stages: [Stage, Stage, Stage, Stage] };
   /** what it says before and after a free fight */ banter: Banter;
   vow: string;

@@ -9,6 +9,7 @@ import type { Place } from '../lands';
 import { weight } from '../weight';
 import { TONES, type Sign } from './places';
 import { WAY } from './way';
+import { TOLL } from './toll';
 
 /** What each event of a fight sounds like. */
 export class Sound extends Throat {
@@ -183,6 +184,17 @@ export class Sound extends Throat {
   protected cue(e: GameEvent, w: World) {
     const t = this.ctx!.currentTime;
     switch (e.type) {
+      case 'judge':
+        this.dip(0.45, 1.2);
+        TOLL.bell(this.desk(this.sfx));
+        break;
+      case 'toll':
+        this.dip(0.6, 0.5);
+        TOLL[e.id](this.desk(this.seat(e.x)));
+        break;
+      case 'spare':
+        TOLL.wind(this.desk(this.seat(w.f[1 - e.by].x)));
+        break;
       case 'swing':
         this.swing(e.by, w, e.move);
         break;

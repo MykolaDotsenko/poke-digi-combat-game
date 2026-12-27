@@ -276,7 +276,7 @@ export class Report extends Camera {
           fx.shock(f.x * MM, 0.05, q.mid, 3.6, 0.5, true);
           fx.dust(f.x * MM, 10, 1.4);
         }
-      } else if (e.type === 'finale') this.stage.dramaColor.value.set(PALETTE[CHARS[w.f[e.by].char].element].deep);
+      } else if (e.type === 'finale' || e.type === 'doom') this.stage.dramaColor.value.set(PALETTE[CHARS[w.f[e.by].char].element].deep);
       else if (e.type === 'ko') {
         this.verdict(w);
         this.punch = 1;
@@ -293,7 +293,9 @@ export class Report extends Camera {
         show = showFor(f),
         big = show.size;
       if (f.state === 'taunt' && f.t > 12 && w.tick % 2 === 0) fx.aura(x, y, 2 * big, el, false);
-      if (f.surge > 0 && w.tick % 2 === 0) fx.aura(x, y, 2.2 * big, el, f.state === 'surging');
+      // a statue does not burn
+      const cold = w.doom && ['play', 'done'].includes(w.doom.stage) && w.f[w.doom.by] !== f;
+      if (f.surge > 0 && !cold && w.tick % 2 === 0) fx.aura(x, y, 2.2 * big, el, f.state === 'surging');
       if (f.tied && !w.sceneOn) {
         // From her hand to his chest; it hangs while he is near and hums when he pulls.
         const far = Math.abs(w.f[1 - i].x - f.x),

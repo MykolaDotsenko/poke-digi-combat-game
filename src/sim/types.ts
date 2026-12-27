@@ -11,6 +11,7 @@ export const L = 1,
   DASH = 512;
 
 import type { Boss, Deed } from './giant';
+import type { Judgement, Toll } from './doom';
 import type { Hazard } from './hazard';
 
 /** Everyone who can be chosen, in the order of the menu. */
@@ -333,6 +334,9 @@ export type GameEvent =
   | { type: 'boss'; what: Deed; x: number; y: number; k: number }
   | { type: 'super'; by: 0 | 1; move: string }
   | { type: 'rest'; by: 0 | 1 }
+  /** The sentence: the winner may choose, it has chosen, a cue of its scene, it is over; or the other one is let go. See doom.ts. */
+  | { type: 'judge' | 'doom' | 'doomed' | 'spare'; by: 0 | 1 }
+  | { type: 'toll'; by: 0 | 1; id: Toll; x: number; y: number }
   | { type: 'ko' | 'round' | 'fight' | 'timeup' | 'matchEnd' };
 
 /** The entrance: who comes out first and how many ticks each of the two has, in the order they come. */
@@ -362,6 +366,8 @@ export interface World {
   /** Damage of the scene in per cent: a finale at the end of a long string hurts less. */
   scenePower: number;
   winner: number;
+  /** What becomes of the one that has lost the match; only where the winner may choose. */
+  doom?: Judgement;
   /** Rounds needed to take the match. */
   wins: number;
   f: [Fighter, Fighter];

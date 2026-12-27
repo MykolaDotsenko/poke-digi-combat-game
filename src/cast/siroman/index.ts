@@ -401,6 +401,20 @@ export const siroman: Beast = {
   ],
   great: { super: 'Дика зграя!', comet: 'Місячна стежка!' },
   last: 'Північне полювання!',
+  doom: {
+    name: 'До ранку зі зграєю',
+    time: 276,
+    gap: 2250,
+    beats: [
+      [24, 'howl'],
+      [40, 'turn'],
+      [96, 'wind'],
+      [112, 'wind'],
+      [128, 'wind'],
+      [146, 'burst'],
+      [160, 'home'],
+    ],
+  },
   /** The jaws close on a shoulder; shaken twice like a hare, swung round, and gone. */
   grab: {
     path: [

@@ -197,6 +197,8 @@ export class Camera extends Troupe {
       rate = 12;
       turn = v.facing * 0.4;
     }
+    const court = this.judged(w);
+    if (court) ({ x: tx, y: ty, z: tz, turn, up, rate } = court);
     const rest = this.resting(w);
     if (rest) {
       // Between two rounds: from the one who has to think to the one who does not.
@@ -247,6 +249,10 @@ export class Camera extends Troupe {
   /** somebody fell asleep at the feet of the winner: the words must not cover him */ private pair = false;
   private raised = 0;
   /** 1 = the menu lies over the lower part of a tall screen */ private lifted = 1;
+  /** Somebody is being judged: where the camera stands meanwhile. */
+  protected judged(_w: World): Aim | null {
+    return null;
+  }
   /** The match is over and the two have something to settle: where that is, m. */
   protected get parting(): { middle: number; apart: number } | null {
     return null;

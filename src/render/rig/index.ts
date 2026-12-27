@@ -1,3 +1,4 @@
+import { cover } from '../skin/matter';
 import { Ground } from './ground';
 import * as THREE from 'three/webgpu';
 import type { CharId, Fighter } from '../../sim/types';
@@ -32,6 +33,7 @@ export class Rig extends Ground {
     r.line.value = r.look.ink;
     r.bodies[0] = r.bodies[1] = r.bodies[2] = await r.dress(0, alt);
     r.wear(0);
+    r.covered();
     return r;
   }
   private pup?: Pup;
@@ -50,6 +52,7 @@ export class Rig extends Ground {
     if (this.pup) return;
     this.pup = p;
     p.group.visible = false;
+    cover(p.group, this.coat);
     this.group.add(p.group);
     p.detail(this.fine);
   }
@@ -160,6 +163,7 @@ export class Rig extends Ground {
   }
   /** A rig that has fought before starts its next fight with nothing left of the last one. */
   reset() {
+    this.freed();
     this.show(0);
     if (this.guise?.on) this.swap(this.small);
     this.cue = '';
@@ -184,6 +188,18 @@ export class Rig extends Ground {
     this.gone.value = -1;
     this.halo.rest();
     this.wings.rest();
+  }
+  /** Nothing but the body itself: light and wings do not turn to stone. */
+  bare() {
+    this.halo.group.visible = this.wings.group.visible = false;
+  }
+  /** Whole again after a sentence. */
+  freed() {
+    this.coat.off();
+    this.group.visible = true;
+    this.group.rotation.set(0, 0, 0);
+    this.group.scale.setScalar(1);
+    this.halo.group.visible = this.wings.group.visible = true;
   }
   dispose() {
     this.group.traverse((o) => {

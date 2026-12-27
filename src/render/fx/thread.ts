@@ -149,6 +149,18 @@ export class Thread extends Sun {
       0.016,
     );
   }
+  /** A ball of yarn that hangs in the air for as long as somebody asks for it. */
+  private hung?: THREE.Mesh;
+  private left = 0;
+  clew(x: number, y: number, z: number, r: number) {
+    const a = this.time.value * 5;
+    if (!this.hung) this.group.add((this.hung = new THREE.Mesh(this.ball, (this.wool ??= this.clewMat()))));
+    this.hung.position.set(x, y, z);
+    this.hung.rotation.set(a * 0.7, a, 0);
+    this.hung.scale.setScalar(r);
+    this.hung.visible = true;
+    this.left = 3;
+  }
   /** Bits of coloured wool that float down more slowly than anything else here. */
   fluff(x: number, y: number, n: number, v: number) {
     for (let i = 0; i < n; i++) {
@@ -321,6 +333,7 @@ export class Thread extends Sun {
   }
   /** Threads nobody has asked for since the last picture go. */
   protected slacken(dt: number) {
+    if (this.hung?.visible && (this.left -= dt * 60) <= 0) this.hung.visible = false;
     for (const s of this.strands.values()) if (s.left > 0 && (s.left -= dt * 60) <= 0) s.mesh.visible = false;
     for (const s of this.pasture.values()) if (s.left > 0 && (s.left -= dt * 60) <= 0) s.m.visible = false;
   }

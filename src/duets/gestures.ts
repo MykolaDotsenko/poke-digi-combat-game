@@ -43,6 +43,18 @@ export const gestures = (e: Pose) => {
     }),
     /** one arm stretched out to the other */
     reach: mix(e, { hips: [-8, 0, 22], chest: [-6, 0, 20], head: [2, 0, -10], armN: [86, 6], foreN: [12], armF: [4, 12], foreF: [30] }),
+    /** the near shoulder goes with the arm: a finger on somebody's chest */
+    touch: mix(e, {
+      hips: [-10, 0, 8],
+      spine: [-3],
+      chest: [-8, 0, -22],
+      head: [2, 0, 4],
+      armN: [92, -4],
+      foreN: [6],
+      handN: [8],
+      armF: [-14, 14],
+      foreF: [40],
+    }),
     /** an open palm */
     offer: mix(e, { hips: [-3, 0, 24], chest: [-4, 0, 14], head: [-6, 0, -8], armN: [50, 6], foreN: [58], handN: [20] }),
     /** both palms */
