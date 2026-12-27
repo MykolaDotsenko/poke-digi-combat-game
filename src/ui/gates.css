@@ -110,7 +110,11 @@
   grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
 }
 .chapters .door b {
-  font-size: clamp(24px, 3.4vw, 52px);
+  /* five of them side by side: the longest word decides */
+  font-size: clamp(17px, 2.3vw, 38px);
+}
+.chapters .door {
+  padding-inline: clamp(8px, 1.1vw, 18px);
 }
 @media (max-aspect-ratio: 4/5) {
   .doors {

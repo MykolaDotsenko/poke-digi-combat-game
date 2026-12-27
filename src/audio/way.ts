@@ -1,13 +1,13 @@
 import type { Desk } from './foley';
+import { CROWN } from './crown';
+import { chime } from './nature';
 
 /** Sounds of the adventure: what lies by the way, who lives there, and the one who holds the sun. `n` = which one of a row. */
 type Play = (d: Desk, n: number) => void;
 const BELL = [392, 523.3, 311.1];
-const chime = (d: Desk, h: number, at: number, vol: number, long = 0.7) => {
-  d.tone('sine', h, h * 0.998, at, long, vol);
-  d.tone('triangle', h * 2.01, h * 2, at, long * 0.5, vol * 0.4);
-};
+
 export const WAY: Record<string, Play> = {
+  ...CROWN,
   // grains in a row climb a scale, so that a whole arch is a little tune
   grain: (d, n) => {
     const h = 587.3 * 2 ** ([0, 2, 5, 7, 9, 12, 14, 17][Math.min(7, n)] / 12);

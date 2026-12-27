@@ -2,6 +2,8 @@ import { overlap } from '../sim/fighter';
 import { ABYSS, ground } from './land';
 import { RULERS, deed, enter, harm, heroBox, warn } from './fray';
 import { drop, near, touches, walk, way } from './gait';
+import { doused, hoop, quill, raven, sere } from './boughs';
+import { cloak } from './cloak';
 import { cinder, flame, kite, toad, warden } from './embers';
 import { lady } from './lady';
 import { leshy } from './leshy';
@@ -249,6 +251,11 @@ const KINDS = {
   moth,
   hand,
   shadow,
+  hoop,
+  sere,
+  raven,
+  doused,
+  cloak,
 };
 export function foes(q: Quest) {
   const x = q.w.f[0].x;
@@ -276,6 +283,10 @@ export function hazards(q: Quest) {
     if (h.kind === 'flame') {
       if (h.t > 8 && h.t < h.life - 12 && overlap([h.x - 560, h.y, h.x + 560, h.y + 620], heroBox(q)))
         harm(q, { damage: 42, dir: h.x < q.w.f[0].x ? 1 : -1 });
+      continue;
+    }
+    if (h.kind === 'quill') {
+      quill(q, h);
       continue;
     }
     if (h.kind === 'pitch') {

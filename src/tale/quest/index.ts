@@ -1,3 +1,4 @@
+import type { SagaId } from '../../audio/sagas';
 import type { CharId } from '../../sim/types';
 import type { Level } from '../../quest';
 
@@ -15,6 +16,17 @@ export interface Aside {
 export interface Riddle {
   ask: string;
   answers: readonly [string, string, string];
+}
+/** One of the things he may do with whoever ruled here, and what comes of it. */
+export interface Way {
+  id: string;
+  label: string;
+  note: string;
+  /** what this ending is called */ name: string;
+  /** what is sung after it */ song: SagaId;
+  first: Words;
+  last: Words;
+  ending: string;
 }
 export interface Script {
   level: Level;
@@ -38,4 +50,8 @@ export interface Script {
   spring: Words;
   /** the last page */ ending: string;
   next: string;
+  /** two endings, and it is the player who chooses; then `spring` and `ending` are theirs */ choice?: {
+    ask: string;
+    ways: readonly [Way, Way];
+  };
 }

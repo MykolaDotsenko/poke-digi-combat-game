@@ -1,6 +1,8 @@
 import { View } from '.';
 import type { Quest, QuestEvent } from '../../quest';
+import { TINDER, blowing } from '../../quest/sky';
 import type { Country } from '../quest';
+import type { Weather } from '../quest/climate';
 import { MM } from '../units';
 
 /** Leaves in the four kinds of light of the forest. */
@@ -12,7 +14,14 @@ const LEAVES = {
 };
 
 /** Those whose tricks are cold. */
-const DUSKY = new Set(['umbra', 'mare', 'hand', 'shadow']);
+const DUSKY = new Set(['umbra', 'mare', 'hand', 'shadow', 'cloak']);
+/** Leaves of the crown: in the garden, at the top, and after both ends. */
+const GOLD = {
+  first: ['#f0c850', '#d88a34', '#a8c860'],
+  second: ['#ffc040', '#e07a2a', '#b8482a', '#ffe07a'],
+  third: ['#5a7ad0', '#c8963c', '#8aa8f0'],
+  last: ['#ffd070', '#ff9a50', '#f0e0a0'],
+};
 
 /** What happens beside the way: every deed of the adventure as light, dust and small life. */
 export abstract class Wayside extends View {
@@ -70,6 +79,43 @@ export abstract class Wayside extends View {
         break;
       case 'shadow':
         this.shade(e.what, x, y);
+        break;
+      case 'flock':
+        if (e.what === 'there') break;
+        fx.shock(x, y, '#ffe9b0', e.what === 'come' ? 3.4 : 2.2, 0.7);
+        fx.down(x, y, e.what === 'come' ? 10 : 18, 2.4);
+        break;
+      case 'puff':
+        fx.powder(x, y, 0, 16, 1.2, '#f4f8ff');
+        fx.wisp({ x, y }, 6, '#e8f0ff', 0, 0.5, 0.4);
+        break;
+      case 'heap':
+        this.gold(x, y, 26);
+        break;
+      case 'warm':
+      case 'kindled':
+        country?.kindle(TINDER);
+        fx.shock(x, y, '#ffb84a', e.type === 'warm' ? 3 : 7, e.type === 'warm' ? 0.6 : 1.1);
+        fx.embers(x, y, e.type === 'warm' ? 26 : 60, 2);
+        this.punch = Math.max(this.punch, e.type === 'warm' ? 0.25 : 0.7);
+        if (e.type === 'kindled') this.shake = Math.max(this.shake, 0.14);
+        break;
+      case 'tinder':
+        country?.kindle(e.n);
+        fx.sparks(x, y, 16, 4);
+        fx.embers(x, y, 14, 1);
+        break;
+      case 'snuffed':
+        fx.shock(x, y, '#5a7aff', 9, 1.2);
+        fx.wisp({ x, y }, 22, '#3a3a5a', 0, 1.6, 0.6);
+        this.shake = Math.max(this.shake, 0.2);
+        break;
+      case 'stuck':
+        fx.powder(x, y, 0, 5, 0.5, '#8a8494');
+        fx.fleck({ x, y: y + 0.1 }, 6, '#ff8a3a', 1.6, 3, 0.03);
+        break;
+      case 'cloak':
+        this.nobody(e.what, x, y);
         break;
       case 'lit':
         country?.ring(e.n, true);
@@ -166,7 +212,13 @@ export abstract class Wayside extends View {
           fx.dust(x, 20, 2.8);
           fx.shock(x, 0.15, '#8a6aff', 4.2, 0.5, true);
           this.shake = Math.max(this.shake, 0.3);
-        } else if (e.kind === 'hand') {
+        } else if (e.kind === 'cloak') {
+          fx.dust(x, 18, 2.6);
+          fx.shock(x, 0.15, '#7a9aff', 4, 0.5, true);
+          this.shake = Math.max(this.shake, 0.26);
+        } else if (e.kind === 'sere') this.gold(x, y, 14);
+        else if (e.kind === 'hoop') fx.dust(x - e.dir * 0.5, 7, 1.2);
+        else if (e.kind === 'hand') {
           fx.debris(x, 8);
           fx.dust(x, 9, 1.3);
           this.shake = Math.max(this.shake, 0.1);
@@ -257,10 +309,29 @@ export abstract class Wayside extends View {
     this.shake = Math.max(this.shake, what === 'rise' || what === 'grow' ? 0.32 : what === 'flood' ? 0.26 : 0.12);
     this.punch = Math.max(this.punch, what === 'kneel' ? 1 : 0.5);
   }
+  /** What the one without a place does to it. */
+  private nobody(what: Extract<QuestEvent, { type: 'cloak' }>['what'], x: number, y: number) {
+    const { fx } = this;
+    if (what === 'lean') return void fx.shock(x, y, '#7a9aff', 3, 0.8);
+    if (what === 'breath') return void fx.shock(x, y + 1, '#7a9aff', 6, 1.2);
+    const light = what === 'choke' || what === 'birds' || what === 'kneel';
+    fx.shock(x, y, light ? '#ffe0a0' : '#7a9aff', what === 'kneel' ? 9 : 4.4, what === 'kneel' ? 1.9 : 0.7);
+    fx.wisp({ x, y }, light ? 8 : 18, '#1a2048', 0, 0.9, 0.55);
+    fx.fleck({ x, y }, 28, light ? '#ffe9b8' : '#a8c4ff', 3.6, -0.5, 0.05);
+    if (what === 'birds') fx.down(x, y + 1.4, 26, 4);
+    this.shake = Math.max(this.shake, what === 'grow' || what === 'rise' ? 0.3 : what === 'blow' ? 0.26 : 0.08);
+    this.punch = Math.max(this.punch, what === 'kneel' ? 1 : what === 'veil' ? 0.2 : 0.45);
+  }
+  /** A handful of last year's leaves. */
+  private gold(x: number, y: number, n: number) {
+    this.fx.leaves(x, y, Math.ceil(n * 0.6), 3.4);
+    this.fx.shed(x, y + 0.6, n, 1.4, GOLD.second);
+  }
   /** The leaves of this place, by its light. */
   private get tints() {
     const w = this.country!.clime.at(this.look.x);
-    return LEAVES[(Object.keys(w) as (keyof typeof w)[]).reduce((a, b) => (w[b] > w[a] ? b : a))];
+    const all = this.quest?.level.place === 'vyrii' ? GOLD : LEAVES;
+    return all[(Object.keys(w) as (keyof typeof w)[]).reduce((a, b) => (w[b] > w[a] ? b : a))];
   }
   /** What everybody is stuffed with. */
   private chaff(kind: string, x: number, y: number, dir: number, n: number) {
@@ -269,7 +340,16 @@ export abstract class Wayside extends View {
       fx.wisp({ x, y }, Math.ceil(n * 0.5), '#2a1c54', dir * 0.8, 0.6, 0.35);
       fx.fleck({ x, y }, n, '#9ae8ff', 3.4, 1, 0.045);
     } else if (kind === 'mare') fx.fleck({ x, y }, n, '#b8f4ff', 3.4, 2, 0.05);
-    else if (kind === 'moth') fx.wisp({ x, y }, Math.ceil(n * 0.7), '#b8b0c0', dir * 0.4, 0.3, 0.16);
+    else if (kind === 'sere') this.gold(x, y, n);
+    else if (kind === 'hoop') fx.fleck({ x, y }, n, '#7ad8a0', 3.2, 3, 0.05);
+    else if (kind === 'raven') {
+      fx.wisp({ x, y }, Math.ceil(n * 0.6), '#4a4654', dir * 0.4, 0.3, 0.2);
+      fx.embers(x, y, Math.ceil(n * 0.5), 0.5);
+    } else if (kind === 'doused') fx.sparks(x, y, n, 3.4, dir);
+    else if (kind === 'cloak') {
+      fx.wisp({ x, y }, Math.ceil(n * 0.4), '#1a2048', dir * 0.6, 0.5, 0.35);
+      fx.fleck({ x, y }, n, '#c8d8ff', 3.4, 1, 0.045);
+    } else if (kind === 'moth') fx.wisp({ x, y }, Math.ceil(n * 0.7), '#b8b0c0', dir * 0.4, 0.3, 0.16);
     else if (kind === 'hand') fx.crumble(x, y, 0, n);
     else if (kind === 'mound') fx.crumble(x, y, 0, n);
     else if (kind === 'cinder' || kind === 'kite' || kind === 'serpent') fx.embers(x, y, n, 0.7);
@@ -295,6 +375,7 @@ export abstract class Wayside extends View {
       return;
     }
     if (q.level.place === 'nava') return this.souls(q, x, w.last);
+    if (q.level.place === 'vyrii') return this.heights(q, x, w);
     if (q.level.place === 'bridge') {
       const hot = 1 - w.last;
       if (Math.random() < hot) fx.embers(x, -1 + Math.random() * 3, 1, 2);
@@ -311,6 +392,31 @@ export abstract class Wayside extends View {
       fx.blades(x, 1, 0.6, -2 - Math.random() * 4, ['#ffffff', '#ffd9e6', '#ff6a5a', '#8fb4ff']);
       if (Math.random() < 0.3) fx.firefly(x);
     }
+  }
+  /** Leaves and down that go with the wind; at the top a little snow; round the great fire its sparks. */
+  private heights(q: Quest, x: number, w: Weather) {
+    const { fx } = this,
+      gale = q.level.winds?.find((o) => x > o.x * MM - 6 && x < (o.x + o.w) * MM + 6),
+      by = gale ? blowing(q, gale) : 0,
+      seat = this.country!.end === 'seat';
+    if (Math.random() < 0.3 + w.second * 0.6) fx.shed(x, 7, 1, 1, this.tints);
+    if (by) for (let i = 0; i < 2; i++) fx.blades(x - Math.sign(by) * 6, 1, Math.sign(by) * 1.5, -1 - Math.random() * 3, this.tints);
+    if (Math.random() < w.first * 0.4) fx.wisp({ x, y: -0.6, z: -2 - Math.random() * 6 }, 1, '#f0f6ff', 0.3, 0.12, 0.6);
+    if (Math.random() < w.second * 0.35) fx.firefly(x);
+    if (Math.random() < w.third * 0.5) fx.flake(x, 6 + Math.random() * 3);
+    if (q.hearth?.lit && Math.abs(q.hearth.x * MM - this.look.x) < 16) fx.embers(q.hearth.x * MM, 1.4, 1, 0.8);
+    if (w.last > 0.4) {
+      if (seat) {
+        fx.firefly(x);
+        // what he has kept under the cloak all this time goes back where it belongs
+        const who = q.foes.find((o) => o.kind === 'cloak');
+        if (who && this.country!.freed < 14)
+          fx.fleck({ x: who.x * MM, y: 1.2 + Math.random(), z: 0.3 }, 1, Math.random() < 0.5 ? '#fff0c0' : '#c8dcff', 0.7, -2.2, 0.07);
+      } else fx.blades(x, 2, 0.6, -2 - Math.random() * 4, ['#ffffff', '#e4f4ff', '#fff6d8']);
+    }
+    const from = this.country?.maw,
+      e = q.foes.find((o) => o.kind === 'cloak');
+    if (from && e?.state === 'inhale') for (let i = 0; i < 5; i++) fx.drawn(from.x, from.y - this.floor * MM, 10);
   }
   /** Lights that nobody has lit: they rise slowly, and in the last field all of them go one way. */
   private souls(q: Quest, x: number, last: number) {

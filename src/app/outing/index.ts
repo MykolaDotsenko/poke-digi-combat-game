@@ -1,11 +1,12 @@
-import { create, resume, save as keep, settle, step, type Quest, type QuestEvent } from '../../quest';
+import { create, resume, save as keep, settle, step, type Quest } from '../../quest';
 import { MM } from '../../render/units';
 import { season } from '../../render/quest/season';
 import { script as meadows } from '../../tale/quest/meadows';
 import { script as forest } from '../../tale/quest/forest';
 import { script as bridge } from '../../tale/quest/bridge';
 import { script as nava } from '../../tale/quest/nava';
-import type { Script, Words } from '../../tale/quest';
+import { script as vyrii } from '../../tale/quest/vyrii';
+import type { Script, Way, Words } from '../../tale/quest';
 import type { Place } from '../../lands';
 import { VILLAINS } from '../../sim/types';
 import { talk } from '../../ui/talk';
@@ -17,12 +18,13 @@ import { COLOR, NAME } from '../words';
 import { face } from '../faces';
 import { say } from '../calls';
 import { arrive, lower, mutter, raise, refresh, riddle, veil } from './panel';
+import { bow, dusk, flee, gloom, master, night, reign, worm } from './rulers';
 import { RULERS } from './she';
 import '../../ui/outing.css';
 
 /** The adventure on the screen: it begins, somebody talks, somebody fights, somebody falls and gets up, and it ends. */
 
-export const SCRIPTS: readonly Script[] = [meadows, forest, bridge, nava];
+export const SCRIPTS: readonly Script[] = [meadows, forest, bridge, nava, vyrii];
 let q: Quest | null = null,
   script: Script = meadows;
 /** Grains taken one right after another sound like steps of a scale. */
@@ -39,7 +41,7 @@ const store = () => {
   if (!q) return;
   const was = cfg.quest[script.level.id],
     now = keep(q);
-  cfg.quest = { ...cfg.quest, [script.level.id]: { ...now, whole: was?.whole || q.phase === 'done' } };
+  cfg.quest = { ...cfg.quest, [script.level.id]: { ...now, whole: was?.whole || q.phase === 'done', ends: was?.ends } };
   save();
 };
 /** Puts the hero into his country; `false` = somebody else has taken the picture meanwhile. */
@@ -76,9 +78,9 @@ async function enter(at: Quest) {
 export async function setOut(s: Script, fresh: boolean) {
   if (busy) return;
   busy = true;
-  script = s;
+  reign((script = s));
   const old = cfg.quest[s.level.id];
-  if (fresh && old) cfg.quest = { ...cfg.quest, [s.level.id]: { ...blank(), whole: old.whole } };
+  if (fresh && old) cfg.quest = { ...cfg.quest, [s.level.id]: { ...blank(), whole: old.whole, ends: old.ends } };
   borrow({
     mode: 'cpu',
     me: s.level.hero,
@@ -135,11 +137,13 @@ function again() {
 export async function leave(home: () => Promise<void> | void = go.doors) {
   if (q && !go.duel) store();
   q = null;
+  live.anthem = undefined;
   busy = false;
   go.quest = null;
   go.duel = null;
   lower();
   delete game.dataset.quest;
+  delete game.dataset.done;
   input.open = false;
   sound.ear = 0;
   view.abandon();
@@ -150,7 +154,7 @@ export async function leave(home: () => Promise<void> | void = go.doors) {
 }
 
 /** Words that stop everything: the menu lends its place to them. */
-async function speak(lines: Words, near?: { x: number; z: number; y?: number }) {
+async function speak(lines: Words, near?: typeof view.close) {
   const mine = q,
     hero = script.level.hero,
     other = VILLAINS[0],
@@ -193,6 +197,7 @@ async function duel(id: string) {
   store();
   go.duel = (won) => void back(here, won);
   delete game.dataset.quest;
+  delete game.dataset.done;
   $('#trek').hidden = true;
   input.open = false;
   sound.ear = 0;
@@ -222,6 +227,8 @@ async function back(here: Quest, won: boolean) {
 }
 /** Who sings first when it is over. */
 const SONGS: Partial<Record<Place, string>> = { forest: 'cuckoo', bridge: 'water', nava: 'pack' };
+/** Where one looks from while they talk: with a hearth between them both have to be seen, however narrow the screen is. */
+const round = ({ hearth }: Quest, x: number) => (hearth ? { x: hearth.x * MM, z: 8.6, half: 7, words: true } : { x, z: 7.4 });
 /** Whoever ruled here has found peace, and the country with him. */
 async function finale() {
   const here = q!;
@@ -229,25 +236,82 @@ async function finale() {
   riddle(null);
   const her = here.foes.find((e) => e.kind === here.level.boss)!,
     x = ((her.x + here.w.f[0].x) / 2) * MM;
-  if (!(await speak(script.peace, { x, z: 7.4 }))) return;
+  if (!(await speak(script.peace, round(here, x)))) return;
+  const way = await fork(here);
+  if (q !== here) return;
+  if (way && !(await speak(way.first, round(here, x)))) return;
+  dawn(here, x, way);
+}
+/** He has to say himself what is to be done with whoever he has beaten. */
+function fork(here: Quest) {
+  const { choice } = script;
+  if (!choice) return Promise.resolve(undefined);
+  const hero = here.w.f[0];
+  // one looks at whom one speaks of
+  hero.facing = hero.x < (here.foes.find((e) => e.kind === script.level.boss)?.x ?? hero.x) ? 1 : -1;
+  const seen = cfg.quest[script.level.id]?.ends ?? [];
+  input.clear();
+  $('#trek').hidden = true;
+  show('over');
+  menu.className = 'panel over fork';
+  menu.innerHTML = `<h1>${choice.ask}</h1><div>${choice.ways
+    .map(
+      (w, i) =>
+        `<button type="button" class="way" id="way${i}"><b>${w.label}</b><span>${w.note}</span>${seen.includes(w.id) ? `<small>Уже було: ${w.name}</small>` : ''}</button>`,
+    )
+    .join('')}</div>`;
+  view.close = here.hearth ? { ...round(here, 0), z: 10.5 } : { x: here.w.f[0].x * MM, z: 10.5 };
+  return new Promise<Way>((done) => {
+    const all = choice.ways.map((_, i) => $(`#way${i}`));
+    all.forEach((b, i) => {
+      b.onclick = () => {
+        sound.ui(true);
+        menu.onkeydown = null;
+        $('#trek').hidden = false;
+        done(choice.ways[i]);
+      };
+    });
+    menu.onkeydown = (e) => {
+      if (!/^Arrow/.test(e.key)) return;
+      e.preventDefault();
+      all[document.activeElement === all[0] ? 1 : 0].focus();
+    };
+    // nothing is chosen for him: whoever still hammers a button must not decide by it
+    setTimeout(() => all[0].focus({ preventScroll: true }), 700);
+  });
+}
+/** The country changes, somebody sings first, and the last words are said. */
+async function dawn(here: Quest, x: number, way?: Way) {
+  if (way) {
+    const old = cfg.quest[script.level.id];
+    cfg.quest = { ...cfg.quest, [script.level.id]: { ...old, ends: [...new Set([...(old.ends ?? []), way.id])] } };
+    save();
+  }
   input.clear();
   show('play');
   busy = true;
   $('#trek').classList.add('still');
-  view.spring();
-  view.close = { x, z: 17 };
+  view.spring(way?.id);
+  // where there is a hearth, everything happens round it, and the sky over it
+  const { hearth } = here;
+  if (hearth) x = hearth.x * MM;
+  game.dataset.done = '1';
+  view.close = { x, z: hearth ? 15 : 17, y: hearth ? 1.7 : 0, half: hearth ? 7.2 : 0 };
   sound.radiance(1.6);
   if (opt.flash) flash.animate([{ opacity: 0.5 }, { opacity: 0 }], 1400);
   await wait(3200);
   if (q !== here) return;
-  sound.way(SONGS[script.level.place] ?? 'lark');
+  sound.way(way?.id ?? SONGS[script.level.place] ?? 'lark');
+  if (way) sound.recite((live.anthem = way.song));
   await wait(3400);
   if (q !== here) return;
-  if (!(await speak(script.spring, { x, z: 9 }))) return;
+  if (!(await speak(way?.last ?? script.spring, { x, z: hearth ? 11.5 : 9, y: hearth ? 0.7 : 0, half: hearth ? 7.2 : 0, words: !!hearth })))
+    return;
   $('#trek').classList.remove('still');
-  summary(here);
+  delete game.dataset.done;
+  summary(here, way);
 }
-function summary(here: Quest) {
+function summary(here: Quest, end?: Way) {
   const { level } = script,
     m = Math.floor(here.ticks / 3600),
     s = String(Math.floor(here.ticks / 60) % 60).padStart(2, '0');
@@ -259,7 +323,10 @@ function summary(here: Quest) {
   const quills =
     script.feathers.map((t, i) => (here.feathers.has(i) ? `<li class="on">${t}</li>` : '')).join('') +
     (here.feathers.size < script.feathers.length ? `<li>${script.lost}</li>` : '');
-  menu.innerHTML = `<p class="step">Розділ ${script.n}</p><h1>${script.name}</h1><p>${script.ending}</p><div class="sheet"><dl><div><dt>Зерна</dt><dd>${here.grains.size} з ${level.grains.length}</dd></div><div><dt>Пера</dt><dd>${here.feathers.size} з ${level.feathers.length}</dd></div><div><dt>Падінь</dt><dd>${here.falls}</dd></div><div><dt>Час</dt><dd>${m}:${s}</dd></div></dl></div><ul class="visions">${quills}</ul><p class="next">${script.next}</p>${follows ? `<button class="btn go" id="on">Далі: ${follows.name}</button><button class="btn" id="home">До головної</button>` : '<button class="btn go" id="on">До головної</button>'}<button class="btn" id="re">Пройти ще раз</button>`;
+  const ways = script.choice?.ways ?? [],
+    seen = cfg.quest[level.id]?.ends ?? [],
+    other = ways.find((w) => w !== end);
+  menu.innerHTML = `<p class="step">Розділ ${script.n}${end ? `. Фінал: ${end.name}` : ''}</p><h1>${script.name}</h1><p>${end?.ending ?? script.ending}</p><div class="sheet"><dl><div><dt>Зерна</dt><dd>${here.grains.size} з ${level.grains.length}</dd></div><div><dt>Пера</dt><dd>${here.feathers.size} з ${level.feathers.length}</dd></div><div><dt>Падінь</dt><dd>${here.falls}</dd></div><div><dt>Час</dt><dd>${m}:${s}</dd></div>${end ? `<div><dt>Фіналів</dt><dd>${seen.length} з ${ways.length}</dd></div>` : ''}</dl></div><ul class="visions">${quills}</ul><p class="next">${script.next}</p>${follows ? `<button class="btn go" id="on">Далі: ${follows.name}</button><button class="btn" id="home">До головної</button>` : '<button class="btn go" id="on">До головної</button>'}${other ? `<button class="btn" id="else">Обрати інакше</button>` : ''}<button class="btn" id="re">Пройти ще раз</button>`;
   const walk = async (s: Script) => {
     await leave(() => {});
     await setOut(s, true);
@@ -267,68 +334,24 @@ function summary(here: Quest) {
   $('#on').onclick = () => void (follows ? walk(follows) : leave());
   if (follows) $('#home').onclick = () => void leave();
   $('#re').onclick = () => void walk(script);
+  if (other) $('#else').onclick = () => void rethink(here);
   $('#on').focus({ preventScroll: true });
   sound.hail('winner', NAME[level.hero], { good: true });
 }
 
-/** What the master of the forest says to all this. */
-let sought = false;
-function master(e: Extract<QuestEvent, { type: 'leshy' }>) {
-  sound.way(`leshy ${e.what}`, e.x);
-  if (e.what === 'rise') {
-    sought = false;
-    say(script.boss, true);
-  } else if (e.what === 'small') {
-    if (!sought) mutter({ text: 'Він під одним із трьох горбів. {special} виття покаже, під котрим. Тоді бий', hint: true }, 8);
-    else mutter({ who: 'she', text: 'Нема мене. Самий мох.' }, 3);
-    sought = true;
-  } else if (e.what === 'found' || e.what === 'wrong') mutter({ who: 'she', text: e.what === 'found' ? script.right : script.wrong }, 3);
-  else if (e.what === 'kneel') bow();
-}
-/** The one under the bridge, and which of his heads has the word. */
-let warned = false;
-const HEADS = ['', 'Жар стомився. Тепер Дим!', 'Що? Де? Я не спала!'];
-function worm(e: Extract<QuestEvent, { type: 'serpent' }>) {
-  sound.way(`serpent ${e.what}`, e.x);
-  if (e.what === 'rise') {
-    warned = false;
-    say(script.boss, true);
-  } else if (e.what === 'inhale' && !warned) {
-    warned = true;
-    mutter({ text: 'Вдихає! На сковороди, або {special} виття, і він удавиться', hint: true }, 3.4);
-  } else if (e.what === 'choke') mutter({ who: 'she', text: 'Кха! Кха-кха! Стукніть хтось по спині!' }, 3);
-  else if (e.what === 'head') mutter({ who: 'she', text: HEADS[e.n] }, 3.5);
-  else if (e.what === 'kneel') bow();
-}
-/** The one who has no face of its own, and those who answer. */
-let told = 0;
-const LIES = ['', 'Не вий! Вони сплять!', 'Лишайся. Будь ласка, лишайся.'];
-function gloom(e: Extract<QuestEvent, { type: 'shadow' }>) {
-  sound.way(`shadow ${e.what}`, e.x);
-  if (e.what === 'rise') {
-    told = 0;
-    say(script.boss, true);
-    mutter({ text: 'У темряві вона міцна. {special} виття дає їй тіло', hint: true }, 6);
-  } else if (e.what === 'gather') {
-    if (told < 2) mutter({ text: 'Вона втягує світло! {special} виття, зараз', hint: true }, 3);
-  } else if (e.what === 'answer') {
-    if (!told++) mutter({ who: '', text: 'З темряви відповіли. Семеро. Далеко, але відповіли.' }, 5);
-  } else if (e.what === 'choke') mutter({ who: 'she', text: 'Світло! Прибери!' }, 3);
-  else if (e.what === 'grow') mutter({ who: 'she', text: LIES[e.n] }, 3.5);
-  else if (e.what === 'kneel') bow();
-}
-/** The fire on the bridge. */
-function flee(what: Extract<QuestEvent, { type: 'chase' }>['what'], x: number) {
-  sound.way(`chase ${what}`, x);
-  if (what === 'start')
-    mutter({ text: script.level.dusk ? '{special} виття притримає темряву' : '{special} виття притримає вогонь', hint: true }, 4);
-  else if (what === 'over') mutter({ who: 'me', text: 'Відстав. Хвіст цілий.' }, 3.5);
-}
-/** The last blow of the chapter goes by slowly. */
-function bow() {
-  riddle(null);
-  live.slowmo = 1.6;
-  if (opt.flash) flash.animate([{ opacity: 0.7 }, { opacity: 0 }], 700);
+/** Back to the moment before the last word: the country forgets what has come of it. */
+async function rethink(here: Quest) {
+  curtain(true);
+  await wait(420);
+  if (q !== here) return;
+  live.anthem = undefined;
+  view.wane();
+  curtain(false);
+  const way = await fork(here),
+    x = here.w.f[0].x * MM;
+  if (q !== here) return;
+  if (way && !(await speak(way.first, round(here, x)))) return;
+  await dawn(here, x, way);
 }
 function react(here: Quest) {
   view.tell(here);
@@ -345,7 +368,13 @@ function react(here: Quest) {
     if (e.type === 'warn' || e.type === 'deed' || e.type === 'hurt') sound.way(`${e.type} ${e.kind}`, e.x);
     else if (e.type === 'fell') sound.way(e.kind === 'cinder' ? 'boom' : 'fell', e.x);
     else if (e.type === 'clank') sound.way('clank', e.x);
-    else if (e.type === 'answer' || e.type === 'right' || e.type === 'wrong') sound.way(e.type, e.x, e.n);
+    else if (e.type === 'answer' || e.type === 'right' || e.type === 'wrong' || e.type === 'tinder') sound.way(e.type, e.x, e.n);
+    else if (e.type === 'lit') {
+      const word = script.asides[e.id];
+      sound.way(word ? 'unlock' : 'lit', e.x, e.n);
+      if (word) mutter(word);
+    } else if (e.type === 'flock') sound.way(`flock ${e.what}`, e.x);
+    else if (e.type === 'snuffed') dusk();
     else if (e.type === 'grain') {
       sound.way('grain', e.x, run++);
       runT = 42;
@@ -356,6 +385,7 @@ function react(here: Quest) {
       e.type !== 'leshy' &&
       e.type !== 'serpent' &&
       e.type !== 'shadow' &&
+      e.type !== 'cloak' &&
       e.type !== 'chase'
     )
       sound.way(e.type, e.x);
@@ -397,6 +427,7 @@ function react(here: Quest) {
     } else if (e.type === 'leshy') master(e);
     else if (e.type === 'serpent') worm(e);
     else if (e.type === 'shadow') gloom(e);
+    else if (e.type === 'cloak') night(e);
     else if (e.type === 'hush') sound.way('hush');
     else if (e.type === 'chase') flee(e.what, e.x);
     else if (e.type === 'fallen') {

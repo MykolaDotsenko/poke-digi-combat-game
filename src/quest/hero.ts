@@ -26,7 +26,8 @@ function aim(q: Quest) {
   let far = 4200;
   for (const e of q.foes) {
     const d = (e.x - f.x) * q.look;
-    if (e.state !== 'dead' && d > -300 && d < far && Math.abs(e.y - q.floor - f.y) < 3000) far = Math.max(300, d);
+    if (e.state !== 'dead' && !(e.kind === 'doused' && e.state === 'blaze') && d > -300 && d < far && Math.abs(e.y - q.floor - f.y) < 3000)
+      far = Math.max(300, d);
   }
   ahead.x = f.x + q.look * far;
   ahead.y = 0;

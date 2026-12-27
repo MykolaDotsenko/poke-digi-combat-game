@@ -3,6 +3,7 @@ import road from '../assets/doors/road.webp';
 import wood from '../assets/doors/wood.webp';
 import span from '../assets/doors/bridge.webp';
 import roots from '../assets/doors/nava.webp';
+import crown from '../assets/doors/vyrii.webp';
 import type { Script } from '../tale/quest';
 import { $, live, menu, sound } from './desk';
 import { cfg } from './settings';
@@ -11,12 +12,13 @@ import { NAME } from './words';
 import { soundLabel, toggleSound } from './parts';
 import { first } from './film';
 import { home } from './home';
+import { jukebox } from './jukebox';
 import { SCRIPTS, setOut } from './outing';
 import '../ui/gates.css';
 
 /** The main page: two doors. Behind one they fight, behind the other they walk. */
 
-const PICTURES: Record<string, string> = { meadows: road, forest: wood, bridge: span, nava: roots };
+const PICTURES: Record<string, string> = { meadows: road, forest: wood, bridge: span, nava: roots, vyrii: crown };
 /** How far he has come in a chapter: `null` = has not set out yet, or has come back to begin anew. */
 const halfway = (s: Script) => {
   const old = cfg.quest[s.level.id];
@@ -29,7 +31,10 @@ const door = (id: string, picture: string, name: string, small: string, about: s
 const news = (s: Script) => {
   const old = halfway(s),
     name = NAME[s.level.hero];
-  return old ? `${name} чекає біля ${s.shelter ?? 'баби'} ${old.baba + 1} з ${s.level.babas.length}` : `За кого: ${name}`;
+  if (old) return `${name} чекає біля ${s.shelter ?? 'баби'} ${old.baba + 1} з ${s.level.babas.length}`;
+  const ways = s.choice?.ways.length,
+    seen = cfg.quest[s.level.id]?.ends?.length;
+  return `За кого: ${name}${ways && seen ? `. Фіналів: ${seen} з ${ways}` : ''}`;
 };
 /** The chapter one would open now: where he has stopped, or the first one he has not finished. */
 const current = () => SCRIPTS.find(halfway) ?? SCRIPTS.find((s) => !whole(s)) ?? SCRIPTS[0];
@@ -44,7 +49,7 @@ export function gates() {
     'Пригода',
     `Розділ ${now.n} з ${SCRIPTS.length}`,
     `${now.name}. ${news(now)}`,
-  )}</div><div class="row"><button class="btn" id="snd">${soundLabel()}</button></div>`;
+  )}</div><div class="row"><button class="btn" id="mus">Музика</button><button class="btn" id="snd">${soundLabel()}</button></div>`;
   $('#ring').onclick = () => {
     sound.unlock();
     sound.ui(true);
@@ -56,6 +61,11 @@ export function gates() {
     sound.unlock();
     sound.ui(true);
     chapters();
+  };
+  $('#mus').onclick = () => {
+    sound.unlock();
+    sound.ui();
+    jukebox(gates);
   };
   $('#snd').onclick = toggleSound;
   greet();

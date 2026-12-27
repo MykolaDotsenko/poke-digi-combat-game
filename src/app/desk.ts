@@ -7,6 +7,7 @@ import type { Pose } from '../tale/shot';
 import { Sound } from '../audio/sound';
 import { Input } from '../ui/input';
 import { Coach } from '../ui/coach';
+import type { SagaId } from '../audio/sagas';
 import { Trek } from '../render/view/trek';
 
 /** The things every screen works with: the page, the sound, the controls, the picture, and what is going on. */
@@ -32,6 +33,7 @@ export const live = {
   awake: false,
   /** Who lost the match that has just ended, for the words before the next one. */
   fell: undefined as 0 | 1 | undefined,
+  /** the song an ending of the adventure has brought with it: it plays until one leaves */ anthem: undefined as SagaId | undefined,
   /** Name on the health bar; guardians of the road have their own. */
   guest: '',
   /** The arena on the screen. */

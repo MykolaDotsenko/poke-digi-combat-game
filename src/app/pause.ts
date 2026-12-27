@@ -5,6 +5,7 @@ import { cfg, save } from './settings';
 import { groundOf } from '../lands';
 import { perilLabel, togglePeril } from './hazards';
 import { help } from './help';
+import { jukebox } from './jukebox';
 import { speedLine } from './speed';
 
 /** The pause. */
@@ -13,7 +14,7 @@ export function pause() {
   const out = go.quest;
   show('pause');
   menu.className = 'panel full';
-  menu.innerHTML = `<h2>Пауза</h2><button class="btn go" id="on">Продовжити</button><div class="row"><button class="btn" id="how">Керування</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="shk">${cfg.shake ? 'Тряска: є' : 'Тряска: нема'}</button><button class="btn" id="gfx">${QUALITY[cfg.gfx]}</button>${!out && groundOf(live.place) && cfg.mode !== 'train' ? `<button class="btn" id="haz">${perilLabel()}</button>` : ''}<button class="btn" id="re">${out && !go.duel ? out.from : 'Спочатку'}</button>${cfg.mode === 'train' ? '<button class="btn" id="teach">Уроки</button><button class="btn" id="rows">Серії</button>' : ''}<button class="btn" id="quit">${out ? 'До головної' : 'До меню'}</button></div><p class="speed">${speedLine()}</p>`;
+  menu.innerHTML = `<h2>Пауза</h2><button class="btn go" id="on">Продовжити</button><div class="row"><button class="btn" id="how">Керування</button><button class="btn" id="mus">Музика</button><button class="btn" id="snd">${soundLabel()}</button><button class="btn" id="shk">${cfg.shake ? 'Тряска: є' : 'Тряска: нема'}</button><button class="btn" id="gfx">${QUALITY[cfg.gfx]}</button>${!out && groundOf(live.place) && cfg.mode !== 'train' ? `<button class="btn" id="haz">${perilLabel()}</button>` : ''}<button class="btn" id="re">${out && !go.duel ? out.from : 'Спочатку'}</button>${cfg.mode === 'train' ? '<button class="btn" id="teach">Уроки</button><button class="btn" id="rows">Серії</button>' : ''}<button class="btn" id="quit">${out ? 'До головної' : 'До меню'}</button></div><p class="speed">${speedLine()}</p>`;
   $('#re').onclick = async () => {
     if (out && !go.duel) return out.again();
     await fight(true);
@@ -40,6 +41,7 @@ export function pause() {
   };
   $('#on').focus();
   $('#how').onclick = () => help(pause);
+  $('#mus').onclick = () => jukebox(pause);
   $('#snd').onclick = toggleSound;
   const hz = menu.querySelector<HTMLElement>('#haz');
   if (hz) hz.onclick = togglePeril;

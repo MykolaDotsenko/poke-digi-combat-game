@@ -71,7 +71,11 @@ export function river(t: N, clime: Climate) {
  * A tongue of fire on an upright sheet, 0..1 high. `k` = how strong it is, `wild` = how fast it climbs, `cold` = how far it has turned to steam.
  * `column` keeps it narrow all the way up, as if something pushed it.
  */
-export function blaze(t: N, k: N, { seed = 0, wild = 1, column = false }: { seed?: number; wild?: number; column?: boolean } = {}) {
+export function blaze(
+  t: N,
+  k: N,
+  { seed = 0, wild = 1, column = false, gold = false }: { seed?: number; wild?: number; column?: boolean; gold?: boolean } = {},
+) {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, side: THREE.DoubleSide, alphaTest: 0.32 }),
     u: N = uv(),
     v: N = u.y.div(k.max(0.02)),
@@ -105,7 +109,10 @@ export function blaze(t: N, k: N, { seed = 0, wild = 1, column = false }: { seed
   // red at the edge and at the tip, yellow at the foot, where it is hottest
   const heat: N = shape.add(v.oneMinus().mul(column ? 0.12 : 0.3)).add(fine.mul(0.1));
   m.colorNode = mix(
-    mix(vec3(0.72, 0.035, 0.002), vec3(1.15, 0.2, 0.004), smoothstep(0.12, 0.42, heat)),
+    // a fire people sit round is gold, and orange only at its edges
+    gold
+      ? mix(vec3(1.05, 0.2, 0.004), vec3(1.5, 0.56, 0.02), smoothstep(0.12, 0.42, heat))
+      : mix(vec3(0.72, 0.035, 0.002), vec3(1.15, 0.2, 0.004), smoothstep(0.12, 0.42, heat)),
     mix(vec3(1.35, 0.55, 0.02), vec3(1.7, 1.2, 0.3), core),
     smoothstep(0.5, 0.95, heat),
   );
@@ -117,7 +124,7 @@ export function blaze(t: N, k: N, { seed = 0, wild = 1, column = false }: { seed
   return m;
 }
 /** One upright flame `w` wide and `h` high; its foot is at zero. */
-export function tongue(t: N, w: number, h: number, seed: number, o: { wild?: number; column?: boolean } = {}) {
+export function tongue(t: N, w: number, h: number, seed: number, o: { wild?: number; column?: boolean; gold?: boolean } = {}) {
   const k: { value: number } & N = uniform(0),
     mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), blaze(t, k, { seed, ...o }));
   mesh.renderOrder = 3;

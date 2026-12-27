@@ -1,5 +1,6 @@
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, U } from '../src/sim/types';
 import type { Quest } from '../src/quest';
+import { blowing } from '../src/quest/sky';
 import { SIZE } from '../src/quest/fray';
 import { vent } from '../src/quest/fire';
 import { buried, firm, ground, left, top } from '../src/quest/land';
@@ -66,6 +67,36 @@ export function walker() {
       }
       return 0;
     }
+    const night = q.foes.find((e) => e.kind === 'cloak');
+    // ---- the one nobody made room for ----
+    if (q.locked && night && q.hearth) {
+      const d = Math.abs(night.x - f.x),
+        ahead = (x: number) => x > f.x === f.facing > 0,
+        inner = f.x < (level.field[0] + level.field[1]) / 2 ? R : L;
+      if (hold) return U;
+      const cone = q.hazards.find((h) => h.kind === 'cone' && Math.abs(h.x - f.x) < 1000);
+      if (cone) return cone.x > f.x ? L : R;
+      const w = q.hazards.find((h) => h.kind === 'ridge' && Math.abs(h.x - f.x) < 1500 && (h.x - f.x) * h.vx < 0);
+      if (
+        w ||
+        (night.state === 'aim' && night.t > 28 && d < 5800) ||
+        (night.state === 'sweep' && d < 3000 && (f.x - night.x) * night.face > 0)
+      ) {
+        hold = 16;
+        return U;
+      }
+      if (night.state === 'inhale') return f.y === 0 ? press(SPECIAL, 12) : 0;
+      if (night.state === 'stomp') return night.t > 36 ? inner : 0;
+      if (!q.hearth.lit) {
+        if (Math.abs(q.hearth.x - f.x) > 1100) return go(q.hearth.x);
+        return ahead(q.hearth.x) ? press(LIGHT, 10) : go(q.hearth.x);
+      }
+      if (['rest', 'choke', 'drift', 'call', 'hail', 'lift'].includes(night.state)) {
+        if (d > 1500) return go(night.x);
+        return (ahead(night.x) ? 0 : go(night.x)) | press(tap % 50 < 25 ? LIGHT : HEAVY, 8);
+      }
+      return 0;
+    }
     const old = q.foes.find((e) => e.kind === 'leshy');
     // ---- the master of the forest ----
     if (q.locked && old) {
@@ -117,6 +148,8 @@ export function walker() {
           e.kind !== 'lady' &&
           !(e.kind === 'hand' && buried(e)) &&
           e.kind !== 'moth' &&
+          !(e.kind === 'doused' && e.state === 'blaze') &&
+          !(e.kind === 'raven' && e.y > feet + 1500) &&
           e.x > f.x - 1500 &&
           e.x < f.x + 2600 &&
           Math.abs(e.y - feet) < 2600,
@@ -126,7 +159,13 @@ export function walker() {
       const d = Math.abs(foe.x - f.x),
         ahead = foe.x > f.x === f.facing > 0;
       if (foe.kind === 'umbra' && !q.echo && d < 2600) return press(SPECIAL, 12);
-      if (foe.kind === 'mare' && foe.state === 'strike' && d < 2300 && (f.x - foe.x) * foe.face > 0) {
+      if (foe.kind === 'sere' && foe.state === 'sink' && d < 1900) return ahead ? press(HEAVY, 8) : go(foe.x);
+      if (
+        (foe.kind === 'mare' || foe.kind === 'hoop' || foe.kind === 'sere') &&
+        foe.state === 'strike' &&
+        d < 2300 &&
+        (f.x - foe.x) * foe.face > 0
+      ) {
         hold = 14;
         return U;
       }
@@ -249,6 +288,19 @@ export function walker() {
         if (here !== 'moon' && q.echo < 330) return press(SPECIAL, 20);
       } else if (next?.p.shape === 'shade' && q.echo && here !== 'moon') return press(SPECIAL, 20);
     }
+    // ---- birds ----
+    const birds = level.planks.findIndex((p, i) => p.shape === 'flock' && (i === q.on || (f.x > p.x - 1200 && f.x < p.x + 1200)));
+    if (birds >= 0 && f.y === 0) {
+      const p = level.planks[birds],
+        s = q.planks[birds];
+      if (q.on === birds) {
+        if (q.echo < 70) return press(SPECIAL, 12);
+        if (s.t < p.span) {
+          const m = left(p, s) + (p.w >> 1) - f.x;
+          return Math.abs(m) > 900 ? (m > 0 ? R : L) : 0;
+        }
+      } else if (!s.on && s.t === 0) return press(SPECIAL, 20);
+    }
     // ---- a cable ----
     const c = level.cables.find((k) => k.x - f.x > 0 && k.x - f.x < 1500);
     if (c && f.y === 0) {
@@ -265,6 +317,7 @@ export function walker() {
         const s = q.planks[i];
         if (
           firm(q, p, s) &&
+          (p.shape !== 'flock' || s.t === 0) &&
           (p.shape !== 'moon' || !!level.dusk) &&
           (p.shape !== 'crust' || ground(level, p.x + 200) < -5000) &&
           x > left(p, s) &&
@@ -294,10 +347,13 @@ export function walker() {
       if (!wall && soon < feet - 1500 && soon > -3000 && !(ring?.up && feet > ring.y)) return R;
       if (soon < feet - 1500 || wall) {
         // look for a place to land on
-        for (let d = wall ? 700 : 1300; d < 5200; d += 300) {
+        const tail = (level.winds ?? []).find((o) => f.x > o.x - 1200 && f.x < o.x + o.w && blowing(q, o) > 20),
+          far = tail ? 8200 : 5200;
+        if (!tail && level.winds?.some((o) => f.x > o.x - 1200 && f.x < o.x + o.w && blowing(q, o) < -8) && q.on < 0) return 0;
+        for (let d = wall ? 700 : 1300; d < far; d += 300) {
           const y = over(f.x + d);
-          if (y > feet - 3500 && y < feet + (d < 1200 ? 2200 : d < 3600 ? 1900 : 700)) {
-            if (d > 4200 && stuck < 200) break;
+          if (y > feet - 3500 && y < feet + (d < 1200 ? 2200 : d < 3600 ? 1900 : tail ? 1000 : 700)) {
+            if (d > 4200 && stuck < 200 && !tail) break;
             hold = 24;
             return R | U;
           }

@@ -37,6 +37,7 @@ export abstract class Country {
   readonly group = new THREE.Group();
   protected land: Terrain;
   /** the line he walks on, bridges and all */ protected readonly way: Line;
+  /** which of its ends the story has had; '' = none yet, or there is only one */ end = '';
   protected grass: Grass;
   protected folk: Company = {};
   private babas: Mood[] = [];
@@ -102,6 +103,8 @@ export abstract class Country {
   }
   /** Something that answers to blows has been touched. */
   ring(_n: number, _hard: boolean) {}
+  /** Sparks fly from a hearth that has gone out. */
+  kindle(_n: number) {}
   /** Something has thrown him up. */
   spring(_x: number) {}
   protected readonly paint = (k: Mood) => stuff(this.lent.t, k, this.frost);

@@ -100,6 +100,10 @@ export interface Waters {
     from: number,
     to: number,
   ])[];
+  /** nothing but clouds under everything: the islands end this far behind the way (from, to), and no bottom is drawn */ open?: readonly [
+    number,
+    number,
+  ];
   /** bridges: here is no ground at all, only a river; the bridge is built by the country */ decks?: readonly (readonly [
     from: number,
     to: number,
@@ -383,7 +387,10 @@ export class Terrain {
         .map(([p, q]) => [p, q, this.rim(p, -1), this.rim(q, 1)]),
       // an island goes under a few steps from the way
       shore = (x: number, z: number) =>
-        this.isle(x) ? smooth(-3.4, -6.4, z + 0.8 * Math.sin(x * 0.9)) + smooth(2.3, 4.6, z + 0.4 * Math.sin(x * 1.3)) : 0,
+        this.isle(x)
+          ? smooth(...(this.waters.open ?? [-3.4, -6.4]), z + 0.8 * Math.sin(x * 0.9)) +
+            (this.waters.open ? 0 : smooth(2.3, 4.6, z + 0.4 * Math.sin(x * 1.3)))
+          : 0,
       // the bottom rises to the level of both edges once the ravine is behind
       deep = (x: number, y: number, z: number) => {
         if (y > DEEP + 0.1) {
@@ -399,7 +406,8 @@ export class Terrain {
     };
     // The strips of one height share their points, so that the light runs smoothly over them; a wall begins a new strip.
     let run: number[][] = [];
-    const R = ROWS.length;
+    const R = ROWS.length,
+      sunk = (...at: number[]) => !!this.waters.open && at.every((i) => pos[i * 3 + 1] < DEEP + 1);
     cols.forEach(([x, y], i) => {
       const was = cols[i - 1];
       if (was && was[0] === x) {
@@ -422,7 +430,8 @@ export class Terrain {
       }
       run.push(ROWS.map((z) => at(x, y, z)));
       const [p, q] = run.slice(-2);
-      if (q) for (let r = 0; r < R - 1; r++) idx.push(p[r], q[r], p[r + 1], q[r], q[r + 1], p[r + 1]);
+      if (q)
+        for (let r = 0; r < R - 1; r++) if (!sunk(p[r], q[r], p[r + 1], q[r + 1])) idx.push(p[r], q[r], p[r + 1], q[r], q[r + 1], p[r + 1]);
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

@@ -30,9 +30,16 @@ export const SIZE: Record<FoeKind, readonly [half: number, tall: number]> = {
   moth: [440, 700],
   hand: [480, 1700],
   shadow: [1000, 1900],
+  hoop: [560, 1150],
+  sere: [460, 1900],
+  raven: [520, 700],
+  doused: [520, 900],
+  cloak: [760, 2500],
 };
 /** Those one meets only once, at the end. */
-export const RULERS: ReadonlySet<FoeKind> = new Set<FoeKind>(['lady', 'leshy', 'serpent', 'shadow']);
+export const RULERS: ReadonlySet<FoeKind> = new Set<FoeKind>(['lady', 'leshy', 'serpent', 'shadow', 'cloak']);
+/** Those who fly fall slowly. */
+const WINGED = new Set<FoeKind>(['magpie', 'wisp', 'weaver', 'kite', 'moth', 'raven']);
 const SMALL = new Set<Foe['state']>(['hide', 'found']);
 export const HP: Record<FoeKind, number> = {
   roller: 30,
@@ -55,6 +62,11 @@ export const HP: Record<FoeKind, number> = {
   moth: 50,
   hand: 190,
   shadow: 2800,
+  hoop: 170,
+  sere: 90,
+  raven: 90,
+  doused: 90,
+  cloak: 3000,
 };
 export const boxOf = (e: Foe): [number, number, number, number] => {
   const [half, tall] = e.kind === 'leshy' && SMALL.has(e.state) ? [440, 1350] : SIZE[e.kind];
@@ -64,6 +76,9 @@ export const enter = (e: Foe, s: Foe['state']) => {
   e.state = s;
   e.t = 0;
 };
+/** When the great one can be reached: while he is of one's own size nearly always, later only when his hand or his face is down here. */
+const open = (e: Foe) =>
+  (e.head ?? 0) < 2 ? !['sleep', 'wake', 'swap', 'kneel'].includes(e.state) : ['rest', 'choke', 'strike', 'inhale'].includes(e.state);
 /** The hero in the measures of the level. */
 export const heroBox = (q: Quest) => {
   const [a, b, c, d] = hurtbox(q.w.f[0]);
@@ -153,6 +168,9 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   if (e.kind === 'leshy' && ['sleep', 'sink', 'hide', 'grow', 'kneel'].includes(e.state)) return false;
   if (e.kind === 'serpent' && ['sleep', 'wake', 'swap', 'kneel'].includes(e.state)) return false;
   if (e.kind === 'shadow' && ['sleep', 'wake', 'swap', 'kneel'].includes(e.state)) return false;
+  if (e.kind === 'cloak' && !open(e)) return false;
+  if (e.kind === 'doused' && e.state === 'blaze') return false; // nobody strikes a friend
+  if (e.kind === 'sere' && e.state === 'sink' && !heavy) return false; // a heap of leaves is a heap of leaves
   if (e.kind === 'hand' && buried(e)) return false;
   // in the dark a shadow is only a place without light
   if (e.kind === 'umbra' && !q.echo) {
@@ -188,6 +206,13 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
     w.hitstop = Math.max(w.hitstop, 4);
     return true;
   }
+  // a wheel that rolls throws off everything that has no weight
+  if (e.kind === 'hoop' && e.state === 'strike' && !heavy) {
+    say(q, 'clank', e, dir);
+    w.hitstop = Math.max(w.hitstop, 5);
+    if (!shot) f.vx = -dir * 70;
+    return true;
+  }
   // The mound keeps its shield towards him: only weight goes through it, or whoever comes from behind.
   if (e.kind === 'mound' && !['rest', 'reel'].includes(e.state) && dir === -e.face && !heavy) {
     say(q, 'clank', e, dir);
@@ -205,6 +230,8 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   if (e.kind === 'serpent' && !tired) dmg = (dmg * 3) >> 2;
   // it has a body only as long as somebody howls
   if (e.kind === 'shadow' && !tired && !q.echo) dmg = dmg >> 1;
+  // without a fire there is hardly anything of him to strike
+  if (e.kind === 'cloak' && !tired && !q.hearth?.lit) dmg = Math.trunc(dmg / 3);
   if (tired) dmg = Math.trunc((dmg * 5) / 4);
   e.hp = Math.max(0, e.hp - dmg);
   f.meter = Math.min(METER, f.meter + 12 + (dmg >> 2));
@@ -223,17 +250,31 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   });
   say(q, 'hurt', e, dir, heavy);
   if (!ruler && f.pack && !shot) snatch(w, 0, e.x, y - q.floor);
-  if (e.kind === 'leshy' || e.kind === 'serpent' || e.kind === 'shadow') return true;
+  if (e.kind === 'leshy' || e.kind === 'serpent' || e.kind === 'shadow' || e.kind === 'cloak') return true;
   if (e.kind === 'lady') {
     if (e.hp === 0) return true;
     // she gives way only to weight, and not in the middle of what she does
     if (heavy && (e.state === 'drift' || tired)) e.vx = dir * 30;
     return true;
   }
+  if (e.kind === 'doused' && e.hp === 0) {
+    enter(e, 'blaze');
+    e.n = 220;
+    q.purse += 3;
+    q.events.push({ type: 'warm', x: e.x, y: e.y + 500 });
+    return true;
+  }
+  if (e.kind === 'sere' && e.hp === 0 && !heavy && !shot) {
+    // he only falls apart
+    enter(e, 'sink');
+    e.hp = e.max >> 1;
+    q.events.push({ type: 'heap', x: e.x, y: e.y + 400 });
+    return true;
+  }
   if (e.hp === 0) {
     enter(e, 'dead');
     e.vx = dir * (heavy ? 95 : 50);
-    e.vy = e.kind === 'magpie' || e.kind === 'wisp' || e.kind === 'weaver' || e.kind === 'kite' || e.kind === 'moth' ? 20 : 90;
+    e.vy = WINGED.has(e.kind) ? 20 : 90;
     say(q, 'fell', e, dir, heavy);
     q.purse += e.loot;
     e.loot = 0;

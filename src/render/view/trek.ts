@@ -20,7 +20,13 @@ export class Trek extends Wayside {
   private seen = '';
   /** metres that spring has run since the end, or -1 */ private thaw = -1;
   /** somebody is being talked to: metres the camera comes closer, and where it looks */
-  close: { x: number; z: number; y?: number } | null = null;
+  close: {
+    x: number;
+    z: number;
+    y?: number;
+    /** metres to each side that must be seen */ half?: number;
+    /** words cover the lower part */ words?: boolean;
+  } | null = null;
 
   /** Builds the country of this chapter; the figures must be on the set already. */
   async roam(q: Quest) {
@@ -67,9 +73,20 @@ export class Trek extends Wayside {
     this.country = undefined;
   }
   /** Spring breaks out of the middle of the field. */
-  spring() {
+  spring(way = '') {
     this.thaw = 0;
-    if (this.country) this.country.freed = 0;
+    if (!this.country) return;
+    this.country.freed = 0;
+    this.country.end = way;
+    this.country.clime.turn.value = way === 'away' ? 1 : 0;
+  }
+  /** It never happened: everybody stands again as before the last word. */
+  wane() {
+    this.thaw = -1;
+    if (!this.country) return;
+    this.country.freed = -1;
+    this.country.end = '';
+    this.country.clime.front.value = -20;
   }
   quality(level: number, auto: boolean) {
     super.quality(level, auto);
@@ -160,20 +177,27 @@ export class Trek extends Wayside {
       y = Math.max(-1.5, high - this.base);
     if (q.w.freeze > 0) return { x: x + f.facing * 0.4, y: low + 1.5 + y, z: tall ? 9 : 6.4, turn: f.facing * -0.3, up: 0.1, rate: 12 };
     if (q.phase === 'dead') return { x, y: low + 1.1 + y * 0.6, z: tall ? 11 : 8.4, turn: 0.12, up: 0.6, rate: 2.4 };
-    if (this.close)
+    if (this.close) {
+      const { x: cx, z: cz, y: cy = 0, half = 0, words } = this.close,
+        far = Math.max(cz * (tall && !half ? 1.6 : 1), half / (0.536 * this.cam.aspect)),
+        // on a low screen the words take a third of it, so everybody has to stand higher
+        flat = !tall && innerHeight < 480;
       return {
-        x: tall ? x + (this.close.x - x) * 0.3 : this.close.x,
-        y: low + (tall ? 0.7 : 0.95) + (this.close.y ?? 0),
-        z: this.close.z * (tall ? 1.6 : 1),
+        x: !tall ? cx : half ? cx + (x - cx) * 0.22 : x + (cx - x) * 0.3,
+        y: low + (tall ? 0.7 : 0.95) + (words && flat ? Math.min(cy, 0) - far * 0.085 : cy),
+        z: far,
         turn: 0.1,
         up: 0.2,
         rate: 2.6,
       };
+    }
     if (q.locked) {
       // her field: both of them, and room above for her
       const her = q.foes.find((e) => e.kind === q.level.boss && !e.stray),
         worm = her?.kind === 'serpent',
         big = her?.kind === 'leshy' || her?.kind === 'shadow' || worm,
+        // behind the field there is somebody as large as the sky
+        vast = her?.kind === 'cloak' && her.head === 2 && her.state !== 'kneel',
         hx = her ? her.x * MM : x,
         hy = her ? (her.y - q.floor) * MM : 0,
         gap = Math.abs(hx - x);
@@ -181,8 +205,10 @@ export class Trek extends Wayside {
         // the one under the bridge is everywhere, so there the picture stays nearer to the middle
         x: x + (hx - x) * (worm ? 0.46 : 0.4),
         // while she asks, her words hang above her head
-        y: low + 2 + Math.max(y, worm ? hy * 0.7 : hy) * 0.3 + (q.riddle ? 1 : big ? 0.5 : 0),
-        z: Math.max(tall ? 20 : 13.8, (gap * 1.15 + 5) / (0.536 * this.cam.aspect), 13.8 + hy * 0.9) + (q.riddle ? 2.2 : big ? 1.6 : 0),
+        y: low + 2 + Math.max(y, worm ? hy * 0.7 : hy) * 0.3 + (q.riddle ? 1 : vast ? 1.5 : big ? 0.5 : 0),
+        z:
+          Math.max(tall ? 20 : 13.8, (gap * 1.15 + 5) / (0.536 * this.cam.aspect), 13.8 + hy * 0.9) +
+          (q.riddle ? 2.2 : vast ? 3.4 : big ? 1.6 : 0),
         turn: 0,
         up: 0.45,
         rate: 3.4,

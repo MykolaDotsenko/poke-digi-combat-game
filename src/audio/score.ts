@@ -1,5 +1,6 @@
-import { TUNES, _, type Tune, type TuneId } from './tunes';
-import { Band, LOUD } from './band';
+import { TUNES, _, type OwnTune, type Tune, type TuneId } from './tunes';
+import { LOUD } from './band';
+import { Skald } from './skald';
 
 /** An original score for the arenas: warehouse techno, war drums and a wordless choir, played live from `kit.ts`. */
 /** `n` steps of the scale above a root. */
@@ -25,8 +26,7 @@ const BUILD = 20,
   DROP = 24;
 
 /** The music itself: which instrument plays what, step by step. */
-export class Score extends Band {
-  intense = false;
+export class Score extends Skald {
   protected step = 0;
   /** nothing plays until somebody asks again */
   private still = false;
@@ -35,7 +35,7 @@ export class Score extends Band {
     this.hush();
     this.still = bar === null;
     if (bar === null) return this.open(340, 0.12, 0);
-    this.step = bar * 16;
+    this.step = bar * (this.song?.bar ?? 16);
     this.at = this.c.currentTime + 0.04;
     this.open(18000, 0.02);
   }
@@ -47,19 +47,33 @@ export class Score extends Band {
     }
     if (tune !== this.tune || calm !== this.calm) {
       this.hush();
-      this.step = calm ? 0 : BUILD * 16;
+      this.tune = tune;
+      this.step = calm ? 0 : this.mark('build');
       this.at = Math.max(this.at, this.c.currentTime + 0.04);
     }
-    this.tune = tune;
     this.calm = calm;
     this.beatEcho();
     if (calm) this.open(18000, 0.1);
+  }
+  /** The step a fight builds from, and the one where everything breaks loose. */
+  private mark(what: 'build' | 'drop') {
+    const { song } = this;
+    if (song) return this.turn(song)[what] * song.bar;
+    return (what === 'build' ? BUILD : DROP) * 16;
+  }
+  /** Somebody only wants to listen: the song from its first bar, with everybody in it. */
+  recite(tune: TuneId) {
+    this.play(tune, false);
+    this.hush();
+    this.step = 0;
+    this.at = this.c.currentTime + 0.05;
+    this.open(18000, 0.02);
   }
   /** The round is called: the music holds back and starts to build. */
   build() {
     if (this.calm) return;
     this.hush();
-    this.step = BUILD * 16;
+    this.step = this.mark('build');
     this.at = this.c.currentTime + 0.03;
     this.open(2400, 0.05);
   }
@@ -67,7 +81,7 @@ export class Score extends Band {
   drop() {
     if (this.calm) return;
     this.hush();
-    this.step = DROP * 16;
+    this.step = this.mark('drop');
     this.at = this.c.currentTime + 0.02;
     this.open(18000, 0.01);
   }
@@ -84,13 +98,15 @@ export class Score extends Band {
     if (this.at < c.currentTime - 0.3) this.at = c.currentTime + 0.05;
     while (this.at < c.currentTime + 0.2) {
       const s = this.step++;
-      if (this.calm) this.hearth(s, this.at);
+      const { song } = this;
+      if (song) this.tell(song, s, this.at);
+      else if (this.calm) this.hearth(s, this.at);
       else this.arena(s, this.at);
       this.at += this.beat;
     }
   }
   protected arena(s: number, t: number) {
-    const u = TUNES[this.tune],
+    const u = TUNES[this.tune as OwnTune],
       d = this.beat,
       i = s % 16,
       bar = Math.floor(s / 16),
@@ -180,7 +196,7 @@ export class Score extends Band {
   }
   /** Behind the menus: the same place at night, a slow heart, the choir and the theme on bells. */
   protected hearth(s: number, t: number) {
-    const u = TUNES[this.tune],
+    const u = TUNES[this.tune as OwnTune],
       d = this.beat,
       i = s % 16,
       bar = Math.floor(s / 16),

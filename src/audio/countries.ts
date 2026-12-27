@@ -129,6 +129,54 @@ export const COUNTRIES = {
     signs: { storm: (d, k) => thunder(d, k * 0.16, any(2.4, 3.6), 2.2) },
   },
 
+  /** Above the clouds: a high even wind, leaves of gold that ring, somebody small who sings in his sleep, and under everything the slow creak of the Oak. */
+  vyrii: {
+    bed: (b) => {
+      b.wind({ kind: 'lowpass', f: 420, vol: 0.4, gust: 0.7, slow: 9 });
+      b.wind({ f: 1300, q: 1.6, vol: 0.16, sway: 0.5, gust: 0.9, slow: 6.4, pan: 0.5 });
+      b.wind({ f: 2600, q: 2.4, vol: 0.07, sway: 0.4, gust: 0.95, slow: 4.8, pan: -0.5 });
+    },
+    life: [
+      // whoever sings in his sleep sings short
+      [
+        1.6,
+        (d) => {
+          const f = any(2300, 3900),
+            n = 2 + Math.floor(Math.random() * 4);
+          for (let i = 0; i < n; i++)
+            d.tone('sine', f * any(0.86, 1.12), f * any(0.9, 1.3), i * any(0.08, 0.13), any(0.05, 0.1), 0.028, 0.01);
+        },
+      ],
+      [2.7, (d) => wings(d, 0.1)],
+      // two leaves of gold
+      [
+        3.4,
+        (d) => {
+          const f = one([1174.7, 1480, 1661.2, 1760]);
+          d.tone('sine', f, f, 0, 1.1, 0.02);
+          d.tone('sine', f * 2.76, f * 2.76, 0.02, 0.5, 0.008);
+        },
+      ],
+      [
+        11,
+        (d) => {
+          d.tone('sawtooth', any(62, 80), any(52, 62), 0, any(0.7, 1.3), 0.02, 0.3);
+          d.air('stone', 'bandpass', [any(300, 420), any(180, 240)], 0, 0.9, 0.06, 4, 0.3);
+        },
+      ],
+    ],
+    step: (d, k) => {
+      d.air('hiss', 'bandpass', [1700, 700], 0, 0.1, 0.2 * k, 0.9, 0.05);
+      d.tone('triangle', 150, 84, 0, 0.09, 0.26 * k);
+    },
+    struck: (d, k) => {
+      d.tone('triangle', 96, 48, 0, 0.5, 0.6 * k);
+      d.air('hiss', 'bandpass', [2400, 500], 0, 0.5, 0.45 * k, 0.8);
+      wings(d, 0.2 * k);
+    },
+    signs: { storm: (d, k) => thunder(d, k * 0.22, any(1.8, 2.8), 1.2) },
+  },
+
   /** Open country before the Oak: wind that has come a long way, dry stalks, and high up a lark that nobody has heard for a long time. */
   steppe: {
     bed: (b) => {

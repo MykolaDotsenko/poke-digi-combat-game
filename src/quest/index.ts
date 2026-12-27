@@ -7,7 +7,9 @@ import { foes, hazards } from './foes';
 import { move, rebase, steer } from './hero';
 import { answer, chosen, scorch, shaded } from './lady';
 import { search } from './leshy';
-import { ABYSS, ECHO, STEP, carry, ground, under, watched } from './land';
+import { ABYSS, ECHO, STEP, ground, under, watched } from './land';
+import { hearth, winds } from './sky';
+import { carry } from './carry';
 import { fire, retreat } from './fire';
 import { answered, drafts, kindle, lamps } from './souls';
 import type { Foe, Level, Quest } from './types';
@@ -16,6 +18,7 @@ export type { Foe, FoeKind, Level, Quest, QuestEvent } from './types';
 
 /** What is kept when the page is closed. */
 export interface Saved {
+  /** which of the endings have been seen */ ends?: readonly string[];
   /** the chapter has been walked to its end at least once */ whole?: boolean;
   baba: number;
   grains: readonly number[];
@@ -55,6 +58,11 @@ function people(q: Quest) {
   q.foes = q.level.spawns
     .filter((s) => s.x > from - 4000 || s.kind === q.level.boss)
     .map((s) => foe(q, s.kind, s.x, ground(q.level, s.x) + s.up));
+}
+/** Somebody has looked after the great fire while he was away. */
+function tend(q: Quest) {
+  const at = q.level.hearth;
+  q.hearth = at ? { x: at.x, y: at.y, lit: true, n: 0, wait: 0 } : null;
 }
 function place(q: Quest, x: number) {
   const f = q.w.f[0];
@@ -102,6 +110,7 @@ export function create(level: Level, saved?: Partial<Saved>): Quest {
     riddle: null,
     hiding: null,
     chase: null,
+    hearth: null,
     backs: level.gates.map(() => 0),
     falls: saved?.falls ?? 0,
     ticks: saved?.ticks ?? 0,
@@ -110,6 +119,7 @@ export function create(level: Level, saved?: Partial<Saved>): Quest {
     locked: false,
     events: [],
   };
+  tend(q);
   people(q);
   place(q, q.baba >= 0 ? level.babas[q.baba].x + 900 : level.start);
   return q;
@@ -161,6 +171,7 @@ export function rise(q: Quest) {
   q.locked = false;
   q.noonT = 0;
   q.echo = 0;
+  tend(q);
   for (const d of [q.level.boss, 'asked1', 'asked2']) q.done.delete(d);
   people(q);
   place(q, q.baba >= 0 ? q.level.babas[q.baba].x + 900 : q.level.start);
@@ -390,6 +401,8 @@ export function step(q: Quest, input: number): Quest {
   const was = f.x;
   steer(q, input);
   drafts(q);
+  winds(q);
+
   move(q);
   circles(q, was);
   shy(q);
@@ -404,6 +417,7 @@ export function step(q: Quest, input: number): Quest {
   }
   choirs(q, box);
   lamps(q, box, (id) => sign(q, id));
+  hearth(q, box);
   foes(q);
   const n = chosen(q, box),
     her = q.foes.find((e) => e.kind === q.level.boss && !e.stray);

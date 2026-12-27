@@ -1,5 +1,5 @@
 import { CUB } from '../sim/constants';
-import { $, call, coach, cut, game, hud, idle, input, live, menu, opt, sound, tip, touch, view } from './desk';
+import { $, call, coach, cut, game, go, hud, idle, input, live, menu, opt, sound, tip, touch, view } from './desk';
 import { cfg, save, type Stage } from './settings';
 import { chapterOf, foeOf, open } from '../tale';
 import { ARENAS, COMMON, PLACES, type Arena, type Place } from '../lands';
@@ -31,11 +31,20 @@ export const chapter = () => {
   return open(cfg.me, c, cfg.done) ? c : chapterOf(cfg.me);
 };
 export const last = () => live.trip?.kind === 'road' && live.trip.at === chapter().trials.length - 1;
-const score = () => {
+/** What is played in this place now: its own theme and the long songs take turns from fight to fight. */
+export function theme(p: Place) {
+  const { tune, songs } = ARENAS[p];
+  if (live.anthem) return live.anthem;
+  // on the way the country sings its own song
+  if (cfg.song === 'own' || live.world.boss || (go.quest && !go.duel)) return tune;
+  if (cfg.song !== 'mix') return cfg.song;
+  return [...songs, tune][cfg.turn % (songs.length + 1)];
+}
+export const score = () => {
   sound.settle(live.place);
   sound.play(
-    live.screen === 'play' && last() && !live.world.boss ? 'boss' : ARENAS[live.place].tune,
-    live.screen !== 'play' && live.screen !== 'pause',
+    live.screen === 'play' && last() && !live.world.boss ? 'boss' : theme(live.place),
+    live.screen !== 'play' && live.screen !== 'pause' && !live.anthem,
     ARENAS[live.place].echo,
   );
 };
@@ -142,6 +151,7 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
       : [undefined, next || cfg.mode === 'cpu' ? new Ai(1, next?.level ?? cfg.level, seed) : cfg.mode === 'train' ? coach : undefined];
   coach.start(!demo && cfg.mode === 'train' && !cfg.taught);
   live.hint = 0;
+  if (!demo && cfg.mode !== 'train') cfg.turn = (cfg.turn + 1) % 6;
   if (!demo && (next || cfg.mode === 'cpu') && cfg.fights < 3) {
     cfg.fights++;
     live.hint = 60 * 14;

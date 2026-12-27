@@ -60,6 +60,7 @@ interface Plan {
   /** the middle of the last field: there the last weather begins */ heart: number;
   /** which place an arena shows as long as no story leads there: metres, or `null` = the last weather everywhere */ rest: number | null;
   airs: Record<keyof Weather, Sky>;
+  /** the last weather of the other end */ other?: Sky;
   soil: Soil;
   growth: Growth;
 }
@@ -69,6 +70,8 @@ export class Climate {
   readonly front: N = uniform(-20);
   /** Where the hero stands, metres of the level from `origin`. */
   readonly here: N = uniform(0);
+  /** A story may end in two ways, and each has its own last weather: 0 or 1. */
+  readonly turn: N = uniform(0);
   constructor(readonly plan: Plan) {
     this.rest(null);
   }
@@ -105,7 +108,8 @@ export class Climate {
   }
   /** The air between two kinds of weather. */
   air(w: Weather): Sky {
-    const { airs } = this.plan;
+    const { other } = this.plan,
+      airs = other && this.turn.value ? { ...this.plan.airs, last: other } : this.plan.airs;
     const names = (Object.keys(airs) as (keyof Weather)[]).filter((n) => w[n] > 0.001),
       all = names.reduce((s, n) => s + w[n], 0) || 1,
       num = (f: (a: Sky) => number) => names.reduce((s, n) => s + f(airs[n]) * w[n], 0) / all,

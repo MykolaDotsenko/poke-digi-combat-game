@@ -2,6 +2,7 @@ import { room, textures, type Grain } from './foley';
 import { Score } from './score';
 import { type TuneId } from './tunes';
 import { kit } from './kit';
+import { chest } from './folk';
 import { Air } from './air';
 import { Herald } from './herald';
 
@@ -49,6 +50,11 @@ export class Mixer {
     this.calm = calm;
     this.level();
     this.score?.play(tune, calm);
+  }
+  /** Only to listen: a whole song from its beginning. */
+  recite(tune: TuneId) {
+    this.play(tune, false, 0.3);
+    this.score?.recite(tune);
   }
   /** The music of a film: a tune and the bar it goes on from; null = silence. */
   film(tune: TuneId, bar: number | null, calm: boolean) {
@@ -126,7 +132,11 @@ export class Mixer {
       this.herald = new Herald(c, this.crier, this.noise, score.kit);
       this.ready = kit(c, (p, b) => {
         score.kit[p] = b;
-      });
+      }).then(() =>
+        chest(c, (n, b) => {
+          score.chest[n] = b;
+        }),
+      );
       this.apply();
       this.timer = window.setInterval(() => this.schedule(), 40);
     } catch {

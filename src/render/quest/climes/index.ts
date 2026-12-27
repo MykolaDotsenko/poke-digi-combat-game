@@ -4,6 +4,13 @@ import { riverAir } from './bridge';
 import { forestAir } from './forest';
 import { navaAir } from './nava';
 import { steppeAir } from './steppe';
+import { vyriiAir } from './vyrii';
 
 /** The countries one can walk through, and the air of each. */
-export const CLIMES: Partial<Record<Place, Climate>> = { steppe: steppeAir, forest: forestAir, bridge: riverAir, nava: navaAir };
+export const CLIMES: Partial<Record<Place, Climate>> = {
+  steppe: steppeAir,
+  forest: forestAir,
+  bridge: riverAir,
+  nava: navaAir,
+  vyrii: vyriiAir,
+};

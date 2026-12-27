@@ -1,4 +1,5 @@
-import { TUNES, type Tune, type TuneId } from './tunes';
+import { TUNES, type OwnTune, type Tune, type TuneId } from './tunes';
+import { saga } from './sagas';
 import type { Kit, Piece } from './kit';
 
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
@@ -8,6 +9,7 @@ export const LOUD = 0.5;
 export class Band {
   tune: TuneId = 'temple';
   calm = true;
+  /** somebody is close to the end, so everybody plays */ intense = false;
   kit: Partial<Kit> = {};
   protected at = 0;
   protected pump: GainNode;
@@ -71,7 +73,9 @@ export class Band {
     this.beatEcho();
   }
   protected get beat() {
-    return 60 / (TUNES[this.tune].bpm * (this.calm ? 0.75 : 1)) / 4;
+    const long = saga(this.tune);
+    if (long) return 60 / (long.pace * (this.calm ? 0.86 : 1));
+    return 60 / (TUNES[this.tune as OwnTune].bpm * (this.calm ? 0.75 : 1)) / 4;
   }
   /** dotted eighths, always in time */
   protected beatEcho() {

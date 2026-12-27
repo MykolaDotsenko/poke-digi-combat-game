@@ -5,32 +5,32 @@
 export type Piece =
   'kick' | 'clap' | 'snare' | 'hat' | 'open' | 'crash' | 'taiko' | 'tom' | 'anvil' | 'chime' | 'gong' | 'orch' | 'choir' | 'hah' | 'hoh';
 export type Kit = Record<Piece, AudioBuffer>;
-type Wave = Float32Array<ArrayBuffer>;
+export type Wave = Float32Array<ArrayBuffer>;
 
-let sr = 44100,
-  seed = 7;
-const TAU = Math.PI * 2,
+export let sr = 44100;
+let seed = 7;
+export const TAU = Math.PI * 2,
   rnd = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed / 2147483647) * 2 - 1;
   };
-const wave = (sec: number, f: (t: number, i: number) => number): Wave => {
+export const wave = (sec: number, f: (t: number, i: number) => number): Wave => {
   const a = new Float32Array(Math.floor(sec * sr));
   for (let i = 0; i < a.length; i++) a[i] = f(i / sr, i);
   return a;
 };
-const noise = (sec: number) => wave(sec, rnd);
-const add = (a: Wave, b: Wave, k = 1, at = 0) => {
+export const noise = (sec: number) => wave(sec, rnd);
+export const add = (a: Wave, b: Wave, k = 1, at = 0) => {
   const o = Math.floor(at * sr);
   for (let i = 0; i < b.length && i + o < a.length; i++) a[i + o] += b[i] * k;
   return a;
 };
-const shape = (a: Wave, f: (v: number, t: number) => number) => {
+export const shape = (a: Wave, f: (v: number, t: number) => number) => {
   for (let i = 0; i < a.length; i++) a[i] = f(a[i], i / sr);
   return a;
 };
 /** A two-pole filter. */
-function pass(x: Wave, kind: 'low' | 'high' | 'band', f: number, q = 0.7): Wave {
+export function pass(x: Wave, kind: 'low' | 'high' | 'band', f: number, q = 0.7): Wave {
   const w = TAU * Math.min(0.45, f / sr),
     c = Math.cos(w),
     al = Math.sin(w) / (2 * q),
@@ -53,7 +53,7 @@ function pass(x: Wave, kind: 'low' | 'high' | 'band', f: number, q = 0.7): Wave 
   return y;
 }
 /** A stone hall around a sound, different for each ear. */
-function hall(dry: Wave, sec: number, amount: number, ear: number): Wave {
+export function hall(dry: Wave, sec: number, amount: number, ear: number): Wave {
   const n = dry.length + Math.floor(sec * sr),
     out = new Float32Array(n),
     sum = new Float32Array(n);
@@ -87,7 +87,7 @@ function hall(dry: Wave, sec: number, amount: number, ear: number): Wave {
   for (let i = 0; i < n; i++) out[i] = out[i] * (1 - amount * 0.3) + sum[i] * amount * 0.22;
   return out;
 }
-const level = (chs: Wave[], top = 0.95) => {
+export const level = (chs: Wave[], top = 0.95) => {
   let m = 1e-6;
   for (const a of chs) for (const v of a) m = Math.max(m, Math.abs(v));
   for (const a of chs)
@@ -99,7 +99,7 @@ const level = (chs: Wave[], top = 0.95) => {
 };
 
 /** Several throats on one note. `vowel` = resonances of the mouth; `glide` = pitch over time. */
-function throats(
+export function throats(
   base: number,
   sec: number,
   n: number,
@@ -303,16 +303,20 @@ function cry(base: number, vowel: typeof AH | typeof OH) {
 }
 export const PIECES = Object.keys(MAKE) as Piece[];
 /** For checks without a sound card. */
-export function sculpt(p: Piece, rate: number) {
+export const sculpt = (p: Piece, rate: number) => carve(MAKE[p], rate, PIECES.indexOf(p));
+/** Computes one thing at the given rate; the same number always gives the same noise. */
+export function carve(make: () => Wave[], rate: number, n: number) {
   sr = rate;
-  seed = 7 + PIECES.indexOf(p) * 131;
-  return level(MAKE[p]());
+  seed = 7 + n * 131;
+  return level(make());
 }
 
 /** Builds the pieces one at a time, so that the first tap does not freeze the menu. */
-export async function kit(c: BaseAudioContext, done: (p: Piece, b: AudioBuffer) => void) {
-  for (const p of PIECES) {
-    const chs = sculpt(p, c.sampleRate),
+export const kit = (c: BaseAudioContext, done: (p: Piece, b: AudioBuffer) => void) =>
+  build(c, PIECES, (p) => sculpt(p, c.sampleRate), done);
+export async function build<T>(c: BaseAudioContext, all: readonly T[], make: (p: T) => Wave[], done: (p: T, b: AudioBuffer) => void) {
+  for (const p of all) {
+    const chs = make(p),
       b = c.createBuffer(chs.length, chs[0].length, c.sampleRate);
     chs.forEach((a, i) => b.copyToChannel(a, i));
     done(p, b);

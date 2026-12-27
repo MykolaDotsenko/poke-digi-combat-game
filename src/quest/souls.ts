@@ -57,7 +57,7 @@ export function lamps(q: Quest, box: readonly number[] | null, sign: (id: string
       if (q.done.has(id) || box[0] > p.x + 480 || box[2] < p.x - 480 || box[1] > p.y + 600 || box[3] < p.y - 500) return;
       q.done.add(id);
       f.touched = true;
-      q.events.push({ type: 'lit', n: i, x: p.x, y: p.y });
+      q.events.push({ type: 'lit', id, n: i, x: p.x, y: p.y });
     });
     if (row.at.every((_, i) => q.done.has(`${row.sign}${i}`))) sign(row.sign);
   }

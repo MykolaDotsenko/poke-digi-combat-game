@@ -5,6 +5,7 @@ import type { Keys } from '../ui/input';
 import type { Ground } from '../sim/hazard';
 import type { Saved } from '../quest';
 import { chapterOf } from '../tale';
+import { SAGA_IDS, type SagaId } from '../audio/sagas';
 
 /** Settings and progress: what a newcomer gets, what the last visit left, how it is kept. */
 
@@ -20,6 +21,9 @@ const FRESH = {
   place: 'temple' as Place | 'random',
   level: 1 as Level,
   music: true,
+  /** what plays in the fights: the themes of the arenas, those and the long songs in turn, or one song only */ song: 'mix' as
+    'mix' | 'own' | SagaId,
+  /** which of its songs an arena plays next */ turn: 0,
   sfx: true,
   shake: !matchMedia('(prefers-reduced-motion:reduce)').matches,
   keys: null as Keys | null,
@@ -58,6 +62,7 @@ function recall(cfg: typeof FRESH) {
   }
   // What was saved may name a beast or an arena that this version does not have.
   for (const k of ['me', 'foe'] as const) if (!CAST.includes(cfg[k])) cfg[k] = CAST[k === 'me' ? 0 : 1];
+  if (cfg.song !== 'mix' && cfg.song !== 'own' && !SAGA_IDS.includes(cfg.song)) cfg.song = 'mix';
   const was = cfg.stage as Partial<typeof cfg.stage> | undefined,
     grown = (n: unknown): Stage => (n === 0 || n === 2 || n === 3 ? n : 1);
   cfg.stage = { me: grown(was?.me), foe: grown(was?.foe) };

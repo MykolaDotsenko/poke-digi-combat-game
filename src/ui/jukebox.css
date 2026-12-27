@@ -1,0 +1,87 @@
+/* The page of songs: cards that light up while they play. */
+.panel.jukebox > * {
+  width: min(100%, 1080px);
+}
+.jukebox h3 {
+  margin: 0 0 8px;
+}
+.songs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.song {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px 14px 14px 62px;
+  min-height: 88px;
+  cursor: pointer;
+  background: linear-gradient(#2b1c22, #1a1118);
+  border: 2px solid #6d4a34;
+  box-shadow: inset 0 0 0 2px #120a0a;
+}
+.song b {
+  font: 400 22px/1.05 var(--display);
+  color: #ffd884;
+}
+.song span {
+  font-size: 14px;
+  line-height: 1.3;
+  color: #e6d6c2;
+}
+.song i {
+  position: absolute;
+  left: 15px;
+  top: 15px;
+  width: 34px;
+  height: 34px;
+  background: #ffb54a;
+  clip-path: polygon(14% 0, 100% 50%, 14% 100%);
+}
+.song:is(:hover, :focus-visible) {
+  border-color: #ffb54a;
+}
+.song:focus-visible {
+  outline: 3px solid #fff3dc;
+  outline-offset: 2px;
+}
+.song[aria-pressed='true'] {
+  background: linear-gradient(#7c2a12, #43160f);
+  border-color: #ffd884;
+}
+.song[aria-pressed='true'] i {
+  background: #fff3dc;
+  clip-path: polygon(8% 0, 38% 0, 38% 100%, 62% 100%, 62% 0, 92% 0, 92% 100%, 8% 100%);
+  animation: beat 0.7s ease-in-out infinite alternate;
+}
+@keyframes beat {
+  to {
+    transform: scaleY(0.72);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .song[aria-pressed='true'] i {
+    animation: none;
+  }
+}
+.jukebox fieldset label:has(:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (max-width: 900px) {
+  .songs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .songs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .song {
+    min-height: 0;
+  }
+}

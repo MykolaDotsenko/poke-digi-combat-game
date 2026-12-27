@@ -52,3 +52,8 @@ export const trickle = (d: Desk, from: number, n: number, f: number, vol: number
     d.air('stone', 'bandpass', [f * any(0.8, 1.5), f * 0.7], at, any(0.05, 0.12), vol * (1 - (i / n) * 0.7), 1.4, 0.03);
   }
 };
+/** A small bell: the note, and its shadow an octave higher. */
+export const chime = (d: Desk, h: number, at: number, vol: number, long = 0.7) => {
+  d.tone('sine', h, h * 0.998, at, long, vol);
+  d.tone('triangle', h * 2.01, h * 2, at, long * 0.5, vol * 0.4);
+};

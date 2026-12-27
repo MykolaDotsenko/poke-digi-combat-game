@@ -1409,6 +1409,7 @@ legend {
 #touch {
   transition: opacity 0.2s;
 }
+#game[data-done] #touch,
 #game:has(#speech:not([hidden])) #touch {
   opacity: 0;
 }

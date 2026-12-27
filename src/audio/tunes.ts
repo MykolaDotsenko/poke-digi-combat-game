@@ -1,4 +1,5 @@
 import type { Piece } from './kit';
+import type { SagaId } from './sagas';
 
 /** a rest */
 export const _ = 99;
@@ -394,6 +395,40 @@ export const TUNES = {
       [78, 0, 0, 0, 73, 0, 0, 0, 70, 0, 0, 0, 66, 0, 0, 0],
     ],
   },
+  // D major with a raised fourth: the hook climbs like birds that find each other, falls a step short of home, and comes home only in the last bar
+  vyrii: {
+    bpm: 132,
+    beat: 'break',
+    lead: 'reed',
+    guitar: true,
+    metal: 'chime',
+    scale: [2, 4, 6, 8, 9, 11, 1],
+    riff: [
+      [0, _, 4, _, 2, _, 4, _, 0, _, 4, _, 5, _, 4, 2],
+      [0, _, 4, _, 3, _, 4, _, 1, _, 5, _, 4, _, 2, _],
+    ],
+    root: [38, 38, 40, 40, 35, 33, 31, 33],
+    chord: [
+      [62, 66, 69],
+      [62, 66, 73],
+      [64, 68, 71],
+      [64, 68, 71],
+      [59, 62, 66],
+      [57, 61, 64],
+      [55, 59, 66],
+      [57, 61, 64],
+    ],
+    hook: [
+      [74, 0, 78, 0, 81, 0, 0, 0, 80, 0, 81, 0, 85, 0, 0, 0],
+      [86, 0, 0, 85, 0, 0, 81, 0, 78, 0, 0, 0, 0, 0, 76, 0],
+      [80, 0, 0, 83, 0, 0, 88, 0, 0, 0, 85, 0, 83, 0, 0, 0],
+      [80, 0, 83, 0, 76, 0, 0, 0, 0, 0, 0, 0, 78, 0, 80, 0],
+      [83, 0, 0, 0, 78, 0, 74, 0, 83, 0, 0, 0, 86, 0, 83, 0],
+      [85, 0, 0, 81, 0, 0, 76, 0, 0, 0, 0, 0, 73, 0, 76, 0],
+      [79, 0, 78, 0, 74, 0, 71, 0, 78, 0, 0, 0, 83, 0, 0, 0],
+      [81, 0, 0, 0, 0, 0, 76, 0, 73, 0, 76, 0, 74, 0, 0, 0],
+    ],
+  },
   // G minor, a cradle song over war drums: it rocks, and every eighth bar forgets to come home
   kapyshche: {
     bpm: 118,
@@ -464,4 +499,6 @@ export const TUNES = {
   },
 } satisfies Record<string, Tune>;
 
-export type TuneId = keyof typeof TUNES;
+/** One of the scores above. */
+export type OwnTune = keyof typeof TUNES;
+export type TuneId = OwnTune | SagaId;
