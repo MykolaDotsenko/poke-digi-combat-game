@@ -27,6 +27,8 @@ import {
   renderOutput,
   rtt,
 } from 'three/tsl';
+import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js';
+import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import type { N } from '../skin/parts';
@@ -38,6 +40,9 @@ export interface Smear {
   /** how far it has moved */ way: THREE.Vector2;
   /** thickness of the limb, in shares of the height */ wide: number;
 }
+
+/** How much is done to a picture: everything at full size, everything on a smaller one, no shadows of contact, beams and mist, or colour alone. */
+export type Finish = 'whole' | 'rich' | 'plain' | 'bare';
 
 /**
  * What a camera adds to a drawn picture: darkness where things touch, softness far behind the fighters, limbs smeared
@@ -65,7 +70,9 @@ export class Lens {
   private depthOfColour = uniform(1);
   private glare = new THREE.Vector3();
   private smears = [0, 1].map(() => ({ tip: uniform(new THREE.Vector2()), way: uniform(new THREE.Vector2()), wide: uniform(0.05) }));
-  private outputs: { rich: N; plain: N };
+  private outputs: Record<Finish, N>;
+  /** What is drawn smaller than the screen and enlarged at the very end. */
+  private sized: { node: { setResolutionScale(k: number): unknown }; share: number }[] = [];
   private shadows: ReturnType<typeof ao>;
   constructor(
     private post: THREE.RenderPipeline,
@@ -75,12 +82,17 @@ export class Lens {
   ) {
     const color: N = scene.getTextureNode(),
       depth: N = scene.getTextureNode('depth'),
-      glow: N = (bloom(color, 0.32, 0.5, 1) as N).rgb,
+      halo: N = bloom(color, 0.3, 0.42, 1),
+      glow: N = halo.rgb,
       near: N = uniform(cam.near),
       far: N = uniform(cam.far),
       away = (at: N): N => perspectiveDepthToViewZ(depth.sample(at).r, near, far).negate();
     this.shadows = ao(depth, null as N, cam);
-    this.shadows.resolutionScale = 0.5;
+    this.sized.push(
+      { node: scene, share: 1 },
+      { node: halo, share: 0.5 },
+      { node: { setResolutionScale: (k) => (this.shadows.resolutionScale = k) }, share: 0.5 },
+    );
     this.shadows.radius.value = 0.42;
     this.shadows.samples.value = 8;
     const touch: N = (this.shadows as N).getTextureNode();
@@ -121,6 +133,18 @@ export class Lens {
             q: N = getScreenPosition(here, lensOf).toVar(),
             deep: N = here.z.negate().sub(away(q)).toVar();
           If(deep.greaterThan(0.02).and(deep.lessThan(far.mul(0.3).add(0.32))), () => {
+            // the step was a long one: halve the way back to where the ray really met it, or the picture falls into grains
+            const lo: N = float(i).add(seed.mul(0.9).sub(0.65)).max(0).div(12).pow(1.5).mul(4.6).toVar(),
+              hi: N = far.toVar();
+            Loop({ start: int(0), end: int(5), type: 'int', condition: '<', name: 'j' } as N, () => {
+              const mid: N = lo.add(hi).mul(0.5).toVar(),
+                spot: N = eye.add(ray.mul(mid)).toVar(),
+                on: N = getScreenPosition(spot, lensOf).toVar(),
+                hit: N = spot.z.negate().sub(away(on)).greaterThan(0.01);
+              hi.assign(hit.select(mid, hi));
+              lo.assign(hit.select(lo, mid));
+            });
+            q.assign(getScreenPosition(eye.add(ray.mul(hi)), lensOf));
             const edge: N = smoothstep(0, 0.06, q.x.min(q.x.oneMinus()).min(q.y).min(q.y.oneMinus()));
             seen.assign(
               vec4(
@@ -197,10 +221,11 @@ export class Lens {
         .mul(smoothstep(60, 24, here).mul(0.65).add(0.35))
         .mul(drift)
         .mul(this.fog)
-        .clamp(0, 0.85);
+        .mul(0.62)
+        .clamp(0, 0.6);
     };
     /** How far out of focus a point is, 0..1. */
-    const blur = (z: N): N => smoothstep(this.focus.add(3.2), this.focus.add(15), z).mul(this.soft);
+    const blur = (z: N): N => smoothstep(this.focus.add(6), this.focus.add(40), z).mul(this.soft);
     const rich: N = Fn(() => {
       const at: N = uv().toVar(),
         aspect: N = vec2(this.shape, 1);
@@ -218,7 +243,7 @@ export class Lens {
       const fringe: N = at.sub(0.5).mul(this.split),
         sharp: N = color.sample(at).rgb.toVar();
       sharp.assign(vec3(color.sample(at.add(fringe)).r, sharp.g, color.sample(at.sub(fringe)).b));
-      If(coc.lessThan(0.3), () => {
+      {
         // small things stand out a little from what is around them: fur, seams of armour, carved stone
         const px: N = vec2(1.35, 1.35).div(vec2(color.size(0))),
           soft: N = vec3(0, 0, 0).toVar();
@@ -232,8 +257,8 @@ export class Lens {
         const gain: N = luminance(sharp)
           .add(0.04)
           .div(luminance(soft.mul(0.25)).add(0.04));
-        sharp.mulAssign(mix(float(1), gain.clamp(0.75, 1.3), 0.42));
-      });
+        sharp.mulAssign(mix(float(1), gain.clamp(0.72, 1.34), 0.5));
+      }
       If(coc.lessThan(0.95), () => {
         sharp.mulAssign(mix(contact(at, here), float(1), smoothstep(0.55, 1.5, luminance(sharp)).max(coc)));
       });
@@ -244,7 +269,7 @@ export class Lens {
       If(coc.greaterThan(0.01).or(length(drag).greaterThan(0.0005)), () => {
         Loop({ start: int(0), end: int(10), type: 'int', condition: '<' }, ({ i }: N) => {
           const f: N = float(i).add(0.5),
-            r: N = f.div(10).sqrt().mul(coc).mul(0.0062),
+            r: N = f.div(10).sqrt().mul(coc).mul(0.0021),
             a: N = f.mul(2.39996).add(turn.mul(6.283)),
             q: N = at.add(vec2(a.cos(), a.sin()).mul(r).div(aspect)).add(drag.mul(f.div(10).sub(0.5))),
             // whatever is sharp itself must not bleed into the soft distance
@@ -256,14 +281,19 @@ export class Lens {
       });
       const picture: N = sum.div(sum.a).rgb.toVar();
       picture.assign(mix(picture, this.mist, haze(at, here)));
+      // Whatever lies behind the ring steps back a little: paler and quieter, so that the eye goes to the two in front.
+      const back: N = smoothstep(this.focus.add(2.2), this.focus.add(7), here).mul(0.08);
+      picture.assign(mix(picture, vec3(picture.dot(vec3(0.3, 0.55, 0.15))).mul(0.9), back));
       // the air in front of the fighters is lit as well, only less
-      return picture.add(shafts(at).mul(smoothstep(this.focus.sub(1), this.focus.add(9), here).mul(0.86).add(0.14)));
+      return picture.add(shafts(at).mul(smoothstep(this.focus.sub(1), this.focus.add(9), here).mul(0.58).add(0.08)));
     })();
     /** A drawn line where a body ends: only around what stands between the camera and the far side of the ring. */
     const inked: N = Fn(([picture]: [N]) => {
       const px: N = vec2(1, 1)
           .div(vec2(depth.size(0)))
-          .mul(this.ink),
+          .mul(this.ink)
+          // on a dense screen the line is as thick as on any other, not half of it
+          .mul(float(depth.size(0).y).div(900).clamp(1, 1.8)),
         z: N = away(uv()).toVar(),
         here: N = smoothstep(this.focus.add(2.4), this.focus.add(1.6), z);
       // How many of the points around lie well behind this one: about half at a true edge, few or all at a loose hair.
@@ -280,11 +310,29 @@ export class Lens {
     });
     const fringe: N = uv().sub(0.5).mul(this.split),
       plain: N = vec3(color.sample(uv().add(fringe)).r, color.sample(uv()).g, color.sample(uv().sub(fringe)).b);
-    // The contour is drawn on finished pixels, so the picture is smoothed once more as the eye will see it.
-    const smooth = (picture: N): N => fxaa(renderOutput(vec4(this.grade(picture.add(glow)), 1)));
+    // The contour is drawn on finished pixels, so the picture is smoothed once more as the eye will see it. Smoothing costs
+    // sharpness, therefore the last step gives it back; a picture smaller than the screen is enlarged along its own edges.
+    const still = (picture: N): N => {
+      const t: N = rtt(
+        picture,
+        null as unknown as number,
+        null as unknown as number,
+        { type: THREE.UnsignedByteType, depthBuffer: false } as object,
+      );
+      this.sized.push({ node: t, share: 1 });
+      return t;
+    };
+    const seen = (picture: N): N => still(renderOutput(vec4(this.grade(picture), 1))),
+      best: N = still(fxaa(seen(inked(rich).add(glow)))),
+      good: N = still(fxaa(seen(inked(plain).add(glow))));
     this.post.outputColorTransform = false;
-    this.outputs = { rich: smooth(inked(rich)), plain: smooth(inked(plain)) };
-    this.use(true);
+    this.outputs = {
+      whole: sharpen(best, 0.35),
+      rich: fsr1(best, 0.2),
+      plain: fsr1(good, 0.2),
+      bare: fsr1(seen(plain), 0.35),
+    };
+    this.use('whole', 1);
   }
   /** Violet shadows, amber highlights, dark edges, a little grain against banding. */
   private grade(picture: N): N {
@@ -302,8 +350,10 @@ export class Lens {
       .mul(grain.add(1))
       .add(grain.mul(0.12));
   }
-  use(rich: boolean) {
-    const out = rich ? this.outputs.rich : this.outputs.plain;
+  /** `share` = how large the picture is drawn before it is enlarged to the whole screen. */
+  use(finish: Finish, share: number) {
+    for (const q of this.sized) q.node.setResolutionScale(q.share * share);
+    const out = this.outputs[finish];
     if (this.post.outputNode === out) return;
     this.post.outputNode = out;
     this.post.needsUpdate = true;

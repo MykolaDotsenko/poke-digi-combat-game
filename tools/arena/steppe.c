@@ -77,6 +77,22 @@ static float mast(float x, float y, float px) {
   if (fabsf(y - 36) < .4f && fabsf(x) < 9.5f) d = -1; if (fabsf(y - 44) < .4f && fabsf(x) < 7) d = -1; return ss(px, -px, d);
 }
 
+/* Standing grass: rows of blades drawn one by one, the nearest first. Farther away the brush grows, so that a stroke never gets thinner than a point of the picture.
+   Answers with the light on the blade: dark at the root, bright at the tip. `ear` = how heavy the tip is. */
+static float stems(float x, float z, float hit, const float *d, const float *n, float pxm, float ear) {
+  float w = exp2f(ceilf(log2f(fmaxf(.05f, 1.7f * pxm)))), h = w * 11, step = w * 3.2f, R = -(n[0] * d[0] + n[2] * d[2]) / fmaxf(n[1], .2f) - d[1]; if (R < .004f) R = .004f;
+  float back = fminf(1.1f * h / R, step * 40 / fabsf(d[2])), zr = floorf((z - d[2] * back) / step) * step; (void)hit;
+  for (; zr > z; zr -= step) {
+    float s = (zr - z) / -d[2], X = x - d[0] * s, up = s * R, c = floorf(X / (w * 1.6f)), row = zr / step;
+    for (int i = -2; i < 3; i++) {
+      float a = c + i, q = nz(a * .731f + .3f, row * .617f, 3.3f), k = nz(a * 1.37f + 9.1f, row * .913f, 7.7f), H = h * (.35f + .75f * q); if (up > H) continue;
+      float v = up / H, lean = ((k - .5f) * .7f + .16f) * h * v * v, half = w * (.62f * (1 - v * v * .8f) + ear * ss(.62f, .74f, v) * ss(1.f, .9f, v)), m = X - (a + .5f + (k - .5f)) * w * 1.6f - lean;
+      if (fabsf(m) < half) return (.42f + .72f * v) * (.78f + .5f * q) * (m > half * .25f ? .84f : 1.06f) + ear * .16f * ss(.62f, .74f, v);
+    }
+  }
+  return .46f;
+}
+
 static void sky(const float *d, float X, float Y, float *s) {
   float up = d[1], left = ss(35, -45, X), t = 1 / (up + .10f), wisp = fbm(d[0] * t * 1.1f + 3, 4.4f, d[2] * t * 1.9f + .8f * fbm(d[0] * t * .7f, 1, d[2] * t, 3), 5), hi = ss(.50f, .74f, wisp) * ss(.02f, .12f, up);
   float glow = expf(-powf((X + 26) / 26, 2) - powf((Y - 3.5f) / 9, 2)), g2 = expf(-powf((X + 26) / 9, 2) - powf((Y - 4) / 5, 2));
@@ -91,7 +107,7 @@ static void see(const float *d, float X, float Y, float px, float *s) {
   if (hit < 1e8f) {
     float x = d[0] * hit, z = d[2] * hit, y = 2.3f + d[1] * hit, w, e = .25f + hit * .0016f; land(x, z, 7, &w); float hx = land(x + e, z, 7, 0) - land(x - e, z, 7, 0), hh = land(x, z + e, 7, 0) - land(x, z - e, 7, 0), l = sqrtf(hx * hx + hh * hh + 4 * e * e), n[3] = {-hx / l, 2 * e / l, -hh / l};
     float sh = 1; for (float t = 2; t < 170; t *= 1.4f) { float k = (y + SUN[1] * t + .5f - land(x + SUN[0] * t, z + SUN[2] * t, 5, 0)) / t * 12; if (z + SUN[2] * t > -22) break; if (k < sh) sh = k; } sh = cl(sh); if (SPRING) sh *= L(.25f, 1, ss(.40f, .52f, fbm(x * .0055f + 3, 3.3f, z * .0055f, 3)));
-    float tree = ss(1.5f, 4, w), dif = cl(dot(n, SUN)), up = .5f + .5f * n[1], wave = fbm(x * .05f + 4 * fbm(x * .02f, 1, z * .02f, 2), 7.7f, z * .11f, 4), streak = nz(x * L(3.2f, .5f, ss(25, 200, hit)), y * 2.2f, z * .45f), tint = fbm(x * .016f, 5.5f, z * .016f, 4), v = .6f + .8f * nz(x * .9f, y * .9f, z * .9f), g[3];
+    float tree = ss(1.5f, 4, w), dif = cl(dot(n, SUN)), up = .5f + .5f * n[1], wave = fbm(x * .05f + 4 * fbm(x * .02f, 1, z * .02f, 2), 7.7f, z * .11f, 4), streak = tree < .5f ? stems(x, z, hit, d, n, px * hit, NOON ? .55f : FROST ? 0 : .15f) : .5f, tint = fbm(x * .016f, 5.5f, z * .016f, 4), v = .45f + .75f * nz(x * .9f, y * .9f, z * .9f) + .5f * ss(.46f, .56f, nz(x * 2.3f, y * 2.9f, z * 2.3f)) * ss(.2f, .9f, n[1] + .3f), g[3];
     float field = nz(floorf(x / 90 + .3f * sinf(z * .01f)) * 3.7f + .5f, 2.5f, floorf(z / 130) * 5.1f + .5f), wind = ss(.5f, .8f, wave);
     if (FROST) { float bare = ss(.50f, .66f, tint + .16f * (streak - .5f)) * .75f; float a[3] = {.80f, .86f, 1.0f}, b[3] = {.36f, .30f, .26f}; EACH(m) g[m] = L(a[m], b[m], bare) * (.80f + .3f * streak + .12f * wind); float tr[3] = {.42f, .42f, .52f}; EACH(m) g[m] = L(g[m], tr[m] * v, tree); }
     else if (NOON) { float a[3] = {.92f, .62f, .17f}, b[3] = {.74f, .60f, .27f}; EACH(m) g[m] = L(a[m], b[m], ss(.4f, .6f, field)) * (.66f + .5f * streak + .22f * wind); float tr[3] = {.30f, .26f, .08f}; EACH(m) g[m] = L(g[m], tr[m] * v, tree); }

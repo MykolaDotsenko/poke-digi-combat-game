@@ -260,7 +260,7 @@ export class View extends Report {
     this.stage.storm.value = k;
     this.bolt = Math.max(this.bolt, k);
   }
-  /** Weak devices drop resolution first, then glow. */
+  /** Weak devices drop what costs most first: size that can be won back, then shadows of contact and beams, then the line and the glow. */
   protected pace(dt: number) {
     this.slow = dt > 0.024 ? this.slow + 1 : Math.max(0, this.slow - 2);
     if (this.slow > 80 && this.auto && this.level < 4 && !navigator.webdriver) {

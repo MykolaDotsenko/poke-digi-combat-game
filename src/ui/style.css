@@ -846,9 +846,7 @@ label:has(:focus-visible),
     font-size: 15px;
   }
   #pause {
-    top: 36px;
-    left: calc(50% + 34px);
-    translate: none;
+    top: calc(max(12px, env(safe-area-inset-top)) + 38px);
   }
 }
 @media (max-width: 700px) and (min-height: 481px) {

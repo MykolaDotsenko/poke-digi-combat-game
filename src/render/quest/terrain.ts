@@ -15,6 +15,7 @@ import {
   vec3,
 } from 'three/tsl';
 import { toView } from '../lands/kit';
+import { strokes } from '../lands/strokes';
 import { gust, type Climate } from './climate';
 
 /** The ground of the open country: the line one walks on, carried away into the distance as hills and ravines. */
@@ -210,7 +211,17 @@ function earth(t: N, rock: THREE.Texture, clime: Climate): THREE.MeshStandardNod
   // In the frost only the ribs of the ground are bare; everywhere else the way is trodden.
   const snow: N = cold.mul(smoothstep(0.24, 0.5, broad.add(fine.mul(0.2)).add(wall.mul(-1)).sub(path.mul(0.16)))),
     bare: N = path.mul(0.9).max(smoothstep(0.62, 0.78, broad.add(fine.mul(0.12))).mul(0.55));
-  let c: N = mix(grass.mul(fine.mul(0.4).add(0.75)), dirt.mul(k.z.mul(1.1).add(0.45)), bare);
+  const { turf, stone, pebble } = strokes(vec2(x, p.z)),
+    lying: N = stone.mul(bare.mul(0.85).add(0.1)).mul(wall.oneMinus()).mul(snow.oneMinus());
+  let c: N = mix(grass.mul(fine.mul(0.24).add(0.86)).mul(turf), dirt.mul(k.z.mul(1.1).add(0.45)), bare);
+  // pebbles are as grey as the dust they lie in, only paler
+  c = mix(
+    c,
+    mix(dirt, vec3(dirt.dot(vec3(0.3, 0.55, 0.15))), 0.45)
+      .mul(1.45)
+      .mul(pebble),
+    lying,
+  );
   if (soil.litter) {
     // last year's leaves: each cell is one of them, lying its own way
     const at: N = vec2(x.add(p.z.mul(0.3)), p.z.mul(1.35)).mul(5.2),

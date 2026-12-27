@@ -19,6 +19,7 @@ import {
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HALF, far, flame, lamp, sheet, toView, type Land, type N } from './kit';
+import { strokes } from './strokes';
 import { gale, ripple } from '../quake';
 import { birds, perches } from '../flock';
 import { idols, owl, tube, type Idol } from '../idols';
@@ -153,7 +154,7 @@ const grow: Land['grow'] = async (k) => {
   slope.computeVertexNormals();
   const gm = new THREE.MeshStandardNodeMaterial({ roughness: 1 }),
     gp: N = positionWorld;
-  gm.colorNode = mix(vec3(0.02, 0.05, 0.05), vec3(0.09, 0.19, 0.2), gust(gp)).mul(mx_noise_float(gp.mul(9)).mul(0.4).add(0.8));
+  gm.colorNode = mix(vec3(0.02, 0.05, 0.05), vec3(0.09, 0.19, 0.2), gust(gp)).mul(strokes(gp.xz).turf);
   const land = new THREE.Mesh(slope, gm);
   land.receiveShadow = true;
   g.add(land);

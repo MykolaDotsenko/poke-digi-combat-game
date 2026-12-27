@@ -41,8 +41,8 @@ export function hide(
     storm = coat === 'fur',
     p: N = positionGeometry;
   for (const t of [src.map, src.normalMap, map]) if (t) t.anisotropy = 8;
-  // The picture is read a little blurred: broad strokes of colour instead of every pore.
-  let raw: N = vivid((texture(src.map!) as N).bias(1.1).rgb);
+  // Broad strokes of colour come from the tones of the light; the picture itself is read as sharply as it was painted.
+  let raw: N = vivid((texture(src.map!) as N).bias(0.1).rgb);
   if (pw.lids) {
     // Closed lids are hide like any other: whatever is done to the hide below is done to them.
     const { cover, lash } = lids(p, pw.lids);

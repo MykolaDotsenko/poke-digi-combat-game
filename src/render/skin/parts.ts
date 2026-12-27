@@ -82,7 +82,9 @@ export function drawn(m: THREE.MeshStandardNodeMaterial, paint: N, real: N = flo
       .add(0.02)
       .div(1.15)
       .exp2(),
-    flat: N = out.rgb.mul(tone.div(light));
+    lit: N = out.rgb.mul(tone.div(light)),
+    // An arena may be all teal or all amber; a beast still keeps a good part of its own colour, as a drawn one does.
+    flat: N = mix(lit, paint.mul(tone.min(1.7)), real.oneMinus().mul(0.36));
   // Shadow is a colour, not the absence of one: it leans to violet, the light to amber.
   const deep: N = smoothstep(1.5, 0.35, tone).mul(real.oneMinus()),
     toned: N = flat.mul(mix(vec3(1.035, 1.0, 0.95), vec3(0.9, 0.9, 1.22), deep));

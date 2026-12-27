@@ -1,5 +1,5 @@
 /* Renders the far world of the storm meadows: golden grass under a dark cloud deck, lit by a low sun behind the viewer.
-   gcc -O3 -march=native -ffast-math meadow.c -o meadow -lm -lpthread && ./meadow WIDTH HEIGHT out.f32
+   gcc -O3 -march=native -ffast-math meadow.c -o meadow -lm -lpthread && ./meadow WIDTH HEIGHT out.f32 [SAMPLES]
    Output: linear RGB floats for a 110 x 44 plane standing at z = -60, seen from the middle of the ring. */
 #include <math.h>
 #include <pthread.h>
@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #define T 128
 #define L(p, q, t) ((p) + ((q) - (p)) * (t))
-static float n3[T][T][T]; static int W, H; static float *img; static float SUN[3] = {-.80, .17, .50};
+static float n3[T][T][T]; static int W, H, SPP = 1; static float *img; static float SUN[3] = {-.80, .17, .50};
 static float nz(float x, float y, float z) {
   x -= T * floorf(x / T); y -= T * floorf(y / T); z -= T * floorf(z / T); int a = x, b = y, c = z; float u = x - a, v = y - b, w = z - c;
   a &= 127; b &= 127; c &= 127; int A = (a + 1) & 127, B = (b + 1) & 127, C = (c + 1) & 127; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); w = w * w * (3 - 2 * w);
@@ -53,6 +53,21 @@ static float land(float x, float z, int o, float *wood) {
   if (g > 0) { float gx = floorf(x / 7), gz = floorf(z / 7), top = 0; for (int i = -1; i < 2; i++) for (int k = -1; k < 2; k++) { float a = gx + i, b = gz + k, cx = (a + .2f + .6f * nz(a * 3.7f + .5f, 1.5f, b * 5.3f + .5f)) * 7, cz = (b + .2f + .6f * nz(a * 5.1f + .5f, 4.5f, b * 2.9f + .5f)) * 7, R = 4.4f + 2.6f * nz(a * 2.3f, 6.5f, b * 7.1f), q = ((x - cx) * (x - cx) + (z - cz) * (z - cz)) / (R * R), t = q < 1 ? (3 + R * 1.5f * sqrtf(1 - q)) : 0; if (t > top) top = t; } if (o > 5) top += 1.6f * (fbm(x * .8f, 2, z * .8f, 3) - .5f) * (top > 0); w = g * top; }
   if (wood) *wood = w; return h + w;
 }
+/* Standing grass: rows of blades drawn one by one, the nearest first. Farther away the brush grows, so that a stroke never gets thinner than a point of the picture.
+   Answers with the light on the blade: dark at the root, bright at the tip. `ear` = how heavy the tip is. */
+static float stems(float x, float z, float hit, const float *d, const float *n, float pxm, float ear) {
+  float w = exp2f(ceilf(log2f(fmaxf(.05f, 1.7f * pxm)))), h = w * 11, step = w * 3.2f, R = -(n[0] * d[0] + n[2] * d[2]) / fmaxf(n[1], .2f) - d[1]; if (R < .004f) R = .004f;
+  float back = fminf(1.1f * h / R, step * 40 / fabsf(d[2])), zr = floorf((z - d[2] * back) / step) * step; (void)hit;
+  for (; zr > z; zr -= step) {
+    float s = (zr - z) / -d[2], X = x - d[0] * s, up = s * R, c = floorf(X / (w * 1.6f)), row = zr / step;
+    for (int i = -2; i < 3; i++) {
+      float a = c + i, q = nz(a * .731f + .3f, row * .617f, 3.3f), k = nz(a * 1.37f + 9.1f, row * .913f, 7.7f), H = h * (.35f + .75f * q); if (up > H) continue;
+      float v = up / H, lean = ((k - .5f) * .7f + .16f) * h * v * v, half = w * (.62f * (1 - v * v * .8f) + ear * ss(.62f, .74f, v) * ss(1.f, .9f, v)), m = X - (a + .5f + (k - .5f)) * w * 1.6f - lean;
+      if (fabsf(m) < half) return (.42f + .72f * v) * (.78f + .5f * q) * (m > half * .25f ? .84f : 1.06f) + ear * .16f * ss(.62f, .74f, v);
+    }
+  }
+  return .46f;
+}
 static void deck(const float *d, float X, float Y, float *s) {
   /* The cloud base is a lumpy ceiling; the low sun skims it from below. */
   float up = d[1] < .004f ? .004f : d[1], t = 420 / (up + .055f), x = d[0] * t, z = d[2] * t, k = .0011f, e = 16;
@@ -78,8 +93,8 @@ static float relic(float x, float y, float px, float *lit) {
 static void *run(void *q) {
   static const float M[7][3] = {{-52, -205, 1}, {-190, -430, 1.1f}, {118, -300, 1}, {250, -540, 1.15f}, {-60, -800, 1.2f}, {430, -900, 1.2f}, {24, -520, 1.05f}};
   float len = sqrtf(SUN[0] * SUN[0] + SUN[1] * SUN[1] + SUN[2] * SUN[2]), S[3] = {SUN[0] / len, SUN[1] / len, SUN[2] / len};
-  for (long j = (long)q; j < H; j += 4) for (int i = 0; i < W; i++) {
-    float X = (i + .5f) / W * 110 - 55, Y = 30 - (j + .5f) / H * 44, d[3] = {X, Y - 2, -70.4f}, r = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), s[3]; for (int m = 0; m < 3; m++) d[m] /= r;
+  for (long j = (long)q; j < H; j += 4) for (int i = 0; i < W; i++) for (int k0 = 0; k0 < SPP; k0++) {
+    float X = (i + (k0 + .5f) / SPP) / W * 110 - 55, Y = 30 - (j + (SPP == 1 ? .5f : fmodf(k0 * .618034f + .31f, 1))) / H * 44, d[3] = {X, Y - 2, -70.4f}, r = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), s[3]; for (int m = 0; m < 3; m++) d[m] /= r;
     deck(d, X, Y, s); float hz[3]; { float f[3] = {d[0], .03f, d[2]}; (void)f; float b = L(1, .5f, ss(-30, 40, X)); hz[0] = .62f * b; hz[1] = .52f * b; hz[2] = .42f * b; }
     float hit = 1e9f; for (float t = 24, p = 24; t < 2600; p = t, t += .5f + t * .0045f) { float y = 2.3f + d[1] * t; if (y > 170) break; if (y < land(d[0] * t, d[2] * t, 5, 0)) { float a = p, b = t; for (int k = 0; k < 9; k++) { float m = (a + b) / 2; if (2.3f + d[1] * m < land(d[0] * m, d[2] * m, 7, 0)) b = m; else a = m; } hit = b; break; } }
     if (hit < 1e8f) {
@@ -88,9 +103,9 @@ static void *run(void *q) {
       /* cloud shadows wander over the fields */
       float cs = ss(.40f, .56f, fbm(x * .0065f + 3, 3.3f, z * .0065f, 3)); sh *= L(.05f, 1, cs);
       float tree = ss(1.5f, 4, w), dif = n[0] * S[0] + n[1] * S[1] + n[2] * S[2]; dif = dif < 0 ? 0 : dif; if (tree < .5f) dif = dif * .55f + .32f;   /* standing grass catches a low sun whatever the slope */
-      float wave = fbm(x * .05f + 4 * fbm(x * .02f, 1, z * .02f, 2), 7.7f, z * .11f, 4), streak = nz(x * L(3.2f, .5f, ss(25, 200, hit)), y * 2.2f, z * .45f), tint = fbm(x * .018f, 5.5f, z * .018f, 4);
+      float wave = fbm(x * .05f + 4 * fbm(x * .02f, 1, z * .02f, 2), 7.7f, z * .11f, 4), streak = tree < .5f ? stems(x, z, hit, d, n, hit / 70.4f * 110 / W, .5f) : .5f, tint = fbm(x * .018f, 5.5f, z * .018f, 4);
       float g[3] = {L(.30f, .62f, wave) * L(.8f, 1.15f, tint), L(.30f, .47f, wave), L(.075f, .13f, wave)}; float dry = ss(.45f, .65f, tint); g[0] = L(g[0] * .62f, g[0], dry); g[2] = L(g[2] * 1.2f, g[2], dry); float f = .55f + .9f * streak; for (int m = 0; m < 3; m++) g[m] *= f;
-      float tr[3] = {.075f, .115f, .045f}, v = .6f + .8f * nz(x * .9f, y * .9f, z * .9f); for (int m = 0; m < 3; m++) g[m] = L(g[m], tr[m] * v, tree);
+      float tr[3] = {.075f, .115f, .045f}, v = .45f + .75f * nz(x * .9f, y * .9f, z * .9f) + .5f * ss(.46f, .56f, nz(x * 2.3f, y * 2.9f, z * 2.3f)) * ss(.2f, .9f, n[1] + .3f); for (int m = 0; m < 3; m++) g[m] = L(g[m], tr[m] * v, tree);
       float up = .5f + .5f * n[1]; s[0] = g[0] * (dif * sh * 2.7f + up * .13f); s[1] = g[1] * (dif * sh * 1.72f + up * .17f); s[2] = g[2] * (dif * sh * .95f + up * .32f);
       float a = expf(-hit * .00062f); for (int m = 0; m < 3; m++) s[m] = s[m] * a + hz[m] * (1 - a) * L(.42f, 1, ss(200, 1500, hit));
     }
@@ -106,12 +121,12 @@ static void *run(void *q) {
       for (int m = 0; m < 3; m++) s[m] = s[m] * tr + col[m];
     }
     for (int m = 6; m >= 0; m--) { float dz = -M[m][1], t = dz / -d[2]; if (t > hit) continue; float x = (d[0] * t - M[m][0]) / M[m][2], y = (2.3f + d[1] * t - land(M[m][0], M[m][1], 5, 0)) / M[m][2], lit, c = relic(x, y, t / 70.4f * 110 / W * .8f, &lit), a = expf(-t * .0009f); /* a beacon still burns on every mast */ { float b = expf(-(x * x + (y - 63) * (y - 63)) * .22f) * 1.6f + expf(-(x * x + (y - 63) * (y - 63)) * .02f) * .22f; s[0] += b * .10f; s[1] += b * 1.0f; s[2] += b * .8f; } if (c <= 0) continue; float k[3] = {.36f * lit, .27f * lit, .20f * lit}; for (int u = 0; u < 3; u++) s[u] = L(s[u], k[u] * a + hz[u] * (1 - a) * .7f, c); }
-    for (int m = 0; m < 3; m++) img[(j * W + i) * 3L + m] = s[m];
+    for (int m = 0; m < 3; m++) img[(j * W + i) * 3L + m] += (s[m] > 6 ? 6 : s[m]) / SPP;
   }
   return 0;
 }
 int main(int c, char **v) {
-  (void)c; W = atoi(v[1]); H = atoi(v[2]); img = malloc(W * (long)H * 12); srand(11); for (int a = 0; a < T; a++) for (int b = 0; b < T; b++) for (int d = 0; d < T; d++) n3[a][b][d] = rand() / (float)RAND_MAX;
+  W = atoi(v[1]); H = atoi(v[2]); if (c > 4) SPP = atoi(v[4]); img = calloc(W * (long)H, 12); srand(11); for (int a = 0; a < T; a++) for (int b = 0; b < T; b++) for (int d = 0; d < T; d++) n3[a][b][d] = rand() / (float)RAND_MAX;
   float l = sqrtf(SUN[0] * SUN[0] + SUN[1] * SUN[1] + SUN[2] * SUN[2]); for (int i = 0; i < 3; i++) SUN[i] /= l;
   sdf = malloc(sizeof(float) * GX * GY * GZ);
   heap(150, -640, 150, 200, 110); heap(60, -700, 110, 150, 60); heap(290, -760, 130, 120, 60); heap(-230, -820, 120, 90, 50); heap(-370, -760, 90, 140, 44); heap(-90, -900, 100, 60, 34); heap(420, -640, 90, 60, 30);

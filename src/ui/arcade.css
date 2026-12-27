@@ -1142,8 +1142,8 @@ legend {
   background: radial-gradient(circle at 50% 40%, #6a5560, #170f1a 85%);
 }
 .mug .face {
-  width: 190%;
-  margin: -42% 0 0 -54%;
+  width: 116%;
+  margin: -15% 0 0 -8%;
 }
 /* in the heat of a fight: one face under another, and a wince for every blow */
 .face.heat {

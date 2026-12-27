@@ -25,9 +25,10 @@ export class Troupe extends Scenery {
     this.level = level;
     this.auto = auto;
     this.slow = 0;
-    this.ratio = [1, 0.8, 0.64, 0.52, 0.45][level];
-    this.useBloom = level < 3;
-    this.lens.use(level < 2);
+    // Only the last step makes the canvas itself coarser; before that a smaller picture is enlarged along its edges.
+    this.ratio = level < 4 ? 1 : 0.55;
+    this.useBloom = level < 4;
+    this.lens.use((['whole', 'rich', 'plain', 'bare', 'bare'] as const)[level], [1, 0.8, 0.66, 0.53, 0.82][level]);
     this.trim();
     this.stage.lush(level < 2 ? 1 : level < 4 ? 0.55 : 0.25);
     this.resize();
