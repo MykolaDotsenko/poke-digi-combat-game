@@ -1,5 +1,6 @@
 import { bend, blend, clamp, ease, fromPose, grounded, quake, through, tmp, twist, under, type Shape } from '../../render/body';
 import type { Cue, Manner, Play, Scene } from '../../render/manner';
+import { strider } from '../../render/strider';
 import { opening, rest, still, tremble } from '../../render/moves';
 import type { Poses } from '../../render/poses';
 import type { Fighter } from '../../sim/types';
@@ -122,6 +123,20 @@ export default {
   stance,
   act,
   grapple,
+  // like somebody who sees friends at the other end of the field
+  run: strider({ lean: 9, roll: 6, carry: (out, b) => bend(out, 3, 5, 7 * b) }),
+  reach: 2.8,
+  hail: ({ f, p, time, out }) => {
+    const u = ease(clamp(f.t / 8)) * (1 - ease(clamp((f.t - 24) / 7))),
+      ha = f.t > 10 && f.t < 27 ? Math.abs(Math.sin(time * 17)) : 0;
+    blend(fromPose(p.idle), fromPose(p.roar), u, out);
+    bend(out, 2, 7 * u - 6 * ha * u);
+    bend(out, 3, 12 * u - 5 * ha * u);
+    out.root.y += 0.03 * ha * u;
+    out.jaw = (-14 - 20 * ha) * u;
+    out.look = 0;
+    return { key: 'hail', soft: 4 };
+  },
   feet: [0.36, -0.34, 20],
   limb: {
     ...god.limb,

@@ -1,7 +1,24 @@
-import { RAD, Z, ax, bend, blend, clamp, ease, fromPose, grounded, spun, through, tilt, tmp, under, type Shape } from '../../render/body';
+import {
+  RAD,
+  Z,
+  ax,
+  bend,
+  blend,
+  clamp,
+  ease,
+  fromPose,
+  grounded,
+  spun,
+  through,
+  tilt,
+  tmp,
+  under,
+  twist,
+  type Shape,
+} from '../../render/body';
 import type { Manner, Cue, Play, Scene, Walk } from '../../render/manner';
 import { caught, opening, rest, still } from '../../render/moves';
-import type { Poses } from '../../render/poses';
+import { P, type Poses } from '../../render/poses';
 import type { Fighter } from '../../sim/types';
 import { lynx } from '../lynx/motion';
 import { poses } from './poses';
@@ -209,12 +226,83 @@ function retreat(x: Walk): Cue {
   return { key: 'backdash', soft: 2.6 };
 }
 
+/** On the wing: the body lies on the air, the neck looks where it goes, the legs are left behind. */
+const fly = P(
+  {
+    hips: [-66, 0, 6],
+    spine: [4],
+    chest: [6],
+    head: [58, 0, -6],
+    jaw: [0],
+    armN: [8, 88],
+    foreN: [8],
+    handN: [6],
+    armF: [8, 88],
+    foreF: [8],
+    handF: [6],
+    legN: [-14, 4],
+    shinN: [-8],
+    footN: [-62],
+    legF: [-4, 4],
+    shinF: [-18],
+    footF: [-58],
+  },
+  { free: true, lift: 0.95 },
+);
+/** Both wings go up and down together; the elbows and the tips come after. */
+function wings(out: Shape, up: number, tip: number) {
+  bend(out, 4, 0, up);
+  bend(out, 7, 0, -up);
+  bend(out, 5, 0, tip * 0.7);
+  bend(out, 8, 0, -tip * 0.7);
+  bend(out, 6, 0, tip * 0.6);
+  bend(out, 9, 0, -tip * 0.6);
+}
+const aloft = (out: Shape) => {
+  out.captured = false;
+  out.free = true;
+  out.look = 0;
+  out.jaw = 0;
+  out.plant[0] = out.plant[1] = 0;
+};
 /** Upright, long and quiet. What is not said here he shares with the light ones. */
 export const crane: Manner = {
   ...lynx,
-  // it flies where others run
-  run: undefined,
-  hail: undefined,
+  // where others run he is already in the air: two beats of the wings to a stride, the long legs behind him
+  run: (turns, out) => {
+    const a = turns * 4 * Math.PI,
+      beat = Math.sin(a),
+      after = Math.sin(a - 0.9);
+    out.copy(fromPose(fly));
+    wings(out, 34 * beat, 26 * after);
+    bend(out, 0, 5 * after);
+    bend(out, 3, -4 * after);
+    out.root.y += 0.07 * -after;
+    aloft(out);
+    return { key: 'run', soft: 5 };
+  },
+  reach: 4.6,
+  // one breath of nothing, and then the whole neck is a horn
+  hail: ({ f, p, time, out }) => {
+    const still = ease(clamp(f.t / 8)),
+      go = ease(clamp((f.t - 10) / 4)),
+      home = ease(clamp((f.t - 24) / 7));
+    blend(fromPose(p.idle), fromPose(p.standB), still, out);
+    under.copy(out);
+    blend(under, fromPose(p.surge), go * (1 - home), out);
+    bend(out, 3, -16 * still * (1 - go) + 14 * go * (1 - home));
+    bend(out, 2, 1.4 * go * (1 - home) * Math.sin(time * 46));
+    out.jaw = -26 * go * (1 - home);
+    out.look = 0;
+    return { key: 'hail', soft: 5 };
+  },
+  sail: (_p, time, out) => {
+    out.copy(fromPose(fly));
+    wings(out, 6 + 3 * Math.sin(time * 2.2), 5 * Math.sin(time * 2.2 - 0.8));
+    twist(out, 0, 4 * Math.sin(time * 1.7));
+    aloft(out);
+    return { key: 'sail', soft: 6 };
+  },
   poses,
   stance,
   retreat,

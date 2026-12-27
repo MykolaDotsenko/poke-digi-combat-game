@@ -223,7 +223,7 @@ export const bridge: Level = {
     { id: 'pines', x: mm(147.6), aside: 'pines' },
     { id: 'iron', x: mm(192.6), aside: 'iron' },
     { id: 'warden', x: mm(253.8), aside: 'warden' },
-    { id: 'svaroh', x: mm(269), talk: 'svaroh', duel: 'svaroh' },
+    { id: 'svaroh', x: mm(269), talk: 'svaroh', duel: 'svaroh', second: 'kordrak' },
     { id: 'peace', x: mm(269), after: 'won', talk: 'peace' },
     { id: 'bell', x: mm(294.4), aside: 'bell' },
     { id: 'run', x: mm(334.8), aside: 'run' },

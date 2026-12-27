@@ -324,7 +324,7 @@ export class Poser extends Wardrobe {
     } // at full speed the tail draws out
     // On four legs, or hanging on it, a great tail streams behind instead of standing over the head.
     this.stream +=
-      ((mannerOf(f.char).sail && (this.sail || (aim.four && this.strides !== undefined)) ? 1 : 0) - this.stream) *
+      ((mannerOf(f.char).banner && (this.sail || (aim.four && this.strides !== undefined)) ? 1 : 0) - this.stream) *
       Math.min(1, ticks * 0.35);
     const t = this.stream;
     if (make.plumed) this.wing(f, ticks, time, s, c, u);

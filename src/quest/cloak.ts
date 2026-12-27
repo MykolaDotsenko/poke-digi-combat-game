@@ -1,6 +1,7 @@
 import { deed, enter, harm, heroBox, warn } from './fray';
 import { way } from './gait';
-import { ECHO, ground } from './land';
+import { rings } from './heroes';
+import { ground } from './land';
 import { snuff } from './sky';
 import type { Foe, Quest, QuestEvent } from './types';
 
@@ -174,7 +175,7 @@ export function cloak(q: Quest, e: Foe) {
       e.x = q.hearth!.x + (f.x < q.hearth!.x ? 900 : -900);
       e.face = way(q, e);
       if (f.y === 0 && Math.abs(f.x - e.x) > 1700) f.x += e.face < 0 ? 14 : -14;
-      if (q.echo === ECHO) {
+      if (q.echo === rings(q)) {
         enter(e, 'choke');
         return void say(q, e, 'birds');
       }

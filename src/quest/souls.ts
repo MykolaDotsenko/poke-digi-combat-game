@@ -1,7 +1,6 @@
-import { fresh } from './heroes';
+import { fresh, rings } from './heroes';
 import { set } from '../sim/state';
 import { warn } from './fray';
-import { ECHO } from './land';
 import type { Quest } from './types';
 
 /**
@@ -14,7 +13,7 @@ export function kindle(q: Quest) {
   if (q.level.dusk && q.echo && !q.locked) {
     q.echo = 0;
     q.events.push({ type: 'hush' });
-  } else q.echo = ECHO;
+  } else q.echo = rings(q);
 }
 /** Somebody has bitten off the light: it flickers for as long as a leap lasts, then it is dark. */
 const FLICKER = 54;
@@ -67,7 +66,7 @@ export function lamps(q: Quest, box: readonly number[] | null, sign: (id: string
 /** In the last field a howl is answered: whatever only looks like the pack does not stand it. */
 export function answered(q: Quest) {
   const e = q.foes.find((o) => o.kind === 'shadow');
-  if (!e || !q.locked || q.echo !== ECHO) return;
+  if (!e || !q.locked || q.echo !== rings(q)) return;
   q.events.push({ type: 'shadow', what: 'answer', x: q.w.f[0].x, y: q.floor + 1000, n: 0 });
   for (const o of q.foes)
     if (o.stray && o.state !== 'dead') {

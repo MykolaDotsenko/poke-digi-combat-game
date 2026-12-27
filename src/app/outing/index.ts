@@ -387,6 +387,7 @@ function react(here: Quest) {
       'x' in e &&
       e.type !== 'howl' &&
       e.type !== 'hail' &&
+      e.type !== 'stair' &&
       e.type !== 'lady' &&
       e.type !== 'leshy' &&
       e.type !== 'serpent' &&
@@ -404,7 +405,7 @@ function react(here: Quest) {
       mutter({ who: '', text: script.babas[here.baba] });
       store();
     } else if (e.type === 'howl') sound.way('howled');
-    else if (e.type === 'hail') sound.way(`hail ${hero}`, e.x);
+    else if (e.type === 'hail' || e.type === 'stair') sound.way(`${e.type} ${hero}`, e.x);
     else if (e.type === 'sign') {
       sound.way('sign');
       mutter({ who: 'me', text: script.signs[e.id] ?? script.signs[''] });

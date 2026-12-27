@@ -100,8 +100,11 @@ export interface Harm {
 export function harm(q: Quest, given: Harm): 'miss' | 'block' | 'parry' | 'hit' {
   const { w } = q,
     f = w.f[0],
-    h = { ...given, damage: Math.trunc((given.damage * GIFTS[q.hero].hurt) / 100) };
+    g = GIFTS[q.hero],
+    h = { ...given, damage: Math.trunc((given.damage * (given.burn ? g.heat : g.hurt)) / 100) };
   if (q.phase !== 'play' || f.state === 'ko' || f.hp <= 0) return 'miss';
+  if (h.burn && !h.damage) return 'miss';
+  if (g.slip && f.state === 'dash') return 'miss';
   if (!h.burn && (q.safe > 0 || invulnerable(f) || w.freeze > 0)) return 'miss';
   const x = f.x - h.dir * 260,
     y = f.y + 1200;
@@ -164,7 +167,7 @@ export function harm(q: Quest, given: Harm): 'miss' | 'block' | 'parry' | 'hit' 
 export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: number, dir: 1 | -1, shot = false) {
   const { w } = q,
     f = w.f[0],
-    heavy = !!m.heavy;
+    heavy = !!m.heavy || (GIFTS[q.hero].weighty && !shot);
   if (e.state === 'dead') return false;
   if (e.kind === 'lady' && ['rise', 'blaze', 'sink', 'ask'].includes(e.state)) return false;
   if (e.kind === 'leshy' && ['sleep', 'sink', 'hide', 'grow', 'kneel'].includes(e.state)) return false;

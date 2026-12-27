@@ -22,6 +22,7 @@ import type { Poses } from '../../render/poses';
 import type { Fighter } from '../../sim/types';
 import { drake } from '../drake/motion';
 import { poses } from './poses';
+import { REACH, run } from './run';
 import { KNOCKS, LOOSE, PART } from './rules';
 
 /** Turns the whole body about its own axis: degrees, seen from above. */
@@ -305,6 +306,23 @@ function stance(_f: Fighter, p: Poses, T: number, out: Shape) {
 /** Slow, round and stubborn. What is not said here she shares with the heavy ones. */
 export const desman: Manner = {
   ...drake,
+  run,
+  reach: REACH,
+  banner: true,
+  // twice with the knuckles, and an ear to the ground
+  hail: ({ f, p, out }) => {
+    const t = f.t,
+      up = ease(clamp(t / 7)) * (1 - ease(clamp((t - 24) / 7))),
+      hit = Math.max(clamp(1 - Math.abs(t - 8) / 3), clamp(1 - Math.abs(t - 14) / 3)),
+      hear = ease(clamp((t - 17) / 4)) * (1 - ease(clamp((t - 25) / 6)));
+    blend(fromPose(p.idle), fromPose(p.shotW), up, out);
+    under.copy(out);
+    blend(under, fromPose(p.shot), hit * up, out);
+    bend(out, 3, -10 * hear, 26 * hear);
+    out.look = 0;
+    out.jaw = 0;
+    return { key: 'hail', soft: 3 };
+  },
   poses,
   stance,
   act,

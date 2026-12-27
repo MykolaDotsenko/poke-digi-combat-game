@@ -8,7 +8,7 @@ import { move, rebase, steer } from './hero';
 import { GIFTS, HAIL, rival } from './heroes';
 import { answer, chosen, scorch, shaded } from './lady';
 import { search } from './leshy';
-import { ABYSS, ECHO, STEP, ground, under, watched } from './land';
+import { ABYSS, STEP, ground, under, watched } from './land';
 import { hearth, winds } from './sky';
 import { carry } from './carry';
 import { fire, retreat } from './fire';
@@ -16,7 +16,7 @@ import { answered, drafts, kindle, lamps } from './souls';
 import type { Foe, HeroId, Level, Quest } from './types';
 
 export type { Foe, FoeKind, HeroId, Level, Quest, QuestEvent } from './types';
-export { GIFTS, HEROES, isHero, rival } from './heroes';
+export { GIFTS, HEROES, isHero, rings, rival } from './heroes';
 
 /** What is kept when the page is closed. */
 export interface Saved {
@@ -30,7 +30,6 @@ export interface Saved {
   falls: number;
   ticks: number;
 }
-export { ECHO };
 /** One round of the sun over the field. */
 export const NOON = 460,
   WARN = 90,
@@ -203,7 +202,7 @@ function finds(q: Quest) {
     if (!comes && !mine(g.x, g.y)) return;
     q.grains.add(i);
     q.purse++;
-    f.hp = Math.min(maxHp(f), f.hp + 4);
+    f.hp = Math.min(maxHp(f), f.hp + GIFTS[q.hero].bread);
     charge(f, 10);
     q.events.push({ type: 'grain', x: g.x, y: g.y });
   });
@@ -348,7 +347,7 @@ function triggers(q: Quest) {
 function abyss(q: Quest) {
   const f = q.w.f[0];
   if (q.floor + f.y > ABYSS || f.state === 'ko') return;
-  f.hp = Math.max(0, f.hp - 120);
+  f.hp = Math.max(0, f.hp - GIFTS[q.hero].fall);
   q.events.push({ type: 'lost', x: f.x, y: ABYSS });
   if (!f.hp) {
     set(f, 'ko');
@@ -414,6 +413,11 @@ export function step(q: Quest, input: number): Quest {
   q.ticks++;
   if (q.safe) q.safe--;
   if (q.echo) q.echo--;
+  const { moss } = GIFTS[q.hero];
+  if (moss && f.state === 'idle' && f.t > 40 && f.t % moss === 0 && f.hp < maxHp(f)) {
+    f.hp++;
+    if (f.hp % 4 === 0) q.events.push({ type: 'moss', x: f.x, y: q.floor });
+  }
   carry(q);
   if (f.state === 'ko') {
     idle(q);

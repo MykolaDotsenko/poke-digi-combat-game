@@ -216,7 +216,7 @@ export const nava: Level = {
     { id: 'dark', x: mm(196.4), aside: 'dark' },
     { id: 'mys', x: mm(264), talk: 'mys' },
     { id: 'boat', x: mm(273), aside: 'boat' },
-    { id: 'mokosha', x: mm(350), talk: 'mokosha', duel: 'mokosha' },
+    { id: 'mokosha', x: mm(350), talk: 'mokosha', duel: 'mokosha', second: 'vykhluna' },
     { id: 'peace', x: mm(350), after: 'won', talk: 'peace' },
     { id: 'run', x: mm(363.4), aside: 'run' },
     { id: 'near', x: mm(428.6), aside: 'near' },

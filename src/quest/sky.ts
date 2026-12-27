@@ -1,6 +1,7 @@
 import { FREE } from '../sim/constants';
 import { charge, maxHp } from '../sim/fighter';
-import { ECHO, STEP, ground, left, top } from './land';
+import { rings } from './heroes';
+import { STEP, ground, left, top } from './land';
 import type { Plank, PlankState, Quest, Wind } from './types';
 
 /** The crown of the Oak: clouds that give way, a wind one can lean on, and birds that come when somebody howls for them. */
@@ -28,7 +29,7 @@ export function flock(q: Quest, i: number, p: Plank, s: PlankState) {
     on = q.on === i && f.y === 0,
     m = left(p, s) + (p.w >> 1),
     d = Math.abs(f.x - m);
-  if (q.echo >= ECHO - 1 && !s.on && Math.abs(f.x - p.x) < CALL) {
+  if (q.echo >= rings(q) - 1 && !s.on && Math.abs(f.x - p.x) < CALL) {
     s.on = true;
     s.t = 0;
     q.events.push({ type: 'flock', what: 'come', x: p.x + (p.w >> 1), y: p.y });

@@ -179,7 +179,7 @@ export const forest: Level = {
     { id: 'circle', x: mm(131), talk: 'circle' },
     { id: 'weaver', x: mm(159), aside: 'weaver' },
     { id: 'thicket', x: mm(203), aside: 'thicket' },
-    { id: 'veles', x: mm(256), talk: 'veles', duel: 'veles' },
+    { id: 'veles', x: mm(256), talk: 'veles', duel: 'veles', second: 'tykhovii' },
     { id: 'peace', x: mm(256), after: 'won', talk: 'peace' },
     { id: 'heart', x: mm(281), aside: 'heart' },
     { id: 'near', x: mm(331), aside: 'near' },

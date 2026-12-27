@@ -19,6 +19,7 @@ import {
   type Shape,
 } from '../../render/body';
 import type { Cue, Manner, Play, Scene } from '../../render/manner';
+import { strider } from '../../render/strider';
 import { alight, crown, link, opening, rest, still, tremble } from '../../render/moves';
 import type { Poses } from '../../render/poses';
 import type { Fighter } from '../../sim/types';
@@ -231,21 +232,11 @@ function stance(_f: Fighter, p: Poses, T: number, out: Shape) {
 }
 
 /** A man with an axe and all the time in the world. What is not said here he shares with the heavy ones. */
-/** Frames of the captured run that make one stride: both feet once. */
-const STRIDE = CLIPS.run.n - 1;
 export const god: Manner = {
   ...drake,
   // on two feet, like a man who has remembered in the middle of the road that he can
-  run: (turns, out) => {
-    sample('run', (turns - Math.floor(turns)) * STRIDE, out);
-    out.root.x = out.root.z = 0;
-    // the whole weight goes ahead of the feet
-    bend(out, 1, -9);
-    bend(out, 2, -6);
-    out.look = 0.3;
-    out.plant[0] = out.plant[1] = 0;
-    return { key: 'run', soft: 4 };
-  },
+  run: strider({ lean: 15 }),
+  hail: undefined,
   reach: 2.5,
   poses,
   stance,

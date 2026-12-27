@@ -25,7 +25,16 @@ export const TONGUE: Record<HeroId, Record<'call' | 'do' | 'you' | 'ring', strin
   mys: { call: 'свист', do: 'свисни', you: 'хвостата', ring: 'Відгук' },
   zivra: { call: 'крик', do: 'крикни', you: 'іскро', ring: 'Іскри' },
   perun: { call: 'грім', do: 'гримни', you: 'громовику', ring: 'Луна' },
+  kordrak: { call: 'рев', do: 'зареви', you: 'ящере', ring: 'Жар' },
+  tykhovii: { call: 'клич', do: 'поклич', you: 'журавлю', ring: 'Тиша' },
+  vykhluna: { call: 'стук', do: 'постукай', you: 'сусідко', ring: 'Слух' },
+  veles: { call: 'гук', do: 'гукни', you: 'пастуше', ring: 'Гомін' },
+  dazhboh: { call: 'сміх', do: 'засмійся', you: 'сонечко', ring: 'Сяйво' },
+  mokosha: { call: 'спів', do: 'заспівай', you: 'пряхо', ring: 'Нитка' },
+  svaroh: { call: 'дзвін', do: 'задзвони', you: 'ковалю', ring: 'Дзвін' },
 };
+/** A scene of the common script in which only some lines are said differently, by their number. */
+export const over = (scene: Words, lines: Record<number, string>): Words => scene.map(([who, text], i) => [who, lines[i] ?? text] as const);
 const speech = (hero: HeroId) => {
   const t = TONGUE[hero];
   return (text: string) =>

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GIFTS, HEROES, create, isHero, resume, rival, settle, step, type HeroId, type Quest } from '../src/quest';
+import { harm, wound } from '../src/quest/fray';
+import { CHARS } from '../src/sim/chars';
 import { DASH, L, R, SPECIAL, U } from '../src/sim/types';
 import { SCRIPTS } from '../src/tale/quest/book';
 import { walker } from './walker';
@@ -94,7 +96,80 @@ describe('what each of them brings along', () => {
       return n;
     };
     expect(count('zivra')).toBe(2);
-    for (const hero of ['siroman', 'mys', 'perun'] as const) expect(count(hero), hero).toBe(1);
+    for (const hero of HEROES) if (hero !== 'zivra') expect(count(hero), hero).toBe(1);
+  });
+  it('gives Tykhovii two beats of the wings in one flight', () => {
+    const q = alone('tykhovii'),
+      seen: Quest['events'] = [];
+    const ticks = fly(q, (t) => {
+      seen.push(...q.events);
+      return t < 12 || (t > 16 && t % 8 < 4) ? U : 0;
+    });
+    expect(seen.filter((e) => e.type === 'stair')).toHaveLength(2);
+    expect(ticks).toBeGreaterThan(fly(alone('kordrak'), (t) => (t < 12 ? U : 0)) + 25);
+  });
+  /** What is left to him after something of 100 has touched him. */
+  const after = (hero: HeroId, burn: boolean, dash = false) => {
+    const q = alone(hero),
+      f = q.w.f[0],
+      hp = f.hp;
+    if (dash) hold(q, R | DASH, 2);
+    harm(q, { damage: 100, dir: 1, burn });
+    return hp - f.hp;
+  };
+  it('lets no heat into Kordrak and little into the sun and the smith', () => {
+    expect(after('kordrak', true)).toBe(0);
+    expect(after('kordrak', false)).toBeGreaterThan(0);
+    expect(after('svaroh', true)).toBeLessThan(after('mokosha', true));
+    expect(after('dazhboh', true)).toBeLessThan(after('mokosha', true));
+  });
+  it('lets Vykhluna slip under whatever comes, but only in a dash', () => {
+    expect(after('vykhluna', false, true)).toBe(0);
+    expect(after('vykhluna', false)).toBe(100);
+    expect(after('mokosha', false, true)).toBe(100);
+  });
+  it('lets her knock ring longer than any other call', () => {
+    const ring = (hero: HeroId) => {
+      const q = alone(hero);
+      hold(q, SPECIAL, 2);
+      let n = 0;
+      for (let i = 0; i < 1200; i++) {
+        step(q, 0);
+        if (q.echo) n++;
+      }
+      return n;
+    };
+    expect(ring('vykhluna')).toBeGreaterThan(ring('mokosha') + 200);
+  });
+  it('heals Veles while he stands, and nobody else', () => {
+    const stand = (hero: HeroId) => {
+      const q = alone(hero);
+      q.w.f[0].hp = 300;
+      hold(q, 0, 400);
+      return q.w.f[0].hp;
+    };
+    expect(stand('veles')).toBeGreaterThan(330);
+    for (const hero of HEROES) if (hero !== 'veles') expect(stand(hero), hero).toBe(300);
+  });
+  it('makes every blow of Svaroh heavy enough for a shield', () => {
+    const strike = (hero: HeroId) => {
+      const q = create(LEVELS[0], undefined, hero);
+      for (const t of q.level.triggers) q.done.add(t.id);
+      hold(q, 0, 20);
+      const e = q.foes.find((o) => o.kind === 'mound')!;
+      e.x = q.w.f[0].x + 900;
+      e.y = q.floor;
+      e.state = 'roam';
+      e.face = -1;
+      const { light } = CHARS[hero].moves;
+      wound(q, e, light, light.damage, e.x, e.y + 700, 1);
+      return e.max - e.hp;
+    };
+    expect(strike('svaroh')).toBeGreaterThan(0);
+    expect(strike('mokosha')).toBe(0);
+  });
+  it('ties a thread to the sleeve of Mokosha', () => {
+    expect(GIFTS.mokosha.fall).toBeLessThan(GIFTS.svaroh.fall / 2);
   });
   it('runs as fast as his gift says, both ways', () => {
     for (const hero of HEROES) {
@@ -107,7 +182,7 @@ describe('what each of them brings along', () => {
   });
   it('knows who may go', () => {
     expect(isHero('mys')).toBe(true);
-    expect(isHero('veles')).toBe(false);
+    expect(isHero('morana')).toBe(false);
   });
 });
 

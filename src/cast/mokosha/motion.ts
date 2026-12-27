@@ -16,6 +16,7 @@ import {
   type Shape,
 } from '../../render/body';
 import type { Cue, Manner, Play, Scene } from '../../render/manner';
+import { strider } from '../../render/strider';
 import { alight, opening, rest, still, tremble } from '../../render/moves';
 import type { Poses } from '../../render/poses';
 import type { Fighter } from '../../sim/types';
@@ -216,6 +217,27 @@ export default {
   stance,
   act,
   grapple,
+  // small quick steps under a long skirt; the back stays as straight as at the loom
+  run: strider({
+    lean: 7,
+    sink: 0.02,
+    carry: (out, b) => {
+      bend(out, 4, 14, 10 + 4 * b);
+      bend(out, 7, 14, -10 + 4 * b);
+    },
+  }),
+  reach: 2.2,
+  hail: ({ f, p, time, out }) => {
+    const u = ease(clamp(f.t / 10)) * (1 - ease(clamp((f.t - 24) / 7))),
+      go = f.t > 10 && f.t < 27 ? 1 : 0;
+    blend(fromPose(p.idle), fromPose(p.guard), u, out);
+    bend(out, 4, 34 * u, 24 * u);
+    bend(out, 7, 10 * u, -20 * u);
+    bend(out, 3, 12 * u, 6 * u * Math.sin(time * 5));
+    out.jaw = -13 * go * u;
+    out.look = 0;
+    return { key: 'hail', soft: 6 };
+  },
   feet: [0.27, -0.27, 14],
   limb: {
     ...god.limb,

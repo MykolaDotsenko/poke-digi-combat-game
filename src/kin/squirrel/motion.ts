@@ -301,6 +301,7 @@ export const squirrel: Manner = {
   run,
   reach: REACH,
   // Two claws between the teeth, the whole breath behind them.
+  banner: true,
   hail: ({ f, p, time, out }) => {
     const u = ease(clamp(f.t / 9)) * (1 - ease(clamp((f.t - 24) / 7))),
       blow = f.t > 11 && f.t < 25 ? 1 : 0;

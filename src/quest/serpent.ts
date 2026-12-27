@@ -1,7 +1,8 @@
 import { flame } from './embers';
 import { deed, enter, harm, heroBox, warn } from './fray';
 import { way } from './gait';
-import { ECHO, ground } from './land';
+import { rings } from './heroes';
+import { ground } from './land';
 import type { Foe, Quest, QuestEvent } from './types';
 
 /**
@@ -98,7 +99,7 @@ export function serpent(q: Quest, e: Foe) {
       const [a, b] = q.level.field;
       if (e.t === 1) e.face = f.x < (a + b) >> 1 ? -1 : 1;
       glide(e, e.face < 0 ? b - 700 : a + 700, h + 700, 12, 240);
-      if (q.echo === ECHO) {
+      if (q.echo === rings(q)) {
         enter(e, 'choke');
         say(q, e, 'choke');
         return;

@@ -1,6 +1,7 @@
 import { deed, enter, harm, heroBox, warn } from './fray';
 import { way } from './gait';
-import { ECHO, ground } from './land';
+import { rings } from './heroes';
+import { ground } from './land';
 import type { Foe, Quest, QuestEvent } from './types';
 
 /**
@@ -136,7 +137,7 @@ export function shadow(q: Quest, e: Foe) {
       if (e.t < 30) e.x += Math.max(-90, Math.min(90, Math.trunc((((from + to) >> 1) - e.x) / 8)));
       e.face = way(q, e);
       if (f.y === 0 && Math.abs(f.x - e.x) > 1500) f.x -= e.face * (12 + n * 3);
-      if (q.echo === ECHO) {
+      if (q.echo === rings(q)) {
         enter(e, 'choke');
         say(q, e, 'choke');
         return;

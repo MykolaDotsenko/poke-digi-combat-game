@@ -23,6 +23,7 @@ import {
   type Shape,
 } from '../../render/body';
 import type { Manner, Cue, Play, Scene, Walk } from '../../render/manner';
+import { strider } from '../../render/strider';
 import { alight, clip, crown, link, opening, rest, still, tremble, tumble } from '../../render/moves';
 import type { Poses } from '../../render/poses';
 import { D, type Fighter } from '../../sim/types';
@@ -359,6 +360,32 @@ function retreat(x: Walk): Cue {
 
 /** Heavy: the ground takes part in everything he does. */
 export const drake: Manner = {
+  // a mountain that has decided to hurry: low, from foot to foot, the hands open
+  run: strider({
+    lean: 20,
+    sink: 0.1,
+    roll: 11,
+    nod: 5,
+    carry: (out, b) => {
+      bend(out, 4, 8, 14);
+      bend(out, 7, 8, -14);
+      out.tail = 10 * b;
+    },
+  }),
+  reach: 2.3,
+  // draws breath till the ribs open, and lets it all out
+  hail: ({ f, p, time, out }) => {
+    const deep = ease(clamp(f.t / 9)),
+      go = clamp((f.t - 11) / 3),
+      home = ease(clamp((f.t - 24) / 7));
+    blend(fromPose(p.idle), fromPose(p.inhale), deep * (1 - go), out);
+    under.copy(out);
+    blend(under, fromPose(p.roar), go * (1 - home), out);
+    if (go && !home) quake(out, 2, 0.026 * Math.sin(time * 58));
+    out.jaw = -48 * go * (1 - home);
+    out.look = 0;
+    return { key: f.t < 12 ? 'breath' : 'roar', soft: 4 };
+  },
   poses,
   stance,
   dash,

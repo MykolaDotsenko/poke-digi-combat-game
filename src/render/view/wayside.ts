@@ -1,11 +1,10 @@
-import * as THREE from 'three/webgpu';
 import { View } from '.';
-import type { HeroId, Quest, QuestEvent } from '../../quest';
+import type { Quest, QuestEvent } from '../../quest';
 import { TINDER, blowing } from '../../quest/sky';
 import type { Country } from '../quest';
 import type { Weather } from '../quest/climate';
-import type { Fx } from '../fx';
 import { MM } from '../units';
+import { CALLS, beat } from './calls';
 
 /** Leaves in the four kinds of light of the forest. */
 const LEAVES = {
@@ -25,36 +24,6 @@ const GOLD = {
   last: ['#ffd070', '#ff9a50', '#f0e0a0'],
 };
 
-/** What a call looks like: the ring that goes over the country, and what comes out of the one who calls. */
-const CALLS: Record<HeroId, { ring: string; out?: (fx: Fx, x: number, y: number, dir: number) => void }> = {
-  siroman: { ring: '#9db8ff' },
-  mys: {
-    ring: '#ffd27a',
-    out: (fx, x, y, dir) => {
-      fx.howl(x + dir * 0.35, y, dir, 5, 0.8);
-      fx.needles(x + dir * 0.4, y, 9, 3.4, dir);
-    },
-  },
-  zivra: {
-    ring: '#8fe6ff',
-    out: (fx, x, y, dir) => {
-      fx.shock(x, y - 0.4, '#8fe6ff', 2.9, 0.4);
-      fx.howl(x + dir * 0.4, y, dir, 3, 1.1);
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2 + 0.4;
-        fx.bolt(
-          new THREE.Vector3(x, y - 0.5, 0.1),
-          new THREE.Vector3(x + Math.cos(a) * 2.3, y - 0.5 + Math.sin(a) * 1.5, 0.2),
-          0.05,
-          '#bff4ff',
-          0.2,
-          2,
-        );
-      }
-    },
-  },
-  perun: { ring: '#ffd873' },
-};
 /** What happens beside the way: every deed of the adventure as light, dust and small life. */
 export abstract class Wayside extends View {
   protected country?: Country;
@@ -213,22 +182,15 @@ export abstract class Wayside extends View {
         CALLS[this.quest!.hero].out?.(fx, x, y, this.quest!.w.f[0].facing);
         break;
       case 'stair':
-        // a step of thunder, right under his boots
-        fx.shock(x, y, '#ffe08a', 2.1, 0.42, true);
-        for (const k of [-0.5, 0, 0.5])
-          fx.bolt(
-            new THREE.Vector3(x + k * 0.5, y + 0.1, 0.4),
-            new THREE.Vector3(x + k * 2.4, y - 1.1 - Math.random() * 0.5, 0.5),
-            0.05,
-            '#ffe9a0',
-            0.2,
-            2,
-          );
-        fx.fleck({ x, y }, 16, '#ffe9a8', 3.4, 4, 0.04);
+        (CALLS[this.quest!.hero].stair ?? beat)(fx, x, y, this.quest!.look);
         this.shake = Math.max(this.shake, 0.05);
         break;
       case 'glide':
         fx.wisp({ x: x - this.quest!.look * 0.7, y: y + 0.5 }, 1, '#dfe8d8', -this.quest!.look * 0.6, 0.2, 0.09);
+        break;
+      case 'moss':
+        fx.leaves(x, y + 0.2, 1, 0.5);
+        fx.fleck({ x, y: y + 0.3 }, 3, '#b6ee5c', 0.7, -0.6, 0.026);
         break;
       case 'answer':
         country?.ring(e.n, false);

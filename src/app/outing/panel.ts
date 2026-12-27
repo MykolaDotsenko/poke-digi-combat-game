@@ -1,5 +1,5 @@
 import type { HeroId, Quest } from '../../quest';
-import { ECHO } from '../../quest';
+import { rings } from '../../quest';
 import type { Aside, Script } from '../../tale/quest';
 import { METER, SUPER } from '../../sim/constants';
 import { maxHp } from '../../sim/fighter';
@@ -141,7 +141,7 @@ export function refresh(q: Quest, dt: number) {
   box.querySelectorAll('.quills i').forEach((e, i) => e.classList.toggle('on', i < q.feathers.size));
   const s = $('.scent', box);
   s.hidden = !q.echo;
-  if (q.echo) $('i', s).style.transform = `scaleX(${q.echo / ECHO})`;
+  if (q.echo) $('i', s).style.transform = `scaleX(${q.echo / rings(q)})`;
   const her = q.foes.find((e) => e.kind === q.level.boss && !e.stray),
     r = $('.ruler', box),
     there = !!her && q.locked && q.phase !== 'done';

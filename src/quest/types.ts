@@ -2,7 +2,10 @@ import type { Place } from '../lands';
 import type { CharId, World } from '../sim/types';
 
 /** Those who may go on the adventure, see ./heroes.ts. */
-export type HeroId = Extract<CharId, 'siroman' | 'mys' | 'zivra' | 'perun'>;
+export type HeroId = Extract<
+  CharId,
+  'siroman' | 'mys' | 'zivra' | 'perun' | 'kordrak' | 'tykhovii' | 'vykhluna' | 'veles' | 'dazhboh' | 'mokosha' | 'svaroh'
+>;
 
 /**
  * The adventure: one hero walks through open country. Everything here is plain numbers, thousandths of a metre and ticks,
@@ -281,7 +284,7 @@ export interface Level {
 
 export type QuestEvent =
   | {
-      type: 'grain' | 'feather' | 'baba' | 'spark' | 'crumble' | 'bounce' | 'stair' | 'glide' | 'sweat' | 'lost' | 'burst';
+      type: 'grain' | 'feather' | 'baba' | 'spark' | 'crumble' | 'bounce' | 'stair' | 'glide' | 'moss' | 'sweat' | 'lost' | 'burst';
       x: number;
       y: number;
     }

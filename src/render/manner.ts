@@ -77,6 +77,8 @@ export interface Manner {
   reach?: number;
   /** The call of an adventure, by its ticks; whoever has none shows what he shows before a fight. */
   hail?(x: Omit<Play, 'm'>): Cue;
+  /** A great tail that streams behind on the run and in the air instead of standing over the head. */
+  banner?: boolean;
   /** Hangs on whatever there is to hang on. */
   sail?(p: Poses, time: number, out: Shape): Cue;
   /** Turns over in a forward jump. */
