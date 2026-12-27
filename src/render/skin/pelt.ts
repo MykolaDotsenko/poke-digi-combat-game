@@ -66,23 +66,17 @@ export function pelt(m: THREE.MeshStandardNodeMaterial, map: THREE.Texture, pw: 
   return m;
 }
 
-/** Down between and over the small feathers: short, fine and soft, none on the great feathers, the horn and the beak. */
-export function down(m: THREE.MeshStandardNodeMaterial, pw: Power, chick = false): THREE.Material {
+/** The down of a chick, between and over its small feathers: fine and soft, none on the great feathers, the horn and the beak. */
+export function down(m: THREE.MeshStandardNodeMaterial, pw: Power): THREE.Material {
   const p: N = positionGeometry,
     K: N = attribute('layer', 'float'),
     U: N = quill();
   const small: N = step(3.5, U.x).mul(step(U.x, 6)),
     skin: N = step(1.5, U.x).mul(step(U.x, 2.5)).mul(step(U.y, 0.5));
-  const face: N = chick
-      ? smoothstep(0.1, 0.2, p.x)
-          .mul(smoothstep(0.56, 0.62, p.y))
-          .mul(1.5)
-      : smoothstep(2.41, 2.53, p.y),
-    long: N = small
-      .mul(0.013)
-      .add(skin.mul(0.02))
-      .mul(face.mul(-0.6).add(1))
-      .mul(chick ? 2.6 : 1);
+  const face: N = smoothstep(0.1, 0.2, p.x)
+      .mul(smoothstep(0.56, 0.62, p.y))
+      .mul(1.5),
+    long: N = small.mul(0.034).add(skin.mul(0.052)).mul(face.mul(-0.6).add(1));
   const out: N = long.mul(K),
     sway: N = sin(pw.time.mul(1.4).add(p.y.mul(6)).add(p.z.mul(4))).mul(0.18);
   m.positionNode = positionLocal.add((normalLocal as N).mul(out)).add(vec3(sway, -0.55, 0).mul(out).mul(K));

@@ -130,6 +130,8 @@ await page.addInitScript((m) => localStorage.setItem('riftfang', JSON.stringify(
   me: beast,
   foe: beast === 'kordrak' ? 'zivra' : 'kordrak',
   gfx: 'high',
+  told: true,
+  saga: true,
   ...(guest
     ? {
         mode: 'road',
@@ -153,7 +155,17 @@ await page.addInitScript((m) => localStorage.setItem('riftfang', JSON.stringify(
     : {}),
 });
 await page.goto(address + '#manual');
-await page.waitForSelector('#go', { state: 'visible' });
+// past the title and the two doors
+await page.waitForFunction(
+  () => {
+    const seen = (q) => document.querySelector(q)?.checkVisibility();
+    if (seen('#go')) return true;
+    (seen('#ring') ? document.querySelector('#ring') : document.querySelector('#title'))?.click();
+    return false;
+  },
+  null,
+  { timeout: 60000, polling: 500 },
+);
 await page.evaluate(() => document.querySelector('#go').click());
 if (giant || guest)
   // past the talk and the page about the trial

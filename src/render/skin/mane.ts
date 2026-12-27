@@ -22,7 +22,7 @@ import {
   vec4,
 } from 'three/tsl';
 import type { Look, Pelt } from '../look';
-import { SUN, bump, drawn, quill, rgb, soften, vivid, worn, type N, type Power } from './parts';
+import { SUN, bump, drawn, fringe, quill, rgb, soften, vivid, worn, type N, type Power } from './parts';
 
 /**
  * Coat of the beasts with combed fur: tools/build_siroman.py, tools/build_squirrel.py. The colour comes with each point, and large locks are sculpted;
@@ -141,7 +141,7 @@ export function mane(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
     strand: N = mx_noise_float(p.mul(along)),
     tuft: N = mx_noise_float(p.mul(along.mul(0.36)));
   // A wide brush first, then a thin one: every tuft has a light side and a dark one.
-  let paint: N = raw.mul(mix(float(1), smoothstep(-0.5, 0.55, tuft).mul(0.3).add(0.86).add(strand.mul(0.09)), fur));
+  let paint: N = raw.mul(mix(float(1), smoothstep(-0.35, 0.4, tuft).mul(0.14).add(0.93).add(strand.mul(0.05)), fur));
   // On a lock the brush leaves a few long lines that run together at the tip.
   const comb: N = mx_noise_float(p.mul(along.mul(1.25)).add(11));
   paint = paint.mul(
@@ -186,7 +186,7 @@ export function mane(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
         .mul(fur)
         .mul(0.42),
     );
-  m.normalNode = bump(tuft.mul(0.0034).add(strand.mul(0.0007)).mul(fur), 1);
+  m.normalNode = bump(tuft.mul(0.0011).add(strand.mul(0.0004)).mul(fur), 1);
   if (form === 1) {
     // Plates meet in fine seams that carry light; a mane of blades, bright along the edge.
     const cell: N = mx_worley_noise_vec2(p.mul(vec3(4.6, 3.4, 4.6))),
@@ -252,7 +252,7 @@ export function undercoat(m: THREE.MeshStandardNodeMaterial, pw: Power, small = 
     K: N = attribute('layer', 'float'),
     { long: L, fur } = kinds(),
     k = small ? 1.7 : 1,
-    long: N = fur.mul(L).mul(small ? 0.034 : 0.036),
+    long: N = fur.mul(L).mul(small ? 0.013 : 0.01),
     tuft: N = mx_noise_float(p.mul(10 * k))
       .mul(0.35)
       .add(1),
@@ -266,7 +266,7 @@ export function undercoat(m: THREE.MeshStandardNodeMaterial, pw: Power, small = 
       .mul(0.5)
       .add(0.5);
   const there: N = long.greaterThan(0.002);
-  soften(m, hair.mul(0.42).add(lock.mul(0.58)).sub(K.mul(0.29).add(0.3)));
+  soften(m, hair.mul(0.42).add(lock.mul(0.58)).sub(K.mul(0.29).add(0.26)).sub(fringe().oneMinus()));
   m.maskNode = m.maskNode ? (m.maskNode as N).and(there) : there;
   const depth: N = K.mul(0.3).add(0.8);
   m.normalNode = normalViewGeometry;

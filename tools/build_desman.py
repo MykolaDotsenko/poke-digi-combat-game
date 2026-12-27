@@ -7,6 +7,7 @@ uv.x = distance from the middle of the nearest ripple mark (0..1, 1 = none); on 
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from beast_kit import *
+from beast_style import comb as brush_out, cuff, lock, paw as toes
 
 NAME = sys.argv[sys.argv.index('--') + 1]; NANO = NAME.endswith('3'); CUB = NAME == 'khliupka'
 begin()
@@ -55,16 +56,16 @@ if not CUB:
     for s in 'LR': GIRTH |= {'arm' + s: .105, 'fore' + s: .085, 'hand' + s: .075, 'leg' + s: .155, 'shin' + s: .095, 'foot' + s: .09}
 
     slim = .93 if NANO else 1
-    trunk = [((-.03, 0, .86), (.265, .285, .20)), ((.0, 0, .98), (.30, .305, .22)), ((.02, 0, 1.12), (.28, .29, .20)), ((.015, 0, 1.26), (.235, .265, .17)), ((.01, 0, 1.38), (.185, .230, .13)), ((.045, 0, 1.49), (.165, .165, .14))]
+    trunk = [((-.03, 0, .86), (.235, .252, .19)), ((.0, 0, .98), (.258, .262, .21)), ((.02, 0, 1.12), (.246, .256, .20)), ((.015, 0, 1.26), (.220, .252, .17)), ((.01, 0, 1.38), (.185, .230, .13)), ((.045, 0, 1.49), (.165, .165, .14))]
     body = [(c, tuple(v * slim for v in q)) for c, q in limb(trunk)][::2]
     body += [((.075, 0, 1.675), (.215, .205, .180)), ((.02, 0, 1.70), (.170, .178, .155)), ((.165, 0, 1.70), (.135, .145, .125))]
     for _, y in SIDES:
         body += [((.150, .095 * y, 1.60), (.115, .095, .085)), ((-.045, .155 * y, 1.77), (.035, .055, .058))]   # cheeks, ears that hardly show
-        body += limb([((0, .235 * y, 1.355), .125), ((.02, .405 * y, 1.10), .095), ((.05, .47 * y, .94), .086), ((.07, .505 * y, .84), .066)])
-        body += limb([((-.01, .155 * y, .80), (.185, .155, .17)), ((.055, .19 * y, .48), .115), ((.01, .197 * y, .28), .078), ((-.02, .20 * y, .14), .068)])
+        body += limb([((0, .235 * y, 1.355), .125), ((.02, .405 * y, 1.10), .082), ((.05, .47 * y, .94), .070), ((.07, .505 * y, .84), .054)])
+        body += limb([((-.01, .148 * y, .80), (.168, .138, .165)), ((.030, .172 * y, .63), (.130, .106, .13)), ((.056, .19 * y, .48), .086), ((.014, .197 * y, .29), .062), ((-.02, .20 * y, .14), .054)])
     snout = limb([((.22, 0, 1.635), (.10, .105, .085)), ((.33, 0, 1.612), (.075, .083, .066)), ((.46, 0, 1.592), (.050, .056, .046)), ((.60, 0, 1.572), (.033, .039, .031))])
     spots = [((.02, .385 * y, 1.345), .185) for y in (1, -1)] + [((-.08, .315 * y, .88), .215) for y in (1, -1)] + [((.10, 0, 1.86), .115)]
-    marks = ripples(spots)
+    rings = ripples(spots); marks = lambda p, n: 1 if abs(p.y) > .345 and p.z < 1.15 else rings(p, n)   # the ring on the hip stays off the forearm beside it
     ALL = ['hips', 'spine', 'chest', 'head', 'nose1', 'nose2', 'jaw'] + [b + s for s in 'LR' for b in ('arm', 'fore', 'hand', 'leg', 'shin', 'foot')]
 
     def fur(p, n):
@@ -78,7 +79,23 @@ if not CUB:
         elif z < .5: c = mix(c, DEEP, smooth(.5, .2, z))
         return c
     plate = lambda p, n: mix(NIGHT, STEEL, .25 + .35 * smooth(-.2, .8, n.x) + .2 * smooth(0, 1, n.z))
-    take(solid(body + snout, .0125, 12, .5), ALL, plate if NANO else fur, 2 if NANO else 0, 6, marks, 5)
+    o = solid(body + snout, .0125, 12, .5)
+    if not NANO:   # wet fur gathers into points: at the cheeks, the elbows, the hips and along the edge of the silver bib
+        def longs(p, n):
+            x, y, z = p; ay = abs(y); back = -n.x; out = n.y * (1 if y > 0 else -1)
+            if z > 1.50 and ay < .28: return .16 * smooth(1.74, 1.66, z) * smooth(.16, .06, x) * smooth(.10, .15, ay)
+            if ay > .30 and z > .88: return .15 * smooth(.25, .8, back) * smooth(.86, .94, z) + .13 * smooth(.3, .8, out) * smooth(1.10, 1.02, z)
+            if z > 1.36: return .19 * smooth(.25, .75, abs(n.x)) * smooth(1.52, 1.46, z)
+            if z > .62: return .15 * smooth(.35, .8, back) + (.16 * smooth(.35, .8, n.x) * smooth(1.02, .94, z) if z > .76 else 0)
+            return .12 * smooth(.35, .8, back) * smooth(.34, .44, z)
+        def way(p, n):
+            x, y, z = p; s = 1 if y > 0 else -1; ay = abs(y)
+            if z > 1.50 and ay < .28: return V((-1, .6 * s, -.45))
+            if ay > .28 and z > .85: return V((-.35, .25 * s, -1))
+            return V((-.40 if x < .04 else .12, .22 * s * smooth(0, .12, ay), -1))
+        wet = lambda c, t, ridge, p: mix(c, mix(c, SILVER, .22), smooth(.55, 1, t)) * (1 - .22 * smooth(.25, 0, ridge) * smooth(.1, .5, t))
+        brush_out(o, 190, longs, way, fur, ALL, near=wet, seed=5, lift=lambda p, n: .16 if n.x > .3 else .28, wide=.34, gap=.30, fall=.45, kind=0, mark=1)
+    take(o, ALL, plate if NANO else fur, 2 if NANO else 0, 6, marks, 5)
     skin = plate if NANO else lambda p, n: mix(ROSE * .72, ROSE, smooth(-.3, .7, n.x))
     # ---- nose: two round nostrils that never rest ----
     tip = lin('6e2438')
@@ -95,12 +112,17 @@ if not CUB:
     # ---- paws ----
     nail = (lambda p, n: GLOW) if NANO else (lambda p, n: mix(SILVER, PEARL, .5))
     for s, y in SIDES:
-        paw((.07, .505 * y, .85), (.16, .22 * y, -1), (1, 0, .16), (0, 1 * y, .22), 1.12, 'hand' + s, skin, nail, [(-.62, .105), (-.22, .135), (.18, .135), (.56, .11)], 2 if NANO else 1, 2 if NANO else 1)
-        paw((-.05, .20 * y, .055), (1, .16 * y, -.02), (0, 1, 0), (0, 0, 1), 1.38, 'foot' + s, skin, nail, [(-.52, .11), (-.18, .145), (.18, .145), (.52, .11)], 2 if NANO else 1, 2 if NANO else 1)
+        own = dict(nail=nail, nailkind=2 if NANO else 1, kind=2 if NANO else 1, mark=0, web=1, r=.027, palm=.050, dark=.74, spread_=.85)
+        toes((.07, .505 * y, .85), (.16, .22 * y, -1), (1, 0, .16), (0, 1 * y, .22), 1.10, 'hand' + s, skin, [(-.62, .112), (-.21, .142), (.21, .142), (.60, .114)], spread=.068, **own)
+        toes((-.035, .20 * y, .052), (1, .16 * y, -.02), (0, 1, 0), (0, 0, 1), 1.34, 'foot' + s, skin, [(-.56, .118), (-.19, .152), (.19, .152), (.56, .118)], spread=.066, foot=True, **own)
+        if not NANO:
+            sleeve = lambda t, r: mix(DEEP, NUT, .35 + .5 * smooth(.3, 1, t)) * (.84 + .16 * r)
+            cuff((.068, .500 * y, .890), (.12, .2 * y, -1), (0, y, 0), .062, 10, .105, .030, sleeve, [('fore' + s, .55), ('hand' + s, .45)], kind=0, mark=1, seed=3)
+            cuff((-.022, .200 * y, .150), (.05, 0, -1), (1, 0, 0), .058, 10, .100, .030, sleeve, [('shin' + s, .6), ('foot' + s, .4)], kind=0, mark=1, seed=4)
     # ---- tuft on the crown ----
     if not NANO:
-        for a, l, x in ((-.35, .15, .05), (0, .20, .08), (.35, .15, .05), (-.15, .15, .0), (.15, .15, .0)):
-            b = V((x, a * .12, 1.815)); take(solid(limb([(b, .034), (b + V((-.05, a * .10, l * .55)), .024), (b + V((-.15, a * .22, l * .86)), .004)]), .009, 2, .6), 'crest', lambda p, n: mix(DEEP, NUT, .4), 0)
+        for a, l, x in ((-.42, .15, .05), (-.05, .23, .09), (.36, .17, .06), (-.22, .19, .01), (.20, .20, .01), (.02, .16, -.04)):
+            b = V((x, a * .12, 1.810)); lock((b, b + V((.015, a * .05, l * .55)), b + V((-.06, a * .16, l * .95)), b + V((-.17, a * .24, l * .80))), (-.3, a, 1), .034, lambda t, r: mix(DEEP, NUT, .25 + .6 * t) * (.8 + .2 * r), [('crest', 1)], kind=0, mark=1)
     # ---- eyes: small, pale, always a little surprised ----
     for y in (1, -1):
         r = (0, 0, .62 * y); f = V((math.cos(.62), math.sin(.62) * y, 0)); e = V((.236, .112 * y, 1.695))
@@ -113,9 +135,9 @@ if not CUB:
     # ---- the stone on which the Core once lay, on a red cord ----
     if not NANO:
         cord = [V((.03 + .235 * math.cos(a), .215 * math.sin(a), 1.445 - .085 * max(0, math.cos(a)) ** 1.5)) for a in (i / 32 * math.tau for i in range(33))]
-        part(tube(cord, .0125, 7), mat('cloth', 'd3263a'), 'chest'); part(tube([(.262, 0, 1.362), (.300, .004, 1.30), (.322, 0, 1.235)], .0115, 7), mat('cloth', 'd3263a'), 'cloth1')
-        part(ball((.342, 0, 1.165), (.034, .083, .077), (0, -.18, 0), 26), mat('nose', '77707f'), 'cloth2')
-        for r in (.018, .040): bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=.0055, major_segments=22, minor_segments=6, location=(.3745 - r * .10, 0, 1.171), rotation=(0, math.pi / 2 - .18, 0)); part(bpy.context.object, mat('gem', 'ffb0d8'), 'cloth2')
+        part(tube(cord, .0125, 7), mat('cloth', 'd3263a'), 'chest'); part(tube([(.262, 0, 1.362), (.288, .004, 1.30), (.300, 0, 1.235)], .0115, 7), mat('cloth', 'd3263a'), 'cloth1')
+        part(ball((.318, 0, 1.165), (.034, .083, .077), (0, -.18, 0), 26), mat('nose', '77707f'), 'cloth2')
+        for r in (.018, .040): bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=.0055, major_segments=22, minor_segments=6, location=(.3505 - r * .10, 0, 1.171), rotation=(0, math.pi / 2 - .18, 0)); part(bpy.context.object, mat('gem', 'ffb0d8'), 'cloth2')
     # ---- pearls that rise from the fur when she wakes ----
     for y in (1, -1):
         for x, w, z, r in ((-.02, .19, 1.505, .052), (-.11, .13, 1.52, .043), (-.17, .055, 1.515, .035)): part(ball((x, w * y, z), r), mat('gem', 'ffc6e4'), 'wake1')

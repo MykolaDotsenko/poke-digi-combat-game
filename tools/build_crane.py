@@ -126,8 +126,8 @@ def plant(surf, step, flow, size, colour, bones, keep=lambda p, n: True, power=5
     for p, n in got:
         f = flow(p); f = f - n * f.dot(n)
         if f.length < 1e-3: continue
-        L, B, _ = size(p); j = lambda k: 1 + (rng.random() - .5) * k; col, tip = colour(p, n); shade = j(.16)
-        f = (f.normalized() + V(rng.normal(0, .07, 3))).normalized()
+        L, B, _ = size(p); j = lambda k: 1 + (rng.random() - .5) * k; col, tip = colour(p, n); shade = j(.10)
+        f = (f.normalized() + V(rng.normal(0, .045, 3))).normalized()
         feather(p - n * .006, f, n, L * j(.25), B * j(.2), col * shade, tip * shade, weigh(p, bones, power), rows, curl, blunt, soft=n, skin=tree, lift=lift, camber=.05)
     return len(got)
 
@@ -140,14 +140,14 @@ if not CHICK:
                  + [((.12, 0, 2.545), (.155, .118, .112)), ((.215, 0, 2.525), (.09, .075, .07)), ((.04, 0, 2.52), (.1, .095, .095))], .016, 5, .3)
     legs, arms = [], []
     for y in (1, -1):
-        legs.append(solid(limb([((0, .11 * y, 1.40), .165), ((.03, .14 * y, 1.18), .14), ((.062, .162 * y, .93), .08), ((.07, .165 * y, .8), .05)]), .02, 5, .3))
+        legs.append(solid(limb([((0, .11 * y, 1.40), .152), ((.028, .138 * y, 1.20), .114), ((.058, .160 * y, .98), .066), ((.07, .165 * y, .8), .044)]), .02, 5, .3))
         arms.append(solid(limb([((0, .185 * y, 1.90), .095), ((.005, .225 * y, 1.68), .075), ((.01, .25 * y, 1.48), .058), ((.03, .26 * y, 1.28), .052), ((.055, .268 * y, 1.08), .042), ((.075, .27 * y, .98), .05)]), .017, 5, .35))
 
     # ---- colour of the living bird: pearl, a rosy breast like first light, ink at the ends ----
     def coat(p, n):
         x, y, z = p; c = mix(PEARL, DUSK, smooth(-.02, -.2, x) * .55 * smooth(1.35, 1.6, z)); c = mix(c, SNOW, smooth(1.95, 2.2, z))
         c = mix(c, ROSE, smooth(.08, .24, x) * smooth(1.45, 1.7, z) * smooth(2.12, 1.86, z) * .95)
-        return c * (.9 + .16 * noise.noise(V(p) * 9))
+        return c * (.95 + .08 * noise.noise(V(p) * 5))
     def neckcoat(p, n):
         x, y, z = p; c = coat(p, n)
         c = mix(c, INK, smooth(.085, .05, abs(y)) * smooth(2.04, 2.16, z) * smooth(2.44, 2.3, z) * smooth(.0, .5, n.x) * .9)     # a stroke of ink down the throat
@@ -168,15 +168,15 @@ if not CHICK:
     nail = (lambda p, n: FROST) if NANO else (lambda p, n: mix(ICE, SNOW, .35))
     K = 3 if NANO else 1
     for s, y in (('L', 1), ('R', -1)):
-        take(solid(limb([((.07, .165 * y, .83), .05), ((.075, .166 * y, .77), .053), ((.03, .168 * y, .55), .034), ((-.02, .17 * y, .3), .032), ((-.045, .17 * y, .15), .04)]), .014, 3, .3), ['leg' + s, 'shin' + s, 'foot' + s], horn, 1, 6)
+        take(solid(limb([((.07, .165 * y, .84), .040), ((.074, .166 * y, .77), .054), ((.060, .167 * y, .69), .036), ((.03, .168 * y, .55), .028), ((-.02, .17 * y, .3), .027), ((-.042, .17 * y, .16), .041)]), .014, 3, .3), ['leg' + s, 'shin' + s, 'foot' + s], horn, 1, 6)
         toes = [((.27, .17 * y), .03), ((.235, .29 * y), .027), ((.235, .055 * y), .027), ((-.19, .17 * y), .024)]
         for (tx, ty), r in toes:
             mid = (-.045 + (tx + .045) * .55, .17 * y + (ty - .17 * y) * .55)
-            take(solid(limb([((-.045, .17 * y, .12), .036), ((*mid, .055), r), ((tx, ty, .03), r * .8)]), .012, 2, .22), 'foot' + s, horn, 1)
-            d = V((tx - mid[0], ty - mid[1], 0)).normalized(); take(solid(limb([((tx, ty, .035), r * .7), (tuple(V((tx, ty, .03)) + d * .045), r * .45), (tuple(V((tx, ty, .008)) + d * .095), .004)]), .007, 1, .2), 'foot' + s, nail, K)
+            take(solid(limb([((-.045, .17 * y, .115), .034), (tuple(V((-.045, .17 * y, .115)).lerp(V((*mid, .066)), .55)), r * .74), ((*mid, .062), r * 1.10), (tuple(V((*mid, .062)).lerp(V((tx, ty, .034)), .5)), r * .72), ((tx, ty, .034), r * .98)]), .012, 2, .22), 'foot' + s, horn, 1)
+            d = V((tx - mid[0], ty - mid[1], 0)).normalized(); take(solid(limb([((tx, ty, .035), r * .7), (tuple(V((tx, ty, .034)) + d * .050), r * .52), (tuple(V((tx, ty, .004)) + d * .118), .003)]), .007, 1, .2), 'foot' + s, nail, K)
         for i, (dy, dx, l) in enumerate(((.03, .03, .15), (0, .045, .175), (-.03, .03, .15), (-.045 * 1, .0, .1))):
             a = V((.075, (.27 + dy) * y, .96)); b = a + V((dx * .7, dy * .5 * y, -l * .55)); c = b + V((dx * .9, 0, -l * .5))
-            take(solid(limb([(a, .026), (b, .022), (c, .017)]), .009, 2, .22), 'hand' + s, horn, 1); take(solid(limb([(c, .015), (c + V((.012, 0, -.045)), .009), (c + V((.035, 0, -.085)), .003)]), .006, 1, .2), 'hand' + s, nail, K)
+            take(solid(limb([(a, .027), (a.lerp(b, .55), .018), (b, .0245), (b.lerp(c, .55), .0155), (c, .0185)]), .009, 2, .22), 'hand' + s, horn, 1); take(solid(limb([(c, .015), (c + V((.012, 0, -.045)), .009), (c + V((.035, 0, -.085)), .003)]), .006, 1, .2), 'hand' + s, nail, K)
     beak = (lambda p, n: mix(STEEL, FROST, smooth(.35, .62, p.x))) if NANO else (lambda p, n: mix(mix(INK, SLATE, .6), mix(ICE, SNOW, .3), smooth(.36, .62, p.x)))
     take(solid(limb([((.235, 0, 2.54), .062), ((.33, 0, 2.532), .043), ((.47, 0, 2.505), .026), ((.6, 0, 2.47), .012), ((.68, 0, 2.442), .004)]), .009, 3, .3), 'head', beak, 1)
     take(solid(limb([((.23, 0, 2.495), .046), ((.33, 0, 2.492), .03), ((.46, 0, 2.472), .019), ((.63, 0, 2.436), .004)]), .009, 3, .3), 'jaw', beak, 1)
@@ -184,11 +184,11 @@ if not CHICK:
     DOWN, BACK = V((0, 0, -1)), V((-1, 0, 0))
     count = 0
     if not NANO:
-        count += plant(st, .040, lambda p: V((-.55 - .9 * smooth(1.6, 1.42, p.z), 0, -1)), lambda p: (.20, .05, .9) if p.z > 1.88 else (.135, .068, 1.0) if p.x > .05 else (.15, .08, 1.05), lambda p, n: (coat(p, n), mix(coat(p, n) * 1.08, SNOW, .4)), TORSO, power=4, lift=.03)
-        count += plant(sn, .029, lambda p: V((-1, 0, -.35)) if p.z > 2.46 else V((-.25, 0, -1)), lambda p: (.045, .026, .66) if p.z > 2.46 else (.074, .038, .95), lambda p, n: (neckcoat(p, n), neckcoat(p, n) * 1.1), NECK, lambda p, n: p.x < .2 and not (p.x > .13 and p.z > 2.5), power=6)
+        count += plant(st, .058, lambda p: V((-.55 - .9 * smooth(1.6, 1.42, p.z), 0, -1)), lambda p: (.23, .066, .9) if p.z > 1.88 else (.185, .096, 1.0) if p.x > .05 else (.20, .108, 1.05), lambda p, n: (coat(p, n), mix(coat(p, n) * 1.08, SNOW, .4)), TORSO, power=4, lift=.03)
+        count += plant(sn, .040, lambda p: V((-1, 0, -.35)) if p.z > 2.46 else V((-.25, 0, -1)), lambda p: (.058, .034, .66) if p.z > 2.46 else (.104, .056, .95), lambda p, n: (neckcoat(p, n), mix(neckcoat(p, n) * 1.1, SNOW, .12)), NECK, lambda p, n: p.x < .2 and not (p.x > .13 and p.z > 2.5), power=6)
         for i, s in enumerate('LR'):
-            count += plant(sl[i], .037, lambda p: V((-.35, 0, -1)), lambda p: (.15 - .07 * smooth(1.15, .88, p.z), .064, 1.0), lambda p, n: (legcoat(p, n), mix(legcoat(p, n), SNOW, .25)), ['hips', 'leg' + s, 'shin' + s], lambda p, n: p.z > .84)
-            count += plant(sa[i], .032, lambda p: V((-.6, 0, -1)), lambda p: (.115, .052, 1.0), lambda p, n: (armcoat(p, n), mix(armcoat(p, n), DUSK, .3)), ['chest', 'arm' + s, 'fore' + s, 'hand' + s], lambda p, n: p.z > 1.03, power=6)
+            count += plant(sl[i], .054, lambda p: V((-.35, 0, -1)), lambda p: (.205 - .095 * smooth(1.15, .88, p.z), .092 - .022 * smooth(1.1, .88, p.z), 1.0), lambda p, n: (legcoat(p, n), mix(legcoat(p, n), SNOW, .25)), ['hips', 'leg' + s, 'shin' + s], lambda p, n: p.z > .84)
+            count += plant(sa[i], .046, lambda p: V((-.6, 0, -1)), lambda p: (.158, .076, 1.0), lambda p, n: (armcoat(p, n), mix(armcoat(p, n), SNOW, .22)), ['chest', 'arm' + s, 'fore' + s, 'hand' + s], lambda p, n: p.z > 1.03, power=6)
     else:
         # Living ice: long plates run down the body in ordered rows, edges first.
         glow = lambda p, n: (mix(STEEL, NIGHT, .3 + .3 * rng.random()), FROST)

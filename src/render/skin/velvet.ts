@@ -18,7 +18,7 @@ import {
   vec3,
 } from 'three/tsl';
 import type { Look } from '../look';
-import { bump, drawn, quill, rgb, scatter, soften, vivid, type N, type Power } from './parts';
+import { bump, drawn, fringe, quill, rgb, scatter, soften, vivid, type N, type Power } from './parts';
 
 /**
  * Hide of the beasts built by tools/build_desman.py: no picture is wrapped around them, the colour comes with each point.
@@ -60,7 +60,9 @@ export function velvet(pw: Power, look: Look, alt: boolean, form = 0): THREE.Mes
     // Rows of scales on the tail, each one a small crescent.
     cell: N = mx_worley_noise_float(p.mul(vec3(17, 26, 17))),
     crease: N = smoothstep(0.34, 0.62, cell);
-  let paint: N = raw.mul(mix(float(1), lock.mul(0.17).add(fine.mul(0.07)).add(1), fur)).mul(crease.mul(scale).mul(-0.32).add(1));
+  let paint: N = raw
+    .mul(mix(float(1), smoothstep(-0.35, 0.4, lock).mul(0.13).add(0.93).add(fine.mul(0.03)), fur))
+    .mul(crease.mul(scale).mul(-0.32).add(1));
   let rough: N = mix(float(0.78), float(0.42), skin.max(scale)),
     shine: N = float(0),
     emit: N = paint.mul(vec3(0.07, 0.055, 0.075));
@@ -73,7 +75,7 @@ export function velvet(pw: Power, look: Look, alt: boolean, form = 0): THREE.Mes
       .mul(smoothstep(-0.3, 0.6, n.y))
       .mul(fur.mul(0.3).add(0.12)),
   );
-  const height: N = lock.mul(0.0035).mul(fur).sub(crease.mul(0.0035).mul(scale));
+  const height: N = lock.mul(0.0012).mul(fur).sub(crease.mul(0.0035).mul(scale));
   if (form === 1) {
     // Plates meet in fine seams that carry light; bells are turned metal with grooves, brightest at the lip.
     const seam: N = smoothstep(
@@ -185,7 +187,7 @@ export function nap(m: THREE.MeshStandardNodeMaterial, pw: Power, size: number):
     ),
     long: N = fur
       .mul(bare)
-      .mul(small ? 0.024 : 0.03)
+      .mul(small ? 0.012 : 0.011)
       .mul(snout.mul(0.86).add(0.14)),
     tuft: N = mx_noise_float(p.mul(small ? 15 : 9))
       .mul(0.4)
@@ -200,7 +202,7 @@ export function nap(m: THREE.MeshStandardNodeMaterial, pw: Power, size: number):
       .mul(0.5)
       .add(0.5);
   const there: N = long.greaterThan(0.002);
-  soften(m, hair.mul(0.55).add(lock.mul(0.45)).sub(K.mul(0.27).add(0.35)));
+  soften(m, hair.mul(0.55).add(lock.mul(0.45)).sub(K.mul(0.27).add(0.3)).sub(fringe().oneMinus()));
   m.maskNode = m.maskNode ? (m.maskNode as N).and(there) : there;
   const depth: N = K.mul(0.24).add(0.84);
   m.normalNode = normalViewGeometry;

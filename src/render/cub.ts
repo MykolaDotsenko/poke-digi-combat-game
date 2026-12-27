@@ -137,9 +137,10 @@ export class Cub {
       // a chick is mostly down, a little desman mostly fur: the same skin once more, in layers of fine hair
       const o = new THREE.SkinnedMesh(
         m.geometry,
-        shaggy ? undercoat(mane(pw, look, !!how.alt), pw, true) : furred ? nap(bare(), pw, 0.7) : down(plume(pw, !!how.alt), pw, true),
+        shaggy ? undercoat(mane(pw, look, !!how.alt), pw, true) : furred ? nap(bare(), pw, 0.7) : down(plume(pw, !!how.alt), pw),
       );
       o.bind(m.skeleton, m.bindMatrix);
+      o.receiveShadow = m.receiveShadow;
       o.frustumCulled = false;
       o.position.copy(m.position);
       o.quaternion.copy(m.quaternion);

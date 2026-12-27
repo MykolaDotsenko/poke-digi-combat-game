@@ -73,11 +73,11 @@ export function plume(pw: Power, alt: boolean, form = 0): THREE.MeshStandardNode
       .pow(2.2)
       .oneMinus()
       .sqrt(),
-    gap: N = smoothstep(0.22, 0.55, lock).mul(mix(float(0.5), float(0.36), great)),
+    gap: N = smoothstep(0.22, 0.55, lock).mul(mix(float(0.16), float(0.36), great)),
     fray: N = thread
       .mul(0.5)
       .add(0.5)
-      .mul(mix(float(0.2), float(0.09), great)),
+      .mul(mix(float(0.05), float(0.09), great)),
     whole: N = tip.mul(gap.add(fray).oneMinus());
   const inside: N = mix(float(1), whole.max(shaft.mul(step(along, 0.985)).mul(0.08)).sub(across), cut);
   // Loose down at the foot of every feather.

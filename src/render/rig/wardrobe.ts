@@ -9,7 +9,7 @@ import { forge } from '../regalia';
 import { contour, gilded, jewel } from '../skin/regalia';
 import { features } from '../skin/features';
 import { hide } from '../skin/hide';
-import { down, layered, pelt } from '../skin/pelt';
+import { layered, pelt } from '../skin/pelt';
 import { plume } from '../skin/plume';
 import { robe } from '../skin/robe';
 import { mane, undercoat } from '../skin/mane';
@@ -232,24 +232,24 @@ export class Wardrobe extends Skeleton {
     let hair: Body['hair'];
     const [skin] = parts,
       std = skin.m.userData.std as THREE.MeshStandardMaterial | undefined;
-    if (std && !form && !clad && (!map || r.look.coat === 'fur')) {
+    // Feathers are whole blades and need no hair between them.
+    if (std && !form && (map ? r.look.coat === 'fur' : furred || shaggy)) {
       const o = new THREE.SkinnedMesh(
         skin.m.geometry,
         map
           ? pelt(hide(char, std, map, pw, alt, 0, true) as THREE.MeshStandardNodeMaterial, std.map!, pw)
           : shaggy
             ? undercoat(mane(pw, r.look, alt), pw)
-            : furred
-              ? nap(velvet(pw, r.look, alt), pw, 2)
-              : down(plume(pw, alt), pw),
+            : nap(velvet(pw, r.look, alt), pw, 2),
       );
+      o.receiveShadow = !map; // hair lit in the shade of its own body would look like holes in the skin
       o.bind(skin.m.skeleton, skin.m.bindMatrix);
       o.frustumCulled = false;
       o.position.copy(skin.m.position);
       o.quaternion.copy(skin.m.quaternion);
       o.scale.copy(skin.m.scale);
       skin.m.parent!.add(o);
-      const [most, few] = map || furred || shaggy ? [7, 5] : [4, 3]; // down is short and needs fewer layers than fur
+      const [most, few] = map ? [7, 5] : [4, 3]; // combed coats are short and need fewer layers than fur
       hair = { m: o, g: [layered(lighter(skin.m.geometry, 1), most), layered(lighter(skin.m.geometry, 2), few)] };
     }
     const { eye } = form ? r.look.face.nano : r.look.face.body,

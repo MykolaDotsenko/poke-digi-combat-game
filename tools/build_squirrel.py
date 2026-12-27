@@ -7,6 +7,7 @@ import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from beast_kit import *
 from fur_locks import grow
+from beast_style import comb as brush_out, cuff, ear, lock, paw as toes
 
 NAME = sys.argv[sys.argv.index('--') + 1]; NANO = NAME.endswith('3'); CUB = NAME == 'zhyvka'
 begin()
@@ -45,7 +46,7 @@ def fang(b, y, l, k, bone, back=.05):
     take(solid(limb(pts), .0050, 4, .5), bone, (lambda p, n: mix(GLOW, HONEY, .3)) if NANO else amber(b.z, b.z - l), 4)
 
 
-def tail(line, long, seed, n, colour, wide=.17):
+def tail(line, long, seed, n, colour, wide=.26):
     """The tail: a bent brush whose locks stand out to both sides and flow to the tip."""
     pts = [V(p) for p, _ in line]
     def along(p):
@@ -55,7 +56,7 @@ def tail(line, long, seed, n, colour, wide=.17):
             if d < best[0]: best = (d, (b - a).normalized(), q, (i + t) / (len(pts) - 1))
         return best
     o = solid(limb(line), .0125, 6, .5); bones = ['hips', 'tail1', 'tail2', 'tail3']; tint = lambda p, n: colour(p, n, along(p)[3])
-    if not NANO: grow(o, n, lambda p, q: long * smooth(.03, .25, along(p)[3]) * (.80 + .50 * smooth(.25, .7, along(p)[3])), lambda p, q: along(p)[1] * .85 + (p - along(p)[2]).normalized() * .62, tint, bones, near=lambda c, t, sa, p: mix(mix(c * (.62 + .38 * smooth(0, .5, t)), RUST, smooth(.45, .85, t) * .55), HONEY, smooth(.84, 1, t) * .55), seed=seed, lift=.62, wide=wide, gap=.150, bend=-.35, droop=.16, rings=7, flat=.55)
+    if not NANO: brush_out(o, n, lambda p, q: long * smooth(.03, .25, along(p)[3]) * (.80 + .50 * smooth(.25, .7, along(p)[3])), lambda p, q: along(p)[1] * .85 + (p - along(p)[2]).normalized() * .62, tint, bones, near=lambda c, t, ridge, p: mix(mix(c * (.75 + .25 * smooth(0, .5, t)), RUST, smooth(.40, .85, t) * .70), HONEY, smooth(.80, 1, t) * .50) * (1 - .28 * smooth(.25, 0, ridge)), seed=seed, lift=.42, wide=wide, gap=.17, fall=.16, curl=.1, rings=7, fork=.7, wild=.3)
     take(o, bones, plate if NANO else tint, 2 if NANO else 0, 5, lambda p, n: .7, 3)
 
 
@@ -80,8 +81,8 @@ if not CUB:
     HEAD = [((.085, 0, 1.690), (.185, .180, .165)), ((.170, 0, 1.690), (.120, .135, .115)), ((.135, .105, 1.615), (.115, .085, .085)), ((.135, -.105, 1.615), (.115, .085, .085)), ((.235, .062, 1.758), (.050, .062, .026), (.1, .4, .45)), ((.235, -.062, 1.758), (.050, .062, .026), (-.1, .4, -.45))]
     snout = limb([((.215, 0, 1.635), (.098, .098, .078)), ((.300, 0, 1.622), (.066, .070, .056)), ((.345, 0, 1.620), (.036, .048, .042))]) + [((.315, .036 * y, 1.600), (.050, .042, .042)) for y in (1, -1)]
     for s, y in SIDES:
-        body += limb([((.0, .205 * y, 1.350), (.102, .094, .105)), ((-.01, .285 * y, 1.215), (.080, .076, .09)), ((-.01, .340 * y, 1.095), (.060, .058, .062)), ((.025, .380 * y, .985), (.070, .064, .080)), ((.07, .425 * y, .835), (.044, .044, .048))])
-        body += limb([((-.02, .130 * y, .81), (.180, .135, .160)), ((.055, .172 * y, .645), (.168, .118, .140)), ((.122, .195 * y, .490), (.090, .076, .080)), ((.02, .198 * y, .325), (.070, .056, .080)), ((-.066, .200 * y, .195), (.046, .043, .050)), ((-.050, .201 * y, .085), (.050, .046, .046))])
+        body += limb([((.0, .205 * y, 1.350), (.102, .094, .105)), ((-.01, .285 * y, 1.215), (.080, .076, .09)), ((-.01, .340 * y, 1.095), (.060, .058, .062)), ((.025, .380 * y, .985), (.058, .054, .075)), ((.07, .425 * y, .835), (.039, .039, .045))])
+        body += limb([((-.02, .126 * y, .81), (.168, .124, .155)), ((.045, .166 * y, .655), (.138, .100, .130)), ((.118, .194 * y, .495), (.074, .066, .075)), ((.035, .198 * y, .355), (.056, .047, .075)), ((-.066, .200 * y, .195), (.046, .043, .050)), ((-.050, .201 * y, .085), (.050, .046, .046))])
 
     def fur(p, n):
         x, y, z = p; ay = abs(y); s = 1 if y > 0 else -1; c = mix(SOOT, COAL, smooth(.12, -.12, x))
@@ -109,15 +110,15 @@ if not CUB:
         x, y, z = p; ay = abs(y); back = -n.x
         if z > 1.52 and ay < .30: return .15 * smooth(1.72, 1.64, z) * smooth(.17, .06, x) * smooth(.07, .13, ay)
         if ay > .24 and z > .78: return .11 * smooth(.35, .85, back)
-        if z > 1.18: return .17 * smooth(.35, .8, n.x) * smooth(1.44, 1.38, z)
+        if z > 1.06: return .19 * smooth(.35, .8, n.x) * smooth(1.32, 1.24, z)
         if z > .46: return .12 * smooth(.45, .85, back)
         return 0
-    tipped = lambda c, t, sa, p: mix(c * (.64 + .36 * smooth(0, .45, t)), mix(c, CREAM, .26), smooth(.5, 1, t))
+    tipped = lambda c, t, ridge, p: mix(c, mix(c, CREAM, .24), smooth(.5, 1, t)) * (1 - .20 * smooth(.25, 0, ridge) * smooth(.1, .5, t))
     o = solid(body, .0115, 9, .5); h = solid(HEAD + snout, .0085, 5, .55)
     if not NANO:
-        grow(o, 240, longs, comb, fur, ALL, near=tipped, seed=3, lift=.28, wide=.30, gap=.27, bend=.8)
-        grow(o, 90, lambda p, n: .22 * smooth(1.36, 1.40, p.z) * smooth(1.56, 1.52, p.z) * (1 if abs(p.y) < .2 else 0), comb, lambda p, n: SNOW if p.x > .03 else COAL, ['chest', 'head'], near=tipped, seed=11, lift=.6, wide=.28, gap=.19)
-        grow(h, 60, longs, comb, fur, ['head'], near=tipped, seed=5, lift=.46, wide=.25, gap=.24)
+        brush_out(o, 130, longs, comb, fur, ALL, near=tipped, seed=3, lift=lambda p, n: .16 if n.x > .3 else .28, wide=.32, gap=.29, fall=.45)
+        brush_out(o, 40, lambda p, n: .24 * smooth(1.36, 1.40, p.z) * smooth(1.56, 1.52, p.z) * (1 if abs(p.y) < .2 else 0), comb, lambda p, n: SNOW if p.x > .03 else COAL, ['chest', 'head'], near=tipped, seed=11, lift=.44, wide=.32, gap=.24, fall=.5)
+        brush_out(h, 34, longs, comb, fur, ['head'], near=tipped, seed=5, lift=.38, wide=.32, gap=.28)
     skin, K = (plate, 2) if NANO else (fur, 0)
     take(o, ALL, skin, K, 6, length, 5); take(h, 'head', skin, K, 9, length)
     # ---- nose, jaw, the two sabres ----
@@ -130,19 +131,24 @@ if not CUB:
             for i, (z, l, up) in enumerate(((1.635, .17, .05), (1.620, .20, -.01), (1.606, .16, -.07))): b = V((.325 - .02 * i, .062 * y, z)); part(tube([b, b + V((.02, l * .5 * y, up * .6)), b + V((-.04, l * y, up))], [.0040, .0028, .0011], 5), mat('line', 'fff0dc'), 'head')
     # ---- ears with long tufts ----
     for s, y in SIDES:
-        a, b, c = V((.030, .100 * y, 1.800)), V((.020, .145 * y, 1.905)), V((-.015, .170 * y, 2.010)); balls = []
-        for i in range(21):
-            t = i / 20; q = a.lerp(b, t * 2) if t < .5 else b.lerp(c, t * 2 - 1); w = .066 * (1 - t ** 2.2) + .004
-            for h_ in range(-5, 6): u = h_ / 5; balls.append((q + V((-.042 * (1 - u * u) * (1 - t * .7) + .018, u * w * y, 0)), .0155 * (1 - t * .45)))
-        take(solid(balls, .0070, 3, .55), 'crest', plate if NANO else lambda p, n: mix(COAL, ROSE * .62, smooth(.30, .60, n.x) * smooth(1.99, 1.92, p.z)), K, mark=lambda p, n: .10)
-        for j, (dx, dy, l) in enumerate(((-.02, .02, .20), (-.07, .05, .16), (.02, .05, .14))):
+        a, b, c = V((.028, .098 * y, 1.785)), V((.020, .145 * y, 1.905)), V((-.015, .172 * y, 2.020))
+        shell = lambda p, n, inside, u, t: plate(p, n) if NANO else mix(ROSE * .70, COAL, max(smooth(.70, .96, abs(u)), smooth(.70, .92, t))) if inside else mix(COAL, RUST, smooth(.6, 1, t) * .5)
+        ear((a, b, c), (.25, y, 0) if y > 0 else (-.25, 1, 0), (1, .30 * y, .05), .074, .042, .018, 'crest', shell, K, round_=2.3)
+        if not NANO:
+            for u, l in ((-.35, .08), (.05, .11), (.42, .08)): q = a + V((.012, u * .062 * y, .018)); lock((q, q + V((.022, 0, l * .4)), q + V((.022, .006 * y, l * .75)), q + V((.006, .012 * y, l))), (1, 0, .2), .014, lambda t, r: mix(CREAM, SNOW, t), [('crest', 1)], rings=5)
+        for j, (dx, dy, l) in enumerate(((-.03, .02, .21), (-.09, .05, .16), (.02, .055, .14))):
             tip = c + V((dx, dy * y, l)); take(solid(limb([(c - V((0, 0, .03)), .017), (c.lerp(tip, .5) + V((.012, 0, 0)), .014), (tip, .003)]), .0062, 2, .5), 'crest', (lambda p, n: GLOW) if NANO else (lambda p, n: mix(COAL, RUST, smooth(2.04, 2.16, p.z))), 3 if NANO else 5, mark=lambda p, n: smooth(1.99, 2.2, p.z))
     # ---- the tail ----
-    tail([((-.13, 0, .83), .075), ((-.30, 0, .80), .078), ((-.48, 0, .87), .100), ((-.62, 0, 1.06), .110), ((-.70, 0, 1.30), .118), ((-.72, 0, 1.56), .118), ((-.72, 0, 1.78), .100), ((-.84, 0, 1.94), .070), ((-1.00, 0, 1.96), .030)], .34, 21, 620, ringed)
+    tail([((-.13, 0, .83), .075), ((-.30, 0, .80), .078), ((-.48, 0, .87), .100), ((-.62, 0, 1.06), .110), ((-.70, 0, 1.30), .118), ((-.72, 0, 1.56), .118), ((-.72, 0, 1.78), .100), ((-.84, 0, 1.94), .070), ((-1.00, 0, 1.96), .030)], .36, 21, 300, ringed)
     # ---- paws ----
     for s, y in SIDES:
-        paw((.07, .425 * y, .835), (.22, .14 * y, -1), (1, 0, .2), (0, 1 * y, .22), 1.02, 'hand' + s, skin if NANO else lambda p, n: mix(COAL, RUST, .55), [(-.58, .100), (-.18, .128), (.20, .126), (.58, .102)])
-        paw((-.060, .200 * y, .060), (1, .14 * y, -.02), (0, 1, 0), (0, 0, 1), 1.34, 'foot' + s, skin if NANO else lambda p, n: mix(COAL, RUST, .55), [(-.55, .100), (-.18, .128), (.18, .128), (.55, .100)])
+        glove = skin if NANO else lambda p, n: mix(COAL, RUST, .62); own = dict(nail=(lambda p, n: GLOW) if NANO else (lambda p, n: AMBER * .85), kind=K, pad=None if NANO else mat('nose', 'd98a86'), palm=.047, r=.026)
+        toes((.07, .425 * y, .835), (.22, .14 * y, -1), (1, 0, .2), (0, 1 * y, .22), 1.02, 'hand' + s, glove, [(-.62, .112), (-.20, .142), (.22, .140), (.62, .114)], spread=.070, **own)
+        toes((-.045, .200 * y, .056), (1, .14 * y, -.02), (0, 1, 0), (0, 0, 1), 1.30, 'foot' + s, glove, [(-.58, .110), (-.19, .142), (.19, .142), (.58, .110)], spread=.066, foot=True, **own)
+        if not NANO:
+            sleeve = lambda t, r: mix(mix(COAL, RUST, .30), RUST, .6 * smooth(.3, 1, t)) * (.84 + .16 * r)
+            cuff((.066, .420 * y, .880), (.15, .1 * y, -1), (0, y, 0), .048, 9, .098, .026, sleeve, [('fore' + s, .55), ('hand' + s, .45)], seed=3)
+            cuff((-.062, .200 * y, .165), (.12, 0, -1), (1, 0, 0), .048, 9, .105, .028, sleeve, [('shin' + s, .6), ('foot' + s, .4)], seed=4)
         eye((.246, .094 * y, 1.700), y, .66, 1.08, 'eyes')
     if not NANO:   # ---- a tube of birch bark with somebody's news in it, on a red strap ----
         strap = [V((.030 + .185 * math.cos(a), .205 * math.sin(a), 1.225 + .115 * math.sin(a))) for a in (i / 32 * math.tau for i in range(33))]
@@ -205,20 +211,21 @@ else:
         return mix(c, RUST, smooth(.12, .05, z) * .7)
     ALL = ['hips', 'chest', 'head'] + [b + s for s in 'LR' for b in ('legF', 'legB')]
     o = solid(body, .0100, 6, .6)
-    grow(o, 110, lambda p, n: (.085 * smooth(.35, .8, n.x) if .24 < p.z < .34 else .075 * smooth(.09, .14, abs(p.y)) * smooth(.18, .08, p.x) if .40 < p.z < .56 else 0), lambda p, n: V((-.5, .5 if p.y > 0 else -.5, -.7)), fluff, ALL, near=lambda c, t, sa, p: mix(c, mix(c, CREAM, .3), t), seed=4, lift=.4, wide=.32, gap=.26)
+    brush_out(o, 60, lambda p, n: (.085 * smooth(.35, .8, n.x) if .24 < p.z < .34 else .075 * smooth(.09, .14, abs(p.y)) * smooth(.18, .08, p.x) if .40 < p.z < .56 else 0), lambda p, n: V((-.5, .5 if p.y > 0 else -.5, -.7)), fluff, ALL, near=lambda c, t, ridge, p: mix(c, mix(c, CREAM, .3), t) * (1 - .18 * smooth(.25, 0, ridge)), seed=4, lift=.34, wide=.40, gap=.30)
     take(o, ALL, fluff, 0, 6, lambda p, n: .10 if p.z > .4 and p.x > .16 else .5, 5)
     take(solid([((.348, 0, .444), (.018, .025, .018))], .0055, 2, .7), 'head', lambda p, n: ROSE, 1, mark=lambda p, n: 0)
     take(solid(limb([((.18, 0, .378), (.055, .058, .028)), ((.26, 0, .368), (.036, .034, .020))]), .0075, 4, .6), 'jaw', lambda p, n: SNOW * .97, 0, mark=lambda p, n: .1)
     part(ball((.245, 0, .385), (.050, .026, .008)), mat('mouth', '6a2338'), 'jaw')
     for s, y in SIDES:
         fang((.298, .032 * y, .410), y, .088, .62, 'head', .015)
-        a, c = V((.055, .105 * y, .60)), V((.030, .150 * y, .735)); balls = [(a.lerp(c, i / 12) + V((-.028 * (1 - u * u) + .012, u * .050 * (1 - (i / 12) ** 2.2) * y, 0)), .012 * (1 - .4 * i / 12)) for i in range(13) for u in (-1, -.5, 0, .5, 1)]
-        take(solid(balls, .0062, 3, .6), 'ear' + s, lambda p, n: mix(COAL, ROSE * .62, smooth(.3, .6, n.x)), 0, mark=lambda p, n: .1)
+        a, c = V((.055, .105 * y, .60)), V((.030, .150 * y, .735))
+        shell = lambda p, n, inside, u, t: mix(ROSE * .70, COAL, max(smooth(.70, .96, abs(u)), smooth(.72, .94, t))) if inside else COAL
+        ear((a, a.lerp(c, .5) + V((.008, .008 * y, 0)), c), (.25, y, 0) if y > 0 else (-.25, 1, 0), (1, .25 * y, .05), .054, .028, .014, 'ear' + s, shell, 0, round_=2.3)
         for dy, l in ((.01, .10), (.035, .075)): take(solid(limb([(c, .012), (c + V((-.03, dy * y, l)), .003)]), .0055, 1, .5), 'ear' + s, lambda p, n: mix(COAL, RUST, .5), 5, mark=lambda p, n: smooth(.72, .84, p.z))
         eye((.262, .086 * y, .505), y, .60, 1.04, 'eyes')
         paw((.085, .120 * y, .030), (1, .1 * y, 0), (0, 1, 0), (0, 0, 1), .56, 'legF' + s, lambda p, n: mix(COAL, RUST, .5), [(-.5, .10), (0, .12), (.5, .10)])
         paw((-.13, .150 * y, .032), (1, .15 * y, 0), (0, 1, 0), (0, 0, 1), .72, 'legB' + s, lambda p, n: mix(COAL, RUST, .5), [(-.5, .10), (0, .12), (.5, .10)])
         for z, l, up in ((.445, .11, .03), (.432, .12, -.02)): b = V((.285, .045 * y, z)); part(tube([b, b + V((.01, l * .5 * y, up * .6)), b + V((-.03, l * y, up))], [.0030, .0022, .001], 5), mat('line', 'fff0dc'), 'head')
-    tail([((-.20, 0, .19), .050), ((-.31, 0, .19), .058), ((-.40, 0, .28), .080), ((-.45, 0, .43), .100), ((-.46, 0, .60), .102), ((-.48, 0, .74), .074), ((-.56, 0, .82), .030)], .215, 22, 330, ringed)
+    tail([((-.20, 0, .19), .050), ((-.31, 0, .19), .058), ((-.40, 0, .28), .080), ((-.45, 0, .43), .100), ((-.46, 0, .60), .102), ((-.48, 0, .74), .074), ((-.56, 0, .82), .030)], .225, 22, 190, ringed)
     part(ball((.120, 0, .285), (.018, .024, .028)), mat('gem', 'ffc65a'), 'chest')
 finish(NAME)

@@ -136,7 +136,7 @@ npx vite preview # подивитися зібране; просто відкр�
 - `tools/build_mokosha.py`: `mokosha`, `mokosha3`, `nytochka` або `mokosha-ewe` (вівця; з неї ж складається отара).
 - `tools/build_svaroh.py`: `svaroh`, `svaroh3`, `kovalyk` або `svaroh-falcon` (вогняний сокіл).
 - `tools/build_morana.py`: `morana`, `morana3`; `tools/morana_idol.py -- spliushka` і `tools/morana_owl.py -- morana-owl` (біла сова). Її бачать лише в розділі «Капище».
-- `tools/build_siroman.py`: `siroman`, `siroman3`, `sirko` або `siroman-pack` (вовк зі зграї); пасма шерсті садить `tools/fur_locks.py`.
+- `tools/build_siroman.py`: `siroman`, `siroman3`, `sirko` або `siroman-pack` (вовк зі зграї); пасма шерсті, манжети, вуха й лапи з окремими пальцями робить `tools/beast_style.py` (спільний стиль Сіромана, Мисі й Вихлуни), старіші пасма для нано-форм і зграї садить `tools/fur_locks.py`.
 - `tools/build_steppe.py`: усе, що стоїть і живе в луках пригоди (`-- all`), і Полудниця (`-- lady`, креслення в `tools/steppe_lady.py`). Небо степу малює `tools/arena/steppe.c`. `-- forest`: ліс, його звірі й Лісовик (креслення в `tools/forest_things.py`); далину лісу малює `tools/arena/forest.c` (`HOUR=dusk|deep|dawn`).
 - `tools/vyrii_things.py`: крона Дуба, її мешканці й Чорнобог; збирає їх `python tools/build_steppe.py -- vyrii`.
 - `tools/lukomore_things.py`: берег, острів, Риба, мешканці й Вировій; `python tools/build_steppe.py -- lukomore`. Три неба малює `tools/arena/lukomore.c`.

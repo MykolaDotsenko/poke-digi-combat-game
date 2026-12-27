@@ -51,6 +51,9 @@ export function scatter(m: THREE.MeshStandardNodeMaterial, p: N, pw: Power) {
   m.emissiveNode = (m.emissiveNode as N).add(pw.tint.mul(smoothstep(0.2, 0, h.sub(pw.gone)).mul(smoothstep(0, 0.05, pw.gone))).mul(2.2));
 }
 
+/** 1 where a coat is seen from the side: only there do single hairs show, elsewhere a drawn coat is one clean surface. */
+export const fringe = (): N => smoothstep(0.52, 0.86, normalViewGeometry.z.abs().oneMinus());
+
 /** Bends the surface normal by the slope of a height function, no textures needed. */
 export function bump(h: N, strength: number | N): N {
   const px: N = dFdx(positionView),
