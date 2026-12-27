@@ -21,6 +21,7 @@ export class Troupe extends Scenery {
   set onsign(f: Stage['onsign']) {
     this.stage.onsign = f;
   }
+  /** `level` = -1 (larger than the screen), 0 (everything) … 4 (the plainest). `auto` = it may change by itself. */
   quality(level: number, auto: boolean) {
     this.level = level;
     this.auto = auto;
@@ -28,10 +29,18 @@ export class Troupe extends Scenery {
     // Only the last step makes the canvas itself coarser; before that a smaller picture is enlarged along its edges.
     this.ratio = level < 4 ? 1 : 0.55;
     this.useBloom = level < 4;
-    this.lens.use((['whole', 'rich', 'plain', 'bare', 'bare'] as const)[level], [1, 0.8, 0.66, 0.53, 0.82][level]);
     this.trim();
     this.stage.lush(level < 2 ? 1 : level < 4 ? 0.55 : 0.25);
     this.resize();
+    this.focusLens();
+  }
+  resize() {
+    super.resize();
+    if (this.level < 0) this.focusLens();
+  }
+  private focusLens() {
+    if (this.level < 0) this.lens.use('peak', this.spare());
+    else this.lens.use((['whole', 'rich', 'plain', 'bare', 'bare'] as const)[this.level], [1, 0.8, 0.66, 0.53, 0.82][this.level]);
   }
   protected dex = false;
   /** stage of growth the bestiary shows now */
@@ -40,7 +49,7 @@ export class Troupe extends Scenery {
   protected trim() {
     const weak = this.level > 1;
     for (const c of this.cubs) c.detail(this.dex && !weak ? 0 : weak ? 2 : 1);
-    for (const r of [...this.rigs, this.crown]) r?.thin(weak ? 2 : this.level ? 1 : 0);
+    for (const r of [...this.rigs, this.crown]) r?.thin(weak ? 2 : this.level > 0 ? 1 : 0);
   }
   /** Lets one of the two move its mouth for so many ticks; 0 = be quiet. */
   speak(by: number, ticks: number) {

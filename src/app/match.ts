@@ -18,8 +18,9 @@ import { hail } from '../banter';
 /** How a fight begins: who meets whom, where, and what has to be fetched first. */
 
 /** Automatic quality remembers what this device could manage. */
-export const QUALITY = { auto: 'Графіка: авто', high: 'Графіка: висока', low: 'Графіка: економна' };
-export const picture = () => view.quality(cfg.gfx === 'high' ? 0 : cfg.gfx === 'low' ? 3 : cfg.slow, cfg.gfx === 'auto');
+export const QUALITY = { auto: 'Графіка: авто', peak: 'Графіка: максимальна', high: 'Графіка: висока', low: 'Графіка: економна' };
+export const picture = () =>
+  view.quality(cfg.gfx === 'peak' ? -1 : cfg.gfx === 'high' ? 0 : cfg.gfx === 'low' ? 3 : cfg.slow, cfg.gfx === 'auto');
 /** In a free fight each side comes in the stage it has chosen; on a journey everybody has to grow. */
 export const free = () => cfg.mode === 'cpu' || cfg.mode === 'duo';
 export const stages = (): [Stage, Stage] => (free() && !live.trip ? [cfg.stage.me, cfg.stage.foe] : [1, 1]);

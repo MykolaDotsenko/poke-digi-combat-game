@@ -148,7 +148,7 @@ export function hide(
       .mul(shade);
   m.emissiveNode = paint
     .mul(vec3(0.03, 0.028, 0.045))
-    .add(paint.mul(vec3(0.34, 0.13, 0.09)).mul(flesh))
+    .add(paint.mul(storm ? vec3(0.2, 0.11, 0.2) : vec3(0.34, 0.13, 0.09)).mul(flesh))
     .add(
       paint
         .mul(0.9)

@@ -29,5 +29,5 @@ export function speedLine() {
   const s = speed(),
     { width, height, level, card } = view.device();
   const how = s ? (s.low > 50 ? 'плавно' : s.low > 28 ? 'терпимо' : 'гальмує') : '';
-  return `${s ? `Швидкість: <b>${Math.round(s.fps)}</b> кадрів/с, найгірше <b>${Math.round(s.low)}</b>, ${how}. Код ${s.page.toFixed(1)} мс` : 'Швидкість з’явиться після кількох секунд бою'}<br>${width}×${height}, якість ${5 - level} з 5${card ? `, ${card.replace(/[<>&]/g, '')}` : ''}`;
+  return `${s ? `Швидкість: <b>${Math.round(s.fps)}</b> кадрів/с, найгірше <b>${Math.round(s.low)}</b>, ${how}. Код ${s.page.toFixed(1)} мс` : 'Швидкість з’явиться після кількох секунд бою'}<br>${width}×${height}, якість ${level < 0 ? 'найвища' : `${5 - level} з 5`}${card ? `, ${card.replace(/[<>&]/g, '')}` : ''}`;
 }

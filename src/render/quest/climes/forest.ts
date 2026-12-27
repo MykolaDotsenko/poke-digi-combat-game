@@ -81,6 +81,7 @@ export const forestAir = new Climate({
     deep: (w) => blend(w, vec3(0.9, 0.42, 0.1), vec3(0.05, 0.75, 0.55), vec3(0.16, 0.4, 0.95), vec3(0.3, 0.75, 0.35)),
     vapour: (w) => blend(w, vec3(1, 0.72, 0.42), vec3(0.32, 0.95, 0.78), vec3(0.42, 0.66, 1), vec3(0.8, 0.98, 0.72)),
     litter: 1,
+    crowns: 1,
   },
   growth: {
     // short moss and tufts of sedge: a forest has no wheat

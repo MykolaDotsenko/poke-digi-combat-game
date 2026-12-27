@@ -51,7 +51,7 @@ export function pause() {
     save();
   };
   $('#gfx').onclick = (e) => {
-    cfg.gfx = cfg.gfx === 'auto' ? 'high' : cfg.gfx === 'high' ? 'low' : 'auto';
+    cfg.gfx = cfg.gfx === 'auto' ? 'peak' : cfg.gfx === 'peak' ? 'high' : cfg.gfx === 'high' ? 'low' : 'auto';
     if (cfg.gfx === 'auto') cfg.slow = 0;
     picture();
     save();

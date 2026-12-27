@@ -105,6 +105,7 @@ export const vyriiAir: Climate = new Climate({
     deep: (w) => blend(w, vec3(0.62, 0.74, 0.95), vec3(0.95, 0.68, 0.3), vec3(0.06, 0.09, 0.24), vec3(0.5, 0.3, 0.34)),
     vapour: (w) => blend(w, vec3(1, 1, 1), vec3(1, 0.88, 0.6), vec3(0.34, 0.44, 0.86), vec3(1, 0.78, 0.66)),
     litter: 0.5,
+    crowns: 0.6,
   },
   growth: {
     long: (w, clump, seat, off) =>

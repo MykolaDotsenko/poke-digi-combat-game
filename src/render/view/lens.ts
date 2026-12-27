@@ -17,6 +17,7 @@ import {
   mx_noise_float,
   perspectiveDepthToViewZ,
   screenCoordinate,
+  screenSize,
   sin,
   smoothstep,
   uniform,
@@ -41,8 +42,8 @@ export interface Smear {
   /** thickness of the limb, in shares of the height */ wide: number;
 }
 
-/** How much is done to a picture: everything at full size, everything on a smaller one, no shadows of contact, beams and mist, or colour alone. */
-export type Finish = 'whole' | 'rich' | 'plain' | 'bare';
+/** How much is done to a picture: everything and larger than the screen, everything at full size, everything on a smaller one, no shadows of contact, beams and mist, or colour alone. */
+export type Finish = 'peak' | 'whole' | 'rich' | 'plain' | 'bare';
 
 /**
  * What a camera adds to a drawn picture: darkness where things touch, softness far behind the fighters, limbs smeared
@@ -325,8 +326,22 @@ export class Lens {
     const seen = (picture: N): N => still(renderOutput(vec4(this.grade(picture), 1))),
       best: N = still(fxaa(seen(inked(rich).add(glow)))),
       good: N = still(fxaa(seen(inked(plain).add(glow))));
+    // A picture larger than the screen is gathered back into it: every point of the screen is the mean of all that lies under it.
+    const under: N = vec2(1, 1).div(screenSize).mul(0.25),
+      fine: N = rtt(
+        best
+          .sample(uv().add(under.mul(vec2(-1, -0.4))))
+          .add(best.sample(uv().add(under.mul(vec2(0.4, -1)))))
+          .add(best.sample(uv().add(under.mul(vec2(1, 0.4)))))
+          .add(best.sample(uv().add(under.mul(vec2(-0.4, 1)))))
+          .mul(0.25),
+        null as unknown as number,
+        null as unknown as number,
+        { type: THREE.UnsignedByteType, depthBuffer: false } as object,
+      );
     this.post.outputColorTransform = false;
     this.outputs = {
+      peak: sharpen(fine, 0.9),
       whole: sharpen(best, 0.35),
       rich: fsr1(best, 0.2),
       plain: fsr1(good, 0.2),

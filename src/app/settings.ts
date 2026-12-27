@@ -34,7 +34,7 @@ const FRESH = {
   /** the legend of the Oak has been heard */ saga: false,
   fights: 0,
   record: 0,
-  gfx: 'auto' as 'auto' | 'high' | 'low',
+  gfx: 'auto' as 'auto' | 'peak' | 'high' | 'low',
   slow: 0,
   done: [] as string[],
   /** the adventure: how far each mission has been walked, by `hero/mission` */ quest: {} as Record<string, Saved>,

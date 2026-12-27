@@ -1,4 +1,4 @@
-import { mix, mx_noise_float, smoothstep, uniform, vec3 } from 'three/tsl';
+import { mix, mx_noise_float, sin, smoothstep, uniform, vec3 } from 'three/tsl';
 import type { Air } from '../lands/kit';
 
 /**
@@ -32,6 +32,7 @@ export interface Soil {
   vapour: (w: Mask) => N;
   /** snow, ice and hoarfrost lie where the first weather is */ cold?: boolean;
   /** dead leaves on everything flat: 0 = none */ litter?: number;
+  /** light that falls through crowns in spots: 0 = open sky */ crowns?: number;
 }
 /** What grows on it. */
 export interface Growth {
@@ -145,6 +146,14 @@ const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))
 /** Four colours, one for each weather. */
 export const blend = (w: Mask, first: N, second: N, third: N, last: N): N =>
   mix(mix(mix(second, first, w.first), third, w.third), last, w.last);
+/** Spots of light under trees, swaying with their crowns: darker and brighter than 1 by turns. */
+export const dapple = (t: N, x: N, z: N, much: number): N => {
+  const sway: N = sin(t.mul(0.6).add(x.mul(0.4))).mul(0.12),
+    spot: N = mx_noise_float(vec3(x.mul(0.85).add(z.mul(0.3)).add(sway), z.mul(1.05), 21)).add(
+      mx_noise_float(vec3(x.mul(2.3).add(sway.mul(2)), z.mul(2.7), 8)).mul(0.45),
+    );
+  return mix(1, mix(0.66, 1.75, smoothstep(0.02, 0.42, spot)), much);
+};
 /** Gusts that roll over the country as bands of light. */
 export const gust = (t: N, x: N, z: N): N =>
   mx_noise_float(vec3(x.mul(0.3).add(t.mul(0.7)), z.mul(0.45), t.mul(0.12)))

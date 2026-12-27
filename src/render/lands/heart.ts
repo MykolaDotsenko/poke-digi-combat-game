@@ -259,13 +259,13 @@ const grow: Land['grow'] = async (k) => {
 /** The cave under the bottom of the lake, where all wires of Kodria hang like roots. */
 export const heart: Land = {
   air: {
-    sun: ['#ffe2bd', 2.5],
-    sky: ['#4a4a86', 0.62],
+    sun: ['#ffe2bd', 3.3],
+    sky: ['#6464a8', 0.95],
     ground: '#7a4a2e',
     rift: ['#ffb052', 4.4],
     kick: ['#5fc0ea', 3.6],
     fog: '#191424',
-    shine: 0.95,
+    shine: 1.35,
     wet: 0.3,
     warm: '#ffb866',
     glare: [2.6, 6, 0.12, '#ffb45c'],

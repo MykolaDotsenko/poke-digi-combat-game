@@ -42,7 +42,7 @@ def stump():
     """Somebody has cut it, and it has not forgotten. The lid is its upper jaw."""
     b = limb([((0, 0, .02), (.46, .46, .10)), ((0, 0, .22), (.37, .38, .20)), ((0, 0, .44), (.35, .36, .16))])
     for i in range(7): a = i / 7 * math.tau + .2; b += limb([((.28 * math.cos(a), .28 * math.sin(a), .20), .12), ((.50 * math.cos(a), .50 * math.sin(a), .06), .085), ((.70 * math.cos(a + .2), .70 * math.sin(a + .2), -.02), .045)])
-    take(solid(b, .026, 3, .3), 'x', bark, 0, mark=TIGHT)
+    take(solid(b, .026, 3, .3), 'x', bark, 7, mark=TIGHT)
     for i in range(13): a = (i - 6) * .27; part(ball((.325 * math.cos(a), .335 * math.sin(a), .60), (.034, .034, .085), seg=7), mat('teeth', 'f0e2bc'), 'x')
     take(ball((.06, 0, .565), (.28, .29, .03), seg=20), 'x', flat(lin('5a1420')), 1); pack('stump_body')
     o = solid(limb([((0, 0, .10), (.37, .38, .10)), ((-.01, 0, .20), (.36, .36, .08))]) + [((.30, .15 * s, .20), (.08, .09, .07)) for s in (1, -1)], .024, 3, .35)
@@ -180,12 +180,12 @@ def idol():
 def trees():
     """Those who walk at night and stand by day."""
     # a pine: a bare tall trunk, a crown like a cloud
-    trunk = [(0, 0, -.3), (.06, 0, 1.2), (-.05, .05, 3), (.08, .02, 5.2), (.02, 0, 7.4), (.12, 0, 9)]; take(tube(trunk, [.34, .25, .22, .19, .14, .05], 14), 'x', lambda p, n: mix(bark(p, n, .3), lin('b8683a') * (.6 + .5 * noise(p, 9)), smooth(3, 5.5, p.z)), 0, mark=TIGHT)
-    for i in range(6): a = i / 6 * math.tau; take(tube([(.18 * math.cos(a), .18 * math.sin(a), .25), (.42 * math.cos(a), .42 * math.sin(a), .02), (.75 * math.cos(a + .2), .75 * math.sin(a + .2), -.12)], [.13, .09, .03], 7), 'x', bark, 0, mark=TIGHT)
-    for i in range(13): z = 5.4 + i * .29; a = i * 2.4; r = 1.75 - .11 * i; q = (r * math.cos(a), r * math.sin(a), z + .35); take(tube([(.04, 0, z), (q[0] * .5, q[1] * .5, z + .10), q], [.06, .04, .012], 6), 'x', bark, 0, mark=TIGHT); leaves(q, 330, .34, .66, (NEEDLE, NEEDLEL), .45, .11); leaves((q[0] * .5, q[1] * .5, z + .3), 90, .32, .48, (NEEDLE, NEEDLEL), .45, .11)
+    trunk = [(0, 0, -.3), (.06, 0, 1.2), (-.05, .05, 3), (.08, .02, 5.2), (.02, 0, 7.4), (.12, 0, 9)]; take(tube(trunk, [.34, .25, .22, .19, .14, .05], 14), 'x', lambda p, n: mix(bark(p, n, .3), lin('b8683a') * (.6 + .5 * noise(p, 9)), smooth(3, 5.5, p.z)), 7, mark=TIGHT)
+    for i in range(6): a = i / 6 * math.tau; take(tube([(.18 * math.cos(a), .18 * math.sin(a), .25), (.42 * math.cos(a), .42 * math.sin(a), .02), (.75 * math.cos(a + .2), .75 * math.sin(a + .2), -.12)], [.13, .09, .03], 7), 'x', bark, 7, mark=TIGHT)
+    for i in range(13): z = 5.4 + i * .29; a = i * 2.4; r = 1.75 - .11 * i; q = (r * math.cos(a), r * math.sin(a), z + .35); take(tube([(.04, 0, z), (q[0] * .5, q[1] * .5, z + .10), q], [.06, .04, .012], 6), 'x', bark, 7, mark=TIGHT); leaves(q, 330, .34, .66, (NEEDLE, NEEDLEL), .45, .11); leaves((q[0] * .5, q[1] * .5, z + .3), 90, .32, .48, (NEEDLE, NEEDLEL), .45, .11)
     soft(.10, None); pack('pine')
     # a spruce: skirts down to the ground; the shy one that stands across the way is of the same kind
-    take(tube([(0, 0, -.2), (.03, 0, 3), (0, 0, 6.6)], [.22, .13, .02], 10), 'x', bark, 0, mark=TIGHT); many = []
+    take(tube([(0, 0, -.2), (.03, 0, 3), (0, 0, 6.6)], [.22, .13, .02], 10), 'x', bark, 7, mark=TIGHT); many = []
     for t in range(15):
         z = .75 + t * .40; r = 1.62 * (1 - t / 16.5)
         for i in range(int(210 * (1 - t / 22))): a = rnd.random() * math.tau; u = rnd.uniform(.25, 1); many.append((V((math.cos(a) * r * u, math.sin(a) * r * u, z - .26 * u * r + rnd.uniform(-.08, .1))), V((math.cos(a), math.sin(a), -.42)), .44 * rnd.uniform(.7, 1.2), .036, .35))
@@ -194,7 +194,7 @@ def trees():
     b = limb([((0, 0, -.2), (.95, .90, .5)), ((.05, 0, 1.0), (.62, .60, .6)), ((-.05, 0, 2.6), (.52, .52, .8)), ((.05, 0, 4.2), (.60, .55, .6))])
     for i in range(8): a = i / 8 * math.tau + .3; b += limb([((.55 * math.cos(a), .55 * math.sin(a), .5), .24), ((1.1 * math.cos(a), 1.1 * math.sin(a), .10), .17), ((1.8 * math.cos(a + .25), 1.8 * math.sin(a + .25), -.10), .07)])
     for i in range(5): a = i / 5 * math.tau; b += limb([((.2 * math.cos(a), .2 * math.sin(a), 4.2), .30), ((1.2 * math.cos(a), 1.2 * math.sin(a), 5.4), .20), ((2.4 * math.cos(a + .3), 2.4 * math.sin(a + .3), 6.0), .09)])
-    hollow = lambda p: smooth(.42, .30, V(((p.y - .05) * 1.25, (p.z - 1.75) * .72)).length) * (p.x > .1); take(solid(b, .06, 3, .3), 'x', lambda p, n: mix(bark(p, n, .75), SOOT * .2, hollow(p)), 0, mark=TIGHT)
+    hollow = lambda p: smooth(.42, .30, V(((p.y - .05) * 1.25, (p.z - 1.75) * .72)).length) * (p.x > .1); take(solid(b, .06, 3, .3), 'x', lambda p, n: mix(bark(p, n, .75), SOOT * .2, hollow(p)), 7, mark=TIGHT)
     for i in range(5):
         a = i / 5 * math.tau
         for u, z in ((1.0, 6.4), (2.0, 6.7), (2.8, 6.2)): leaves((u * math.cos(a + .2), u * math.sin(a + .2), z), 170, .34, .98)
@@ -214,7 +214,7 @@ def floor():
     pack('shrooms')
     for x, y, r, h in ((0, 0, .22, .38), (.27, .12, .14, .24), (-.18, .18, .10, .17)): cap((x, y, h), r, h + .05)
     pack('agaric')
-    take(tube([(-1.7, 0, .24), (-.6, .06, .30), (.5, -.03, .28), (1.6, .05, .34)], [.30, .28, .25, .22], 14), 'x', lambda p, n: mix(mix(BARKD, BARKL, .2 + .6 * abs(math.sin(math.atan2(p.z - .28, p.y) * 6 + 2 * math.sin(p.x * 3)))), MOSS * 1.1, .9 * smooth(.3, .8, n.z + .2 * noise(p, 4))), 0, mark=TIGHT)
+    take(tube([(-1.7, 0, .24), (-.6, .06, .30), (.5, -.03, .28), (1.6, .05, .34)], [.30, .28, .25, .22], 14), 'x', lambda p, n: mix(mix(BARKD, BARKL, .2 + .6 * abs(math.sin(math.atan2(p.z - .28, p.y) * 6 + 2 * math.sin(p.x * 3)))), MOSS * 1.1, .9 * smooth(.3, .8, n.z + .2 * noise(p, 4))), 8, mark=TIGHT)
     for x in (-1.70, 1.60): take(ball((x, 0 if x < 0 else .05, .24 if x < 0 else .34), (.02, .27 if x < 0 else .20, .27 if x < 0 else .20), seg=18), 'x', lambda p, n: mix(FLESH * .55, FLESH, .5 + .5 * math.sin(math.hypot(p.y, p.z - .27) * 80)), 0)
     for i in range(7): x = -1.2 + i * .4; take(ball((x, .26, .34 + .03 * math.sin(i * 2)), (.10, .11, .028), seg=12), 'x', lambda p, n: mix(lin('a85a24'), lin('ffd89a'), smooth(-.2, .8, n.z)), 1)
     pack('log')

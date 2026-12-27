@@ -24,6 +24,7 @@ import { LANDS } from './lands';
 import { toView, type N } from './lands/kit';
 import { weld, weldable } from './light';
 import { Cracks, Quake } from './quake';
+import { lay } from './strokes';
 import { load, unpack } from './unpack';
 
 const image = async (name: string, srgb: boolean, repeat = false) => {
@@ -102,7 +103,10 @@ export class Stage {
       image('ring-relief', false),
       image('rock-relief', false, true),
       load('arena/ruins.glb.gz'),
-    ]).then(([c, r, rock, ruins]) => {
+      image('turf', false, true),
+      image('litter', false, true),
+    ]).then(([c, r, rock, ruins, turf, litter]) => {
+      lay(turf, litter);
       this.ring = [c, r];
       this.rock = rock;
       ruins.scene.traverse((o) => {

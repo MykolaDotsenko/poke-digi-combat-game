@@ -15,7 +15,7 @@ import {
   uv,
   vec3,
 } from 'three/tsl';
-import { quill, soften, type N, type Power } from './parts';
+import { fringe, quill, soften, type N, type Power } from './parts';
 
 /**
  * Real hair on a sculpted body: the same skin drawn again a little further out, layer after layer, and in every layer
@@ -56,7 +56,8 @@ export function pelt(m: THREE.MeshStandardNodeMaterial, map: THREE.Texture, pw: 
       .mul(0.5)
       .add(0.5);
   const there: N = long.greaterThan(0.003);
-  soften(m, hair.mul(0.6).add(lock.mul(0.4)).sub(K.mul(0.27).add(0.36)));
+  // seen from the front a drawn coat is one clean surface; single hairs show along its edge
+  soften(m, hair.mul(0.6).add(lock.mul(0.4)).sub(K.mul(0.27).add(0.36)).sub(fringe().oneMinus()));
   m.maskNode = m.maskNode ? (m.maskNode as N).and(there) : there;
   // Little light reaches the roots, the tips catch all of it.
   const depth: N = K.mul(mix(float(0.26), float(0.14), pale)).add(mix(float(0.8), float(0.92), pale));

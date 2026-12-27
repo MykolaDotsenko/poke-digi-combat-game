@@ -42,7 +42,7 @@ export class Scenery {
   protected rims: THREE.DirectionalLight[];
   readonly ready: Promise<void>;
 
-  /** 0 = everything, 4 = the plainest picture that still looks right. */
+  /** -1 = everything, drawn larger than the screen; 0 = everything; 4 = the plainest picture that still looks right. */
   protected level = 0;
 
   constructor(
@@ -59,7 +59,8 @@ export class Scenery {
     this.sun.position.set(-3.5, 8, 7);
     this.sun.castShadow = true;
     reveal(this.sun);
-    this.sun.shadow.mapSize.set(1536, 1536);
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.radius = 1.6;
     this.sun.shadow.bias = -0.0012;
     this.sun.shadow.normalBias = 0.035;
     Object.assign(this.sun.shadow.camera, { left: -8, right: 8, top: 7, bottom: -5, near: 1, far: 26 });
@@ -170,6 +171,10 @@ export class Scenery {
     this.renderer.setSize(w, h, false);
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
+  }
+  /** How much larger than the screen the finest picture is drawn: up to a half, but never more points than a 4K screen has. */
+  protected spare() {
+    return Math.max(1, Math.min(1.5, Math.sqrt(8.3e6 / Math.max(1, this.canvas.width * this.canvas.height))));
   }
   private settled = false;
   /**

@@ -5,7 +5,6 @@ import {
   mix,
   mx_fractal_noise_float,
   mx_noise_float,
-  mx_worley_noise_float,
   normalGeometry,
   positionGeometry,
   sin,
@@ -15,8 +14,8 @@ import {
   vec3,
 } from 'three/tsl';
 import { toView } from '../lands/kit';
-import { strokes } from '../strokes';
-import { gust, type Climate } from './climate';
+import { litterOf, turfOf } from '../strokes';
+import { dapple, gust, type Climate } from './climate';
 
 /** The ground of the open country: the line one walks on, carried away into the distance as hills and ravines. */
 type N = any;
@@ -211,7 +210,8 @@ function earth(t: N, rock: THREE.Texture, clime: Climate): THREE.MeshStandardNod
   // In the frost only the ribs of the ground are bare; everywhere else the way is trodden.
   const snow: N = cold.mul(smoothstep(0.24, 0.5, broad.add(fine.mul(0.2)).add(wall.mul(-1)).sub(path.mul(0.16)))),
     bare: N = path.mul(0.9).max(smoothstep(0.62, 0.78, broad.add(fine.mul(0.12))).mul(0.55));
-  const { turf, stone, pebble } = strokes(vec2(x, p.z)),
+  const { stone, pebble, leaf, sheen, own } = litterOf(vec2(x, p.z)),
+    turf: N = turfOf(vec2(x, p.z)),
     lying: N = stone.mul(bare.mul(0.85).add(0.1)).mul(wall.oneMinus()).mul(snow.oneMinus());
   let c: N = mix(grass.mul(fine.mul(0.24).add(0.86)).mul(turf), dirt.mul(k.z.mul(1.1).add(0.45)), bare);
   // pebbles are as grey as the dust they lie in, only paler
@@ -223,28 +223,24 @@ function earth(t: N, rock: THREE.Texture, clime: Climate): THREE.MeshStandardNod
     lying,
   );
   if (soil.litter) {
-    // last year's leaves: each cell is one of them, lying its own way
-    const at: N = vec2(x.add(p.z.mul(0.3)), p.z.mul(1.35)).mul(5.2),
-      leaf: N = mx_worley_noise_float(at),
-      own: N = mx_noise_float(at.floor().mul(3.7).add(0.5)).mul(0.5).add(0.5),
-      there: N = smoothstep(0.42, 0.3, leaf).mul(
-        smoothstep(
-          0.36,
-          0.6,
-          mx_noise_float(vec3(x.mul(0.8), p.z, 6))
-            .mul(0.5)
-            .add(0.5)
-            .add(own.mul(0.25)),
-        ),
-      );
+    // last year's leaves: here a drift of them, there hardly any
+    const drift: N = smoothstep(
+      0.3,
+      0.62,
+      mx_noise_float(vec3(x.mul(0.8), p.z, 6))
+        .mul(0.5)
+        .add(0.5)
+        .add(own.mul(0.3)),
+    );
     c = mix(
       c,
       grass
         .dot(vec3(0.4, 0.5, 0.2))
-        .mul(1.5)
-        .add(0.03)
-        .mul(mix(vec3(1.5, 0.62, 0.22), vec3(1.35, 1.05, 0.4), own)),
-      there.mul(0.75).mul(soil.litter),
+        .mul(1.7)
+        .add(0.035)
+        .mul(mix(vec3(1.5, 0.56, 0.2), vec3(1.4, 1.08, 0.4), own))
+        .mul(sheen),
+      leaf.mul(drift).mul(soil.litter),
     );
   }
   c = mix(c, vec3(0.62, 0.71, 0.93).mul(k.z.mul(0.25).add(0.82)).mul(wind.mul(0.16).add(0.92)), snow);
@@ -260,6 +256,7 @@ function earth(t: N, rock: THREE.Texture, clime: Climate): THREE.MeshStandardNod
         .add(0.62),
     ).mul(cold);
   c = mix(c, mix(clay, vec3(0.5, 0.68, 0.95), ice.mul(0.8)), wall);
+  if (soil.crowns) c = c.mul(dapple(t, x, p.z, soil.crowns));
   const abyss: N = smoothstep(0.6, -6.4, p.y);
   c = c.mul(abyss.mul(0.9).oneMinus());
   m.colorNode = c;

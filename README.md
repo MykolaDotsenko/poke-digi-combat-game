@@ -145,6 +145,8 @@ npx vite preview # подивитися зібране; просто відкр�
 - `tools/faces.mjs`: знімає чотири портрети звіра (`src/assets/faces`) і голови з п’ятьма настроями для рамки біля смуги здоров’я (`src/assets/moods`): `node tools/faces.mjs zivra`. Для нового звіра додай рядки в `CAMERA` і `MUZZLE`, а якщо рука затуляє обличчя, то й у `LOWER`. Того, кого зустрічають лише в розділі історії, допиши в `GUESTS` (розділ і номер випробування). Мініатюра арени: картинка 256×144 у `src/assets/places`.
 - `tools/lighten.mjs`: дописує в моделі два коротші списки трикутників. `tools/carve.mjs`: вирізає зі звірів статуї для храму. `tools/pack.mjs`: стискає моделі ще на третину без жодної втрати; запускати останнім.
 - `tools/build_moves.py`: перетворює захоплені рухи бійців на `src/assets/moves.json`.
+- `tools/paint_ground.py`: малює траву й лісову підстилку, з яких складено землю на всіх аренах і в пригоді (`src/assets/arena/turf.webp`, `litter.webp`).
+- `tools/clean_coat.py`: прибирає бруд із намальованої шерсті, не чіпаючи голови: `python tools/clean_coat.py src/assets/models/zivra.glb.gz`. Запускати один раз на свіжій моделі.
 - `tools/bake_surface.py`: запікає тіні у складках і шорсткість скульптур.
 - Чіткість картинки: `src/render/view/lens.ts` (згладжування, різкість, збільшення з меншого розміру), рівні для слабких пристроїв задає `quality` у `src/render/view/troupe.ts`. Мазки трави й камінці під ногами: `src/render/strokes.ts`.
 - `tools/arena`: далекий світ (`backdrop.c` для храму, `meadow.c` для лук, `forge.c`, `ice.c`, `under.c`, `rift.c`, `hollow.c` і `shrine.c` зі спільним `far.h` для терас, Плеса, Спідледу, Розлому, Осердя й Капища), підлога й камінь (`stone.py`), руїни (`ruins.py`), пакування фону (`pack.py`).

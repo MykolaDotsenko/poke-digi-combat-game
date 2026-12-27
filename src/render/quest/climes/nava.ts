@@ -73,8 +73,8 @@ export const navaAir = new Climate({
       blend(
         w,
         mix(vec3(0.026, 0.07, 0.085), vec3(0.075, 0.2, 0.2), wind),
-        mix(vec3(0.055, 0.036, 0.085), vec3(0.16, 0.1, 0.2), wind),
-        mix(vec3(0.04, 0.045, 0.085), vec3(0.13, 0.15, 0.24), wind),
+        mix(vec3(0.085, 0.06, 0.135), vec3(0.23, 0.16, 0.3), wind),
+        mix(vec3(0.06, 0.07, 0.125), vec3(0.18, 0.21, 0.32), wind),
         mix(vec3(0.03, 0.075, 0.022), vec3(0.13, 0.19, 0.045), wind),
       ),
     bare: (w) => blend(w, vec3(0.045, 0.09, 0.115), vec3(0.1, 0.07, 0.13), vec3(0.1, 0.1, 0.14), vec3(0.22, 0.16, 0.09)),
@@ -82,6 +82,7 @@ export const navaAir = new Climate({
     deep: (w) => blend(w, vec3(0.03, 0.34, 0.42), vec3(0.17, 0.1, 0.42), vec3(0.09, 0.14, 0.34), vec3(0.5, 0.34, 0.1)),
     vapour: (w) => blend(w, vec3(0.3, 0.82, 0.92), vec3(0.52, 0.4, 0.95), vec3(0.42, 0.5, 0.9), vec3(1, 0.85, 0.5)),
     litter: 0.18,
+    crowns: 0.7,
   },
   growth: {
     long: (w, clump, seat, off) =>

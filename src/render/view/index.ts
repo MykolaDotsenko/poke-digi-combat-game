@@ -290,10 +290,19 @@ export class View extends Report {
     this.stage.storm.value = k;
     this.bolt = Math.max(this.bolt, k);
   }
+  private ease = 0;
+  private tried = false;
   /** Weak devices drop what costs most first: size that can be won back, then shadows of contact and beams, then the line and the glow. */
   protected pace(dt: number) {
     this.slow = dt > 0.024 ? this.slow + 1 : Math.max(0, this.slow - 2);
-    if (this.slow > 80 && this.auto && this.level < 4 && !navigator.webdriver) {
+    if (!this.auto || navigator.webdriver) return;
+    // A device that has kept up for ten seconds is given the finest picture once; if that was too much, it never is again.
+    this.ease = dt < 0.0185 && this.level === 0 ? this.ease + 1 : 0;
+    if (this.ease > 600 && !this.tried && this.spare() > 1.1) {
+      this.tried = true;
+      this.quality(-1, true);
+    } else if (this.level < 0 && this.slow > 24) this.quality(0, true);
+    if (this.slow > 80 && this.level < 4) {
       this.slow = 0;
       this.quality(this.level + 1, true);
       this.onslow(this.level);
