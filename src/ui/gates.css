@@ -107,14 +107,20 @@
   }
 }
 .chapters .doors {
-  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+  /* three in a row: a name of nine letters needs the width */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: clamp(8px, 1.1vw, 18px);
 }
 .chapters .door b {
-  /* five of them side by side: the longest word decides */
-  font-size: clamp(17px, 2.3vw, 38px);
+  font-size: clamp(19px, 2.7vw, 44px);
 }
 .chapters .door {
-  padding-inline: clamp(8px, 1.1vw, 18px);
+  padding: clamp(8px, 1.8vh, 20px) clamp(10px, 1.3vw, 22px);
+  background-position: 50% 58%;
+  box-shadow:
+    inset 0 0 0 2px #1b0f0c,
+    inset 0 -11vh 9vh -4vh #0c0912;
 }
 @media (max-aspect-ratio: 4/5) {
   .doors {

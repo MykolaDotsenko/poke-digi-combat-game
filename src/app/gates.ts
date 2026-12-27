@@ -79,7 +79,7 @@ export function gates() {
 export function chapters() {
   show('menu');
   menu.className = 'panel gates chapters';
-  menu.innerHTML = `<h1>Пригода</h1><div class="doors" style="--n:${SCRIPTS.length}">${SCRIPTS.map((s, i) =>
+  menu.innerHTML = `<h1>Пригода</h1><div class="doors">${SCRIPTS.map((s, i) =>
     door(`ch${i}`, PICTURES[s.level.id], s.name, `Місія ${s.n}${walked(s).length ? ' ★' : ''}`, news(s)),
   ).join('')}</div><div class="row"><button class="btn" id="back">Назад</button></div>`;
   SCRIPTS.forEach((_, i) => {
@@ -99,6 +99,16 @@ export const greet = () => {
   if (matchMedia('(pointer:fine)').matches)
     menu.querySelector<HTMLElement>(Object.keys(cfg.quest).length ? '#way' : '#ring, #go')?.focus({ preventScroll: true });
 };
+/** The button right above (-1) or below (1) this one, if the page has rows. */
+const over = (all: HTMLElement[], from: HTMLElement, way: number) => {
+  const box = (e: HTMLElement) => {
+      const r = e.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    },
+    a = box(from),
+    far = (e: HTMLElement) => (box(e).y - a.y) * way * 3 + Math.abs(box(e).x - a.x);
+  return all.filter((e) => (box(e).y - a.y) * way > 8).sort((p, q) => far(p) - far(q))[0];
+};
 /** Escape leads from the choice of fighters back to the doors; the arrows walk between the doors. */
 export function hinges() {
   addEventListener('keydown', (e) => {
@@ -115,6 +125,7 @@ export function hinges() {
     const all = [...menu.querySelectorAll<HTMLElement>('button')],
       i = all.indexOf(document.activeElement as HTMLElement);
     e.preventDefault();
-    all[(i + (/Right|Down/.test(e.key) ? 1 : -1) + all.length) % all.length].focus();
+    const step = /Right|Down/.test(e.key) ? 1 : -1;
+    ((/Up|Down/.test(e.key) && i >= 0 && over(all, all[i], step)) || all[(i + step + all.length) % all.length]).focus();
   });
 }
