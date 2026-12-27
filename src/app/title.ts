@@ -1,8 +1,9 @@
 import { $, input, live, menu, opt, sound } from './desk';
 import { begin } from './match';
+import { cfg, save } from './settings';
 import { playlet, watching } from './playlet';
 import { hasten } from './parting';
-import { newcomer, screen } from './film';
+import { legend, newcomer, screen, unheard } from './film';
 import { gates, greet } from './gates';
 import { Ai } from '../sim/ai';
 import { CHARS } from '../sim/chars';
@@ -30,13 +31,24 @@ function leave() {
   if (live.screen !== 'menu') return;
   sound.unlock();
   sound.ui(true);
-  if (newcomer()) {
+  const over = () => {
+    touched = performance.now(); // whoever has just watched the film is still here
+    gates();
+    void begin(true);
+  };
+  const fresh = newcomer();
+  if (unheard()) {
     sparring = false;
-    return screen(() => {
-      touched = performance.now(); // whoever has just watched the film is still here
-      gates();
-      void begin(true);
+    return legend((cut) => {
+      if (fresh && !cut) return screen(over);
+      if (fresh) cfg.told = true;
+      save();
+      over();
     });
+  }
+  if (fresh) {
+    sparring = false;
+    return screen(over);
   }
   opt.menu = true;
   greet();

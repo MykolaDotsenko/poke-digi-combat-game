@@ -9,7 +9,7 @@ import { hurried } from './app/speech';
 import { parted } from './app/parting';
 import { gates, hinges } from './app/gates';
 import { calm, door, knock, parade, title } from './app/title';
-import { aim, exit, play, press, reelDoor, roll, screen, seek } from './app/film';
+import { aim, exit, play, press, legend, reelDoor, roll, screen, seek } from './app/film';
 import { step } from './sim/world';
 import { note } from './app/speed';
 import { padMenu } from './app/pad';
@@ -162,6 +162,7 @@ Object.assign(window, {
     },
     film: (c?: CharId) => (c ? play(chapterOf(c).film!, true, () => {}) : screen(() => void toHome())),
     seek,
+    saga: (i = 0) => legend(() => void toHome(), i),
     /** The adventure: sets out, walks with exact presses, answers with the state of things. */
     trek: (fresh = true, n = 0, who: HeroId = 'siroman') => setOut(n, who, fresh),
     heroes: go.heroes,

@@ -287,9 +287,10 @@ export class Camera extends Troupe {
       sx = Math.sin(time * 91) * s,
       sy = Math.cos(time * 77) * s;
     this.raised += ((this.pair && this.cam.aspect > 1 ? 1 : 0) - this.raised) * (1 - Math.exp(-3 * dt));
-    const far = this.pos.z - (this.opt.shake ? this.punch : 0);
-    this.cam.position.set(this.pos.x + Math.sin(this.orbit) * far + sx, this.pos.y + sy, Math.cos(this.orbit) * far);
-    this.cam.lookAt(this.look.x + sx * 0.6, this.look.y + sy * 0.6, 0);
+    const far = this.pos.z - (this.opt.shake ? this.punch : 0),
+      deep = this.opt.film?.deep ?? 0;
+    this.cam.position.set(this.pos.x + Math.sin(this.orbit) * far + sx, this.pos.y + sy, Math.cos(this.orbit) * far - deep);
+    this.cam.lookAt(this.look.x + sx * 0.6, this.look.y + sy * 0.6, -deep);
     // Tall screens: slide the picture up, clear of the menu, without sinking the camera.
     this.lifted += ((this.staged ? 0 : 1) - this.lifted) * (1 - Math.exp(-(this.staged ? 1.7 : 6) * dt));
     const tall = this.opt.menu && this.cam.aspect <= 1,

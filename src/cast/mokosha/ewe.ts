@@ -29,7 +29,7 @@ function blend(a: Flight, b: Flight, u: number): Flight {
   };
 }
 /** Sheep do not gallop, they bounce. `p` = turns of the stride; gathered at three quarters, stretched at one quarter. */
-function leap(p: number, o: { size?: number; yaw?: number; x?: number; high?: number } = {}): Flight {
+export function leap(p: number, o: { size?: number; yaw?: number; x?: number; high?: number } = {}): Flight {
   const { size = SIZE, yaw = 14, x = 0, high = 1 } = o,
     a = p * TAU,
     s = Math.sin(a),
@@ -63,7 +63,7 @@ function leap(p: number, o: { size?: number; yaw?: number; x?: number; high?: nu
   };
 }
 /** On the hind legs, as sheep do before they mean it. Everything turns about the hips, so the hoofs stay where they are. */
-function rear(up: number, o: { x?: number; size?: number; yaw?: number; time?: number; call?: number } = {}): Flight {
+export function rear(up: number, o: { x?: number; size?: number; yaw?: number; time?: number; call?: number } = {}): Flight {
   const { x = 0, size = SIZE, yaw = 24, time = 0, call = 0 } = o,
     pitch = 46 * up,
     c = Math.cos(pitch * RAD),

@@ -1,0 +1,109 @@
+/* The story: leaves with a picture and a page of text, by turns on the left and on the right. */
+.panel.book > * {
+  width: min(100%, 980px);
+}
+.book h2 {
+  text-align: center;
+}
+.book .chapters {
+  justify-content: center;
+}
+.book .leaf {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: clamp(16px, 2.6vw, 34px);
+  align-items: center;
+}
+.book .leaf:nth-of-type(even) > button {
+  order: 2;
+}
+.book .leaf > button {
+  all: unset;
+  position: relative;
+  display: block;
+  cursor: pointer;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border: 2px solid #8a6a3c;
+  box-shadow: 0 10px 40px #000a;
+}
+.book .leaf > button:focus-visible {
+  outline: 3px solid #ffd884;
+  outline-offset: 3px;
+}
+.book .leaf img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.book .leaf > button:hover img {
+  transform: scale(1.05);
+}
+.book .leaf > button::after {
+  content: '';
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 30px;
+  aspect-ratio: 1;
+  background: #ffd884;
+  clip-path: polygon(26% 14%, 26% 86%, 90% 50%);
+}
+.book h4 {
+  margin: 0 0 8px;
+  font: 400 clamp(22px, 2.6vw, 32px)/1.05 var(--display);
+  color: #ffd884;
+}
+.book .leaf p {
+  font-size: 16px;
+  line-height: 1.55;
+}
+.book h3 {
+  margin-top: 26px;
+  scroll-margin-top: 16px;
+  font-size: clamp(24px, 3vw, 36px);
+  outline: none;
+}
+.book .myths {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.book .myths li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.book .myths .face {
+  width: 76px;
+  height: auto;
+  aspect-ratio: 1;
+  background-color: color-mix(in srgb, var(--c) 34%, #17101c);
+}
+.book .myths b {
+  font: 400 22px/1.1 var(--display);
+  color: var(--c);
+}
+.book .myths p {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+@media (max-width: 700px) {
+  .book .chapters #saga {
+    flex-basis: 100%;
+  }
+  .book .leaf,
+  .book .myths {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .book .leaf:nth-of-type(even) > button {
+    order: 0;
+  }
+}

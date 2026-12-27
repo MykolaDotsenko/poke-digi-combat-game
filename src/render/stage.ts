@@ -19,7 +19,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { fetched } from '../depot';
-import type { Place } from '../lands';
+import type { Locale } from '../lands';
 import { LANDS } from './lands';
 import { toView, type N } from './lands/kit';
 import { weld, weldable } from './light';
@@ -68,15 +68,15 @@ export class Stage {
   private parts = new Map<string, THREE.Mesh>();
   private keys: THREE.Light[] = [];
   private next = 3;
-  private grown = new Map<Place, Promise<Grown>>();
+  private grown = new Map<Locale, Promise<Grown>>();
   private here?: Grown;
-  place?: Place;
-  private want?: Place;
+  place?: Locale;
+  private want?: Locale;
   private share = 1;
   /** Told what the arena on screen does that one can also hear; `x` in metres. */
   onsign = (_what: 'storm' | 'toll' | 'flock', _x: number, _k: number) => {};
   /** Told when an arena leaves memory. */
-  onfree = (_: Place) => {};
+  onfree = (_: Locale) => {};
   /** What every arena is made of: the sculpted circle, rock and ruins. */
   private base?: Promise<void>;
 
@@ -177,11 +177,11 @@ export class Stage {
     if (n) n.visible = !on;
   }
   /** The painted sky of an arena that is in memory. */
-  async sky(p: Place) {
+  async sky(p: Locale) {
     return (await this.grown.get(p)!).back;
   }
   /** Builds an arena before anybody goes there. */
-  async fetch(p: Place) {
+  async fetch(p: Locale) {
     let q = this.grown.get(p);
     if (!q) {
       this.grown.set(p, (q = this.settle(p)));
@@ -190,7 +190,7 @@ export class Stage {
     await q;
   }
   /** Switches the arena; each is built on the first visit. If wishes overlap, the last one wins and the others answer false. */
-  async go(p: Place): Promise<boolean> {
+  async go(p: Locale): Promise<boolean> {
     this.want = p;
     let q = this.grown.get(p);
     if (!q) q = this.settle(p);
@@ -215,7 +215,7 @@ export class Stage {
     this.sweep();
     return true;
   }
-  private async settle(p: Place): Promise<Grown> {
+  private async settle(p: Locale): Promise<Grown> {
     await (this.base ??= this.common().catch((e) => {
       this.base = undefined;
       throw e;

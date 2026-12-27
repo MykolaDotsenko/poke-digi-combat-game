@@ -30,11 +30,37 @@ export interface Guise {
 }
 const RAD = Math.PI / 180;
 
-export class Avatar {
-  readonly group = new THREE.Group();
-  private bones = new Map<string, { b: THREE.Object3D; q: THREE.Quaternion; up: THREE.Quaternion }>();
+/** The bones of a beast, turned by name from how they were sculpted. */
+export class Joints {
+  readonly bones = new Map<string, { b: THREE.Object3D; q: THREE.Quaternion; up: THREE.Quaternion }>();
   private q = new THREE.Quaternion();
   private e = new THREE.Euler();
+  constructor(model: THREE.Object3D) {
+    model.updateMatrixWorld(true);
+    model.traverse((o) => {
+      if ((o as THREE.Bone).isBone)
+        this.bones.set(o.name, { b: o, q: o.quaternion.clone(), up: o.parent!.getWorldQuaternion(new THREE.Quaternion()) });
+    });
+  }
+  private turn(n: string, z: number, y: number, x: number) {
+    const t = this.bones.get(n);
+    if (!t) return;
+    this.q.setFromEuler(this.e.set(x * RAD, y * RAD, z * RAD));
+    t.b.quaternion.copy(t.up).invert().multiply(this.q).multiply(t.up).multiply(t.q);
+  }
+  bend(p: Pick<Flight, 'bones'>) {
+    for (const [n, [z, y = 0, x = 0]] of Object.entries(p.bones)) {
+      if (this.bones.has(n)) this.turn(n, z, y, x);
+      else
+        // wings and legs mirror each other
+        for (const s of [1, -1]) this.turn(n + (s > 0 ? 'R' : 'L'), z, y * s, x * s);
+    }
+  }
+}
+
+export class Avatar {
+  readonly group = new THREE.Group();
+  private joints!: Joints;
   private coat!: { m: THREE.SkinnedMesh; mats: THREE.Material[]; g: THREE.BufferGeometry[] };
   herd?: Herd;
   private sample?: THREE.Mesh;
@@ -49,11 +75,9 @@ export class Avatar {
       meshes: THREE.SkinnedMesh[] = [],
       own = { ...pw, lids: undefined, veil: undefined } as Power;
     a.group.add(model);
-    model.updateMatrixWorld(true);
+    a.joints = new Joints(model);
     model.traverse((o) => {
       if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh);
-      else if ((o as THREE.Bone).isBone)
-        a.bones.set(o.name, { b: o, q: o.quaternion.clone(), up: o.parent!.getWorldQuaternion(new THREE.Quaternion()) });
     });
     joined(meshes);
     const name = (m: THREE.SkinnedMesh) => (m.material as THREE.Material).name,
@@ -83,7 +107,7 @@ export class Avatar {
     if (how.pose) skin.material = a.coat.mats[0];
     skin.receiveShadow = true;
     if (how.herd) {
-      a.herd = bake(a.coat.m, how.herd as readonly Flight[], (p) => a.bend(p));
+      a.herd = bake(a.coat.m, how.herd as readonly Flight[], (p) => a.joints.bend(p));
       a.herd.userData.night = how.herdOf === 'night';
       // it is shown only to the graphics card, before the fight
       a.sample = new THREE.Mesh(a.herd, how.herdOf === 'night' ? houndMat() : herdMat());
@@ -92,12 +116,6 @@ export class Avatar {
     }
     if (!how.pose) model.removeFromParent();
     return a;
-  }
-  private turn(n: string, z: number, y: number, x: number) {
-    const t = this.bones.get(n);
-    if (!t) return;
-    this.q.setFromEuler(this.e.set(x * RAD, y * RAD, z * RAD));
-    t.b.quaternion.copy(t.up).invert().multiply(this.q).multiply(t.up).multiply(t.q);
   }
   /** Shows it if this is its moment. */
   play(f: Fighter, scene: number, time: number, form: number, thin: boolean) {
@@ -112,16 +130,8 @@ export class Avatar {
     this.group.rotation.set(0, (f.facing > 0 ? 0 : Math.PI) - (p.yaw ?? 0) * RAD * f.facing, 0, 'YZX');
     this.group.rotation.z = p.pitch * RAD;
     this.group.rotation.x = (p.roll ?? 0) * RAD;
-    this.bend(p);
+    this.joints.bend(p);
     return true;
-  }
-  private bend(p: Flight) {
-    for (const [n, [z, y = 0, x = 0]] of Object.entries(p.bones)) {
-      if (this.bones.has(n)) this.turn(n, z, y, x);
-      else
-        // wings and legs mirror each other
-        for (const s of [1, -1]) this.turn(n + (s > 0 ? 'R' : 'L'), z, y * s, x * s);
-    }
   }
   private wear(form: 0 | 1, thin: boolean) {
     const { m, mats, g } = this.coat;
@@ -137,11 +147,11 @@ export class Avatar {
     if (this.sample) this.sample.visible = all;
   }
   at(n: string, out: THREE.Vector3) {
-    return this.bones.get(n)!.b.getWorldPosition(out);
+    return this.joints.bones.get(n)!.b.getWorldPosition(out);
   }
   /** What it strikes with on this side: a talon or a paw. */
   grip(side: 'L' | 'R', out: THREE.Vector3) {
-    return this.at((this.bones.has('claw' + side) ? 'claw' : 'paw') + side, out);
+    return this.at((this.joints.bones.has('claw' + side) ? 'claw' : 'paw') + side, out);
   }
   dispose() {
     for (const m of this.coat.mats) m.dispose();

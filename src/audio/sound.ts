@@ -5,11 +5,12 @@ import { moveOf } from '../sim/fighter';
 import { impact } from './foley';
 import { voiceOf, whoIs, type Who } from './voice';
 import { hz } from './mixer';
-import type { Place } from '../lands';
+import type { Locale } from '../lands';
 import { weight } from '../weight';
 import { TONES, type Sign } from './places';
 import { WAY } from './way';
 import { TOLL } from './toll';
+import type { Toll } from '../sim/doom';
 
 /** What each event of a fight sounds like. */
 export class Sound extends Throat {
@@ -26,12 +27,16 @@ export class Sound extends Throat {
     this.floor(w);
   }
   /** Where we are, and where the ear already is. */
-  private place: Place = 'temple';
-  private heard?: Place;
+  private place: Locale = 'temple';
+  private heard?: Locale;
   private due: number[] = [];
   private last: Partial<Record<Sign | 'step' | 'struck', { t: number; k: number }>> = {};
-  settle(p: Place) {
+  settle(p: Locale) {
     this.place = p;
+  }
+  /** One of the great gestures, for a film. */
+  toll(id: Toll) {
+    if (this.sfxOn && this.ctx?.state === 'running') TOLL[id](this.desk(this.sfx));
   }
   /** One of a kind at a time: a weaker one right behind a stronger one is lost in it. */
   private free(what: Sign | 'step' | 'struck', k: number, gap: number) {

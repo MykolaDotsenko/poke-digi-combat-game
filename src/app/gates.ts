@@ -13,6 +13,7 @@ import { show } from './match';
 import { NAME } from './words';
 import { soundLabel, toggleSound } from './parts';
 import { first } from './film';
+import { tale } from './book';
 import { home } from './home';
 import { jukebox } from './jukebox';
 import { halfway, heroes, whole } from './heroes';
@@ -47,7 +48,7 @@ export function gates() {
     'Пригода',
     `Місія ${now.n} з ${SCRIPTS.length}`,
     `${now.name}. ${news(now)}`,
-  )}</div><div class="row"><button class="btn" id="mus">Музика</button><button class="btn" id="snd">${soundLabel()}</button></div>`;
+  )}</div><div class="row"><button class="btn" id="oak">Легенда</button><button class="btn" id="mus">Музика</button><button class="btn" id="snd">${soundLabel()}</button></div>`;
   $('#ring').onclick = () => {
     sound.unlock();
     sound.ui(true);
@@ -59,6 +60,11 @@ export function gates() {
     sound.unlock();
     sound.ui(true);
     chapters();
+  };
+  $('#oak').onclick = () => {
+    sound.unlock();
+    sound.ui();
+    tale(gates);
   };
   $('#mus').onclick = () => {
     sound.unlock();

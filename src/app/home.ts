@@ -12,7 +12,8 @@ import { perilLabel, togglePeril } from './hazards';
 import { ARENAS } from '../lands';
 import { onward } from './trip';
 import { help } from './help';
-import { beasts, tale } from './lore';
+import { beasts } from './lore';
+import { tale } from './book';
 import '../ui/arcade.css';
 import { chaptersOf, open, early } from '../tale';
 
@@ -97,7 +98,7 @@ export function home() {
     await fight();
   };
   $('#how').onclick = () => help(home);
-  $('#tale').onclick = tale;
+  $('#tale').onclick = () => tale();
   $('#back').onclick = () => {
     sound.ui();
     void go.doors();

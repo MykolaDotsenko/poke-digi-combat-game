@@ -1,4 +1,4 @@
-import type { Place } from '../lands';
+import type { Locale } from '../lands';
 import { COUNTRIES } from './countries';
 import { crack, ring } from './foley';
 import { any, blob, one, strain, thunder, trickle, wings, type Tone } from './nature';
@@ -6,8 +6,20 @@ import { any, blob, one, strain, thunder, trickle, wings, type Tone } from './na
 export type { Sign, Tone } from './nature';
 
 /** How every arena sounds. */
-export const TONES: Readonly<Record<Place, Tone>> = {
+export const TONES: Readonly<Record<Locale, Tone>> = {
   ...COUNTRIES,
+  /** The first water: a wind that has never touched land, long waves, and a deep note under all of it. */
+  saga: {
+    bed: (b) => {
+      b.wind({ kind: 'lowpass', f: 190, vol: 0.34, gust: 0.75, slow: 7 });
+      b.wind({ f: 520, q: 5, vol: 0.2, sway: 0.4, gust: 0.95, slow: 11, pan: -0.4 });
+      b.wind({ kind: 'highpass', f: 5400, vol: 0.05, gust: 0.9, slow: 5.6, pan: 0.3 });
+      b.hum({ f: 55, vol: 0.05, beat: 0.22, slow: 15 });
+    },
+    life: [[3.6, (d) => d.air('hiss', 'lowpass', [any(420, 700), 180], 0, any(1.4, 2.4), any(0.16, 0.3), 0.7, 0.8)]],
+    step: () => {},
+    struck: () => {},
+  },
   /** High above the clouds: wind between pillars, two bowls of fire, cloth. */
   temple: {
     bed: (b) => {

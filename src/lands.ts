@@ -29,6 +29,8 @@ export const ARENAS = {
 export type Place = keyof typeof ARENAS;
 /** What the story has changed in the arenas for good: the sixth stone of the shrine is no longer empty. */
 export const kept = { owl: false };
+/** Where a film may be shot: the arenas, and the first sea with the Oak, where nobody ever fights. */
+export type Locale = Place | 'saga';
 export const PLACES = Object.keys(ARENAS) as Place[];
 /** The arenas a fight may be drawn to at random. */
 export const COMMON = PLACES.filter((p) => !(ARENAS[p] as Arena).deep);

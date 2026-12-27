@@ -36,7 +36,7 @@ function blend(a: Flight, b: Flight, u: number): Flight {
  * The gallop. `p` = turns of the stride. A hind foot, the other, a fore foot, the other, and a moment when nothing touches the floor.
  * A leg that travels forward is folded, one that carries is straight.
  */
-function gallop(p: number, o: { size?: number; yaw?: number; x?: number } = {}): Flight {
+export function gallop(p: number, o: { size?: number; yaw?: number; x?: number } = {}): Flight {
   const { size = SIZE, yaw = 12, x = 0.1 } = o,
     a = p * TAU,
     hind = (k: number): Bones => {
@@ -77,7 +77,7 @@ function gallop(p: number, o: { size?: number; yaw?: number; x?: number } = {}):
   };
 }
 /** On the hind legs. Everything turns about the hips, so the hoofs stay where they are. `up` 1 = towering, `paw` = fore legs, -1 tucked .. 1 struck out. */
-function rear(up: number, paw: number, o: { x?: number; size?: number; yaw?: number; time?: number } = {}): Flight {
+export function rear(up: number, paw: number, o: { x?: number; size?: number; yaw?: number; time?: number } = {}): Flight {
   const { x = -0.35, size = SIZE, yaw = 20, time = 0 } = o,
     pitch = 58 * up,
     c = Math.cos(pitch * RAD),

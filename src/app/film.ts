@@ -11,7 +11,10 @@ import { set } from '../sim/state';
 import { CAST, L, R, type CharId, type Fighter, type Form, type World } from '../sim/types';
 import { chapterOf, early } from '../tale';
 import { REEL } from '../tale/reel';
-import { due, glide, line, type Order, type Shot, type Who } from '../tale/shot';
+import { SAGA } from '../tale/saga';
+import { knock, setDials, tickDials, turnDial, blow } from '../render/saga/dials';
+import { reveal, summon } from '../render/saga';
+import { due, glide, line, type Change, type Order, type Shot, type Who } from '../tale/shot';
 import '../ui/film.css';
 
 /**
@@ -31,7 +34,7 @@ let reel: {
   /** seconds of this shot */ t: number;
   /** the curtain is down, time stands */ dark: boolean;
   mine: () => boolean;
-  /** what to do afterwards */ then: () => void;
+  /** what to do afterwards; `cut` = somebody had had enough */ then: (cut: boolean) => void;
   /** where each of them is walking to */ goal: (number | undefined)[];
   born: number;
   /** metres: where the only one in the picture is, as the camera has it */ where: number;
@@ -55,7 +58,11 @@ function build(s: Shot) {
     [p, q] = grown(s);
   return Promise.all([
     view.fighters(a, b, { alt: false, echo: false, dex: false, full: p > 0 || q > 0, forms: [p, q], seats: [], third }),
-    view.fetch(s.place!),
+    view
+      .fetch(s.place!)
+      .then(() =>
+        summon([...(s.star === 'both' ? (['eagle', 'bear'] as const) : s.star ? [s.star] : []), ...(s.hall ? (['hall'] as const) : [])]),
+      ),
   ]).then(([enter]) => enter);
 }
 const ahead = new Map<Shot, ReturnType<typeof build>>();
@@ -73,7 +80,7 @@ async function cut(i: number) {
     s = r.shots[i];
   r.dark = true;
   box.classList.add('dark');
-  box.classList.remove('low');
+  box.classList.remove('low', 'named');
   say('');
   plate.classList.remove('on');
   await wait(live.awake ? 330 : 0);
@@ -87,10 +94,13 @@ async function cut(i: number) {
     aside = null;
     opt.third = null;
     enter();
+    setDials(s.dials);
+    reveal(s.star && s.star !== 'both' ? s.star : null);
+    if (s.empty) for (const by of [0, 1] as const) view.vanish(by);
     for (const by of [0, 1, 2] as const) view.repose(!!s.calm, by);
     view.daylight(s.place!, s.air ?? null);
-    live.place = s.place!;
-    sound.settle(live.place);
+    if (s.place !== 'saga') live.place = s.place!;
+    sound.settle(s.place!);
     const [a, b = a, third] = s.cast!,
       [p, q] = grown(s).map((f) => mods((f + 1) as 0 | 1 | 2 | 3)),
       w = (live.world = createWorld(a, b, { mods: [p, q], seed: 7 }));
@@ -167,6 +177,11 @@ function obey(what: Order, by: Who) {
   } else if ('walk' in what) reel!.goal[by] = what.walk;
   else view.mood(what.mood, by);
 }
+/** The world of the legend changes. */
+function change(what: Change) {
+  if ('turn' in what) turnDial(what.turn, what.to, what.sec);
+  else sound.toll(what.toll);
+}
 function split() {
   sound.rend();
   view.jolt(1);
@@ -209,6 +224,7 @@ export function roll(): boolean {
     plate.classList.add('on');
     sound.hail('grown', NAME[c], { good: true });
   }
+  tickDials();
   if (s.cast) {
     act(s, reel.goal);
     if (alone(s) && !s.cast[2]) reel.where += (live.world.f[0].x * MM - reel.where) * 0.09;
@@ -222,7 +238,19 @@ export function roll(): boolean {
       const e = document.createElement('i');
       box.querySelector('.den')!.append(e);
       setTimeout(() => e.remove(), 2600);
-    } else obey(what, by);
+    } else if (what === 'ring') {
+      knock();
+      sound.below();
+      input.buzz(60, 0.8);
+      view.jolt(0.5);
+    } else if (what === 'hammer') {
+      blow.value = 0;
+      sound.toll('strike');
+      view.jolt(1);
+      if (opt.flash) white();
+    } else if (what === 'title') box.classList.add('named');
+    else if ('turn' in what || 'toll' in what) change(what);
+    else obey(what, by);
   if (s.cast) {
     view.events(live.world);
     sound.events(live.world);
@@ -246,8 +274,22 @@ export const screen = (then: () => void) =>
     save();
     then();
   });
+/** The legend of the Oak, before everything else. Whoever cuts it short has had enough of films for now. */
+export const legend = (then: (cut: boolean) => void, from = 0) =>
+  play(
+    SAGA,
+    false,
+    (cut) => {
+      cfg.saga = true;
+      save();
+      then(cut);
+    },
+    from,
+  );
+/** Everybody sees it once, those too who have played for a long time. */
+export const unheard = () => !cfg.saga && !early.size;
 /** Plays a film. If `stays`, its last picture lives on behind whatever `then` puts on the screen. */
-export function play(shots: readonly Shot[], stays: boolean, then: () => void) {
+export function play(shots: readonly Shot[], stays: boolean, then: (cut: boolean) => void, from = 0) {
   if (reel) return;
   show('over');
   menu.hidden = true;
@@ -262,12 +304,12 @@ export function play(shots: readonly Shot[], stays: boolean, then: () => void) {
   sound.film(shots[0].tune ?? 'heart', null, true);
   $('#load').className = 'off';
   const r = reel;
-  cut(0).catch((e) => {
+  cut(from).catch((e) => {
     console.error(e);
     if (reel === r) finish(true);
   });
 }
-function finish(lost = false) {
+function finish(lost = false, short = false) {
   const r = reel!,
     s = r.shots[r.i];
   reel = null;
@@ -291,13 +333,13 @@ function finish(lost = false) {
   say('');
   plate.classList.remove('on');
   if (lost && !live.awake) return halt('Не вдалося завантажити гру. Перевір з’єднання.', true);
-  r.then();
+  r.then(short);
 }
 /** A press goes on to the next shot; `all` = the whole opening is over. */
 export function press(all = false): boolean {
   if (!reel) return false;
   if (performance.now() - reel.born < 350) return true;
-  if (all) finish();
+  if (all) finish(false, true);
   else if (!reel.dark) onward();
   return true;
 }

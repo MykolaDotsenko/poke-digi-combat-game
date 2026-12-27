@@ -5,7 +5,7 @@ import { Stage } from '../stage';
 import { Fx } from '../fx';
 import { Peril } from '../peril';
 import { pass, texture, uv, vec3 } from 'three/tsl';
-import type { Place } from '../../lands';
+import type { Locale } from '../../lands';
 import type { Pose } from '../../tale/shot';
 import type { Air } from '../lands/kit';
 import { reveal } from '../light';
@@ -37,7 +37,7 @@ export class Scenery {
   protected sun: THREE.DirectionalLight;
   protected ratio = 1;
   protected lens!: Lens;
-  protected skies: Partial<Record<Place, THREE.RenderTarget>> = {};
+  protected skies: Partial<Record<Locale, THREE.RenderTarget>> = {};
   protected sky: THREE.HemisphereLight;
   protected rims: THREE.DirectionalLight[];
   readonly ready: Promise<void>;
@@ -88,11 +88,11 @@ export class Scenery {
     });
   }
   /** Gets a place ready behind the scenes. */
-  fetch(p: Place) {
+  fetch(p: Locale) {
     return this.stage.fetch(p);
   }
   /** Moves the fight to another place: scenery, light and reflections. False if another wish came later. */
-  async go(p: Place) {
+  async go(p: Locale) {
     const here = this.stage.place === p,
       mine = await this.stage.go(p);
     if (mine && !here) {
@@ -101,17 +101,17 @@ export class Scenery {
     }
     return mine;
   }
-  private other: { place: Place; air: Partial<Air> } | null = null;
+  private other: { place: Locale; air: Partial<Air> } | null = null;
   /** Another time of day for a film; null = as it always is. */
-  daylight(place: Place, air: Partial<Air> | null) {
+  daylight(place: Locale, air: Partial<Air> | null) {
     if (!air && !this.other) return;
     this.other = air && { place, air };
     if (this.stage.place && this.skies[this.stage.place]) this.light(this.stage.place);
   }
-  protected air(p: Place): Air {
+  protected air(p: Locale): Air {
     return this.other?.place === p ? { ...LANDS[p].air, ...this.other.air } : LANDS[p].air;
   }
-  protected light(p: Place) {
+  protected light(p: Locale) {
     this.fx.ground = LANDS[p].ground;
     const a = this.air(p),
       c = (l: THREE.Light, [h, k]: [string, number]) => {
@@ -128,7 +128,7 @@ export class Scenery {
     this.lens.dress(a);
   }
   /** Reflections for metal and wet hide, painted from the same sky. */
-  protected environment(p: Place, back: THREE.Texture) {
+  protected environment(p: Locale, back: THREE.Texture) {
     const s = new THREE.Scene(),
       pm = new THREE.PMREMGenerator(this.renderer);
     const wall = (c: string, k: number, x: number, y: number, z: number, w: number, h: number) => {

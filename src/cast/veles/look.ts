@@ -16,7 +16,7 @@ type Bones = Record<string, readonly [number, number?, number?]>;
  * The bear on its hind legs. Everything turns about the hips, so the feet stay where they are; `up` 0 = on all fours, 1 = towering.
  * `lean` adds to the trunk, `knee` bends the legs, `x` moves the hips, metres.
  */
-function rear(
+export function rear(
   up: number,
   bones: Bones,
   o: { x?: number; lean?: number; knee?: number; size?: number; roll?: number; yaw?: number; y?: number } = {},
@@ -79,7 +79,7 @@ function slam(k: number, x: number): Flight {
     { x: x + 0.2 * down, knee: mix(20, 2, back) },
   );
 }
-const looming = (time: number): Bones => ({
+export const looming = (time: number): Bones => ({
   arm: [66 + 4 * Math.sin(time * 5), -12],
   fore: [46],
   paw: [-14],

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REEL } from '../src/tale/reel';
+import { SAGA } from '../src/tale/saga';
 import { due, glide, line } from '../src/tale/shot';
 import { CHARS } from '../src/sim/chars';
 import { CAST } from '../src/sim/types';
@@ -7,7 +8,11 @@ import { PLACES } from '../src/lands';
 import { chapterOf } from '../src/tale';
 import type { Shot } from '../src/tale/shot';
 
-const FILMS: [string, readonly Shot[]][] = [['opening', REEL], ...CAST.map((c): [string, readonly Shot[]] => [c, chapterOf(c).film!])];
+const FILMS: [string, readonly Shot[]][] = [
+  ['opening', REEL],
+  ['legend', SAGA],
+  ...CAST.map((c): [string, readonly Shot[]] => [c, chapterOf(c).film!]),
+];
 
 describe.each(FILMS)('film: %s', (_, shots) => {
   it.each(shots.map((s, i) => [i, s] as const))('shot %i can be played as written', (_, s) => {
@@ -26,7 +31,7 @@ describe.each(FILMS)('film: %s', (_, shots) => {
       if (typeof what === 'object' && 'sec' in what) expect(t + what.sec).toBeLessThanOrEqual(s.long + 0.6);
     }
     if (!s.cast) return;
-    expect(PLACES).toContain(s.place);
+    expect([...PLACES, 'saga']).toContain(s.place);
     expect(!!s.cast[2]).toBe(!!s.third);
   });
 });

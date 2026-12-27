@@ -31,6 +31,7 @@ const FRESH = {
   met: {} as Partial<Record<Ground, number>>,
   taught: false,
   /** the opening has been seen */ told: false,
+  /** the legend of the Oak has been heard */ saga: false,
   fights: 0,
   record: 0,
   gfx: 'auto' as 'auto' | 'high' | 'low',
