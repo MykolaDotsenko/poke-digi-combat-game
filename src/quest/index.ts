@@ -1,10 +1,11 @@
 import { FREE } from '../sim/constants';
-import { charge, maxHp } from '../sim/fighter';
+import { charge, def, maxHp } from '../sim/fighter';
 import { set } from '../sim/state';
 import { createWorld } from '../sim/world';
-import { HP, blows, enter, harm, heroBox, runners, stands } from './fray';
+import { HP, blows, enter, harm, heroBox, runners, stands, wound } from './fray';
 import { foes, hazards } from './foes';
 import { move, rebase, steer } from './hero';
+import { GIFTS, HAIL, rival } from './heroes';
 import { answer, chosen, scorch, shaded } from './lady';
 import { search } from './leshy';
 import { ABYSS, ECHO, STEP, ground, under, watched } from './land';
@@ -12,9 +13,10 @@ import { hearth, winds } from './sky';
 import { carry } from './carry';
 import { fire, retreat } from './fire';
 import { answered, drafts, kindle, lamps } from './souls';
-import type { Foe, Level, Quest } from './types';
+import type { Foe, HeroId, Level, Quest } from './types';
 
-export type { Foe, FoeKind, Level, Quest, QuestEvent } from './types';
+export type { Foe, FoeKind, HeroId, Level, Quest, QuestEvent } from './types';
+export { GIFTS, HEROES, isHero, rival } from './heroes';
 
 /** What is kept when the page is closed. */
 export interface Saved {
@@ -75,12 +77,16 @@ function place(q: Quest, x: number) {
   q.look = f.facing = 1;
   set(f, 'idle');
 }
-export function create(level: Level, saved?: Partial<Saved>): Quest {
-  const w = createWorld(level.hero, level.hero);
+export function create(level: Level, saved?: Partial<Saved>, hero: HeroId = 'siroman'): Quest {
+  const w = createWorld(hero, hero);
   w.open = true;
   w.phase = 'fight';
   const q: Quest = {
     level,
+    hero,
+    leaps: 0,
+    darts: 0,
+    sail: false,
     w,
     floor: 0,
     aloft: 0,
@@ -187,9 +193,14 @@ function finds(q: Quest) {
   const { level } = q,
     f = q.w.f[0],
     [a, b, c, d] = heroBox(q),
+    // one at a time, like beads on a string
+    pull = q.echo && q.ticks % 5 === 0 ? GIFTS[q.hero].pull : 0,
     mine = (x: number, y: number) => x > a - 420 && x < c + 420 && y > b - 200 && y < d + 420;
   level.grains.forEach((g, i) => {
-    if (q.grains.has(i) || !mine(g.x, g.y)) return;
+    if (q.grains.has(i)) return;
+    // whoever has a whistle for them does not have to bend down
+    const comes = pull && Math.abs(g.x - f.x) < pull && Math.abs(g.y - q.floor - f.y) < pull;
+    if (!comes && !mine(g.x, g.y)) return;
     q.grains.add(i);
     q.purse++;
     f.hp = Math.min(maxHp(f), f.hp + 4);
@@ -329,7 +340,7 @@ function triggers(q: Quest) {
       set(f, 'idle');
       if (!t.duel) q.events.push({ type: 'talk', id: t.talk });
     }
-    if (t.duel) q.events.push({ type: 'duel', foe: t.duel, id: t.talk ?? t.id });
+    if (t.duel) q.events.push({ type: 'duel', foe: rival(q.level, q.hero)!, id: t.talk ?? t.id });
     return;
   }
 }
@@ -348,6 +359,23 @@ function abyss(q: Quest) {
   retreat(q);
   q.safe = 90;
 }
+/** This tick his call is heard. */
+function called(q: Quest) {
+  const f = q.w.f[0];
+  return GIFTS[q.hero].call === 'hail'
+    ? f.state === 'taunt' && f.t === HAIL
+    : f.state === 'attack' && f.move === 'trick' && f.t === def(f).moves.trick.startup;
+}
+/** Whoever stands too near when it is called feels it. */
+function jolt(q: Quest) {
+  const g = GIFTS[q.hero],
+    f = q.w.f[0];
+  if (!g.jolt) return;
+  for (const e of q.foes)
+    if (e.state !== 'dead' && Math.abs(e.x - f.x) < JOLT && Math.abs(e.y - q.floor - f.y) < JOLT)
+      wound(q, e, def(f).moves.light, g.jolt, e.x, e.y + 700, e.x >= f.x ? 1 : -1, true);
+}
+const JOLT = 2700;
 const idle = (q: Quest) => {
   const f = q.w.f[0];
   f.vx = q.pace = 0;
@@ -408,8 +436,10 @@ export function step(q: Quest, input: number): Quest {
   shy(q);
   const box = blows(q);
   runners(q);
-  if (w.events.some((e) => e.type === 'howl')) {
+  if (called(q)) {
+    q.events.push({ type: 'hail', x: q.w.f[0].x, y: q.floor + q.w.f[0].y + 1500 });
     kindle(q);
+    jolt(q);
     answered(q);
     if (q.echo) q.events.push({ type: 'howl', x: f.x, y: q.floor + 1900 });
     const n = q.level.choirs.findIndex((g) => !q.done.has(g.sign) && Math.abs(g.x[1] - f.x) < 12000);

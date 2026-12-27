@@ -56,7 +56,35 @@ export const WAY: Record<string, Play> = {
     [392, 523.3, 622.3, 784, 1046.5].forEach((h, i) => chime(d, h, i * 0.09, 0.2, 1.4));
     d.air('fire', 'lowpass', [600, 2600, 300], 0.2, 1.5, 0.5, 1, 0.4);
   },
+  // the call goes on in the country after the one who called has fallen silent
   howled: (d) => d.tone('sine', 262, 247, 0.4, 2.2, 0.08, 0.8),
+  'hail mys': (d) => {
+    // two claws, one breath: up, a crack, and higher still
+    d.tone('sine', 1180, 2350, 0, 0.17, 0.3, 0.02);
+    d.tone('sine', 1760, 3140, 0.19, 0.34, 0.34, 0.02);
+    d.tone('triangle', 1766, 3150, 0.19, 0.3, 0.07, 0.02);
+    d.tone('sine', 3140, 2620, 0.5, 0.26, 0.16, 0.02);
+    d.air('hiss', 'bandpass', [2400, 4200, 3300], 0, 0.7, 0.18, 5, 0.5);
+    [0.62, 1.05, 1.5].forEach((t, i) => d.tone('sine', 2500, 2900, t, 0.22, 0.07 / (i + 1), 0.03));
+  },
+  'hail zivra': (d) => {
+    d.cry([0.9, 2.1, 1.1], 0, 0.5, 0.55);
+    d.air('spark', 'highpass', [1800, 6400, 2200], 0.02, 0.5, 0.42, 1, 0.3);
+    d.tone('sawtooth', 240, 940, 0, 0.12, 0.12, 0.01);
+    d.tone('sine', 110, 52, 0.05, 0.5, 0.4, 0.01);
+    [0.34, 0.5, 0.71].forEach((t) => d.air('spark', 'highpass', [5200, 3000], t, 0.06, 0.24));
+  },
+  'hail perun': (d) => {
+    d.air('stone', 'lowpass', [2600, 160], 0, 1.9, 0.6, 1, 0.02);
+    d.tone('sine', 72, 34, 0, 1.6, 0.6, 0.01);
+    [0.3, 0.62, 1.1].forEach((t, i) => d.tone('sine', 58, 36, t, 0.7, 0.3 / (i + 1), 0.05));
+  },
+  stair: (d) => {
+    d.air('spark', 'highpass', [4200, 1500], 0, 0.16, 0.32);
+    d.tone('sine', 130, 48, 0, 0.3, 0.4, 0.004);
+    d.air('stone', 'lowpass', [1500, 200], 0.02, 0.5, 0.3);
+  },
+  glide: (d) => d.air('hiss', 'bandpass', [420, 760, 420], 0, 0.3, 0.09, 1.2, 0.5),
   // ---- those who are in the way ----
   'warn roller': (d) => d.air('hiss', 'bandpass', [400, 1800, 500], 0, 0.5, 0.2, 2, 0.6),
   'warn straw': (d) => {

@@ -14,8 +14,9 @@ import { step } from './sim/world';
 import { note } from './app/speed';
 import { padMenu } from './app/pad';
 import { drawHud } from './app/hud';
-import { SCRIPTS, display, quest, setOut, walk } from './app/outing';
+import { display, quest, setOut, walk } from './app/outing';
 import type { CharId, World } from './sim/types';
+import type { HeroId } from './quest';
 import { statue } from './render/sculpt';
 import { MM } from './render/units';
 import { CHARS } from './sim/chars';
@@ -162,7 +163,8 @@ Object.assign(window, {
     film: (c?: CharId) => (c ? play(chapterOf(c).film!, true, () => {}) : screen(() => void toHome())),
     seek,
     /** The adventure: sets out, walks with exact presses, answers with the state of things. */
-    trek: (fresh = true, n = 0) => setOut(SCRIPTS[n], fresh),
+    trek: (fresh = true, n = 0, who: HeroId = 'siroman') => setOut(n, who, fresh),
+    heroes: go.heroes,
     doors: gates,
     get quest() {
       return quest();

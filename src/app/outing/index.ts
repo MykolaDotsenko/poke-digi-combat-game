@@ -1,12 +1,9 @@
-import { create, resume, save as keep, settle, step, type Quest } from '../../quest';
+import { create, resume, rival, save as keep, settle, step, type HeroId, type Quest } from '../../quest';
 import { MM } from '../../render/units';
 import { season } from '../../render/quest/season';
-import { script as meadows } from '../../tale/quest/meadows';
-import { script as forest } from '../../tale/quest/forest';
-import { script as bridge } from '../../tale/quest/bridge';
-import { script as nava } from '../../tale/quest/nava';
-import { script as vyrii } from '../../tale/quest/vyrii';
+import { SCRIPTS, script as told } from '../../tale/quest/book';
 import type { Script, Way, Words } from '../../tale/quest';
+import { BEASTS } from '../../cast';
 import type { Place } from '../../lands';
 import { VILLAINS } from '../../sim/types';
 import { talk } from '../../ui/talk';
@@ -24,9 +21,9 @@ import '../../ui/outing.css';
 
 /** The adventure on the screen: it begins, somebody talks, somebody fights, somebody falls and gets up, and it ends. */
 
-export const SCRIPTS: readonly Script[] = [meadows, forest, bridge, nava, vyrii];
 let q: Quest | null = null,
-  script: Script = meadows;
+  hero: HeroId = 'siroman',
+  script: Script = SCRIPTS[0];
 /** Grains taken one right after another sound like steps of a scale. */
 let run = 0,
   runT = 0;
@@ -36,18 +33,20 @@ export const away = () => !!q;
 export const afoot = () => !!q && !go.duel;
 export const quest = () => q;
 
+/** Everybody keeps his own place on every road. */
+const key = () => `${hero}/${script.level.id}`;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const store = () => {
   if (!q) return;
-  const was = cfg.quest[script.level.id],
+  const was = cfg.quest[key()],
     now = keep(q);
-  cfg.quest = { ...cfg.quest, [script.level.id]: { ...now, whole: was?.whole || q.phase === 'done', ends: was?.ends } };
+  cfg.quest = { ...cfg.quest, [key()]: { ...now, whole: was?.whole || q.phase === 'done', ends: was?.ends } };
   save();
 };
 /** Puts the hero into his country; `false` = somebody else has taken the picture meanwhile. */
 async function enter(at: Quest) {
   const mine = claim(),
-    { hero, place } = at.level;
+    { place } = at.level;
   live.loading = true;
   const [set] = await Promise.all([
     view.fighters(hero, hero, { alt: false, echo: false, dex: false, full: true, forms: [0, 0], seats: [] }),
@@ -75,16 +74,18 @@ async function enter(at: Quest) {
   return true;
 }
 /** The road begins, or goes on from the last stone woman. */
-export async function setOut(s: Script, fresh: boolean) {
+export async function setOut(n: number, me: HeroId, fresh: boolean) {
   if (busy) return;
   busy = true;
-  reign((script = s));
-  const old = cfg.quest[s.level.id];
-  if (fresh && old) cfg.quest = { ...cfg.quest, [s.level.id]: { ...blank(), whole: old.whole, ends: old.ends } };
+  cfg.hero = hero = me;
+  const s = (script = told(n, me));
+  reign(s, me);
+  const old = cfg.quest[key()];
+  if (fresh && old) cfg.quest = { ...cfg.quest, [key()]: { ...blank(), whole: old.whole, ends: old.ends } };
   borrow({
     mode: 'cpu',
-    me: s.level.hero,
-    foe: s.level.triggers.find((t) => t.duel)?.duel ?? 'zivra',
+    me,
+    foe: rival(s.level, me)!,
     stage: { me: 1, foe: 1 },
     place: s.level.place,
   });
@@ -93,7 +94,7 @@ export async function setOut(s: Script, fresh: boolean) {
   menu.inert = true;
   curtain(true);
   await wait(live.awake ? 420 : 0);
-  q = create(s.level, fresh ? undefined : old);
+  q = create(s.level, fresh ? undefined : old, me);
   go.quest = { again, leave, from: s.shelter ? `Від останнього ${s.shelter}` : 'Від останньої баби' };
   try {
     if (!(await enter(q))) throw new Error('taken');
@@ -107,19 +108,19 @@ export async function setOut(s: Script, fresh: boolean) {
   game.dataset.quest = '1';
   input.open = true;
   input.solo = true;
-  raise(s);
+  raise(s, me);
   show('play');
   await wait(60);
   curtain(false);
   busy = false;
-  if (fresh || !old || old.baba < 0) arrive(s.name, `Розділ ${s.n}`);
+  if (fresh || !old || old.baba < 0) arrive(s.name, `Місія ${s.n}`);
 }
 const blank = () => ({ baba: -1, grains: [], feathers: [], done: [], purse: 0, falls: 0, ticks: 0 });
 const curtain = (on: boolean) => $('#dusk').classList.toggle('on', on);
 /** Out of the pause: once more from the last stone woman. */
 function again() {
   if (!q) return;
-  q = create(script.level, keep(q));
+  q = create(script.level, keep(q), hero);
   busy = true;
   curtain(true);
   void wait(320).then(async () => {
@@ -156,7 +157,6 @@ export async function leave(home: () => Promise<void> | void = go.doors) {
 /** Words that stop everything: the menu lends its place to them. */
 async function speak(lines: Words, near?: typeof view.close) {
   const mine = q,
-    hero = script.level.hero,
     other = VILLAINS[0],
     she = RULERS[script.level.boss];
   input.clear();
@@ -246,10 +246,10 @@ async function finale() {
 function fork(here: Quest) {
   const { choice } = script;
   if (!choice) return Promise.resolve(undefined);
-  const hero = here.w.f[0];
+  const f = here.w.f[0];
   // one looks at whom one speaks of
-  hero.facing = hero.x < (here.foes.find((e) => e.kind === script.level.boss)?.x ?? hero.x) ? 1 : -1;
-  const seen = cfg.quest[script.level.id]?.ends ?? [];
+  f.facing = f.x < (here.foes.find((e) => e.kind === script.level.boss)?.x ?? f.x) ? 1 : -1;
+  const seen = cfg.quest[key()]?.ends ?? [];
   input.clear();
   $('#trek').hidden = true;
   show('over');
@@ -283,8 +283,8 @@ function fork(here: Quest) {
 /** The country changes, somebody sings first, and the last words are said. */
 async function dawn(here: Quest, x: number, way?: Way) {
   if (way) {
-    const old = cfg.quest[script.level.id];
-    cfg.quest = { ...cfg.quest, [script.level.id]: { ...old, ends: [...new Set([...(old.ends ?? []), way.id])] } };
+    const old = cfg.quest[key()];
+    cfg.quest = { ...cfg.quest, [key()]: { ...old, ends: [...new Set([...(old.ends ?? []), way.id])] } };
     save();
   }
   input.clear();
@@ -315,7 +315,7 @@ function summary(here: Quest, end?: Way) {
   const { level } = script,
     m = Math.floor(here.ticks / 3600),
     s = String(Math.floor(here.ticks / 60) % 60).padStart(2, '0');
-  const follows = SCRIPTS[SCRIPTS.indexOf(script) + 1];
+  const follows = SCRIPTS[script.n]; // they are counted from one
   view.close = { x: here.w.f[0].x * MM, z: 12 };
   $('#trek').hidden = true;
   show('over');
@@ -324,19 +324,24 @@ function summary(here: Quest, end?: Way) {
     script.feathers.map((t, i) => (here.feathers.has(i) ? `<li class="on">${t}</li>` : '')).join('') +
     (here.feathers.size < script.feathers.length ? `<li>${script.lost}</li>` : '');
   const ways = script.choice?.ways ?? [],
-    seen = cfg.quest[level.id]?.ends ?? [],
+    seen = cfg.quest[key()]?.ends ?? [],
     other = ways.find((w) => w !== end);
-  menu.innerHTML = `<p class="step">Розділ ${script.n}${end ? `. Фінал: ${end.name}` : ''}</p><h1>${script.name}</h1><p>${end?.ending ?? script.ending}</p><div class="sheet"><dl><div><dt>Зерна</dt><dd>${here.grains.size} з ${level.grains.length}</dd></div><div><dt>Пера</dt><dd>${here.feathers.size} з ${level.feathers.length}</dd></div><div><dt>Падінь</dt><dd>${here.falls}</dd></div><div><dt>Час</dt><dd>${m}:${s}</dd></div>${end ? `<div><dt>Фіналів</dt><dd>${seen.length} з ${ways.length}</dd></div>` : ''}</dl></div><ul class="visions">${quills}</ul><p class="next">${script.next}</p>${follows ? `<button class="btn go" id="on">Далі: ${follows.name}</button><button class="btn" id="home">До головної</button>` : '<button class="btn go" id="on">До головної</button>'}${other ? `<button class="btn" id="else">Обрати інакше</button>` : ''}<button class="btn" id="re">Пройти ще раз</button>`;
-  const walk = async (s: Script) => {
-    await leave(() => {});
-    await setOut(s, true);
-  };
-  $('#on').onclick = () => void (follows ? walk(follows) : leave());
+  menu.innerHTML = `<p class="step">${NAME[hero]}. Місія ${script.n}${end ? `. Фінал: ${end.name}` : ''}</p><h1>${script.name}</h1><p>${end?.ending ?? script.ending}</p><div class="sheet"><dl><div><dt>Зерна</dt><dd>${here.grains.size} з ${level.grains.length}</dd></div><div><dt>Пера</dt><dd>${here.feathers.size} з ${level.feathers.length}</dd></div><div><dt>Падінь</dt><dd>${here.falls}</dd></div><div><dt>Час</dt><dd>${m}:${s}</dd></div>${end ? `<div><dt>Фіналів</dt><dd>${seen.length} з ${ways.length}</dd></div>` : ''}</dl></div><ul class="visions">${quills}</ul><p class="next">${script.next}</p>${follows ? `<button class="btn go" id="on">Далі: ${follows.name}</button><div class="rest"><button class="btn" id="home">До головної</button>` : '<button class="btn go" id="on">До головної</button><div class="rest">'}${other ? `<button class="btn" id="else">Обрати інакше</button>` : ''}<button class="btn" id="re">Пройти ще раз</button><button class="btn" id="other">Інший герой</button></div>`;
+  const me = hero,
+    n = script.n - 1,
+    walk = async (to: number) => {
+      await leave(() => {});
+      // whoever has already begun the next road goes on from where he stopped
+      const old = cfg.quest[`${me}/${SCRIPTS[to].level.id}`];
+      await setOut(to, me, to === n || !old || old.done.includes(SCRIPTS[to].level.boss));
+    };
+  $('#on').onclick = () => void (follows ? walk(n + 1) : leave());
+  $('#other').onclick = () => void leave(() => go.heroes(n));
   if (follows) $('#home').onclick = () => void leave();
-  $('#re').onclick = () => void walk(script);
+  $('#re').onclick = () => void walk(n);
   if (other) $('#else').onclick = () => void rethink(here);
   $('#on').focus({ preventScroll: true });
-  sound.hail('winner', NAME[level.hero], { good: true });
+  sound.hail('winner', NAME[hero], { good: true });
 }
 
 /** Back to the moment before the last word: the country forgets what has come of it. */
@@ -355,12 +360,12 @@ async function rethink(here: Quest) {
 }
 function react(here: Quest) {
   view.tell(here);
-  const hero = here.w.f[0];
-  sound.ear = hero.x;
+  const f = here.w.f[0];
+  sound.ear = f.x;
   sound.events(here.w);
   for (const e of here.w.events) {
-    if (e.type === 'surge' && hero.form > 0) sound.hail('grown', NAME[hero.char], { good: true });
-    else if (e.type === 'super') say('Клич зграї!');
+    if (e.type === 'surge' && f.form > 0) sound.hail('grown', NAME[f.char], { good: true });
+    else if (e.type === 'super') say(BEASTS[hero].great.super);
     else if (e.type === 'parry') input.buzz(30, 0.5);
   }
   if (runT && !--runT) run = 0;
@@ -381,6 +386,7 @@ function react(here: Quest) {
     } else if (
       'x' in e &&
       e.type !== 'howl' &&
+      e.type !== 'hail' &&
       e.type !== 'lady' &&
       e.type !== 'leshy' &&
       e.type !== 'serpent' &&
@@ -398,6 +404,7 @@ function react(here: Quest) {
       mutter({ who: '', text: script.babas[here.baba] });
       store();
     } else if (e.type === 'howl') sound.way('howled');
+    else if (e.type === 'hail') sound.way(`hail ${hero}`, e.x);
     else if (e.type === 'sign') {
       sound.way('sign');
       mutter({ who: 'me', text: script.signs[e.id] ?? script.signs[''] });

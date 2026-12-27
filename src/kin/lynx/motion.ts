@@ -1,4 +1,5 @@
 import {
+  quake,
   RAD,
   Z,
   ax,
@@ -24,6 +25,7 @@ import type { Poses } from '../../render/poses';
 import { D, type Fighter } from '../../sim/types';
 import { stageOf } from '../../sim/fighter';
 import { poses } from './poses';
+import { REACH, run } from './run';
 
 /** Zivra's sweep: she drops onto her hands and one paw, and the long leg comes round at floor height. */
 function scythe({ f, m, p, stance, out }: Play): Cue {
@@ -292,6 +294,8 @@ export function retreat(x: Walk): Cue {
 /** Light, fast and always on her toes. */
 export const lynx: Manner = {
   poses,
+  run,
+  reach: REACH,
   stance,
   dash,
   retreat,
@@ -373,6 +377,19 @@ export const lynx: Manner = {
     turn: (t) => (t < 5 ? 90 + 34 * ease(t / 5) : 124 - 130 * ease(clamp((t - 5) / 7))),
     flat: [5, 6],
     leap: true,
+  },
+  // A breath drawn in low over the grass, and everything that is in her goes out at once.
+  hail: ({ f, p, time, out }) => {
+    const low = ease(clamp(f.t / 9)),
+      out2 = clamp((f.t - 11) / 3),
+      home = ease(clamp((f.t - 24) / 7));
+    blend(fromPose(p.idle), fromPose(p.crouch), low * (1 - out2), out);
+    under.copy(out);
+    blend(under, fromPose(p.surge), out2 * (1 - home), out);
+    if (out2 && !home) quake(out, 2, 0.02 * Math.sin(time * 70));
+    out.jaw = -36 * out2 * (1 - home);
+    out.squint = 0.8 * out2 * (1 - home);
+    return { key: f.t < 12 ? 'gather' : 'burst', soft: 4 };
   },
   taunt: ({ f, p, out }) => {
     out.copy(fromPose(f.t < 12 ? p.crouch : p.surge));

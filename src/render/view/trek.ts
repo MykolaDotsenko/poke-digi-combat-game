@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Quest } from '../../quest';
 import type { Fighter, World } from '../../sim/types';
-import { REACH } from '../../kin/wolf/run';
+import { mannerOf } from '../manner';
 import { Rig } from '../rig';
 import { country as build } from '../quest';
 import { LANDS } from '../lands';
@@ -48,7 +48,7 @@ export class Trek extends Wayside {
     this.stride = 0;
     this.seen = '';
     this.close = null;
-    this.lead = q.look * 1.6;
+    this.lead = q.look * (this.cam.aspect < 1 ? 0.7 : 1.6);
     this.look.set(q.w.f[0].x * MM + this.lead, 1.8, 0);
     this.pos.set(this.look.x, 2.3, 13.5);
     this.orbit = 0;
@@ -64,7 +64,11 @@ export class Trek extends Wayside {
     this.stage.pan = null;
     this.stage.bare(false);
     if (this.country) this.country.group.visible = false;
-    for (const r of this.rigs) if (r instanceof Rig) r.strides = undefined;
+    for (const r of this.rigs)
+      if (r instanceof Rig) {
+        r.strides = undefined;
+        r.sail = false;
+      }
   }
   /** The chapter is over: its country leaves the memory. */
   abandon() {
@@ -150,8 +154,9 @@ export class Trek extends Wayside {
       if (r instanceof Rig) r.shift(d);
     }
     if (r instanceof Rig) {
-      if (f.state === 'walk' && ticks) this.stride += (Math.abs(q.pace) * MM * ticks) / REACH;
+      if (f.state === 'walk' && ticks) this.stride += (Math.abs(q.pace) * MM * ticks) / (mannerOf(q.hero).reach ?? 2.6);
       r.strides = this.stride;
+      r.sail = q.sail && f.vy < 0;
       r.group.visible = !(q.safe && q.phase !== 'dead' && q.safe % 10 > 6);
     }
     if (this.rigs[1]) this.rigs[1].group.visible = false;

@@ -1,6 +1,9 @@
 import type { Place } from '../lands';
 import type { CharId, World } from '../sim/types';
 
+/** Those who may go on the adventure, see ./heroes.ts. */
+export type HeroId = Extract<CharId, 'siroman' | 'mys' | 'zivra' | 'perun'>;
+
 /**
  * The adventure: one hero walks through open country. Everything here is plain numbers, thousandths of a metre and ticks,
  * so that the same presses always lead to the same place; the picture, the sound and the page only read it.
@@ -201,7 +204,8 @@ export interface Trigger {
   /** only if this has been done already */ after?: string;
   /** words that stop everything, by their name in the script of the chapter */ talk?: string;
   /** words said on the way */ aside?: string;
-  /** a real duel */ duel?: CharId;
+  /** a real duel, and whoever stands there when the hero himself is the first */ duel?: CharId;
+  second?: CharId;
   /** a sign that is given at once */ sign?: string;
   boss?: true;
 }
@@ -244,7 +248,6 @@ export interface Region {
 }
 export interface Level {
   id: string;
-  hero: CharId;
   /** the painted country it lies in, one of the arenas */ place: Place;
   /** who is met at the end; the trigger of that meeting has the same name */ boss: BossKind;
   /** the ground: corners from left to right. Two with the same x are a wall; below `ABYSS` there is no bottom */ land: readonly (readonly [
@@ -277,13 +280,18 @@ export interface Level {
 }
 
 export type QuestEvent =
-  | { type: 'grain' | 'feather' | 'baba' | 'spark' | 'crumble' | 'bounce' | 'sweat' | 'lost' | 'burst'; x: number; y: number }
+  | {
+      type: 'grain' | 'feather' | 'baba' | 'spark' | 'crumble' | 'bounce' | 'stair' | 'glide' | 'sweat' | 'lost' | 'burst';
+      x: number;
+      y: number;
+    }
   /** a foe is struck, falls, is about to strike, strikes; `kind` tells who */
   | { type: 'hurt' | 'fell' | 'warn' | 'deed' | 'clank'; kind: FoeKind; id: number; x: number; y: number; dir: number; heavy: boolean }
   /** a stone answers (`n` = its voice) or has been struck rightly or wrongly */
   | { type: 'answer' | 'right' | 'wrong'; n: number; x: number; y: number }
   | { type: 'sign'; id: string }
-  | { type: 'howl'; x: number; y: number }
+  /** he calls (`hail`), and it is heard and rings (`howl`) */
+  | { type: 'howl' | 'hail'; x: number; y: number }
   | { type: 'talk' | 'aside'; id: string }
   | { type: 'duel'; foe: CharId; id: string }
   | { type: 'noon'; what: 'warn' | 'burn' | 'over' }
@@ -341,6 +349,10 @@ export interface Riddle {
 
 export interface Quest {
   level: Level;
+  hero: HeroId;
+  /** leaps and dashes that are left in this flight */ leaps: number;
+  darts: number;
+  /** the sail is open: pressed again in the air and held */ sail: boolean;
   /** The hero is the first of the two; the second is nobody, only the place he looks at. */ w: World;
   /** height of what is under his feet, from the zero of the level; his own `y` counts from here */ floor: number;
   /** ticks since he last stood on something, and the plank he stands on */ aloft: number;

@@ -22,7 +22,7 @@ import type { Poses } from '../../render/poses';
 import type { Fighter } from '../../sim/types';
 import { swing } from '../god/motion';
 import { lynx, pivot, sky } from '../lynx/motion';
-import { REACH, run } from '../wolf/run';
+import { REACH, run } from './run';
 import { poses } from './poses';
 import { CALL, CATCH, CLIMB, KICK, PASSES, side } from './rules';
 
@@ -300,6 +300,28 @@ export const squirrel: Manner = {
   release: { pose: (_u, p, out) => void out.copy(grounded(p.fling)), from: 0.3 },
   run,
   reach: REACH,
+  // Two claws between the teeth, the whole breath behind them.
+  hail: ({ f, p, time, out }) => {
+    const u = ease(clamp(f.t / 9)) * (1 - ease(clamp((f.t - 24) / 7))),
+      blow = f.t > 11 && f.t < 25 ? 1 : 0;
+    blend(fromPose(p.idle), fromPose(p.whisper), u, out);
+    twist(out, 3, -14 * u);
+    bend(out, 3, (f.t < 12 ? 9 : -13) * u + blow * Math.sin(time * 60));
+    out.root.y += 0.05 * blow;
+    out.jaw = -7 * u;
+    out.tail = 26 * blow;
+    out.look = 0;
+    return { key: 'hail', soft: 3 };
+  },
+  sail: (p, time, out) => {
+    out.copy(fromPose(p.dive));
+    bend(out, 0, 34 + 4 * Math.sin(time * 3.1));
+    twist(out, 0, 5 * Math.sin(time * 2.3));
+    flies(out);
+    out.jaw = -4;
+    out.tail = 6 * Math.sin(time * 5);
+    return { key: 'sail', soft: 4 };
+  },
   somersault: true,
   heldTurned: false,
   mass: 1.12,

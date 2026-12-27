@@ -74,7 +74,6 @@ const draft = (x: number, w: number, y: number, to: number): Draft => ({ x: mm(x
 
 export const nava: Level = {
   id: 'nava',
-  hero: 'siroman',
   place: 'nava',
   boss: 'shadow',
   start: mm(2),

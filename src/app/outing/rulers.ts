@@ -1,13 +1,19 @@
 import type { QuestEvent } from '../../quest';
+import type { HeroId } from '../../quest';
 import type { Script } from '../../tale/quest';
+import { TONGUE } from '../../tale/quest/tell';
 import { flash, live, opt, sound } from '../desk';
 import { say } from '../calls';
 import { mutter, riddle } from './panel';
 
 /** What those who rule the chapters say while they fight, and what one is told about them. */
 
-let now: Script;
-export const reign = (s: Script) => (now = s);
+let now: Script,
+  call = '';
+export function reign(s: Script, me: HeroId) {
+  now = s;
+  call = TONGUE[me].call;
+}
 const script = () => now;
 
 /** What the master of the forest says to all this. */
@@ -18,7 +24,7 @@ export function master(e: Extract<QuestEvent, { type: 'leshy' }>) {
     sought = false;
     say(script().boss, true);
   } else if (e.what === 'small') {
-    if (!sought) mutter({ text: 'Він під одним із трьох горбів. {special} виття покаже, під котрим. Тоді бий', hint: true }, 8);
+    if (!sought) mutter({ text: `Він під одним із трьох горбів. {special} ${call} покаже, під котрим. Тоді бий`, hint: true }, 8);
     else mutter({ who: 'she', text: 'Нема мене. Самий мох.' }, 3);
     sought = true;
   } else if (e.what === 'found' || e.what === 'wrong')
@@ -35,7 +41,7 @@ export function worm(e: Extract<QuestEvent, { type: 'serpent' }>) {
     say(script().boss, true);
   } else if (e.what === 'inhale' && !warned) {
     warned = true;
-    mutter({ text: 'Вдихає! На сковороди, або {special} виття, і він удавиться', hint: true }, 3.4);
+    mutter({ text: `Вдихає! На сковороди, або {special} ${call}, і він удавиться`, hint: true }, 3.4);
   } else if (e.what === 'choke') mutter({ who: 'she', text: 'Кха! Кха-кха! Стукніть хтось по спині!' }, 3);
   else if (e.what === 'head') mutter({ who: 'she', text: HEADS[e.n] }, 3.5);
   else if (e.what === 'kneel') bow();
@@ -48,9 +54,9 @@ export function gloom(e: Extract<QuestEvent, { type: 'shadow' }>) {
   if (e.what === 'rise') {
     told = 0;
     say(script().boss, true);
-    mutter({ text: 'У темряві вона міцна. {special} виття дає їй тіло', hint: true }, 6);
+    mutter({ text: `У темряві вона міцна. {special} ${call} дає їй тіло`, hint: true }, 6);
   } else if (e.what === 'gather') {
-    if (told < 2) mutter({ text: 'Вона втягує світло! {special} виття, зараз', hint: true }, 3);
+    if (told < 2) mutter({ text: `Вона втягує світло! {special} ${call}, зараз`, hint: true }, 3);
   } else if (e.what === 'answer') {
     if (!told++) mutter({ who: '', text: 'З темряви відповіли. Семеро. Далеко, але відповіли.' }, 5);
   } else if (e.what === 'choke') mutter({ who: 'she', text: 'Світло! Прибери!' }, 3);
@@ -61,7 +67,7 @@ export function gloom(e: Extract<QuestEvent, { type: 'shadow' }>) {
 export function flee(what: Extract<QuestEvent, { type: 'chase' }>['what'], x: number) {
   sound.way(`chase ${what}`, x);
   if (what === 'start')
-    mutter({ text: script().level.dusk ? '{special} виття притримає темряву' : '{special} виття притримає вогонь', hint: true }, 4);
+    mutter({ text: script().level.dusk ? `{special} ${call} притримає темряву` : `{special} ${call} притримає вогонь`, hint: true }, 4);
   else if (what === 'over') mutter({ who: 'me', text: 'Відстав. Хвіст цілий.' }, 3.5);
 }
 /** The last blow of the chapter goes by slowly. */
@@ -81,7 +87,7 @@ export function night(e: Extract<QuestEvent, { type: 'cloak' }>) {
     cold = sang = false;
     say(script().boss, true);
   } else if (e.what === 'breath') {
-    if (!sang) mutter({ text: 'Він задує вогонь! {special} виття покличе птахів, зараз', hint: true }, 3.2);
+    if (!sang) mutter({ text: `Він задує вогонь! {special} ${call} покличе птахів, зараз`, hint: true }, 3.2);
   } else if (e.what === 'birds') {
     if (!sang) mutter({ who: 'she', text: 'Знову ці птахи! Чому вони ніколи не співають мені?' }, 4);
     sang = true;

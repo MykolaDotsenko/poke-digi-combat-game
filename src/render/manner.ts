@@ -75,6 +75,10 @@ export interface Manner {
   run?(strides: number, out: Shape): Cue;
   /** Metres of ground under one stride. */
   reach?: number;
+  /** The call of an adventure, by its ticks; whoever has none shows what he shows before a fight. */
+  hail?(x: Omit<Play, 'm'>): Cue;
+  /** Hangs on whatever there is to hang on. */
+  sail?(p: Poses, time: number, out: Shape): Cue;
   /** Turns over in a forward jump. */
   somersault?: boolean;
   /** The held body turns face down on the way (thrown behind) instead of lying on the hands. */

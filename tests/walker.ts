@@ -289,7 +289,7 @@ export function walker() {
       } else if (next?.p.shape === 'shade' && q.echo && here !== 'moon') return press(SPECIAL, 20);
     }
     // ---- birds ----
-    const birds = level.planks.findIndex((p, i) => p.shape === 'flock' && (i === q.on || (f.x > p.x - 1200 && f.x < p.x + 1200)));
+    const birds = level.planks.findIndex((p, i) => p.shape === 'flock' && (i === q.on || (f.x > p.x - 1200 && f.x < p.x + p.w)));
     if (birds >= 0 && f.y === 0) {
       const p = level.planks[birds],
         s = q.planks[birds];

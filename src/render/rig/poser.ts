@@ -155,6 +155,7 @@ export class Poser extends Wardrobe {
       b = this.blow;
     b.landed = this.touch;
     b.run = this.strides;
+    b.sail = this.sail;
     const cue = direct(f, time, aim, b, scene, hold),
       key = cue.key + f.facing + this.whimsy(p);
     if (f.facing < 0) mirror(aim);
@@ -321,10 +322,15 @@ export class Poser extends Wardrobe {
       const b = this.bones.get(n);
       b?.b.position.copy(b.pos).multiplyScalar(1 + 0.3 * whirl);
     } // at full speed the tail draws out
+    // On four legs, or hanging on it, a great tail streams behind instead of standing over the head.
+    this.stream +=
+      ((mannerOf(f.char).sail && (this.sail || (aim.four && this.strides !== undefined)) ? 1 : 0) - this.stream) *
+      Math.min(1, ticks * 0.35);
+    const t = this.stream;
     if (make.plumed) this.wing(f, ticks, time, s, c, u);
     else {
-      this.rotate('tail1', w(0, 6) - s * 10 + c * 62 - u, 0, w(1, 12) + bend * 0.7);
-      this.rotate('tail2', w(-0.8, 8) - s * 12 + c * 24 + wrap - u * 0.5, 0, w(0.2, 14) + bend);
+      this.rotate('tail1', w(0, 6) - s * 10 + c * 62 + t * 112 - u, 0, w(1, 12) + bend * 0.7);
+      this.rotate('tail2', w(-0.8, 8) - s * 12 + c * 24 + t * 20 + wrap - u * 0.5, 0, w(0.2, 14) + bend);
       this.rotate('tail3', w(-1.6, 10) - s * 14 + wrap - u * 0.3, 0, w(-0.6, 14) + bend);
     }
     this.rotate('crest', w(2, 3) + s * 12 - power * 16, 0, w(1.4, 3));
@@ -446,9 +452,11 @@ export class Poser extends Wardrobe {
     this.rotate('tail2', w(-0.8, 3) - sway * 10 - open, 0, w(0.2, 5));
     this.rotate('tail3', w(-1.6, 4) - sway * 10 - open, 0, w(-0.6, 5));
   }
-  /** Where the last blow landed: 0 head, 1 body, 2 legs; 3 = slammed flat by a throw. */
   /** Strides of a run through open country; undefined = in the ring. */
   strides?: number;
+  /** 1 = the tail streams behind */ private stream = 0;
+  /** hangs in the air on a tail or on wings */ sail = false;
+  /** Where the last blow landed: 0 head, 1 body, 2 legs; 3 = slammed flat by a throw. */
   readonly blow: Blow = { zone: 1, hard: false, side: 1, turn: 0, landed: 99 };
   hitFlash(v: number, power = 0) {
     this.flash.value = v;

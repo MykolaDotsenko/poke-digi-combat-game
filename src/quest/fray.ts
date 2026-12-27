@@ -1,8 +1,9 @@
 import { FORM_POWER, FREE, METER, PARRY } from '../sim/constants';
-import { BITTEN, LOOSE, snatch } from '../sim/calls';
+import { BITTEN, LOOSE, THUNDER, snatch } from '../sim/calls';
 import { def, hurtbox, invulnerable, maxHp, moveOf, overlap, rage, stageOf } from '../sim/fighter';
 import { set } from '../sim/state';
 import type { Move } from '../sim/types';
+import { GIFTS } from './heroes';
 import { buried, ground } from './land';
 import type { Foe, FoeKind, Quest } from './types';
 
@@ -96,9 +97,10 @@ export interface Harm {
   /** light and heat ask no guard and throw nobody back */ burn?: boolean;
 }
 /** Something touches the hero. */
-export function harm(q: Quest, h: Harm): 'miss' | 'block' | 'parry' | 'hit' {
+export function harm(q: Quest, given: Harm): 'miss' | 'block' | 'parry' | 'hit' {
   const { w } = q,
-    f = w.f[0];
+    f = w.f[0],
+    h = { ...given, damage: Math.trunc((given.damage * GIFTS[q.hero].hurt) / 100) };
   if (q.phase !== 'play' || f.state === 'ko' || f.hp <= 0) return 'miss';
   if (!h.burn && (q.safe > 0 || invulnerable(f) || w.freeze > 0)) return 'miss';
   const x = f.x - h.dir * 260,
@@ -337,6 +339,19 @@ export function runners(q: Quest) {
       }
       const near = live.filter((e) => Math.abs(e.x - s.x) < 1500).sort((a, b) => Math.abs(a.x - s.x) - Math.abs(b.x - s.x))[0];
       if (near) wound(q, near, BITTEN, BITTEN.damage, near.x, near.y + 900, near.x >= w.f[0].x ? 1 : -1, true);
+      continue;
+    }
+    if (s.move === 'thunder') {
+      // a cloud that has stopped lets go of its bolt, from the sky to the ground
+      if (s.wait) {
+        keep.push(s);
+        continue;
+      }
+      const at = ground(q.level, s.x);
+      w.events.push({ type: 'thunder', by: 0, x: s.x, y: at < -5000 ? 0 : at - q.floor });
+      for (const e of live)
+        if (!e.hurt && Math.abs(e.x - s.x) < s.r + SIZE[e.kind][0] && Math.abs(e.y - q.floor) < 5000)
+          wound(q, e, THUNDER, s.damage, e.x, e.y + 900, e.x >= w.f[0].x ? 1 : -1, true);
       continue;
     }
     if (s.vx && !s.vy) s.y = ground(q.level, s.x) + 540 - q.floor;

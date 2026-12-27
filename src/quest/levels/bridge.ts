@@ -87,7 +87,6 @@ const vent = (x: number, top: number, shift = 0, w = 1.5, on = 70, off = 150): V
 
 export const bridge: Level = {
   id: 'bridge',
-  hero: 'siroman',
   place: 'bridge',
   boss: 'serpent',
   start: mm(2),

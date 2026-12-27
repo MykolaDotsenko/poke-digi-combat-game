@@ -212,6 +212,9 @@ function retreat(x: Walk): Cue {
 /** Upright, long and quiet. What is not said here he shares with the light ones. */
 export const crane: Manner = {
   ...lynx,
+  // it flies where others run
+  run: undefined,
+  hail: undefined,
   poses,
   stance,
   retreat,

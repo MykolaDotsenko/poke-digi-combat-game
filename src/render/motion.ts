@@ -122,7 +122,8 @@ export interface Blow {
   side: number;
   turn: number;
   landed: number;
-  /** strides of a run in the open country */ run?: number;
+  /** strides of a run in the open country, and whether a sail is open there */ run?: number;
+  sail?: boolean;
 }
 const CALM: Blow = { zone: 1, hard: false, side: 1, turn: 0, landed: 99 };
 /** Struck on the feet. The body goes where the blow sends it, hangs there for a moment and gathers itself; a long stun leaves it swaying. */
@@ -417,6 +418,7 @@ export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, 
     case 'prejump':
       return pose(p.prejump, 3, 'prejump');
     case 'air':
+      if (blow.sail && k.sail) return k.sail(p, time, out);
       return leap(f, p, k, time, out);
     case 'dash':
       return k.dash({ f, p, stance, out, feet: k.feet });
@@ -449,7 +451,7 @@ export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, 
       if (f.form === 2) return pose(f.t < 9 ? p.crouch : p.idle, f.t < 9 ? 5 : 8, f.t < 9 ? 'touch' : 'ready');
       return pose(f.t < 8 ? p.crouch : p.surge, 7, f.t < 8 ? 'gather' : 'burst');
     case 'taunt':
-      return k.taunt({ f, p, stance, time, out });
+      return (blow.run === undefined ? k.taunt : (k.hail ?? k.taunt))({ f, p, stance, time, out });
     case 'win':
       return k.win({ f, p, stance, time, out });
   }

@@ -1,4 +1,4 @@
-import type { Quest } from '../../quest';
+import type { HeroId, Quest } from '../../quest';
 import { ECHO } from '../../quest';
 import type { Aside, Script } from '../../tale/quest';
 import { METER, SUPER } from '../../sim/constants';
@@ -9,6 +9,8 @@ import { $, input, view } from '../desk';
 import { again } from '../calls';
 import { COLOR, NAME } from '../words';
 import { feel } from '../../render/face/mood';
+import { BEASTS } from '../../cast';
+import { TONGUE } from '../../tale/quest/tell';
 import { RULERS } from './she';
 
 /** What one reads while walking: strength, finds, the scent, the one who rules the field, and words on the way. */
@@ -19,23 +21,25 @@ let she = RULERS.lady,
   lag = 1,
   hers = 1,
   now = '',
+  hero: HeroId = 'siroman',
   till = 0;
 
-export function raise(s: Script) {
+export function raise(s: Script, me: HeroId) {
+  hero = me;
   she = RULERS[s.level.boss];
   lag = hers = 1;
   now = '';
   box.hidden = false;
   box.innerHTML = `<div class="who"><div class="mug" aria-hidden="true"></div><span class="hp"><i class="lag"></i><i class="now"></i></span><span class="power"><i></i></span><b></b></div>
   <div class="finds"><span class="grain"><i aria-hidden="true"></i><b>0</b><span class="sr">зерен</span></span><span class="quills">${s.level.feathers.map(() => '<i></i>').join('')}<span class="sr">золоті пера</span></span></div>
-  <div class="scent" hidden><b>Нюх</b><span><i></i></span></div>
+  <div class="scent" hidden><b>${TONGUE[me].ring}</b><span><i></i></span></div>
   <div class="ruler" hidden><b>${s.boss}</b><span class="hp"><i class="lag"></i><i class="now"></i></span></div>
   <div class="place" aria-live="polite"></div>
   <div class="aside" aria-live="polite" hidden></div>
   <div class="riddle" hidden><p></p></div>
   <div class="answers" hidden><b></b><b></b><b></b></div>
   <div class="veil"></div>`;
-  $('.who', box).style.setProperty('--c', COLOR[s.level.hero]);
+  $('.who', box).style.setProperty('--c', COLOR[me]);
 }
 export const lower = () => {
   box.hidden = true;
@@ -105,7 +109,13 @@ export function refresh(q: Quest, dt: number) {
   who.classList.toggle('full', grown || f.meter >= METER);
   text(
     $('b', who),
-    grown ? '' : f.meter >= METER ? `Еволюція: ${input.name(SURGE)}` : f.meter >= SUPER ? `Клич зграї: ${input.name(SURGE)}` : '',
+    grown
+      ? ''
+      : f.meter >= METER
+        ? `Еволюція: ${input.name(SURGE)}`
+        : f.meter >= SUPER
+          ? `${BEASTS[hero].great.super.replace('!', '')}: ${input.name(SURGE)}`
+          : '',
   );
   $('#pad [data-b=surge]').classList.toggle('ready', f.meter >= SUPER || grown);
   const mood = feel(f, {}),

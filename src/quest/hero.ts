@@ -4,14 +4,13 @@ import { control, start } from '../sim/control';
 import { def, moveOf, stageOf } from '../sim/fighter';
 import { set } from '../sim/state';
 import { D, DASH, GUARD, L, LIGHT, R, SPECIAL, SURGE, U } from '../sim/types';
+import { GIFTS, HAIL, HAILED, fresh } from './heroes';
 import { STEP, barred, ground, under } from './land';
 import type { Quest } from './types';
 
 /** The hero: his blows are the ones he has in the ring, but here he runs, jumps where he looks and falls as deep as it goes. */
 
-export const RUN = 106;
-const QUICK = 13,
-  STOP = 17,
+const STOP = 17,
   GLIDE = 8,
   LEAP = 208,
   /** what a mushroom gives */ SPRING = 276,
@@ -35,10 +34,10 @@ function aim(q: Quest) {
 /** What the buttons mean out here. */
 function wish(q: Quest, input: number) {
   const f = q.w.f[0],
-    fresh = input & ~q.held;
+    now = input & ~q.held;
   let v = input & ~U;
   if (input & GUARD) v &= ~LIGHT; // there is nobody to throw
-  if (fresh & SURGE) {
+  if (now & SURGE) {
     // the great one of the ring needs a ring; here a full measure makes him grow and half of it calls the pack
     if (f.surge > 0) v = f.meter >= SUPER ? v | D : v & ~SURGE;
     else if (f.meter < SUPER) v &= ~SURGE;
@@ -49,12 +48,13 @@ function wish(q: Quest, input: number) {
 export function steer(q: Quest, input: number) {
   const { w } = q,
     f = w.f[0],
-    fresh = input & ~q.held,
+    g = GIFTS[q.hero],
+    now = input & ~q.held,
     dir = input & R ? 1 : input & L ? -1 : 0;
-  q.leap = fresh & U ? WISH : Math.max(0, q.leap - 1);
+  q.leap = now & U ? WISH : Math.max(0, q.leap - 1);
   const loose = FREE.has(f.state) || f.state === 'air';
   if (dir && loose) q.look = dir;
-  if (dir && f.state === 'dash' && fresh & (L | R)) q.look = dir;
+  if (dir && f.state === 'dash' && now & (L | R)) q.look = dir;
   aim(q);
   const v = wish(q, input);
   if (f.state === 'attack') {
@@ -63,11 +63,12 @@ export function steer(q: Quest, input: number) {
     if (!f.touched && !m.heavy && stageOf(m, f.t) === 2) f.touched = true;
   }
   if (f.state === 'dash' && f.y > 0) f.prev = v;
-  else if (fresh & SPECIAL && FREE.has(f.state) && f.y === 0 && !(v & AIM)) {
+  else if (now & SPECIAL && FREE.has(f.state) && f.y === 0 && !(v & AIM)) {
     f.prev = v;
     f.buf = SPECIAL;
-    start(w, 0, 'trick', '');
-  } else if (fresh & SPECIAL && FREE.has(f.state) && f.y === 0 && v & GUARD && !(v & D)) {
+    if (g.call === 'trick') start(w, 0, 'trick', '');
+    else set(f, 'taunt');
+  } else if (now & SPECIAL && FREE.has(f.state) && f.y === 0 && v & GUARD && !(v & D)) {
     f.prev = v;
     start(w, 0, 'shot', '');
   } else control(w, 0, v);
@@ -78,18 +79,22 @@ export function steer(q: Quest, input: number) {
 
   // ---- the ground ----
   if (f.state === 'idle' || f.state === 'walk' || f.state === 'back') {
-    q.pace = toward(q.pace, dir * RUN, dir && dir * q.pace >= 0 ? QUICK : STOP);
+    q.pace = toward(q.pace, dir * g.run, dir && dir * q.pace >= 0 ? g.quick : STOP);
     f.vx = q.pace;
     const s = Math.abs(q.pace) > 18 ? 'walk' : 'idle';
     if (f.state !== s) set(f, s);
+  } else if (f.state === 'taunt') {
+    // a breath, a cry, and he may go on
+    f.vx = q.pace = 0;
+    if (f.t >= HAILED || (f.t > HAIL + 4 && (dir || input & U))) set(f, 'idle');
   } else if (f.state === 'prejump') {
     f.t = Math.max(f.t, 1);
-    q.pace = toward(q.pace, dir * RUN, GLIDE);
+    q.pace = toward(q.pace, dir * g.run, GLIDE);
     f.vx = q.pace;
     q.leap = 0;
   } else if (f.state === 'air') {
     f.facing = q.look;
-    q.pace = toward(q.pace, dir * RUN, GLIDE);
+    q.pace = toward(q.pace, dir * g.run, GLIDE);
     f.vx = q.pace;
     if (q.leap > 0 && q.aloft < GRACE && f.vy <= 0) {
       f.vy = LEAP;
@@ -97,19 +102,35 @@ export function steer(q: Quest, input: number) {
       q.aloft = GRACE;
       q.leap = 0;
       w.events.push({ type: 'jump', by: 0 });
+    } else if (now & U && q.leaps > 0 && q.aloft >= GRACE) {
+      // the second step is made on nothing but thunder
+      q.leaps--;
+      f.vy = g.lift;
+      q.leap = 0;
+      q.events.push({ type: 'stair', x: f.x, y: q.floor + f.y });
     } else if (f.vy > 70 && f.vy < LEAP && !(input & U)) f.vy -= CLIP;
-    if (fresh & DASH && f.airActions > 0) {
+    if (!(input & U)) q.sail = false;
+    else if (g.glide && now & U && q.aloft >= GRACE) {
+      q.sail = true;
+      q.leap = 0;
+    }
+    if (q.sail && f.vy < -g.glide) {
+      f.vy = -g.glide;
+      if (q.aloft % 8 === 0) q.events.push({ type: 'glide', x: f.x, y: q.floor + f.y });
+    }
+    if (now & DASH && q.darts > 0) {
+      q.darts--;
       f.airActions = 0;
       f.bufT = 0;
       f.facing = q.look = dir || q.look;
       set(f, 'dash');
-      f.vx = f.facing * 190;
+      f.vx = f.facing * g.dart;
       w.events.push({ type: 'dash', by: 0 });
     }
   } else if (f.state === 'attack' && f.y > 0 && f.move !== 'dive' && f.move !== 'rise') {
-    q.pace = toward(q.pace, dir * RUN, GLIDE);
+    q.pace = toward(q.pace, dir * g.run, GLIDE);
     if (!moveOf(f)!.drive) f.vx = q.pace;
-  } else q.pace = Math.abs(f.vx) > RUN ? Math.sign(f.vx) * RUN : f.vx;
+  } else q.pace = Math.abs(f.vx) > g.run ? Math.sign(f.vx) * g.run : f.vx;
   q.held = input;
 }
 
@@ -121,6 +142,7 @@ export function move(q: Quest) {
     y0 = q.floor + f.y,
     grounded = f.y === 0,
     jumping = f.state === 'prejump';
+  if (grounded) fresh(q);
   if (f.state === 'dash' && f.y > 0) f.vy = def(f).gravity; // for as long as it lasts he does not fall
   if (q.sink) q.sink--;
   // nobody presses for him: a jump of the ring is shorter than one out here
@@ -185,6 +207,7 @@ export function move(q: Quest) {
     f.y = 1;
     f.vy = SPRING;
     f.airActions = 1;
+    fresh(q);
     q.aloft = GRACE;
     q.on = -1;
     q.events.push({ type: 'bounce', x: f.x, y: h });

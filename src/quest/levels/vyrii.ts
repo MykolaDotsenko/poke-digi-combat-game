@@ -62,7 +62,6 @@ const wind = (x: number, w: number, push: number, more: Partial<Wind> = {}): Win
 
 export const vyrii: Level = {
   id: 'vyrii',
-  hero: 'siroman',
   place: 'vyrii',
   boss: 'cloak',
   start: mm(1),
@@ -79,8 +78,8 @@ export const vyrii: Level = {
     // up through the garden
     cloud(154.4, 5),
     lift(159, 5.4, 0, 2.6, 110),
-    cloud(163.4, 8),
-    plank(168, 7.6, 2.4, 'crumb'),
+    cloud(163.2, 8, 3.8),
+    plank(168.2, 7.6, 2.8, 'crumb'),
     cloud(171.4, 7.6, 2.6),
     plank(183, 9, 2.8, 'stone'),
     plank(187.4, 11, 2.8, 'cloud', { dy: mm(1.6) }),
@@ -188,7 +187,7 @@ export const vyrii: Level = {
     { id: 'mys', x: mm(273), talk: 'mys' },
     { id: 'storm', x: mm(284.6), aside: 'storm' },
     { id: 'longer', x: mm(323), aside: 'longer' },
-    { id: 'perun', x: mm(381), talk: 'perun', duel: 'perun' },
+    { id: 'perun', x: mm(381), talk: 'perun', duel: 'perun', second: 'dazhboh' },
     { id: 'peace', x: mm(381), after: 'won', talk: 'peace' },
     { id: 'seats', x: mm(438.6), aside: 'seats' },
     { id: 'cloak', x: mm(450), talk: 'cloak', boss: true },

@@ -256,7 +256,7 @@ export function advance(w: World, i: 0 | 1) {
           const [n, first, step, wait, gap] = m.march;
           for (let k = 0; k < n; k++) {
             const x = f.x + f.facing * (first + step * k);
-            if (Math.abs(x) <= STAGE + 200) cloud(w, i, x, wait + gap * k, m.damage);
+            if (w.open || Math.abs(x) <= STAGE + 200) cloud(w, i, x, wait + gap * k, m.damage);
           }
         }
         if (m.projectile) {

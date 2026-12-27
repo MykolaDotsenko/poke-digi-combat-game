@@ -90,6 +90,7 @@ export const go = {
   home: () => {},
   menu: async () => {},
   /** the page with the two doors */ doors: async () => {},
+  /** the page where one says who goes on a mission */ heroes: (_n: number): void => {},
   /** set while a duel of the adventure is fought: who has won goes back there */ duel: null as ((won: boolean) => void) | null,
   /** set while the adventure is on: what its pause offers */ quest: null as { again(): void; leave(): Promise<void>; from: string } | null,
 };

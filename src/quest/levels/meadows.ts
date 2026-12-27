@@ -68,7 +68,6 @@ const LAND: readonly (readonly [number, number])[] = [
 
 export const meadows: Level = {
   id: 'meadows',
-  hero: 'siroman',
   place: 'steppe',
   boss: 'lady',
   loops: [],
@@ -199,7 +198,7 @@ export const meadows: Level = {
     { id: 'abyss', x: mm(131), aside: 'abyss' },
     { id: 'mound', x: mm(159), aside: 'mound' },
     { id: 'stones', x: mm(167.4), talk: 'choir' },
-    { id: 'lynx', x: mm(252), talk: 'lynx', duel: 'zivra' },
+    { id: 'lynx', x: mm(252), talk: 'lynx', duel: 'zivra', second: 'kordrak' },
     { id: 'peace', x: mm(252), after: 'won', talk: 'peace' },
     { id: 'noon', x: mm(268), aside: 'noon' },
     { id: 'near', x: mm(336), aside: 'near' },

@@ -356,6 +356,18 @@
 .outing-end dd {
   white-space: nowrap;
 }
+.outing-end .rest {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.outing-end .rest .btn {
+  width: auto;
+  min-width: 0;
+  padding-inline: 16px;
+}
 .outing-end .next {
   font: 400 20px/1.2 var(--display);
   color: #9db8ff;

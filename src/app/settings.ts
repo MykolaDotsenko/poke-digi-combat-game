@@ -3,7 +3,7 @@ import { PLACES, kept, type Place } from '../lands';
 import type { Level } from '../sim/ai';
 import type { Keys } from '../ui/input';
 import type { Ground } from '../sim/hazard';
-import type { Saved } from '../quest';
+import type { HeroId, Saved } from '../quest';
 import { chapterOf } from '../tale';
 import { SAGA_IDS, type SagaId } from '../audio/sagas';
 
@@ -36,7 +36,8 @@ const FRESH = {
   gfx: 'auto' as 'auto' | 'high' | 'low',
   slow: 0,
   done: [] as string[],
-  /** the adventure: how far each chapter has been walked */ quest: {} as Record<string, Saved>,
+  /** the adventure: how far each mission has been walked, by `hero/mission` */ quest: {} as Record<string, Saved>,
+  /** who went out last */ hero: 'siroman' as HeroId,
   chapter: {} as Partial<Record<CharId, string>>,
   trip: null as null | {
     kind: 'road' | 'waves';
@@ -53,6 +54,8 @@ const FRESH = {
 function recall(cfg: typeof FRESH) {
   try {
     Object.assign(cfg, JSON.parse(localStorage.getItem('riftfang') ?? '{}'));
+    // The adventure used to be the wolf's alone.
+    cfg.quest = Object.fromEntries(Object.entries(cfg.quest).map(([k, v]) => [k.includes('/') ? k : `siroman/${k}`, v]));
     // Older versions knew one road for each beast and kept a list of those who had walked it.
     const old = cfg as { crowned?: string[] };
     for (const c of old.crowned ?? []) if (!cfg.done.includes(`${c}/road`)) cfg.done.push(`${c}/road`);

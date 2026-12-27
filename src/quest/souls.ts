@@ -1,3 +1,4 @@
+import { fresh } from './heroes';
 import { set } from '../sim/state';
 import { warn } from './fray';
 import { ECHO } from './land';
@@ -38,6 +39,7 @@ export function drafts(q: Quest) {
       f.y = 1;
       f.vy = 0;
       f.airActions = 1;
+      fresh(q);
       q.on = -1;
       q.events.push({ type: 'draft', x: f.x, y });
     }
