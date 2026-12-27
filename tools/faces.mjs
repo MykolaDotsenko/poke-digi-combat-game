@@ -141,7 +141,7 @@ await page.addInitScript((m) => localStorage.setItem('riftfang', JSON.stringify(
   foe: beast === 'kordrak' ? 'zivra' : 'kordrak',
   gfx: 'high',
   told: true,
-  saga: true,
+  heard: 2,
   ...(guest
     ? {
         mode: 'road',
