@@ -19,7 +19,7 @@ import {
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HALF, far, flame, lamp, sheet, toView, type Land, type N } from './kit';
-import { strokes } from './strokes';
+import { strokes } from '../strokes';
 import { gale, ripple } from '../quake';
 import { birds, perches } from '../flock';
 import { idols, owl, tube, type Idol } from '../idols';

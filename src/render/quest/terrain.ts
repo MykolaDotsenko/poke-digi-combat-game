@@ -15,7 +15,7 @@ import {
   vec3,
 } from 'three/tsl';
 import { toView } from '../lands/kit';
-import { strokes } from '../lands/strokes';
+import { strokes } from '../strokes';
 import { gust, type Climate } from './climate';
 
 /** The ground of the open country: the line one walks on, carried away into the distance as hills and ravines. */
