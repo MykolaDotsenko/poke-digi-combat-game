@@ -4,6 +4,7 @@ import { Crossing } from './crossing';
 import { Crown } from './crown';
 import { Meadows } from './meadows';
 import { Roots } from './roots';
+import { Strand } from './strand';
 import { Woods } from './woods';
 
 export type { Country } from './country';
@@ -18,6 +19,8 @@ export const country = (level: Level, lent: Lent): Promise<Country> => {
           ? Roots
           : level.place === 'vyrii'
             ? Crown
-            : Meadows;
+            : level.place === 'lukomore'
+              ? Strand
+              : Meadows;
   return make.create(level, lent);
 };

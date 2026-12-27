@@ -1,6 +1,7 @@
 import { fresh, rings } from './heroes';
 import { set } from '../sim/state';
 import { warn } from './fray';
+import { gushing } from './tide';
 import type { Quest } from './types';
 
 /**
@@ -32,7 +33,7 @@ export function drafts(q: Quest) {
     y = q.floor + f.y;
   if (f.state === 'ko') return;
   for (const d of q.level.drafts ?? []) {
-    if (f.x < d.x || f.x > d.x + d.w || y > d.to || y < d.y - 300) continue;
+    if (f.x < d.x || f.x > d.x + d.w || y > d.to || y < d.y - 300 || gushing(q, d) < 2) continue;
     if (f.y === 0) {
       set(f, 'air');
       f.y = 1;

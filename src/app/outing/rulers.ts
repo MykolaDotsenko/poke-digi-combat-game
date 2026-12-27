@@ -95,6 +95,28 @@ export function night(e: Extract<QuestEvent, { type: 'cloak' }>) {
   else if (e.what === 'grow') mutter({ who: 'she', text: GRIEF[e.n] }, 4);
   else if (e.what === 'kneel') bow();
 }
+/** The first wave: he does not want to be alone, and does not know how to say it any better. */
+let answered = 0;
+const PLEAS = ['', 'Тихо! Вона спить! Вона нарешті спить!', 'Я ж був поруч! Я завжди був поруч!'];
+export function swell(e: Extract<QuestEvent, { type: 'vyr' }>) {
+  sound.way(`vyr ${e.what}`, e.x);
+  if (e.what === 'rise') {
+    answered = 0;
+    say(script().boss, true);
+  } else if (e.what === 'whirl') {
+    if (!answered) mutter({ text: `Вир тягне до нього! {special} ${call} розбудить ту, що внизу, або біжи геть`, hint: true }, 4);
+  } else if (e.what === 'gather') {
+    if (!answered) mutter({ text: `Він піднімає море! {special} ${call}, поки хвиля росте`, hint: true }, 4);
+  } else if (e.what === 'choke') {
+    mutter(
+      answered++
+        ? { who: 'she', text: 'Не стукай. Прошу. Я не знаю, що їй казати.' }
+        : { text: 'Під ногами вдарило тричі. Він затулив вуха. Бий!', hint: true },
+      4,
+    );
+  } else if (e.what === 'grow') mutter({ who: 'she', text: PLEAS[e.n] }, 4);
+  else if (e.what === 'kneel') bow();
+}
 export function dusk() {
   sound.way('snuffed');
   if (!cold) mutter({ text: 'Вогонь згас. Бий у жар, доки не займеться', hint: true }, 6);

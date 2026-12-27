@@ -13,7 +13,7 @@ export type HeroId = Extract<
  */
 
 /** What stands in the way. */
-export type BossKind = 'lady' | 'leshy' | 'serpent' | 'shadow' | 'cloak';
+export type BossKind = 'lady' | 'leshy' | 'serpent' | 'shadow' | 'cloak' | 'vyr';
 export type FoeKind =
   | 'roller'
   | 'straw'
@@ -35,6 +35,11 @@ export type FoeKind =
   | 'sere'
   | 'raven'
   | 'doused'
+  | 'crab'
+  | 'diver'
+  | 'jelly'
+  | 'wrack'
+  | 'eel'
   | BossKind;
 export type FoeState =
   | 'sleep'
@@ -96,10 +101,25 @@ export interface Foe {
  * `cap` = a mushroom that throws up whoever lands on it; `strider` = the back of a tree that walks;
  * `crust` = the river of fire holds its breath and carries, but only while a howl rings; `swing` hangs on chains; `ember` = iron that grows hot underfoot;
  * `shade` = a slab of darkness, the other half of `moon`: it carries as long as no howl rings;
+ * `float` = a boat or a buoy: it comes up with the tide, and the tide comes when somebody calls;
  * `cloud` sinks under whoever stands on it and thins out; `flock` = birds that come on a howl and carry him while it rings
  */
 export type Shape =
-  'stone' | 'moon' | 'crumb' | 'lift' | 'rick' | 'root' | 'cap' | 'strider' | 'crust' | 'swing' | 'ember' | 'shade' | 'cloud' | 'flock';
+  | 'stone'
+  | 'moon'
+  | 'crumb'
+  | 'lift'
+  | 'rick'
+  | 'root'
+  | 'cap'
+  | 'strider'
+  | 'crust'
+  | 'swing'
+  | 'ember'
+  | 'shade'
+  | 'cloud'
+  | 'flock'
+  | 'float';
 /** Something to stand on that is not the ground. One goes up through it and drops down through it. */
 export interface Plank {
   /** left end, right end, height of the top */ x: number;
@@ -167,12 +187,15 @@ export interface Vent {
   off: number;
   shift: number;
 }
-/** Souls rise here, from `y` up to `to`, and take along whoever steps in. */
+/** Souls or water rise here, from `y` up to `to`, and take along whoever steps in; `on` and `off` = only every now and then. */
 export interface Draft {
   x: number;
   w: number;
   y: number;
   to: number;
+  on?: number;
+  off?: number;
+  shift?: number;
 }
 /** Wind that takes along whoever has no ground under his feet; `on` and `off` = it blows for a while and rests for a while. */
 export interface Wind {
@@ -247,7 +270,10 @@ export interface Region {
     | 'lethe'
     | 'gate'
     | 'garden'
-    | 'crown';
+    | 'crown'
+    | 'strand'
+    | 'isle'
+    | 'ridge';
 }
 export interface Level {
   id: string;
@@ -271,6 +297,8 @@ export interface Level {
   winds?: readonly Wind[];
   /** the great fire in the middle of the last field */ hearth?: Spot;
   /** below the world a howl is light, and a second one puts it out */ dusk?: boolean;
+  /** height of the sea; whoever falls into it has fallen deep enough */ sea?: number;
+  /** from here on somebody below answers a call with three beats */ heart?: number;
   /** here the ground is a bridge: from, to */ decks?: readonly (readonly [number, number])[];
   gusts: readonly Gust[];
   spawns: readonly Spawn[];
@@ -324,6 +352,19 @@ export type QuestEvent =
       y: number;
       n: number;
     }
+  /** the sea breathes in and out; somebody far below knocks back (`n` = which beat) */
+  | { type: 'tide'; what: 'in' | 'out'; x: number; y: number }
+  | { type: 'beat'; n: number; x: number; y: number }
+  /** water foams, breaks out; something falls into it; a beak sticks in the sand */
+  | { type: 'foam' | 'geyser' | 'plunge' | 'stranded'; x: number; y: number }
+  /** the first ripple of the sea */
+  | {
+      type: 'vyr';
+      what: 'rise' | 'whirl' | 'burst' | 'gather' | 'flood' | 'choke' | 'grow' | 'kneel';
+      x: number;
+      y: number;
+      n: number;
+    }
   /** the river is about to spit, spits; pitch has come down */
   | { type: 'seethe' | 'spout' | 'splash' | 'sear'; x: number; y: number }
   /** the fire on the bridge */
@@ -332,9 +373,9 @@ export type QuestEvent =
   | { type: 'tread'; x: number; y: number }
   | { type: 'fallen' | 'back' | 'done' };
 
-/** A whirl of hot dust, a ridge that runs through the ground, a ball of light, something heavy from above, a lump of pitch, a place that burns, a feather of ash. */
+/** A whirl of hot dust, a ridge that runs through the ground, a ball of light, something heavy from above, a lump of pitch, a place that burns, a feather of ash, a handful of the sea, a wave as high as a house. */
 export interface Hazard {
-  kind: 'whirl' | 'ridge' | 'ray' | 'cone' | 'pitch' | 'flame' | 'quill';
+  kind: 'whirl' | 'ridge' | 'ray' | 'cone' | 'pitch' | 'flame' | 'quill' | 'drop' | 'surge';
   x: number;
   y: number;
   vx: number;

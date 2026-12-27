@@ -12,6 +12,7 @@ import { ABYSS, STEP, ground, under, watched } from './land';
 import { hearth, winds } from './sky';
 import { carry } from './carry';
 import { fire, retreat } from './fire';
+import { sea } from './tide';
 import { answered, drafts, kindle, lamps } from './souls';
 import type { Foe, HeroId, Level, Quest } from './types';
 
@@ -346,9 +347,10 @@ function triggers(q: Quest) {
 /** Deeper than there is ground: it costs strength, and he stands where he last stood well. */
 function abyss(q: Quest) {
   const f = q.w.f[0];
-  if (q.floor + f.y > ABYSS || f.state === 'ko') return;
+  const deep = q.level.sea === undefined ? ABYSS : q.level.sea - 900;
+  if (q.floor + f.y > deep || f.state === 'ko') return;
   f.hp = Math.max(0, f.hp - GIFTS[q.hero].fall);
-  q.events.push({ type: 'lost', x: f.x, y: ABYSS });
+  q.events.push({ type: 'lost', x: f.x, y: q.level.sea ?? ABYSS });
   if (!f.hp) {
     set(f, 'ko');
     f.vx = f.vy = 0;
@@ -434,7 +436,6 @@ export function step(q: Quest, input: number): Quest {
   steer(q, input);
   drafts(q);
   winds(q);
-
   move(q);
   circles(q, was);
   shy(q);
@@ -449,6 +450,7 @@ export function step(q: Quest, input: number): Quest {
     const n = q.level.choirs.findIndex((g) => !q.done.has(g.sign) && Math.abs(g.x[1] - f.x) < 12000);
     q.choir = { n, heard: [], t: 0 };
   }
+  sea(q);
   choirs(q, box);
   lamps(q, box, (id) => sign(q, id));
   hearth(q, box);

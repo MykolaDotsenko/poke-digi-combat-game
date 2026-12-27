@@ -1,5 +1,6 @@
 import { CRUMBLE, HOT, MEND, WHITE, left, top, watched } from './land';
 import { cloud, flock } from './sky';
+import { float } from './tide';
 import type { Quest } from './types';
 
 /** Everything one can stand on that does not stay where it is. */
@@ -22,6 +23,7 @@ export function carry(q: Quest) {
       s.dy = dy;
     } else if (p.shape === 'cloud') cloud(q, i, p, s);
     else if (p.shape === 'flock') flock(q, i, p, s);
+    else if (p.shape === 'float') float(q, i, p, s);
     else if (p.shape === 'swing') {
       s.t++;
       const k = Math.sin((s.t * Math.PI) / p.span),

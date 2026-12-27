@@ -36,11 +36,17 @@ export const SIZE: Record<FoeKind, readonly [half: number, tall: number]> = {
   raven: [520, 700],
   doused: [520, 900],
   cloak: [760, 2500],
+  crab: [620, 1050],
+  diver: [480, 800],
+  jelly: [520, 1000],
+  wrack: [500, 1450],
+  eel: [420, 1300],
+  vyr: [900, 2900],
 };
 /** Those one meets only once, at the end. */
-export const RULERS: ReadonlySet<FoeKind> = new Set<FoeKind>(['lady', 'leshy', 'serpent', 'shadow', 'cloak']);
+export const RULERS: ReadonlySet<FoeKind> = new Set<FoeKind>(['lady', 'leshy', 'serpent', 'shadow', 'cloak', 'vyr']);
 /** Those who fly fall slowly. */
-const WINGED = new Set<FoeKind>(['magpie', 'wisp', 'weaver', 'kite', 'moth', 'raven']);
+const WINGED = new Set<FoeKind>(['magpie', 'wisp', 'weaver', 'kite', 'moth', 'raven', 'diver', 'jelly', 'eel']);
 const SMALL = new Set<Foe['state']>(['hide', 'found']);
 export const HP: Record<FoeKind, number> = {
   roller: 30,
@@ -68,6 +74,12 @@ export const HP: Record<FoeKind, number> = {
   raven: 90,
   doused: 90,
   cloak: 3000,
+  crab: 180,
+  diver: 90,
+  jelly: 80,
+  wrack: 120,
+  eel: 40,
+  vyr: 3100,
 };
 export const boxOf = (e: Foe): [number, number, number, number] => {
   const [half, tall] = e.kind === 'leshy' && SMALL.has(e.state) ? [440, 1350] : SIZE[e.kind];
@@ -78,6 +90,8 @@ export const enter = (e: Foe, s: Foe['state']) => {
   e.t = 0;
 };
 /** When the great one can be reached: while he is of one's own size nearly always, later only when his hand or his face is down here. */
+/** Is there only a puddle where the wet one is? */
+export const soaked = (e: Foe) => e.state === 'sleep' || e.state === 'sink' || e.state === 'roam';
 const open = (e: Foe) =>
   (e.head ?? 0) < 2 ? !['sleep', 'wake', 'swap', 'kneel'].includes(e.state) : ['rest', 'choke', 'strike', 'inhale'].includes(e.state);
 /** The hero in the measures of the level. */
@@ -174,6 +188,9 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   if (e.kind === 'serpent' && ['sleep', 'wake', 'swap', 'kneel'].includes(e.state)) return false;
   if (e.kind === 'shadow' && ['sleep', 'wake', 'swap', 'kneel'].includes(e.state)) return false;
   if (e.kind === 'cloak' && !open(e)) return false;
+  if (e.kind === 'vyr' && ['sleep', 'wake', 'swap', 'kneel'].includes(e.state)) return false;
+  if (e.kind === 'wrack' && soaked(e)) return false;
+  if (e.kind === 'eel' && e.state !== 'strike') return false;
   if (e.kind === 'doused' && e.state === 'blaze') return false; // nobody strikes a friend
   if (e.kind === 'sere' && e.state === 'sink' && !heavy) return false; // a heap of leaves is a heap of leaves
   if (e.kind === 'hand' && buried(e)) return false;
@@ -192,6 +209,24 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
     e.vy = m.launch ? 120 : 66;
     say(q, 'hurt', e, dir, heavy);
     w.hitstop = Math.max(w.hitstop, 5);
+    return true;
+  }
+  // a jug is a jug; but it can be turned over
+  if (e.kind === 'crab' && !['rest', 'reel'].includes(e.state) && dir === -e.face) {
+    say(q, heavy ? 'hurt' : 'clank', e, dir, heavy);
+    w.hitstop = Math.max(w.hitstop, 6);
+    if (heavy) {
+      enter(e, 'rest');
+      e.n = 1;
+      e.vx = dir * 46;
+      e.vy = 74;
+    } else if (!shot) f.vx = -dir * 70;
+    return true;
+  }
+  // whoever puts his hand into a lamp
+  if (e.kind === 'jelly' && e.state === 'blaze' && !shot) {
+    say(q, 'clank', e, dir);
+    harm(q, { damage: 40, dir: -dir as 1 | -1 });
     return true;
   }
   // The iron door stops everything. Weight pushes it aside, and then there is somebody behind it.
@@ -237,6 +272,8 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   if (e.kind === 'shadow' && !tired && !q.echo) dmg = dmg >> 1;
   // without a fire there is hardly anything of him to strike
   if (e.kind === 'cloak' && !tired && !q.hearth?.lit) dmg = Math.trunc(dmg / 3);
+  // a wave closes over a blow; when he is out of breath he is only an old man
+  if (e.kind === 'vyr' && !tired) dmg = (dmg * 3) >> 2;
   if (tired) dmg = Math.trunc((dmg * 5) / 4);
   e.hp = Math.max(0, e.hp - dmg);
   f.meter = Math.min(METER, f.meter + 12 + (dmg >> 2));
@@ -255,7 +292,7 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
   });
   say(q, 'hurt', e, dir, heavy);
   if (!ruler && f.pack && !shot) snatch(w, 0, e.x, y - q.floor);
-  if (e.kind === 'leshy' || e.kind === 'serpent' || e.kind === 'shadow' || e.kind === 'cloak') return true;
+  if (e.kind === 'leshy' || e.kind === 'serpent' || e.kind === 'shadow' || e.kind === 'cloak' || e.kind === 'vyr') return true;
   if (e.kind === 'lady') {
     if (e.hp === 0) return true;
     // she gives way only to weight, and not in the middle of what she does

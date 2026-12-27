@@ -1,7 +1,9 @@
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, U } from '../src/sim/types';
 import type { Quest } from '../src/quest';
 import { blowing } from '../src/quest/sky';
-import { SIZE } from '../src/quest/fray';
+import { gushing } from '../src/quest/tide';
+import { CHAIN } from '../src/quest/vyr';
+import { SIZE, soaked } from '../src/quest/fray';
 import { vent } from '../src/quest/fire';
 import { buried, firm, ground, left, top } from '../src/quest/land';
 
@@ -97,6 +99,31 @@ export function walker() {
       }
       return 0;
     }
+    const wave = q.foes.find((e) => e.kind === 'vyr');
+    // ---- the first ripple of the sea ----
+    if (q.locked && wave) {
+      const d = Math.abs(wave.x - f.x),
+        ahead = wave.x > f.x === f.facing > 0,
+        inner = f.x < (level.field[0] + level.field[1]) / 2 ? R : L;
+      if (hold) return U;
+      const cone = q.hazards.find((h) => h.kind === 'cone' && Math.abs(h.x - f.x) < 1000);
+      if (cone) return cone.x > f.x ? L : R;
+      if (['inhale', 'lift', 'rise'].includes(wave.state)) return f.y === 0 ? press(SPECIAL, 12) : 0;
+      if (
+        q.hazards.some((h) => h.kind === 'ridge' && Math.abs(h.x - f.x) < 1500 && (h.x - f.x) * h.vx < 0) ||
+        (wave.state === 'aim' && wave.t > 31 && d < CHAIN + 600) ||
+        (wave.state === 'sweep' && d < 3200 && (f.x - wave.x) * wave.face > 0)
+      ) {
+        hold = 16;
+        return U;
+      }
+      if (wave.state === 'stomp') return wave.t > 30 ? inner : 0;
+      if (['rest', 'choke', 'drift', 'call', 'hail'].includes(wave.state)) {
+        if (d > 1600) return go(wave.x);
+        return (ahead ? 0 : go(wave.x)) | press(tap % 50 < 25 ? LIGHT : HEAVY, 8);
+      }
+      return 0;
+    }
     const old = q.foes.find((e) => e.kind === 'leshy');
     // ---- the master of the forest ----
     if (q.locked && old) {
@@ -149,7 +176,9 @@ export function walker() {
           !(e.kind === 'hand' && buried(e)) &&
           e.kind !== 'moth' &&
           !(e.kind === 'doused' && e.state === 'blaze') &&
-          !(e.kind === 'raven' && e.y > feet + 1500) &&
+          !((e.kind === 'raven' || e.kind === 'diver') && e.y > feet + 1500) &&
+          e.kind !== 'eel' &&
+          !(e.kind === 'wrack' && soaked(e)) &&
           e.x > f.x - 1500 &&
           e.x < f.x + 2600 &&
           Math.abs(e.y - feet) < 2600,
@@ -169,6 +198,12 @@ export function walker() {
         hold = 14;
         return U;
       }
+      if (foe.kind === 'jelly' && (foe.state === 'aim' || foe.state === 'blaze')) return d < 2600 ? (foe.x > f.x ? L : R) : 0;
+      if (foe.kind === 'crab' && foe.state === 'strike' && d < 2300) {
+        hold = 14;
+        return U;
+      }
+      if (foe.kind === 'crab' && d < 1900) return ahead ? press(foe.state === 'rest' ? LIGHT : HEAVY, 8) : go(foe.x);
       if (foe.kind === 'cinder') {
         if (foe.state === 'reel') return d < 2600 ? (foe.x > f.x ? L : R) : 0;
         if (d < 1500) return ahead ? press(LIGHT, 6) : go(foe.x);
@@ -301,6 +336,18 @@ export function walker() {
         }
       } else if (!s.on && s.t === 0) return press(SPECIAL, 20);
     }
+    // ---- a boat waits for the tide, and he waits on the boat ----
+    if (f.y === 0 && level.planks[q.on]?.shape === 'float') {
+      const p = level.planks[q.on],
+        s = q.planks[q.on],
+        edge = p.x + p.w + 300;
+      let next = -9000;
+      for (let x = edge; x < edge + 4200 && next < -5000; x += 300) {
+        next = ground(level, x);
+        for (const o of level.planks) if (x > o.x && x < o.x + o.w) next = Math.max(next, o.y + (o.shape === 'float' ? s.dy : 0));
+      }
+      if (next > feet + 1800) return q.echo ? 0 : press(SPECIAL, 20);
+    }
     // ---- a cable ----
     const c = level.cables.find((k) => k.x - f.x > 0 && k.x - f.x < 1500);
     if (c && f.y === 0) {
@@ -312,7 +359,14 @@ export function walker() {
       let best = ground(level, x);
       // souls carry as well as a floor does
       for (const d of level.drafts ?? [])
-        if (x > d.x + 300 && x < d.x + d.w && feet < d.to + 1500 && feet > d.y - 400) best = Math.max(best, feet);
+        if (
+          (d.off ? gushing(q, d) === 2 && (q.ticks + (d.shift ?? 0)) % (d.on! + d.off) < d.off + 45 : true) &&
+          x > d.x + 300 &&
+          x < d.x + d.w &&
+          feet < d.to + 1500 &&
+          feet > d.y - 400
+        )
+          best = Math.max(best, feet);
       level.planks.forEach((p, i) => {
         const s = q.planks[i];
         if (
@@ -365,7 +419,7 @@ export function walker() {
     }
     // ---- in the air ----
     const souls = level.drafts?.find((d) => f.x > d.x - 200 && f.x < d.x + d.w && feet < d.to + 1500);
-    if (souls) return feet > souls.to - 1500 ? R : go(souls.x + (souls.w >> 1));
+    if (souls) return feet > souls.to - 1500 ? R : go(souls.x + (souls.off ? souls.w - 700 : souls.w >> 1));
     if (level.dusk && !hold) {
       // the first thing ahead that carries: he comes down in the middle of it, not beyond
       const next = level.planks

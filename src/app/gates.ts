@@ -4,6 +4,7 @@ import wood from '../assets/doors/wood.webp';
 import span from '../assets/doors/bridge.webp';
 import roots from '../assets/doors/nava.webp';
 import crown from '../assets/doors/vyrii.webp';
+import shore from '../assets/doors/lukomore.webp';
 import { HEROES } from '../quest';
 import type { Script } from '../tale/quest';
 import { SCRIPTS } from '../tale/quest/book';
@@ -21,7 +22,7 @@ import '../ui/gates.css';
 
 /** The main page: two doors. Behind one they fight, behind the other they walk. */
 
-const PICTURES: Record<string, string> = { meadows: road, forest: wood, bridge: span, nava: roots, vyrii: crown };
+const PICTURES: Record<string, string> = { meadows: road, forest: wood, bridge: span, nava: roots, vyrii: crown, lukomore: shore };
 const door = (id: string, picture: string, name: string, small: string, about: string) =>
   `<button type="button" class="door" id="${id}" style="background-image:url('${picture}')"><small>${small}</small><b>${name}</b><span>${about}</span></button>`;
 /** The one who went out last, and then all the others. */

@@ -15,7 +15,7 @@ import { COLOR, NAME } from '../words';
 import { face } from '../faces';
 import { say } from '../calls';
 import { arrive, lower, mutter, raise, refresh, riddle, veil } from './panel';
-import { bow, dusk, flee, gloom, master, night, reign, worm } from './rulers';
+import { bow, dusk, flee, gloom, master, night, swell, reign, worm } from './rulers';
 import { RULERS } from './she';
 import '../../ui/outing.css';
 
@@ -226,7 +226,7 @@ async function back(here: Quest, won: boolean) {
   store();
 }
 /** Who sings first when it is over. */
-const SONGS: Partial<Record<Place, string>> = { forest: 'cuckoo', bridge: 'water', nava: 'pack' };
+const SONGS: Partial<Record<Place, string>> = { forest: 'cuckoo', bridge: 'water', nava: 'pack', lukomore: 'gulls' };
 /** Where one looks from while they talk: with a hearth between them both have to be seen, however narrow the screen is. */
 const round = ({ hearth }: Quest, x: number) => (hearth ? { x: hearth.x * MM, z: 8.6, half: 7, words: true } : { x, z: 7.4 });
 /** Whoever ruled here has found peace, and the country with him. */
@@ -393,6 +393,9 @@ function react(here: Quest) {
       e.type !== 'serpent' &&
       e.type !== 'shadow' &&
       e.type !== 'cloak' &&
+      e.type !== 'vyr' &&
+      e.type !== 'tide' &&
+      e.type !== 'beat' &&
       e.type !== 'chase'
     )
       sound.way(e.type, e.x);
@@ -436,7 +439,12 @@ function react(here: Quest) {
     else if (e.type === 'serpent') worm(e);
     else if (e.type === 'shadow') gloom(e);
     else if (e.type === 'cloak') night(e);
-    else if (e.type === 'hush') sound.way('hush');
+    else if (e.type === 'vyr') swell(e);
+    else if (e.type === 'tide') sound.way(`tide ${e.what}`, e.x);
+    else if (e.type === 'beat') {
+      sound.way('beat', e.x, e.n);
+      input.buzz(70, 0.9);
+    } else if (e.type === 'hush') sound.way('hush');
     else if (e.type === 'chase') flee(e.what, e.x);
     else if (e.type === 'fallen') {
       sound.way('fallen');

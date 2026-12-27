@@ -82,7 +82,7 @@ export class Trek extends Wayside {
     if (!this.country) return;
     this.country.freed = 0;
     this.country.end = way;
-    this.country.clime.turn.value = way === 'away' ? 1 : 0;
+    this.country.clime.turn.value = way === 'away' || way === 'lull' ? 1 : 0;
   }
   /** It never happened: everybody stands again as before the last word. */
   wane() {
@@ -200,7 +200,7 @@ export class Trek extends Wayside {
       // her field: both of them, and room above for her
       const her = q.foes.find((e) => e.kind === q.level.boss && !e.stray),
         worm = her?.kind === 'serpent',
-        big = her?.kind === 'leshy' || her?.kind === 'shadow' || worm,
+        big = her?.kind === 'leshy' || her?.kind === 'shadow' || her?.kind === 'vyr' || worm,
         // behind the field there is somebody as large as the sky
         vast = her?.kind === 'cloak' && her.head === 2 && her.state !== 'kneel',
         hx = her ? her.x * MM : x,

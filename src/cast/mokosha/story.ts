@@ -77,7 +77,7 @@ export const story: Pick<Beast, 'vow' | 'chapters'> = {
           say: 'Щоб розв’язати сонний вузол, треба дуже ясна нитка. Ти вже почала її прясти. Господар помітив.',
           foe: 'dazhboh',
           level: 2,
-          place: 'meadow',
+          place: 'lukomore',
           before: [
             ['dazhboh', 'Хтось тягне мене за промінь! О, це ти! Привіт!'],
             ['me', 'Позич моток. Поверну рушником.'],

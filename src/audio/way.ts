@@ -1,6 +1,7 @@
 import type { Desk } from './foley';
 import { CROWN } from './crown';
 import { HAILS } from './hails';
+import { TIDE } from './tide';
 import { chime } from './nature';
 
 /** Sounds of the adventure: what lies by the way, who lives there, and the one who holds the sun. `n` = which one of a row. */
@@ -9,6 +10,7 @@ const BELL = [392, 523.3, 311.1];
 
 export const WAY: Record<string, Play> = {
   ...CROWN,
+  ...TIDE,
   ...HAILS,
   // grains in a row climb a scale, so that a whole arch is a little tune
   grain: (d, n) => {

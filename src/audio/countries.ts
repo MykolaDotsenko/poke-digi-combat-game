@@ -177,6 +177,58 @@ export const COUNTRIES = {
     signs: { storm: (d, k) => thunder(d, k * 0.22, any(1.8, 2.8), 1.2) },
   },
 
+  /** The end of the land: long waves that take their time, sand that drinks, gulls, a rope that creaks, and very deep down something that beats once a minute. */
+  lukomore: {
+    bed: (b) => {
+      b.wind({ kind: 'lowpass', f: 380, vol: 0.5, gust: 0.95, slow: 7.5, pan: -0.3 });
+      b.wind({ f: 1100, q: 0.8, vol: 0.22, sway: 0.5, gust: 0.98, slow: 7.1, pan: 0.35 });
+      b.wind({ f: 3400, q: 0.7, vol: 0.08, sway: 0.4, gust: 0.95, slow: 6.3, pan: 0 });
+      b.hum({ type: 'sine', f: 55, vol: 0.03, beat: 0.2, slow: 13, pan: 0 });
+    },
+    life: [
+      // a wave comes up, and the sand drinks it
+      [
+        5,
+        (d) => {
+          const l = any(1.6, 2.6);
+          d.air('hiss', 'lowpass', [400, any(1500, 2300), 500], 0, l, 0.22, 0.7, l * 0.4);
+          d.air('hiss', 'highpass', [3200, 5200], l * 0.7, 1.1, 0.05, 1, 0.3);
+        },
+      ],
+      // gulls: each has seen something the others have not
+      [
+        6.5,
+        (d) => {
+          const f = any(1150, 1500),
+            n = 2 + Math.floor(Math.random() * 4);
+          for (let i = 0; i < n; i++) {
+            d.tone('triangle', f * 0.8, f * any(1.1, 1.3), i * 0.24, 0.08, 0.03, 0.02);
+            d.tone('triangle', f * 1.2, f * 0.74, i * 0.24 + 0.07, 0.15, 0.03, 0.01);
+          }
+        },
+      ],
+      [
+        9,
+        (d) => {
+          const f = any(150, 210);
+          d.tone('sawtooth', f, f * any(1.1, 1.3), 0, any(0.4, 0.8), 0.018, 0.15);
+        },
+      ],
+      [3.6, (d) => blob(d, any(420, 800), 0, 0.04)],
+      [21, (d) => d.tone('sine', 41, 33, 0, 1.6, 0.16, 0.06)],
+    ],
+    step: (d, k) => {
+      d.air('hiss', 'bandpass', [1500, 700], 0, 0.14, 0.26 * k, 0.8, 0.02);
+      d.tone('sine', 86, 48, 0, 0.09, 0.26 * k);
+    },
+    struck: (d, k) => {
+      d.tone('sine', 70, 34, 0, 0.7, 0.6 * k);
+      d.air('hiss', 'lowpass', [2600, 340], 0, 0.9, 0.55 * k, 0.8, 0.03);
+      trickle(d, 0.25, Math.round(7 * k), 900, 0.2 * k);
+    },
+    signs: { storm: (d, k) => thunder(d, k * 0.24, any(1.4, 2.4), 1.1), flock: wings },
+  },
+
   /** Open country before the Oak: wind that has come a long way, dry stalks, and high up a lark that nobody has heard for a long time. */
   steppe: {
     bed: (b) => {

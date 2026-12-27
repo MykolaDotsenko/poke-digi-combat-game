@@ -10,6 +10,8 @@ import { leshy } from './leshy';
 import { serpent } from './serpent';
 import { hand, mare, moth, umbra } from './shades';
 import { shadow } from './shadow';
+import { crab, diver, eel, handful, jelly, wrack } from './shoal';
+import { vyr } from './vyr';
 import { boar, stump, weaver, wisp } from './woods';
 import type { Foe, Quest } from './types';
 
@@ -256,6 +258,12 @@ const KINDS = {
   raven,
   doused,
   cloak,
+  crab,
+  diver,
+  jelly,
+  wrack,
+  eel,
+  vyr,
 };
 export function foes(q: Quest) {
   const x = q.w.f[0].x;
@@ -289,6 +297,10 @@ export function hazards(q: Quest) {
       quill(q, h);
       continue;
     }
+    if (h.kind === 'drop') {
+      handful(q, h);
+      continue;
+    }
     if (h.kind === 'pitch') {
       const low = ground(q.level, h.x);
       h.x += h.vx;
@@ -315,9 +327,9 @@ export function hazards(q: Quest) {
     if (up > h.y + 900 || up < ABYSS) h.life = 0;
     h.x += h.vx;
     h.y = ground(q.level, h.x);
-    const [half, tall] = h.kind === 'whirl' ? [430, 1250] : [420, 620];
+    const [half, tall] = h.kind === 'whirl' ? [430, 1250] : h.kind === 'surge' ? [460, 1750] : [420, 620];
     if (h.t > 6 && overlap([h.x - half, h.y, h.x + half, h.y + tall], heroBox(q)))
-      harm(q, { damage: h.kind === 'whirl' ? 72 : 64, dir: s, heavy: true });
+      harm(q, { damage: h.kind === 'surge' ? 104 : h.kind === 'whirl' ? 72 : 64, dir: s, heavy: true });
   }
   q.hazards = q.hazards.filter((h) => h.t < h.life);
 }

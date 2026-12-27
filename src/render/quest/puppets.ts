@@ -17,7 +17,7 @@ export abstract class Puppet {
   /** leans, hops and turns; `group` only stands where the foe is */
   readonly body = new THREE.Group();
   readonly k: Mood;
-  private readonly mat: THREE.Material;
+  protected readonly mat: THREE.Material;
   /** whom it plays now */ id = -1;
   protected turn = 0;
   constructor(

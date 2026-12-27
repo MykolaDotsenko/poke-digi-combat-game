@@ -5,24 +5,7 @@ import type { Country } from '../quest';
 import type { Weather } from '../quest/climate';
 import { MM } from '../units';
 import { CALLS, beat } from './calls';
-
-/** Leaves in the four kinds of light of the forest. */
-const LEAVES = {
-  first: ['#d08a34', '#a8602a', '#e0b050', '#7a6a2a'],
-  second: ['#2f7a62', '#5fc0a0', '#8a7a3a', '#245a50'],
-  third: ['#3a6a80', '#c8963c', '#24485a', '#7a9ab0'],
-  last: ['#8fb83a', '#5c8a34', '#e8d86a', '#b8d86a'],
-};
-
-/** Those whose tricks are cold. */
-const DUSKY = new Set(['umbra', 'mare', 'hand', 'shadow', 'cloak']);
-/** Leaves of the crown: in the garden, at the top, and after both ends. */
-const GOLD = {
-  first: ['#f0c850', '#d88a34', '#a8c860'],
-  second: ['#ffc040', '#e07a2a', '#b8482a', '#ffe07a'],
-  third: ['#5a7ad0', '#c8963c', '#8aa8f0'],
-  last: ['#ffd070', '#ff9a50', '#f0e0a0'],
-};
+import { DUSKY, GOLD, LEAVES, SEA, WET } from './tints';
 
 /** What happens beside the way: every deed of the adventure as light, dust and small life. */
 export abstract class Wayside extends View {
@@ -114,6 +97,36 @@ export abstract class Wayside extends View {
       case 'stuck':
         fx.powder(x, y, 0, 5, 0.5, '#8a8494');
         fx.fleck({ x, y: y + 0.1 }, 6, '#ff8a3a', 1.6, 3, 0.03);
+        break;
+      case 'vyr':
+        this.wave(e.what, x, y);
+        break;
+      case 'tide':
+        fx.shock(x, y + 0.4, '#8ff0ff', e.what === 'in' ? 9 : 5, 1.4, true);
+        if (e.what === 'in') this.splash(x + (Math.random() - 0.5) * 6, y + 0.4, 14, 3);
+        break;
+      case 'beat':
+        // somebody below has answered: one feels it before one hears it
+        fx.shock(x, 0.12, '#bff8ff', 7 + e.n * 3, 0.9, true);
+        fx.powder(x, 0.1, 0, 8, 1, '#cfeee8', true);
+        this.shake = Math.max(this.shake, 0.16 + e.n * 0.04);
+        this.punch = Math.max(this.punch, 0.2);
+        break;
+      case 'foam':
+        this.splash(x, y + 0.1, 5, 1.6);
+        break;
+      case 'geyser':
+        this.splash(x, y + 0.4, 22, 5);
+        fx.wisp({ x, y: y + 1 }, 6, '#dff8ff', 0, 2.4, 0.6);
+        this.shake = Math.max(this.shake, 0.05);
+        break;
+      case 'plunge':
+        this.splash(x, y + 0.1, 14, 3.4);
+        break;
+      case 'stranded':
+        fx.dust(x, 8, 1.2);
+        fx.feathers(x, y + 0.5, 6, 1.6);
+        this.shake = Math.max(this.shake, 0.06);
         break;
       case 'cloak':
         this.nobody(e.what, x, y);
@@ -210,7 +223,7 @@ export abstract class Wayside extends View {
         fx.shock(
           x,
           y + 0.6,
-          e.kind === 'magpie' || e.kind === 'wisp' || e.kind === 'weaver' || DUSKY.has(e.kind) ? '#8fdcff' : '#ffb347',
+          e.kind === 'magpie' || e.kind === 'wisp' || e.kind === 'weaver' || DUSKY.has(e.kind) || WET.has(e.kind) ? '#8fdcff' : '#ffb347',
           1.3,
           0.32,
         );
@@ -231,7 +244,14 @@ export abstract class Wayside extends View {
           fx.dust(x, 18, 2.6);
           fx.shock(x, 0.15, '#7a9aff', 4, 0.5, true);
           this.shake = Math.max(this.shake, 0.26);
-        } else if (e.kind === 'sere') this.gold(x, y, 14);
+        } else if (e.kind === 'vyr') {
+          this.splash(x, 0.4, 30, 4.6);
+          fx.shock(x, 0.15, '#8ff0ff', 4.4, 0.5, true);
+          this.shake = Math.max(this.shake, 0.24);
+        } else if (e.kind === 'crab') fx.dust(x - e.dir * 0.5, 7, 1.2);
+        else if (e.kind === 'eel' || e.kind === 'wrack') this.splash(x, y, 9, 2.6);
+        else if (e.kind === 'jelly') fx.shock(x, y, '#ff9af0', 2.4, 0.4);
+        else if (e.kind === 'sere') this.gold(x, y, 14);
         else if (e.kind === 'hoop') fx.dust(x - e.dir * 0.5, 7, 1.2);
         else if (e.kind === 'hand') {
           fx.debris(x, 8);
@@ -337,6 +357,23 @@ export abstract class Wayside extends View {
     this.shake = Math.max(this.shake, what === 'grow' || what === 'rise' ? 0.3 : what === 'blow' ? 0.26 : 0.08);
     this.punch = Math.max(this.punch, what === 'kneel' ? 1 : what === 'veil' ? 0.2 : 0.45);
   }
+  /** What the first wave does to it. */
+  private wave(what: Extract<QuestEvent, { type: 'vyr' }>['what'], x: number, y: number) {
+    const { fx } = this;
+    if (what === 'whirl' || what === 'gather') return void fx.shock(x, y, '#7ae8f0', what === 'whirl' ? 4 : 6, 1.1);
+    const light = what === 'choke' || what === 'kneel';
+    fx.shock(x, y, light ? '#ffe9b8' : '#7ae8f0', what === 'kneel' ? 9 : 5, what === 'kneel' ? 1.9 : 0.7);
+    this.splash(x, y - 0.6, light ? 26 : 44, what === 'burst' ? 6.5 : 4.4);
+    fx.wisp({ x, y }, 12, '#d8f8ff', 0, 1.2, 0.6);
+    this.shake = Math.max(this.shake, light ? 0.12 : 0.32);
+    this.punch = Math.max(this.punch, what === 'kneel' ? 1 : 0.45);
+  }
+  /** Drops, and a little foam. */
+  private splash(x: number, y: number, n: number, speed: number) {
+    this.fx.fleck({ x, y }, n, '#c8f6ff', speed, 7, 0.045);
+    this.fx.fleck({ x, y }, Math.ceil(n * 0.5), '#5ad0dc', speed * 0.8, 6, 0.06);
+    this.fx.wisp({ x, y }, Math.ceil(n * 0.16), '#e8fbff', 0, 0.6, 0.3);
+  }
   /** A handful of last year's leaves. */
   private gold(x: number, y: number, n: number) {
     this.fx.leaves(x, y, Math.ceil(n * 0.6), 3.4);
@@ -345,7 +382,8 @@ export abstract class Wayside extends View {
   /** The leaves of this place, by its light. */
   private get tints() {
     const w = this.country!.clime.at(this.look.x);
-    const all = this.quest?.level.place === 'vyrii' ? GOLD : LEAVES;
+    const place = this.quest?.level.place,
+      all = place === 'vyrii' ? GOLD : place === 'lukomore' ? SEA : LEAVES;
     return all[(Object.keys(w) as (keyof typeof w)[]).reduce((a, b) => (w[b] > w[a] ? b : a))];
   }
   /** What everybody is stuffed with. */
@@ -355,6 +393,9 @@ export abstract class Wayside extends View {
       fx.wisp({ x, y }, Math.ceil(n * 0.5), '#2a1c54', dir * 0.8, 0.6, 0.35);
       fx.fleck({ x, y }, n, '#9ae8ff', 3.4, 1, 0.045);
     } else if (kind === 'mare') fx.fleck({ x, y }, n, '#b8f4ff', 3.4, 2, 0.05);
+    else if (WET.has(kind)) this.splash(x, y, n, 3.6);
+    else if (kind === 'crab') fx.crumble(x, y, 0, n);
+    else if (kind === 'diver') fx.feathers(x, y, n, 2.2);
     else if (kind === 'sere') this.gold(x, y, n);
     else if (kind === 'hoop') fx.fleck({ x, y }, n, '#7ad8a0', 3.2, 3, 0.05);
     else if (kind === 'raven') {
@@ -391,6 +432,7 @@ export abstract class Wayside extends View {
     }
     if (q.level.place === 'nava') return this.souls(q, x, w.last);
     if (q.level.place === 'vyrii') return this.heights(q, x, w);
+    if (q.level.place === 'lukomore') return this.brine(q, x, w);
     if (q.level.place === 'bridge') {
       const hot = 1 - w.last;
       if (Math.random() < hot) fx.embers(x, -1 + Math.random() * 3, 1, 2);
@@ -407,6 +449,25 @@ export abstract class Wayside extends View {
       fx.blades(x, 1, 0.6, -2 - Math.random() * 4, ['#ffffff', '#ffd9e6', '#ff6a5a', '#8fb4ff']);
       if (Math.random() < 0.3) fx.firefly(x);
     }
+  }
+  /** Salt in the air: spray over the edge, petals of the pear trees, rain from the side where the Fish is. */
+  private brine(q: Quest, x: number, w: Weather) {
+    const { fx } = this;
+    if (Math.random() < w.first * 0.25) fx.wisp({ x, y: 0.2, z: -2 - Math.random() * 6 }, 1, '#f4e8cc', 0.5, 0.1, 0.4);
+    if (Math.random() < w.second * 0.45) fx.blades(x, 3, 0.6, -2 - Math.random() * 4, ['#ffffff', '#ffe4ea', '#ffd0dc']);
+    if (Math.random() < w.second * 0.3 + w.last * 0.3) fx.firefly(x);
+    if (Math.random() < w.third * 0.8) fx.wisp({ x, y: 0.3 + Math.random(), z: -1.5 - Math.random() * 6 }, 1, '#c8e4e4', -1.2, 0.2, 0.4);
+    if (Math.random() < w.third * 0.7) fx.fleck({ x, y: 5, z: -1 - Math.random() * 3 }, 2, '#c8f0f4', 1.4, 9, 0.02);
+    if (w.last > 0.4) fx.blades(x, 2, 0.6, -2 - Math.random() * 4, ['#ffffff', '#fff0d8', '#d8f0ff']);
+    if (q.chase) {
+      const at = q.chase.x * MM;
+      fx.fleck({ x: at + 0.6, y: 0.4 + Math.random() * 3 }, 4, '#e4fbff', 3.4, 6, 0.05);
+      if (Math.random() < 0.4) fx.wisp({ x: at + 1, y: 0.3 }, 1, '#e8fbff', 1.4, 0.8, 0.45);
+    }
+    const from = this.country?.maw,
+      e = q.foes.find((o) => o.kind === 'vyr');
+    if (from && e?.state === 'inhale') for (let i = 0; i < 4; i++) fx.drawn(from.x, from.y - this.floor * MM, 9);
+    if (from && e?.state === 'sweep') this.splash(from.x + e.face, 0.3, 4, 3);
   }
   /** Leaves and down that go with the wind; at the top a little snow; round the great fire its sparks. */
   private heights(q: Quest, x: number, w: Weather) {

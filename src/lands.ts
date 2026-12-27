@@ -23,6 +23,7 @@ export const ARENAS = {
   bridge: { name: 'Калинів міст', tune: 'bridge', songs: ['solstice', 'thunder'], echo: 0.2 },
   nava: { name: 'Нава', tune: 'nava', songs: ['stones', 'twelve'], echo: 0.46 },
   vyrii: { name: 'Вирій', tune: 'vyrii', songs: ['twelve', 'thaw'], echo: 0.18 },
+  lukomore: { name: 'Лукомор’я', tune: 'lukomore', songs: ['twelve', 'thaw'], echo: 0.16 },
   heart: { name: 'Осердя', tune: 'heart', songs: ['thunder'], echo: 0.62, deep: 'below' },
   kapyshche: { name: 'Капище', tune: 'kapyshche', songs: ['twelve', 'riders'], echo: 0.2, deep: 'shrine' },
 } as const satisfies Record<string, Arena>;

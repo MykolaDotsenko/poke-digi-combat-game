@@ -1,24 +1,9 @@
-import type { Piece } from './kit';
 import type { SagaId } from './sagas';
+import { LUKOMORE } from './shore';
+import { _, type Tune } from './tune';
 
-/** a rest */
-export const _ = 99;
+export { _, type Tune };
 
-export interface Tune {
-  bpm: number;
-  /** the pulse under everything */
-  beat: 'four' | 'break' | 'forge' | 'split' | 'war';
-  lead: 'saw' | 'reed' | 'bell' | 'acid';
-  guitar: boolean;
-  metal: Piece;
-  /** pitch classes the bass may walk on */
-  scale: number[];
-  /** bass line in scale steps above the root of the bar, two bars; `_` is silence */
-  riff: number[][];
-  root: number[];
-  chord: number[][];
-  hook: number[][];
-}
 /** Original score: roots, chord notes and a hook in sixteenth steps, eight bars each. */
 export const TUNES = {
   // D minor, forged iron
@@ -429,6 +414,7 @@ export const TUNES = {
       [81, 0, 0, 0, 0, 0, 76, 0, 73, 0, 76, 0, 74, 0, 0, 0],
     ],
   },
+  lukomore: LUKOMORE,
   // G minor, a cradle song over war drums: it rocks, and every eighth bar forgets to come home
   kapyshche: {
     bpm: 118,
