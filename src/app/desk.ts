@@ -2,7 +2,7 @@ import { createWorld } from '../sim/world';
 import { cfg } from './settings';
 import type { CharId, Fighter, World } from '../sim/types';
 import type { Place } from '../lands';
-import type { Tally } from '../journey';
+import { tally } from '../journey';
 import type { Pose } from '../tale/shot';
 import { Sound } from '../audio/sound';
 import { Input } from '../ui/input';
@@ -45,7 +45,7 @@ export const live = {
   cold: false,
   /** Victories in a row, for each side, since the mode was chosen. */
   row: [0, 0] as number[],
-  tally: { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 } as Tally,
+  tally: tally(),
 };
 
 export const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s)!;
@@ -90,6 +90,7 @@ interface Trip {
 export const go = {
   home: () => {},
   menu: async () => {},
+  /** the page where one says where to fight */ arenas: async () => {},
   /** the page with the two doors */ doors: async () => {},
   /** the page where one says who goes on a mission */ heroes: (_n: number): void => {},
   /** set while a duel of the adventure is fought: who has won goes back there */ duel: null as ((won: boolean) => void) | null,

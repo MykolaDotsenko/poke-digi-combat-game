@@ -166,8 +166,10 @@ export function react() {
     } else if (e.type === 'matchEnd') over();
     else if (e.type === 'hit') {
       live.comboT[1 - e.by] = 55;
-      if (e.by) live.tally.taken += e.damage;
-      else {
+      if (e.by) {
+        live.tally.taken += e.damage;
+        live.tally.theirs.best = Math.max(live.tally.theirs.best, live.world.f[0].combo);
+      } else {
         live.tally.dealt += e.damage;
         live.tally.best = Math.max(live.tally.best, live.world.f[1].combo);
       }
@@ -178,7 +180,8 @@ export function react() {
       if (e.counter) note(e.by, 'Контрудар', true);
     } else if (e.type === 'parry') {
       note(e.by, 'Відбито');
-      if (!e.by) live.tally.parries++;
+      if (e.by) live.tally.theirs.parries++;
+      else live.tally.parries++;
     } else if (e.type === 'boss') deed(e.what);
     else if (e.type === 'breath') note(e.by, 'Другий подих', true);
     else if (e.type === 'break') note(e.by, 'Блок пробито', true);

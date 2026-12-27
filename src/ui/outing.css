@@ -341,6 +341,21 @@
 }
 .panel.outing-end .sheet {
   width: auto;
+  display: flex;
+  justify-content: center;
+}
+.outing-end .sheet dl {
+  margin: 0;
+  display: grid;
+  gap: 4px 22px;
+}
+.outing-end .sheet dt {
+  font-size: 13px;
+  color: #d8c9bd;
+}
+.outing-end .sheet dd {
+  margin: 0;
+  font: 400 22px/1.2 var(--display);
 }
 @media (min-width: 701px) {
   .outing-end .sheet dl {

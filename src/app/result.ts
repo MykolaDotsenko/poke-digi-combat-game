@@ -1,48 +1,89 @@
+import '../ui/verdict.css';
 import { $, live, menu, sound, go } from './desk';
-import { COUNT, MARK, advice, countdown } from './parts';
+import { MARK, advice, countdown } from './parts';
+import { bust, finish } from './busts';
 import { cfg } from './settings';
 import { grade } from '../journey';
+import { isBoss } from '../sim/types';
 import { chapter, fight, last, show } from './match';
+import { between, count } from './score';
 import { afterTrial, hear } from './trip';
-import { stageName } from './words';
+import { COLOR, stageName } from './words';
+import { sight, type Tint } from './faces';
 import { quote } from './speech';
 import { part } from './parting';
+import { arrow, nearest } from './steer';
 
 /** The page after a match. */
 
-/** First the two of them, then the numbers. In survival the next wave is waiting: there they do it behind the page. */
-export const over = () => part(results, live.trip?.kind === 'waves');
+/** First the two of them, then the numbers. */
+export const over = () => part(results);
+/** Both of them at the edges of the page: whoever has won is proud and stands in front, the other one has had enough. */
+function pair(winner: 0 | 1) {
+  const { f, boss } = live.world;
+  return `<div class="ground" style="${sight(live.place)}"></div>${f
+    .map(({ char, form, mods, rounds }, i) => {
+      // the giant falls asleep as the little one who was inside him all the time
+      const stage = isBoss(char) ? (boss?.stage === 3 && !winner ? 0 : 1 + mods.fixed) : form + 1,
+        tint: Tint = i && f[0].char === char ? (cfg.mode === 'duo' ? 'twin' : 'echo') : '',
+        name = i && live.guest ? live.guest : stageName(char, form + 1);
+      return `<figure class="end ${i ? 'r' : 'l'} ${i === winner ? 'won' : 'lost'}" style="--c:${COLOR[char]}">${bust(char, stage, i === winner ? 'proud' : 'weary', tint)}<figcaption><b>${name}</b><i role="img" aria-label="Виграно раундів: ${rounds}">${'<u></u>'.repeat(Math.max(0, rounds))}</i></figcaption></figure>`;
+    })
+    .join('')}`;
+}
+/** What each of them has done, side by side; the better number shines. */
+function table() {
+  const { best, parries, dealt, taken, theirs, ticks } = live.tally,
+    row = (name: string, a: number, b: number) =>
+      `<tr><td${a > b ? ' class="more"' : ''}>${a}</td><th scope="row">${name}</th><td${b > a ? ' class="more"' : ''}>${b}</td></tr>`;
+  return `<table><tbody>${row('Завдано шкоди', dealt, taken)}${row('Найдовша серія', best, theirs.best)}${row('Відбито ударів', parries, theirs.parries)}</tbody></table><p class="time">Час бою ${Math.floor(ticks / 3600)}:${String(Math.floor(ticks / 60) % 60).padStart(2, '0')}</p>`;
+}
 function results() {
-  if (go.duel) return go.duel(live.world.f[0].rounds > live.world.f[1].rounds);
-  const i = live.world.f[0].rounds >= live.world.f[1].rounds ? 0 : 1,
-    f = live.world.f[i],
-    who = stageName(f.char, f.form + 1),
-    alone = cfg.mode !== 'duo',
-    g = grade(live.tally, live.world.f[0].rounds + live.world.f[1].rounds);
-  const sheet = `<div class="sheet">${alone && !i ? `<b class="mark m${g}">${g}</b>` : ''}<dl><div><dt>Найдовша серія</dt><dd>${live.tally.best}</dd></div><div><dt>Відбито ударів</dt><dd>${live.tally.parries}</dd></div><div><dt>Завдано шкоди</dt><dd>${live.tally.dealt}</dd></div><div><dt>Час</dt><dd>${Math.floor(live.tally.ticks / 3600)}:${String(Math.floor(live.tally.ticks / 60) % 60).padStart(2, '0')}</dd></div></dl></div>`;
-  const lost = cfg.mode === 'cpu' && !live.trip && i === 1;
-  if (!live.trip) {
-    live.row[i]++;
-    live.row[1 - i] = 0;
-  }
+  const { f } = live.world;
+  if (go.duel) return go.duel(f[0].rounds > f[1].rounds);
+  const i = f[0].rounds >= f[1].rounds ? 0 : 1,
+    who = i && live.guest ? live.guest : stageName(f[i].char, f[i].form + 1),
+    g = grade(live.tally, f[0].rounds + f[1].rounds),
+    mark = cfg.mode !== 'duo' && !i ? `<div class="mark m${g}"><b>${g}</b><span>${MARK[g]}</span></div>` : '',
+    sheet = `<div class="sheet">${mark}${table()}</div>`,
+    lost = cfg.mode === 'cpu' && !live.trip && i === 1;
+  if (!live.trip) count(i);
   live.fell = (1 - i) as 0 | 1;
   show('over');
   menu.className = 'panel over';
   if (live.trip) {
     // What is said after a victory comes before the gifts; the last trial ends with a farewell.
     const r = live.trip.kind === 'road' && !i ? chapter().trials[live.trip.at] : undefined,
-      words = [...(r?.after ?? []), ...(r && last() ? (chapter().farewell ?? []) : [])];
+      words = [...(r?.after ?? []), ...(r && last() ? (chapter().farewell ?? []) : [])],
+      two = pair(i);
     return void hear(words, () => {
-      menu.className = 'panel over';
-      afterTrial(i === 0, g, words.length || live.guest ? sheet : quote(i, who) + sheet);
+      menu.className = 'panel over verdict';
+      afterTrial(i === 0, two, words.length || live.guest ? sheet : quote(i, who) + sheet);
+      finish(menu);
     });
   }
-  menu.innerHTML = `<h1>${cfg.mode === 'cpu' ? (i ? 'Поразка' : 'Перемога!') : `Гравець ${i + 1} переміг`}</h1><p>${cfg.mode === 'cpu' && !i ? `${MARK[g]}. ` : ''}${who} виграє матч ${live.world.f[0].rounds}:${live.world.f[1].rounds}.</p>${quote(i, i && live.guest ? live.guest : who)}${lost ? advice() + COUNT : sheet}<button class="btn go" id="re">Реванш</button><button class="btn" id="quit">До меню</button>`;
+  const [x, y] = between();
+  menu.className = 'panel over verdict';
+  menu.innerHTML = `${pair(i)}<h1>${cfg.mode === 'cpu' ? (i ? 'Поразка' : 'Перемога!') : `Гравець ${i + 1} переміг`}</h1>${quote(i, who)}${lost ? advice() : ''}${sheet}<p class="tally">Рахунок боїв <b>${x}<i>:</i>${y}</b></p><nav class="ways"><button class="btn go" id="re">Ще бій${lost ? '<span id="count" role="timer" aria-label="Секунд на роздуми">9</span>' : ''}</button><button class="btn" id="quit">Інший боєць</button><button class="btn" id="place">Інша арена</button></nav>`;
+  finish(menu);
   $('#re').onclick = async () => {
     sound.ui(true);
     await fight(true);
   };
-  $('#re').focus();
+  $('#re').focus({ preventScroll: true });
   $('#quit').onclick = go.menu;
+  $('#place').onclick = () => {
+    sound.ui();
+    void go.arenas();
+  };
   if (lost) countdown();
 }
+/** The arrows walk between the ways on and the gifts, as they do in the menus. */
+menu.addEventListener('keydown', (e) => {
+  const way = arrow(e.key),
+    all = [...menu.querySelectorAll<HTMLElement>('button')],
+    now = document.activeElement as HTMLElement;
+  if (!way || !menu.classList.contains('verdict') || !all.includes(now)) return;
+  e.preventDefault();
+  nearest(all, now, ...way)?.focus();
+});

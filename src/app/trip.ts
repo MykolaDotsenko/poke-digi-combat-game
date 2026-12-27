@@ -5,8 +5,9 @@ import { chapterOf, chaptersOf, mark, open, read, type Talk } from '../tale';
 import { begin, chapter, fight, last, plan, show, wander } from './match';
 import { COLOR, KIND, NAME, WHOM } from './words';
 import { talk } from '../ui/talk';
-import { MARK, advice } from './parts';
+import { advice } from './parts';
 import { climb, tower } from './tower';
+import { carve } from './busts';
 import { face } from './faces';
 import { CAST } from '../sim/types';
 import { BEASTS } from '../cast';
@@ -59,6 +60,8 @@ function briefing() {
   const t = live.trip!;
   show('over');
   menu.className = 'panel trial';
+  void carve(cfg.me, 1);
+  void carve(plan().foe, 1 + (plan().setup.mods[1].fixed ?? 0));
   if (t.kind === 'waves') wander(plan().place);
   if (t.kind === 'waves') {
     const v = wave(t.at, cfg.me, cfg.level);
@@ -77,7 +80,8 @@ function briefing() {
   $('#on').focus();
   $('#quit').onclick = go.menu;
 }
-export function afterTrial(won: boolean, g: string, sheet: string) {
+/** `two` = the portraits of both, for the pages that show them. */
+export function afterTrial(won: boolean, two: string, sheet: string) {
   const t = live.trip!,
     end = last(),
     told = chapter();
@@ -86,7 +90,7 @@ export function afterTrial(won: boolean, g: string, sheet: string) {
     if (best) cfg.record = t.at;
     live.trip = null;
     store();
-    menu.innerHTML = `<h1>${best ? 'Новий рекорд!' : 'Кінець'}</h1><p>Подолано хвиль: ${t.at}.${best ? '' : ` Рекорд: ${cfg.record}.`}</p>${sheet}<button class="btn go" id="re">Ще раз</button><button class="btn" id="quit">До меню</button>`;
+    menu.innerHTML = `${two}<h1>${best ? 'Новий рекорд!' : 'Кінець'}</h1><p>Подолано хвиль: ${t.at}.${best ? '' : ` Рекорд: ${cfg.record}.`}</p>${sheet}<button class="btn go" id="re">Ще раз</button><button class="btn" id="quit">До меню</button>`;
     $('#re').onclick = () => {
       live.trip = { kind: 'waves', at: 0, picks: [] };
       briefing();
@@ -94,7 +98,7 @@ export function afterTrial(won: boolean, g: string, sheet: string) {
   } else if (!won) {
     t.falls = (t.falls ?? 0) + 1;
     store();
-    menu.innerHTML = `<h1>Ще не час</h1><p>${NAME[cfg.me]} підводиться, і Ядро гріє сильніше: тепер у тебе більше здоров’я та сили. Дари лишаються з тобою.</p>${advice()}${sheet}<button class="btn go" id="re">Спробувати ще</button><button class="btn" id="quit">До меню</button>`;
+    menu.innerHTML = `${two}<h1>Ще не час</h1><p>${NAME[cfg.me]} підводиться, і Ядро гріє сильніше: тепер у тебе більше здоров’я та сили. Дари лишаються з тобою.</p>${advice()}${sheet}<button class="btn go" id="re">Спробувати ще</button><button class="btn" id="quit">До меню</button>`;
     $('#re').onclick = async () => {
       sound.ui(true);
       await fight(true);
@@ -132,7 +136,7 @@ export function afterTrial(won: boolean, g: string, sheet: string) {
     }
     store();
     const cards = offer(t.picks);
-    menu.innerHTML = `<h1>Перемога!</h1><p>${MARK[g as keyof typeof MARK]}. Ядро дає один дар на вибір.</p>${sheet}<div class="cards">${cards.map((b) => `<button class="btn card" data-id="${b.id}"><b>${b.name}</b><span>${b.text}</span></button>`).join('')}</div>`;
+    menu.innerHTML = `${two}<h1>Перемога!</h1>${sheet}<p>Ядро дає один дар на вибір.</p><div class="cards">${cards.map((b) => `<button class="btn card" data-id="${b.id}"><b>${b.name}</b><span>${b.text}</span></button>`).join('')}</div>`;
     for (const b of menu.querySelectorAll<HTMLElement>('.card'))
       b.onclick = () => {
         sound.ui(true);

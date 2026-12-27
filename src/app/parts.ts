@@ -42,7 +42,6 @@ export function toggleSound(e: Event) {
 }
 /** What the mark of a match says. */
 export const MARK = { S: 'Бездоганно', A: 'Блискуче', B: 'Впевнено', C: 'На характері' };
-/** "Once more?": nine seconds to decide, then back to the menu. */
 /** After a defeat: what helps against the one who has just won. */
 export const advice = () => `<p class="rule">${live.world.boss ? lore() : temperOf(live.world.f[1].char).answer}</p>`;
 /** Vykhluna has listened to him longer than anybody: with every defeat she tells a little more. */
@@ -67,18 +66,24 @@ const lore = () => {
   const all = [LORE, WIRED, FIRST][live.world.f[1].mods.fixed];
   return all[Math.max(0, (live.trip?.falls ?? 1) - 1) % all.length];
 };
-export const COUNT = '<p class="count" role="timer" aria-label="Секунд на роздуми"><span>Ще бій?</span><b id="count">9</b></p>';
+/** "Once more?": nine seconds to decide, then back to the menu. Whoever moves about the page has all the time in the world. */
 export function countdown() {
   const el = $('#count'),
+    stop = () => {
+      clearInterval(timer);
+      el.remove();
+      for (const k of ['pointerdown', 'keydown', 'focusin'] as const) removeEventListener(k, stop);
+    },
     timer = setInterval(() => {
-      if (!el.isConnected) return clearInterval(timer);
+      if (!el.isConnected) return stop();
       if (document.hidden) return;
       const n = Number(el.textContent) - 1;
       if (n < 0) {
-        clearInterval(timer);
+        stop();
         return void go.menu();
       }
       el.textContent = String(n);
       sound.ui();
     }, 1100);
+  for (const k of ['pointerdown', 'keydown', 'focusin'] as const) addEventListener(k, stop);
 }

@@ -902,46 +902,7 @@ label:has(:focus-visible),
   font-weight: 400;
   font-size: 15px;
 }
-.panel.over .sheet {
-  width: min(100%, 620px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-}
-.sheet dl {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(4, auto);
-  gap: 4px 22px;
-}
-.sheet dt {
-  font-size: 13px;
-  color: #d8c9bd;
-}
-.sheet dd {
-  margin: 0;
-  font: 400 22px/1.2 var(--display);
-}
-.mark {
-  font: 400 clamp(54px, 9vh, 92px)/1 var(--display);
-  color: #ffd884;
-  text-shadow:
-    0 3px 0 #5a1408,
-    0 0 26px #ff8a36;
-  animation: pop 0.35s;
-}
-.mark.mB {
-  color: #bfe9ff;
-}
-.mark.mC {
-  color: #d8c9bd;
-  text-shadow: 0 3px 0 #2a2329;
-}
 @media (max-width: 700px) {
-  .sheet dl {
-    grid-template-columns: auto auto;
-  }
   .panel.over .cards {
     grid-template-columns: 1fr;
   }
@@ -955,12 +916,6 @@ label:has(:focus-visible),
   }
   .panel.over h1 {
     font-size: 26px;
-  }
-  .mark {
-    font-size: 44px;
-  }
-  .sheet dd {
-    font-size: 17px;
   }
   .card {
     min-height: 74px !important;

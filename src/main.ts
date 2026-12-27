@@ -17,6 +17,7 @@ import { drawHud } from './app/hud';
 import { display, quest, setOut, walk } from './app/outing';
 import type { CharId, World } from './sim/types';
 import type { HeroId } from './quest';
+import { elsewhere } from './app/arenas';
 import { statue } from './render/sculpt';
 import { MM } from './render/units';
 import { CHARS } from './sim/chars';
@@ -28,6 +29,7 @@ function wire() {
   Object.assign(go, {
     home,
     menu: toHome,
+    arenas: elsewhere,
     doors: async () => {
       gates();
       await begin(true);

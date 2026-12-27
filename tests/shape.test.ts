@@ -66,6 +66,8 @@ describe('Shape of the code', () => {
       folders = readdirSync(resolve(SRC, 'cast'), { withFileTypes: true }).filter((d) => d.isDirectory());
     expect(seen('faces').sort()).toEqual(folders.map((d) => d.name).sort()); // tools/faces.mjs
     expect(seen('moods')).toEqual(seen('faces'));
+    // the large ones of the pages before and after a fight, one sheet per stage
+    expect(seen('busts').sort()).toEqual(folders.flatMap((d) => [0, 1, 2, 3].map((n) => `${d.name}-${n}`)).sort());
     const lands = readdirSync(resolve(SRC, 'render/lands')).filter((f) => !/^(index|kit)\.ts$/.test(f));
     expect(seen('places').sort()).toEqual(lands.map((f) => f.replace('.ts', '')).sort());
   });

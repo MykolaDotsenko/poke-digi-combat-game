@@ -122,13 +122,16 @@ const LOWER = { mokosha: [['armL', 0.55]] };
 const GIANTS = { nadrohryz: { chapter: 'below', head: [0.72, 2.25, 2.25, 2.3] } };
 /** Those of ordinary size who are met only in a chapter: which one, and at which trial they stand on the far side. */
 const GUESTS = { morana: { chapter: 'shrine', at: 1 } };
-const [beast, address = 'http://localhost:4173/'] = process.argv.slice(2),
+/** `node tools/faces.mjs perun http://localhost:4173/ busts` draws only the large portraits of the pages around a fight, src/assets/busts/<beast>-<stage>.webp: before it, after a victory, after a defeat. */
+const [beast, address = 'http://localhost:4173/', only] = process.argv.slice(2),
+  busts = only === 'busts',
+  size = busts ? { width: 960, height: 1200 } : { width: 640, height: 800 },
   shots = CAMERA[beast],
   giant = GIANTS[beast],
   guest = GUESTS[beast];
 if (!shots) throw new Error(`No camera for “${beast}” in tools/faces.mjs`);
 const browser = await chromium.launch(),
-  page = await browser.newPage({ viewport: { width: 640, height: 800 } }),
+  page = await browser.newPage({ viewport: size }),
   dir = mkdtempSync(join(tmpdir(), 'faces-')),
   names = [];
 await page.addInitScript((m) => localStorage.setItem('riftfang', JSON.stringify(m)), {
@@ -195,13 +198,11 @@ await page.evaluate(() =>
 if (giant) await page.evaluate(() => globalThis.riftfang.view.rigs[1].wear([0, -1, 1, 2]));
 for (let i = 0; i < 4; i++) {
   const all = await page.evaluate(
-    async ([i, cam, beast, moods, muzzle, big, lower, side]) => {
+    async ([i, cam, beast, moods, muzzle, big, lower, side, W, H, whole]) => {
       const R = globalThis.riftfang,
         v = R.view,
         s = v.scene,
         r = v.renderer,
-        W = 640,
-        H = 800,
         wait = (t) => new Promise((ok) => setTimeout(ok, t));
       for (const o of s.children) o.visible = true;
       if (big)
@@ -261,8 +262,8 @@ for (let i = 0; i < 4; i++) {
         for (let t = 0; t < 4 && Math.max(lid(t), lid(t + 0.1)) - lid(t + 0.05) > 0.01; t += 0.31);
         const drop = -who.face.gape;
         if (i && !big) who.rotate('jaw', drop, 0, 0);
-        else who.aim('jaw', big ? [0, 0, -24, -30, -9, -15][n] : drop * 0.65, 0, 0); // without eyes the jaws must tell it all
-        if (n === 1) {
+        else who.aim('jaw', big ? (whole ? [0, -15, -9] : [0, 0, -24, -30, -9, -15])[n] : drop * 0.65, 0, 0); // without eyes the jaws must tell it all
+        if (n === 1 && !whole) {
           // from here on only the head, in a square
           const at = who.bones.get('head').b.getWorldPosition(v.look.clone()),
             small = big || (i ? 1 : 0.95);
@@ -305,7 +306,19 @@ for (let i = 0; i < 4; i++) {
       s.background = null;
       return urls;
     },
-    [i, shots[i], beast, ['calm', ...MOODS], MUZZLE[beast], giant?.head[i] ?? 0, LOWER[beast], guest ? 1 : 0],
+    [
+      i,
+      shots[i],
+      beast,
+      busts ? ['calm', 'proud', 'weary'] : ['calm', ...MOODS],
+      MUZZLE[beast],
+      giant?.head[i] ?? 0,
+      LOWER[beast],
+      guest ? 1 : 0,
+      size.width,
+      size.height,
+      busts,
+    ],
   );
   all.forEach((url, n) => {
     names[n * 4 + i] = join(dir, `${n}-${i}.png`);
@@ -327,5 +340,23 @@ const sheet = (folder, list, [w, h], quality) => {
   ]);
   console.log(out);
 };
-sheet('faces', names.slice(0, 4), [400, 500], '80');
-sheet('moods', names.slice(4), [200, 250], '78');
+if (busts)
+  // a sheet of its own for every stage: a fight fetches just two of them
+  for (let i = 0; i < 4; i++) {
+    const out = resolve(import.meta.dirname, `../src/assets/busts/${beast}-${i}.webp`),
+      three = [0, 1, 2].map((n) => names[n * 4 + i]);
+    execFileSync('ffmpeg', [
+      ...['-v', 'error', '-y'],
+      ...three.flatMap((n) => ['-i', n]),
+      ...[
+        '-filter_complex',
+        `${three.map((_, n) => `[${n}]scale=800:1000:flags=lanczos[s${n}]`).join(';')};[s0][s1][s2]hstack=3,format=yuva420p`,
+      ],
+      ...['-frames:v', '1', '-c:v', 'libwebp', '-quality', '80', '-compression_level', '6', out],
+    ]);
+    console.log(out);
+  }
+else {
+  sheet('faces', names.slice(0, 4), [400, 500], '80');
+  sheet('moods', names.slice(4), [200, 250], '78');
+}

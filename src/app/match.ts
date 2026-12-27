@@ -10,8 +10,9 @@ import { ground } from './hazards';
 import { Ai, type Level } from '../sim/ai';
 import { COLOR, NAME } from './words';
 import { onload } from '../depot';
-import { gather, sum, wave } from '../journey';
+import { gather, sum, tally, wave } from '../journey';
 import { versus } from './versus';
+import { between } from './score';
 import { rehearse } from './speech';
 import { hail } from '../banter';
 
@@ -131,7 +132,7 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
   view.daylight(where, null);
   enter();
   live.guest = next?.name ?? (echo ? 'Відлуння' : '');
-  live.tally = { ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0 };
+  live.tally = tally();
   live.world = createWorld(a, b, {
     mods: [mods(grown[0]), mods(grown[1])],
     ...next?.setup,
@@ -208,6 +209,7 @@ export const fight = async (again = false) => {
             name: next?.name ?? (b === cfg.me && cfg.mode !== 'duo' ? 'Відлуння' : undefined),
             place,
             title: trial,
+            score: live.trip ? undefined : between(),
             tint: b !== cfg.me ? '' : cfg.mode === 'duo' ? 'twin' : 'echo',
           },
           go,

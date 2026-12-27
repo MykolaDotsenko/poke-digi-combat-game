@@ -1,8 +1,9 @@
 import { ARENAS, type Place } from '../lands';
 import { $, go, menu, sound } from './desk';
+import { carve } from './busts';
 import { sight } from './faces';
 import { ground, perilLabel, togglePeril } from './hazards';
-import { fight, scene, show, shown, wander } from './match';
+import { begin, fight, scene, show, shown, stages, wander } from './match';
 import { frame, levels } from './parts';
 import { cfg } from './settings';
 import '../ui/arenas.css';
@@ -53,6 +54,8 @@ export function arenas() {
   if (!all.includes(cfg.place)) cfg.place = all[0];
   at = cfg.place;
   show('menu');
+  void carve(cfg.me, stages()[0]);
+  void carve(cfg.foe, stages()[1]);
   menu.className = 'panel pick field';
   menu.dataset.mode = cfg.mode;
   menu.innerHTML = `<header><h1>Обери арену</h1></header><div class="plates"><p class="land" id="land" aria-live="polite"></p><i id="stand"></i></div>
@@ -75,4 +78,10 @@ export function arenas() {
       caption();
     };
   if (matchMedia('(pointer:fine)').matches) $('#go').focus({ preventScroll: true });
+}
+/** From the page after a match: the same two, another place. */
+export async function elsewhere() {
+  sound.pause(false);
+  arenas();
+  await begin(true);
 }

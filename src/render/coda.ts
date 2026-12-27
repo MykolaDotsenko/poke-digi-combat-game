@@ -57,7 +57,18 @@ export class Coda {
           ? { ...wait, mood: [[0, 'glad']], frames: [[0, {}], [1e6, {}]] } // prettier-ignore
           : { ...wait, mood: [[0, 'calm']], keys: [[0, calm], [1e6, calm]] }; // prettier-ignore
     (p[i].idler as Leisure<Act>).lead(way);
-    (p[1 - i].idler as Leisure<Act>).lead({ ...wait, mood: [[0, 'out']], keys: [[0, calm]], frames: [[0, {}]] } as Act);
+    (p[1 - i].idler as Leisure<Act>).lead({
+      ...wait,
+      mood: [[0, 'out']],
+      keys: [
+        [0, calm],
+        [1e6, calm],
+      ],
+      frames: [
+        [0, {}],
+        [1e6, {}],
+      ],
+    } as Act);
     p.forEach((r, n) => (r.mate = p[1 - n]));
     return this.come + s.time;
   }

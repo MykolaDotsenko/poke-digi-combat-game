@@ -63,7 +63,9 @@ export interface Tally {
   parries: number;
   dealt: number;
   taken: number;
+  /** the same of the other side */ theirs: { best: number; parries: number };
 }
+export const tally = (): Tally => ({ ticks: 0, best: 0, parries: 0, dealt: 0, taken: 0, theirs: { best: 0, parries: 0 } });
 export function grade(t: Tally, rounds: number): 'S' | 'A' | 'B' | 'C' {
   const p =
     Math.max(0, 40 - t.taken / Math.max(1, rounds) / 18) +

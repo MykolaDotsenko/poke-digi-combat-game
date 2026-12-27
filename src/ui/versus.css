@@ -1,0 +1,320 @@
+/* ---- face to face ---- */
+#versus {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  background: #0c0912;
+  cursor: pointer;
+  --cut: 59% 0, 54% 17%, 57% 20%, 50% 39%, 54% 43%, 46% 60%, 49% 64%, 43% 82%, 45% 85%, 41% 100%;
+}
+#versus.gone {
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+#versus .land {
+  position: absolute;
+  inset: -5%;
+  background-size: cover;
+  filter: blur(9px) brightness(0.6);
+}
+.rival {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(112deg, #0000 0 70px, #0c09122e 70px 78px, #0000 78px 120px, #0c09121f 120px 124px),
+    radial-gradient(70% 90% at 24% 46%, color-mix(in srgb, var(--c) 74%, #150f18), color-mix(in srgb, var(--c) 14%, #150f18e6) 72%);
+  clip-path: polygon(0 0, var(--cut), 0 100%);
+  animation: from-left 0.38s cubic-bezier(0.1, 0.8, 0.2, 1) both;
+}
+.rival.r {
+  background:
+    repeating-linear-gradient(112deg, #0000 0 70px, #0c09122e 70px 78px, #0000 78px 120px, #0c09121f 120px 124px),
+    radial-gradient(70% 90% at 76% 46%, color-mix(in srgb, var(--c) 74%, #150f18), color-mix(in srgb, var(--c) 14%, #150f18e6) 72%);
+  clip-path: polygon(100% 0, var(--cut), 100% 100%);
+  animation-name: from-right;
+}
+.rival svg {
+  position: absolute;
+  height: 120%;
+  top: -10%;
+  left: -8%;
+  color: #000;
+  fill: currentColor;
+  opacity: 0.2;
+}
+.bust,
+.bust .face {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+.bust .face.fine {
+  background-size: 300% 100%;
+  background-position: calc(var(--m) * 50%) 0;
+}
+.rival .bust {
+  inset: auto auto 0 -3%;
+  height: 108%;
+  aspect-ratio: 4/5;
+  /* the portrait ends softly where its picture ends */
+  mask-image: linear-gradient(90deg, #0000, #000 16% 84%, #0000);
+  animation: loom 2.4s ease-out both;
+}
+.rival.r svg,
+.rival.r .bust {
+  left: auto;
+  right: -4%;
+}
+.rival.r .bust {
+  --flip: -1;
+}
+/* the names stand on dark ground, whatever fur or gold there is behind them */
+.rival::after {
+  content: '';
+  position: absolute;
+  inset: 52% 0 0;
+  background: linear-gradient(#0c091200, #0c0912c9 74%);
+}
+.tag {
+  position: absolute;
+  z-index: 1;
+  justify-items: start;
+  left: max(4%, env(safe-area-inset-left));
+  bottom: 5%;
+  display: grid;
+  gap: 4px;
+  text-shadow:
+    0 4px 0 #0c0912,
+    0 0 26px #000;
+}
+.rival.r .tag {
+  left: auto;
+  right: max(4%, env(safe-area-inset-right));
+  justify-items: end;
+  text-align: right;
+}
+.tag b {
+  font: 400 clamp(32px, 7vw, 108px)/0.95 var(--display);
+  text-transform: uppercase;
+  color: #fff6e2;
+}
+.tag b.wide {
+  font-size: clamp(28px, 5.7vw, 88px);
+}
+.tag b.long {
+  font-size: clamp(24px, 4.2vw, 66px);
+}
+.tag span {
+  font-size: clamp(14px, 1.7vw, 22px);
+  font-weight: 700;
+}
+.tag small {
+  font-size: clamp(13px, 1.35vw, 19px);
+  font-weight: 600;
+  color: #ffd884;
+}
+.grown {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 400 clamp(13px, 1.2vw, 18px)/1.2 var(--display);
+}
+.grown i {
+  width: clamp(12px, 1.3vw, 20px);
+  height: 8px;
+  background: #0c0912b0;
+  border: 1px solid #fff6e280;
+  transform: skewX(-20deg);
+}
+.grown .on {
+  background: var(--c);
+  border-color: #fff6e2;
+}
+.grown i:last-of-type {
+  margin-right: 5px;
+}
+.crack {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #eafffb;
+  stroke-width: 7;
+  filter: drop-shadow(0 0 10px var(--one)) drop-shadow(0 0 34px var(--one));
+  animation: tear 0.3s 0.28s both;
+}
+.crack path {
+  vector-effect: non-scaling-stroke;
+}
+#versus .clash {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+#versus .score {
+  font: 400 clamp(24px, 3.4vw, 52px)/1 var(--display);
+  padding: 6px 18px;
+  background: #0c0912d9;
+  color: #ffd884;
+  animation: strike 0.3s 0.5s both;
+}
+.score i {
+  font-style: normal;
+  margin: 0 0.25em;
+  opacity: 0.6;
+}
+#versus .ready {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  text-shadow: 0 2px 6px #000;
+}
+.ready span {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+[data-ready] .ready span {
+  opacity: 1;
+}
+.ready i {
+  width: 100%;
+  height: 5px;
+  transform-origin: 0 0;
+  background: linear-gradient(90deg, var(--one), #eafffb);
+  animation: fill var(--t) linear both;
+}
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+#versus strong {
+  font: 400 clamp(30px, 5.6vw, 84px)/1 var(--display);
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow:
+    0 4px 0 #0b3b3a,
+    0 0 22px var(--one),
+    0 0 6px #000;
+  animation: strike 0.34s 0.3s both;
+}
+#versus p {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 0;
+  right: 0;
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-shadow: 0 2px 6px #000;
+}
+#versus p > * {
+  background: #0c0912d9;
+  padding: 4px 16px;
+  font-size: 17px;
+  font-weight: 600;
+}
+#versus p b {
+  font: 400 23px/1.3 var(--display);
+  color: #ffd884;
+}
+@keyframes from-left {
+  from {
+    transform: translateX(-70%);
+  }
+}
+@keyframes from-right {
+  from {
+    transform: translateX(70%);
+  }
+}
+@keyframes loom {
+  from {
+    transform: scaleX(var(--flip, 1)) scale(1.12);
+  }
+  to {
+    transform: scaleX(var(--flip, 1)) scale(1);
+  }
+}
+@keyframes tear {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+}
+@keyframes strike {
+  from {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #versus {
+    --cut: 0 56%, 18% 53%, 22% 55%, 41% 50%, 45% 53%, 62% 47%, 66% 50%, 82% 45%, 85% 47%, 100% 44%;
+  }
+  .rival {
+    clip-path: polygon(0 0, var(--cut), 100% 0);
+  }
+  .rival.r {
+    clip-path: polygon(0 100%, var(--cut), 100% 100%);
+  }
+  .rival .bust {
+    height: 57%;
+    inset: 0 auto auto -7%;
+  }
+  .rival.r .bust {
+    inset: auto -7% 0 auto;
+    height: 54%;
+  }
+  .rival::after {
+    inset: 34% 0 44%;
+  }
+  .rival.r::after {
+    inset: 70% 0 0;
+  }
+  .rival.l::after {
+    background: linear-gradient(270deg, #0c0912b8, #0c091200 58%);
+    inset: 0 0 44%;
+  }
+  .rival .tag {
+    bottom: auto;
+    top: max(12%, 74px);
+    left: auto;
+    right: 4%;
+    justify-items: end;
+    text-align: right;
+  }
+  .rival.r .tag {
+    top: auto;
+    bottom: max(5%, 40px);
+    right: auto;
+    left: 4%;
+    justify-items: start;
+    text-align: left;
+  }
+  .tag small {
+    max-width: 11em;
+  }
+  .crack {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #versus * {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+  }
+}

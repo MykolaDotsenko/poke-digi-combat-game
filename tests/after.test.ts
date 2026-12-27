@@ -116,6 +116,21 @@ describe('the last minute', () => {
     [-STAGE, -STAGE],
     [0, 60],
   ];
+  it('can be drawn even while somebody still stands: time may run out with both on their feet', () => {
+    for (const form of [
+      [0, 0],
+      [-1, -1],
+    ] as Form[][]) {
+      const { w, p, coda, time } = end(0, [-900, 1200], ['zivra', 'kordrak'], form);
+      for (let t = 0; t < time; t += 20) {
+        for (const r of p) {
+          const h = r.idler.now as (Habit & Whim) | null;
+          if (h) expect((h.keys ?? h.frames).length).toBeGreaterThan(1);
+        }
+        coda.direct(w, p, 20);
+      }
+    }
+  });
   it.each(places.flatMap((x) => ([0, 1] as const).map((by) => ({ x, by }))))(
     'from $x, won by $by: they meet and never jump',
     ({ x, by }) => {

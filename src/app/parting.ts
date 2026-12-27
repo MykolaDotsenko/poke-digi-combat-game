@@ -19,10 +19,10 @@ function close() {
   menu.hidden = false;
   go?.();
 }
-/** Lets them play and calls `next` when they are done; at once if there is nothing to play. `behind` = the page does not wait for them. */
-export function part(next: () => void, behind = false) {
+/** Lets them play and calls `next` when they are done; at once if there is nothing to play. */
+export function part(next: () => void) {
   const ticks = view.epilogue(live.world);
-  if (!ticks || behind) return next();
+  if (!ticks) return next();
   show('over');
   menu.replaceChildren();
   menu.hidden = true;
