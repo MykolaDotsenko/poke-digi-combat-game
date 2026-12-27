@@ -8,6 +8,7 @@ import shore from '../assets/doors/lukomore.webp';
 import { HEROES } from '../quest';
 import type { Script } from '../tale/quest';
 import { SCRIPTS } from '../tale/quest/book';
+import { season } from '../tale/year';
 import { $, live, menu, sound } from './desk';
 import { cfg } from './settings';
 import { show } from './match';
@@ -18,6 +19,7 @@ import { tale } from './book';
 import { home } from './home';
 import { jukebox } from './jukebox';
 import { halfway, heroes, whole } from './heroes';
+import '../ui/weave.css';
 import '../ui/gates.css';
 
 /** The main page: two doors. Behind one they fight, behind the other they walk. */
@@ -40,10 +42,11 @@ const news = (s: Script) => {
 const current = () => SCRIPTS.find(waits) ?? SCRIPTS.find((s) => !walked(s).length) ?? SCRIPTS[0];
 
 export function gates() {
-  const now = current();
+  const now = current(),
+    today = season();
   show('menu');
   menu.className = 'panel gates';
-  menu.innerHTML = `<h1>Ікла Розлому</h1><div class="doors">${door('ring', ring, 'Файтинг', 'Арена', 'Бій один на один, удвох, шляхи бійців і виживання')}${door(
+  menu.innerHTML = `<h1>Ікла Розлому</h1><p class="today"><b>${today.name}.</b> ${today.about}</p><div class="doors">${door('ring', ring, 'Файтинг', 'Арена', 'Бій один на один, удвох, шляхи бійців і виживання')}${door(
     'way',
     road,
     'Пригода',

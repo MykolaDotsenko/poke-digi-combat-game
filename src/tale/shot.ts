@@ -67,6 +67,7 @@ export interface Shot {
   /** how the world of the legend looks when the shot begins */ dials?: Partial<Record<Dial, number>>;
   /** whose stars stand in the sky */ star?: Beast | 'both';
   /** the hall of the First Fire is needed */ hall?: boolean;
+  /** the serpent is in it */ snake?: boolean;
   /** other light than usual: night, dawn */ air?: Partial<Air>;
   /** seconds */ long: number;
   from: Pose;

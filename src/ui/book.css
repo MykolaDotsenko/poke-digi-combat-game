@@ -8,6 +8,9 @@
 .book .chapters {
   justify-content: center;
 }
+.book .chapters #saga {
+  flex: 2.4 1 0;
+}
 .book .leaf {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
@@ -94,6 +97,21 @@
   margin-top: 4px;
   font-size: 15px;
   line-height: 1.5;
+}
+/* the beliefs and the year: no faces, only words */
+.book .lore li {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  align-content: start;
+  padding-left: 14px;
+  border-left: 3px solid #7c2418;
+}
+.book .lore b {
+  color: #ffd884;
+}
+.book .year .now {
+  border-color: #ffb54a;
+  background: linear-gradient(90deg, #ffb54a26, #0000);
 }
 @media (max-width: 700px) {
   .book .chapters #saga {

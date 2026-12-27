@@ -5,14 +5,16 @@ import { CAST } from '../src/sim/types';
 import { SAGA } from '../src/tale/saga';
 import { LEAVES, MYTHS } from '../src/tale/legend';
 import { glide, line } from '../src/tale/shot';
+import { chaptersOf, foeOf, open, read } from '../src/tale';
+import { BELIEFS, YEAR, season } from '../src/tale/year';
 import { DIALS, dial, knock, knocks, setDials, tickDials, turnDial } from '../src/render/saga/dials';
 import { grow } from '../src/render/saga/oak';
 
 describe('the legend of the Oak', () => {
-  it('takes about two minutes, and every shot can be read', () => {
+  it('takes less than three minutes, and every shot can be read', () => {
     const all = SAGA.reduce((n, s) => n + s.long, 0);
     expect(all).toBeGreaterThan(80);
-    expect(all).toBeLessThan(125);
+    expect(all).toBeLessThan(175);
     for (const s of SAGA) {
       let end = 0;
       for (const [a, b, text] of s.lines) {
@@ -31,6 +33,7 @@ describe('the legend of the Oak', () => {
     const told = [...SAGA.flatMap((s) => s.lines.map((l) => l[2])), ...LEAVES.map((l) => l.text), ...Object.values(MYTHS)].join(' ');
     expect(told).not.toMatch(/Чорнобог/);
     expect(told).toMatch(/тринадцяте/);
+    expect(told).toMatch(/Ненаїд/);
   });
   it('gives each of the five gods his own beast', () => {
     const vows = SAGA.filter((s) => s.star && s.star !== 'both');
@@ -41,6 +44,15 @@ describe('the legend of the Oak', () => {
       ['mokosha', 'ewe'],
       ['svaroh', 'falcon'],
     ]);
+  });
+  it('fetches the serpent for every picture he is in, and for no other', () => {
+    for (const s of SAGA) {
+      const there = (s.dials?.snake ?? 0) > 0 || s.cues.some(([, w]) => typeof w === 'object' && 'turn' in w && w.turn === 'snake');
+      expect(!!s.snake, s.lines[0][2]).toBe(there);
+    }
+    expect(existsSync('src/assets/models/nenaid.glb.gz')).toBe(true);
+    // what he leaves behind stands there to the last picture: the game is named after it
+    expect(SAGA.at(-1)!.dials!.fangs).toBe(1);
   });
   it('turns only dials that exist, and its last picture is the name of the game', () => {
     for (const s of SAGA) {
@@ -123,5 +135,30 @@ describe('the book', () => {
   });
   it('tells something about every hero', () => {
     for (const c of CAST) expect(MYTHS[c]?.length, c).toBeGreaterThan(100);
+  });
+});
+
+describe('the wheel of the year', () => {
+  it('knows every day, and the feasts come in their order', () => {
+    const days = YEAR.map((s) => s.from[0] * 100 + s.from[1]);
+    expect(days).toEqual([...days].sort((a, b) => a - b));
+    for (let d = 0; d < 366; d++) expect(season(new Date(2028, 0, 1 + d)).name).toBeTruthy();
+    expect(season(new Date(2027, 0, 2)).name).toBe('Коляда');
+    expect(season(new Date(2027, 5, 23)).name).toBe('Купала');
+    expect(season(new Date(2027, 11, 31)).name).toBe('Коляда');
+  });
+  it('has a chapter with four keepers and the hunger itself, after the hill', () => {
+    for (const c of CAST) {
+      const ch = chaptersOf(c).find((x) => x.id === 'wheel')!;
+      expect(open(c, ch, [`${c}/road`])).toBe(false);
+      expect(open(c, ch, [`${c}/road`, `${c}/shrine`])).toBe(true);
+      expect(ch.trials.map((t) => foeOf(c, t))).toEqual(['mys', 'medobir', 'mokosha', 'veles', c]);
+      // each of them answers the hunger in words of one's own
+      expect(read(ch.trials[4].before!.find(([w]) => w === 'me')![1], c)).not.toBe('Подавишся.');
+    }
+  });
+  it('tells about a dozen of those who live next door', () => {
+    expect(new Set(BELIEFS.map(([n]) => n)).size).toBe(12);
+    for (const [n, t] of BELIEFS) expect(t.length, n).toBeGreaterThan(60);
   });
 });

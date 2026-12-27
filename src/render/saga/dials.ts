@@ -17,6 +17,13 @@ export const DIALS = [
   /** the beast in the stars: how much of it can be seen */ 'beast',
   /** and the second one, who came to quarrel with it */ 'rival',
   /** rain and wind over the sea */ 'storm',
+  /** the serpent comes up out of the sea, 0..1 */ 'snake',
+  /** it bends towards the light in the sky, takes it and shuts its mouth */ 'feast',
+  /** it has seen somebody: heads low, mouths open */ 'wrath',
+  /** it is harnessed and pulls */ 'pull',
+  /** how far the plough has come, 0..1 of the whole sea; what it has cut goes on glowing */ 'furrow',
+  /** what was left of it: two fangs between the sea and the sky */ 'fangs',
+  /** six eyes under the water */ 'eyes',
 ] as const;
 export type Dial = (typeof DIALS)[number];
 const REST: Readonly<Partial<Record<Dial, number>>> = { door: -1 };

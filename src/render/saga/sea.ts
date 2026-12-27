@@ -175,6 +175,29 @@ export function sea(k: Kit, at: (u: N, calm?: boolean) => N) {
   c = c.add(vec3(0.1, 0.13, 0.55).mul(near.pow(1.6)).mul(dial.worlds.clamp(0, 1)).mul(0.55));
   c = c.add(vec3(0.02, 0.5, 0.42).mul(near.pow(1.6)).mul(dial.dream).mul(0.5));
   c = c.add(vec3(0.75, 0.95, 1.35).mul(ring).mul(1.6)).add(vec3(2.4, 1.35, 0.5).mul(hammer));
+  // the Border: a cut in the sea, light at the bottom of it, dark water thrown up along both sides
+  const cut: N = p.z.add(FURROW).add(mx_noise_float(vec3(q.x.mul(0.16), 3, 1)).mul(0.9)),
+    been: N = smoothstep(0, 5, ploughAt(dial.furrow).sub(p.x)).mul(step(0.001, dial.furrow)),
+    fresh: N = smoothstep(26, 0, ploughAt(dial.furrow).sub(p.x)).mul(been),
+    ember: N = mx_noise_float(vec3(q.x.mul(0.7).add(t.mul(0.5)), q.y.mul(1.6), t.mul(0.5)))
+      .mul(0.35)
+      .add(0.75);
+  c = c.mul(smoothstep(2.6, 1.1, abs(cut)).mul(been).mul(0.75).oneMinus());
+  c = c
+    .add(
+      vec3(3.2, 1.9, 0.62)
+        .mul(smoothstep(0.75, 0.15, abs(cut)))
+        .mul(been)
+        .mul(ember)
+        .mul(fresh.mul(1.2).add(0.75)),
+    )
+    .add(
+      vec3(1, 0.5, 0.14)
+        .mul(smoothstep(5.5, 0.4, abs(cut)).pow(2))
+        .mul(been)
+        .mul(fresh.add(0.42))
+        .mul(0.6),
+    );
   // foam round the roots
   const lace: N = smoothstep(0.1, 0.5, mx_noise_float(vec3(q.x.mul(1.1), q.y.mul(1.5), t.mul(0.3)))),
     shore: N = smoothstep(1.3, 0, abs(foot.sub(8.2).sub(swell.mul(1.4))));
@@ -190,11 +213,16 @@ export function sea(k: Kit, at: (u: N, calm?: boolean) => N) {
   m.transparent = true;
   m.opacityNode = mix(
     float(1),
-    graze.mul(0.4).add(0.36).add(ring.mul(0.4)).clamp(0, 1),
+    graze
+      .mul(0.4)
+      .add(0.36)
+      .add(ring.mul(0.4))
+      .add(smoothstep(4, 1, abs(cut)).mul(been))
+      .clamp(0, 1),
     smoothstep(1.5, 5, p.z.negate()).mul(dial.oak.mul(3).clamp(0, 1)),
   );
-  const o = new THREE.Mesh(new THREE.PlaneGeometry(260, 130).rotateX(-Math.PI / 2), m);
-  o.position.set(0, -0.62, 4.8);
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(260, 200).rotateX(-Math.PI / 2), m);
+  o.position.set(0, -0.62, 39.8);
   o.renderOrder = -2;
   k.g.add(o);
   // below the glass: nothing but dark water
@@ -204,6 +232,10 @@ export function sea(k: Kit, at: (u: N, calm?: boolean) => N) {
   bed.renderOrder = -4;
   k.g.add(bed);
 }
+
+/** The Border lies this many metres behind the ring, and the plough goes from one end of the sea to the other. */
+export const FURROW = 17;
+export const ploughAt = (k: N): N => k.mul(104).sub(52);
 
 /** Alatyr: the stone everything stands on. It comes up white-hot and cools under the roots. */
 export function stone(k: Kit) {

@@ -6,6 +6,7 @@ import { mood, parts, stuff } from '../quest/stuff';
 import { tongue } from '../quest/river';
 import { blow, dial } from './dials';
 import { floor, sea, sky, stone } from './sea';
+import { eyes, fangs, serpent } from './serpent';
 import { Constellation, type Beast } from './stars';
 import { OAK, oak, shine } from './tree';
 
@@ -14,9 +15,10 @@ import { OAK, oak, shine } from './tree';
  * All it shows is turned by the dials.
  */
 
-/** What is fetched only for the pictures that need it: a beast in the sky, or the hall of the First Fire. */
-let need: ((what: Beast | 'hall') => Promise<void>) | null = null;
-export const summon = (what: readonly (Beast | 'hall')[]) => Promise.all(what.map((w) => need?.(w)));
+/** What is fetched only for the pictures that need it: a beast in the sky, the hall of the First Fire, or the serpent. */
+type Guest = Beast | 'hall' | 'serpent';
+let need: ((what: Guest) => Promise<void>) | null = null;
+export const summon = (what: readonly Guest[]) => Promise.all(what.map((w) => need?.(w)));
 
 /** Cables wound round the tree by people: they climb in turns, and count. */
 function wires(k: Kit, trunk: (y: number) => { x: number; z: number; r: number }) {
@@ -231,6 +233,8 @@ export const saga: Land = {
     wires(k, tree.tree.trunk);
     acorn(k);
     sparks(k);
+    fangs(k);
+    eyes(k);
     const beasts = new Map<Beast, Constellation>(),
       jobs = new Map<string, Promise<void>>();
     need = (what) => {
@@ -239,10 +243,12 @@ export const saga: Land = {
         q =
           what === 'hall'
             ? hall(k)
-            : Constellation.create(what, k.t).then((b) => {
-                beasts.set(what, b);
-                k.g.add(b.group);
-              });
+            : what === 'serpent'
+              ? serpent(k)
+              : Constellation.create(what, k.t).then((b) => {
+                  beasts.set(what, b);
+                  k.g.add(b.group);
+                });
         jobs.set(what, q);
         q.catch(() => jobs.delete(what));
       }

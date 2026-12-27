@@ -46,6 +46,8 @@ let aside: World | null = null;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** The scene is drawn only once for every picture of the screen. */
 const picture = () => new Promise((r) => requestAnimationFrame(r));
+/** A new telling of the legend is shown once more to those who know the old one. */
+const TELLING = 2;
 export const filming = () => !!reel;
 /** Whoever has never fought here sees the opening once, without asking; a link to the boss goes straight there. */
 export const newcomer = () => !cfg.told && !cfg.fights && !cfg.done.length && !cfg.trip && !early.size;
@@ -61,7 +63,11 @@ function build(s: Shot) {
     view
       .fetch(s.place!)
       .then(() =>
-        summon([...(s.star === 'both' ? (['eagle', 'bear'] as const) : s.star ? [s.star] : []), ...(s.hall ? (['hall'] as const) : [])]),
+        summon([
+          ...(s.star === 'both' ? (['eagle', 'bear'] as const) : s.star ? [s.star] : []),
+          ...(s.hall ? (['hall'] as const) : []),
+          ...(s.snake ? (['serpent'] as const) : []),
+        ]),
       ),
   ]).then(([enter]) => enter);
 }
@@ -97,6 +103,7 @@ async function cut(i: number) {
     setDials(s.dials);
     reveal(s.star && s.star !== 'both' ? s.star : null);
     if (s.empty) for (const by of [0, 1] as const) view.vanish(by);
+    else if (alone(s)) view.vanish(1); // the other one stands nine metres away, and a wide picture would find him
     for (const by of [0, 1, 2] as const) view.repose(!!s.calm, by);
     view.daylight(s.place!, s.air ?? null);
     if (s.place !== 'saga') live.place = s.place!;
@@ -280,14 +287,15 @@ export const legend = (then: (cut: boolean) => void, from = 0) =>
     SAGA,
     false,
     (cut) => {
-      cfg.saga = true;
+      cfg.heard = TELLING;
       save();
       then(cut);
     },
     from,
   );
 /** Everybody sees it once, those too who have played for a long time. */
-export const unheard = () => !cfg.saga && !early.size;
+export const unheard = () => cfg.heard < TELLING && !early.size;
+
 /** Plays a film. If `stays`, its last picture lives on behind whatever `then` puts on the screen. */
 export function play(shots: readonly Shot[], stays: boolean, then: (cut: boolean) => void, from = 0) {
   if (reel) return;
