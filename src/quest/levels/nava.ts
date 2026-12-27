@@ -206,7 +206,7 @@ export const nava: Level = {
   ],
   triggers: [
     { id: 'open', x: mm(3), talk: 'open' },
-    { id: 'greet', x: mm(21), talk: 'pines', sign: 'pines' },
+    { id: 'greet', x: mm(21), talk: 'greet', sign: 'pines' },
     { id: 'shade', x: mm(31), aside: 'shade' },
     { id: 'mare', x: mm(52.5), aside: 'mare' },
     { id: 'light', x: mm(61.6), aside: 'light' },
@@ -214,7 +214,7 @@ export const nava: Level = {
     { id: 'both', x: mm(95), aside: 'both' },
     { id: 'draft', x: mm(123.6), aside: 'draft' },
     { id: 'hand', x: mm(133.4), aside: 'hand' },
-    { id: 'dark', x: mm(196.4), aside: 'lamps' },
+    { id: 'dark', x: mm(196.4), aside: 'dark' },
     { id: 'mys', x: mm(264), talk: 'mys' },
     { id: 'boat', x: mm(273), aside: 'boat' },
     { id: 'mokosha', x: mm(350), talk: 'mokosha', duel: 'mokosha' },
