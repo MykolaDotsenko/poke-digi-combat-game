@@ -2,6 +2,7 @@ import { aspect } from '../../cast/aspect';
 import type { Kin } from '../../sim/types';
 import { common, hops, type Manners } from './common';
 import { idol } from './idol';
+import { bear } from './bear';
 
 const MANNERS: Record<Exclude<Kin, 'mole'>, Manners> = {
   // A kitten: springy, all spine, ends every blow a little sideways.
@@ -178,6 +179,7 @@ const MANNERS: Record<Exclude<Kin, 'mole'>, Manners> = {
       roll: t > 12 && t < 48 ? Math.sin(t * 0.9) * 2 : 0,
     }),
   },
+  bear,
   // A baby squirrel: two parts tail to one part everything else, and all of it in the air.
   squirrel: {
     size: 1.4,

@@ -76,6 +76,7 @@ export const PALETTE: Record<Element, { core: string; mid: string; deep: string 
   thread: { core: '#fff4e0', mid: '#ff5a78', deep: '#c01c4a' },
   forge: { core: '#fff6d8', mid: '#ff8a3c', deep: '#5a5ea8' },
   pack: { core: '#f4f7ff', mid: '#9db8ff', deep: '#34406e' },
+  honey: { core: '#fff8dc', mid: '#ffc23a', deep: '#c26a12' },
   resin: { core: '#fff3c8', mid: '#ffb02e', deep: '#c4520e' },
   hush: { core: '#fbfaff', mid: '#c3bcff', deep: '#5a4bb8' },
   amber: { core: '#fff4d0', mid: '#ffb43c', deep: '#c0581e' },
@@ -93,6 +94,7 @@ export const SOIL: Record<Element, string> = {
   forge: '#5a4a52',
   pack: '#3d4668',
   resin: '#4a3b2e',
+  honey: '#4f3a26',
   hush: '#565a7c',
   amber: '#6b3a20',
 };
@@ -109,6 +111,7 @@ export const DOWN: Record<Element, readonly [string, string]> = {
   forge: ['#ffb45a', '#ffe9b8'],
   pack: ['#c4d4ff', '#ffd08a'],
   resin: ['#ffcf6a', '#b8e08a'],
+  honey: ['#ffd978', '#ffd4e2'],
   hush: ['#f4f2ff', '#c8b8ff'],
   amber: ['#9affe0', '#c9b8ff'],
 };

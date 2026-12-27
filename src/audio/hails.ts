@@ -96,6 +96,20 @@ export const HAILS: Record<string, (d: Desk) => void> = {
     d.tone('sawtooth', 196, 196, 0, 1.4, 0.05, 0.004);
     song.forEach((h, i) => d.tone('sine', h * 2, h * 2, 0.95 + i * 0.19, 0.4, 0.04, 0.08));
   },
+  'hail medobir': (d) => {
+    // a hum through the nose, a fifth under it, and forty thousand wings that take up the note
+    for (const [h, v] of [
+      [98, 0.34],
+      [147, 0.2],
+      [196, 0.12],
+    ]) {
+      d.tone('triangle', h * 0.94, h, 0, 1.15, v, 0.1);
+      d.tone('sine', h, h * 1.01, 0.05, 1.3, v * 0.8, 0.12);
+    }
+    [392, 396.5, 587.3, 592].forEach((h, i) => d.tone('sawtooth', h, h * 1.015, 0.18 + i * 0.05, 1.3, 0.035, 0.22));
+    d.air('hiss', 'bandpass', [380, 820, 520], 0.15, 1.3, 0.2, 6, 0.4);
+    [1.15, 1.6].forEach((t, i) => d.tone('triangle', 196, 194, t, 0.5, 0.06 / (i + 1), 0.12));
+  },
   'hail svaroh': (d) => {
     // a hammer that was forged by himself on a stone that was not
     crack(d, 0, 0.5, 2400);

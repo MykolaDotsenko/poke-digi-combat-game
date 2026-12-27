@@ -11,6 +11,12 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 /** Per stage: where the camera looks (across, up), how far it stands, how far round, how much higher. */
 const CAMERA = {
+  medobir: [
+    [0.12, 0.52, 2.5, 0.6, 0.12],
+    [0.16, 2.1, 3.3, 0.5, 0],
+    [0.16, 2.14, 3.6, 0.5, 0],
+    [0.12, 2.2, 4.1, 0.5, 0],
+  ],
   mys: [
     [0.12, 0.56, 2.5, 0.6, 0.12],
     [0.14, 1.72, 2.8, 0.5, 0],
@@ -95,6 +101,7 @@ const CAMERA = {
 const MOODS = ['calm', 'rage', 'pain', 'weary', 'glad'];
 /** How far in front of the skull the middle of the head lies. */
 const MUZZLE = {
+  medobir: 0.21,
   mys: 0.13,
   siroman: 0.17,
   zivra: 0.1,

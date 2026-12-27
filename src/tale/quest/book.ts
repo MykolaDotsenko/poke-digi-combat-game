@@ -65,6 +65,12 @@ import { words as svaroh3 } from './svaroh/bridge';
 import { words as svaroh4 } from './svaroh/nava';
 import { words as svaroh5 } from './svaroh/vyrii';
 import { words as svaroh6 } from './svaroh/lukomore';
+import { words as medobir1 } from './medobir/meadows';
+import { words as medobir2 } from './medobir/forest';
+import { words as medobir3 } from './medobir/bridge';
+import { words as medobir4 } from './medobir/nava';
+import { words as medobir5 } from './medobir/vyrii';
+import { words as medobir6 } from './medobir/lukomore';
 import { tell, type Telling } from './tell';
 import type { Script } from '.';
 
@@ -81,6 +87,7 @@ export const OWN: Partial<Record<HeroId, readonly Telling[]>> = {
   dazhboh: [dazhboh1, dazhboh2, dazhboh3, dazhboh4, dazhboh5, dazhboh6],
   mokosha: [mokosha1, mokosha2, mokosha3, mokosha4, mokosha5, mokosha6],
   svaroh: [svaroh1, svaroh2, svaroh3, svaroh4, svaroh5, svaroh6],
+  medobir: [medobir1, medobir2, medobir3, medobir4, medobir5, medobir6],
 };
 const told = new Map<string, Script>();
 /** The mission as this hero goes through it. */

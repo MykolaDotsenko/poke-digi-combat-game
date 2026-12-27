@@ -1,3 +1,4 @@
+import { B, hive, sip } from './honey';
 import { EASE, mix } from '../render/poses';
 import { span } from '../render/units';
 import type { Habit, Whim } from '../render/habit';
@@ -165,6 +166,75 @@ export const squirrel = duet<Habit, Whim>(
       [530, kid.giggle],
       [576, kid.giggle],
       [640, {}],
+    ],
+  },
+);
+
+/** The first spoon is always for the smallest one. It is not a rule, it is only that nobody has ever seen it otherwise. */
+export const bear = duet<Habit, Whim>(
+  'Ложка для малого',
+  660,
+  {
+    feet: [...KNEEL],
+    mood: [
+      [0, 'calm'],
+      [60, 'keen'],
+      [200, 'glad'],
+      [420, 'proud'],
+      [520, 'glad'],
+    ],
+    sounds: [
+      [50, 'knockknock'],
+      [90, 'hum'],
+      [180, 'pop'],
+      [430, 'grumble'],
+      [540, 'slurp'],
+    ],
+    keys: line(
+      660,
+      EASE,
+      [46, 110, hive],
+      [180, 400, mix(B.kneel, { head: [-6, 0, -4], armN: [88, 2], foreN: [16], handN: [14] })],
+      [430, 480, B.heed],
+      [530, 590, sip],
+    ),
+    gaze: looks([150, 520]),
+    show(k, { t, hand: h }) {
+      if (t > 186 && t < 390 && t % 24 === 0) k.fx.spill(h.x, h.y, 1, 0.2);
+    },
+  },
+  {
+    way: [
+      [190, 0],
+      [240, 0.75],
+      [520, 0.75],
+      [600, 0],
+    ],
+    mood: [
+      [0, 'keen'],
+      [190, 'awe'],
+      [300, 'glad'],
+    ],
+    sounds: [
+      [70, 'peep'],
+      [200, 'sniff'],
+      [300, 'hop'],
+      [330, 'peep'],
+      [540, 'giggle'],
+    ],
+    frames: [
+      [0, {}],
+      [70, { nod: 14, ear: 20 }],
+      [170, { nod: 14, ear: 20 }],
+      [240, { nod: 18, bend: 8 }],
+      [290, { nod: 22, bend: 8, jaw: 0.6, shut: 0.7 }],
+      [310, { y: 0.18, ear: 40, sq: 1.08 }],
+      [326, { sq: 0.86 }],
+      [360, { nod: 22, bend: 8, jaw: 0.6, shut: 1 }],
+      [480, { nod: 20, bend: 8, jaw: 0.4, shut: 1 }],
+      [540, kid.giggle],
+      [600, kid.giggle],
+      [660, {}],
     ],
   },
 );

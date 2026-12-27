@@ -103,6 +103,15 @@ export const CALLS: Record<HeroId, Call> = {
       fx.howl(x + dir * 0.35, y + 0.2, dir, 3, 0.9);
     },
   },
+  // the whole hive hums with him, and comes out to see what it is about
+  medobir: {
+    ring: '#ffc24a',
+    out: (fx, x, y, dir) => {
+      fx.toll(x, y - 0.3, 2.2, 3, false, 0.14);
+      fx.swarm(x, y - 0.5, 26, 1.5, 2.6);
+      fx.howl(x + dir * 0.35, y + 0.4, dir, 3, 0.9);
+    },
+  },
   // iron on stone; everything that was made well answers
   svaroh: {
     ring: '#ffb070',

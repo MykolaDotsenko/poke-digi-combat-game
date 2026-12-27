@@ -1,0 +1,88 @@
+import { HIP } from '../beast';
+import { kid, type Kid } from '../kid';
+
+/** Burmyk: a barrel on four legs, sticky up to the elbows, who falls asleep in the middle of a word. */
+export const cub: Kid = {
+  whom: 'Бурмика',
+  title: 'Ведмежа',
+  stats: [4, 8, 6],
+  def: {
+    id: 'medobir',
+    kin: 'bear',
+    element: 'honey',
+    throat: 1.9,
+    hp: 920,
+    walk: 48,
+    back: 36,
+    dash: 132,
+    jump: 154,
+    jumpX: 52,
+    gravity: 9,
+    width: 680,
+    height: 1330,
+    moves: kid({
+      light: { startup: 5, damage: 32, recovery: 8 },
+      light2: { startup: 5, damage: 38, recovery: 10 },
+      heavy: { startup: 12, damage: 80, push: 78, recovery: 17, hitstop: 12, armor: true },
+      sweep: { startup: 9, damage: 58 },
+      // three bees and a half
+      shot: { startup: 15, damage: 20, hitstop: 3, projectile: { speed: 72, y: 700, r: 280, life: 120, hits: 3 } },
+      rush: { startup: 12, damage: 80, drive: [16, 160], armor: true },
+      rise: { startup: 5, damage: 78 },
+      throw: { damage: 100 },
+      // out like a light
+      trick: {
+        startup: 8,
+        active: 40,
+        recovery: 16,
+        damage: 0,
+        hitstun: 0,
+        blockstun: 0,
+        push: 0,
+        level: 'mid',
+        box: [0, 0, 0, 0],
+        hitstop: 0,
+        drive: undefined,
+        pass: undefined,
+        invuln: undefined,
+        heavy: undefined,
+        den: [45, 170],
+      },
+      wake: {
+        startup: 5,
+        active: 5,
+        recovery: 20,
+        damage: 34,
+        hitstun: 28,
+        blockstun: 16,
+        push: 70,
+        level: 'mid',
+        box: [-200, 100, 1500, 1500],
+        hitstop: 11,
+        invuln: [0, 6],
+        rouse: true,
+        launch: [84, 130],
+        heavy: true,
+      },
+    }),
+  },
+  strings: [
+    { name: 'Лапа-лапа-бум', keys: ['L', 'L', 'H'], moves: ['light', 'light2', 'heavy'] },
+    { name: 'Через голову', keys: ['H', 'L', 'H'], moves: ['heavy', 'low', 'sweep'] },
+    { name: 'За коліно', keys: ['dL', 'L', 'H'], moves: ['low', 'light2', 'lift'] },
+  ],
+  great: { super: 'Я великий!', comet: 'Плюх!' },
+  /** Hugs one leg with everything he has, until the rest of the opponent sits down. */
+  grab: {
+    side: 1,
+    path: [
+      { t: 0, d: 0, y: HIP, a: 0, own: 420 },
+      { t: 8, d: 700, y: 1110, a: 6, own: 420 },
+      { t: 14, d: 690, y: 1060, a: -8, own: 420 },
+      { t: 20, d: 690, y: 1080, a: 12, own: 420 },
+      { t: 27, d: 760, y: 860, a: 40, own: 420 },
+      { t: 34, d: 960, y: 330, a: 90, own: 400 },
+    ],
+    score: { end: 34, blows: [{ t: 34, damage: 112, heavy: true, at: 300 }] },
+  },
+};

@@ -302,4 +302,50 @@ const squirrel: Noises = {
       d.tone('sawtooth', 330 + (i % 2) * 40, 300, i * 0.03, 0.026, 0.06 * Math.sin((i / 13) * Math.PI) + 0.01, 0.004);
   },
 };
-export const fuss = { lynx, wolf, squirrel, drake, crane, desman, god };
+const bear: Noises = {
+  ...all,
+  // the hive on his belt: many small voices on nearly one note
+  hum: (d) => {
+    for (let i = 0; i < 5; i++) d.tone('sawtooth', 208 + i * 5, 214 + i * 4, i * 0.05, 1, 0.018, 0.3);
+    d.air('hiss', 'bandpass', [420, 520, 430], 0, 1.1, 0.12, 6, 0.4);
+  },
+  // two claws on a lid
+  knockknock: (d) => {
+    for (const t of [0, 0.16]) {
+      d.tone('triangle', 330, 210, t, 0.07, 0.34, 0.001);
+      d.tone('sine', 165, 120, t, 0.09, 0.26, 0.001);
+    }
+  },
+  pop: (d) => {
+    d.tone('sine', 240, 520, 0, 0.05, 0.36, 0.001);
+    d.air('hiss', 'bandpass', [900, 1800], 0.02, 0.07, 0.2, 1.4, 0.2);
+  },
+  slurp: (d) => {
+    d.air('hiss', 'bandpass', [500, 1900, 900], 0, 0.32, 0.24, 3, 0.7);
+    d.tone('sine', 170, 300, 0.24, 0.08, 0.12, 0.01);
+  },
+  // bark against a back that has been waiting for it all winter
+  rub: (d) => {
+    for (let i = 0; i < 5; i++) d.air('stone', 'bandpass', [900, 1500, 700], i * 0.17, 0.14, 0.24, 1.2, 0.5);
+  },
+  yawn: (d) => {
+    d.cry([0.9, 1.25, 0.6], 0, 0.95, 0.2);
+    d.air('hiss', 'bandpass', [420, 900, 300], 0, 1.05, 0.22, 1.2, 0.4);
+  },
+  grumble: (d) => {
+    for (let i = 0; i < 16; i++)
+      d.tone('sawtooth', 58 + (i % 4) * 4, 50, i * 0.045, 0.04, 0.12 * Math.sin((i / 15) * Math.PI) + 0.02, 0.008);
+  },
+  huff: (d) => d.air('hiss', 'lowpass', [700, 1200, 300], 0, 0.26, 0.42, 0.9, 0.15),
+  // and that was the last of his patience
+  growlup: (d) => {
+    d.cry([0.6, 1.25, 0.8], 0, 0.6, 0.42);
+    d.tone('sine', 62, 40, 0, 0.5, 0.36, 0.05);
+  },
+  honk: (d) => d.cry([1.3, 1.6, 1.1], 0, 0.16, 0.28),
+  clap: (d) => {
+    d.air('hiss', 'bandpass', [1300, 700], 0, 0.05, 0.4, 1, 0.02);
+    d.tone('sine', 170, 90, 0, 0.07, 0.3, 0.001);
+  },
+};
+export const fuss = { lynx, wolf, squirrel, bear, drake, crane, desman, god };

@@ -15,6 +15,7 @@ export const HEROES = [
   'dazhboh',
   'mokosha',
   'svaroh',
+  'medobir',
 ] as const satisfies readonly HeroId[];
 
 /** Ticks from the press until the call is heard, and until one may walk again. */
@@ -83,6 +84,8 @@ export const GIFTS: Record<HeroId, Gift> = {
   mokosha: { ...plain, pull: 3600, fall: 30, quick: 15 },
   // a hammer knows no light blows
   svaroh: { ...plain, run: 94, quick: 9, weighty: true, heat: 50, hurt: 76 },
+  // a coat as thick as a wall, honey for whatever hurts, and a swarm that hums along with him and stings
+  medobir: { ...plain, run: 96, quick: 8, bread: 8, jolt: 24, hurt: 80 },
 };
 export const isHero = (c: CharId): c is HeroId => (HEROES as readonly CharId[]).includes(c);
 /** Whoever bars the way here. Nobody bars it to himself: then somebody else stands there. */

@@ -197,6 +197,11 @@ export function advance(w: World, i: 0 | 1) {
           }
         }
       }
+      if (m.den && f.lair && (f.t >= m.startup + m.active || f.lair >= m.den[1])) {
+        // He has had enough of it, one way or the other.
+        start(w, i, 'wake');
+        break;
+      }
       if (m.trail && st === 1) {
         // The run ends where the ring does; one step is left to turn round in.
         if (Math.abs(f.x) >= rim(w) && Math.sign(f.x) === f.facing) f.t = m.startup + m.active;

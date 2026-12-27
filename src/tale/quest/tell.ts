@@ -32,6 +32,7 @@ export const TONGUE: Record<HeroId, Record<'call' | 'do' | 'you' | 'ring', strin
   dazhboh: { call: 'сміх', do: 'засмійся', you: 'сонечко', ring: 'Сяйво' },
   mokosha: { call: 'спів', do: 'заспівай', you: 'пряхо', ring: 'Нитка' },
   svaroh: { call: 'дзвін', do: 'задзвони', you: 'ковалю', ring: 'Дзвін' },
+  medobir: { call: 'гудіння', do: 'загуди', you: 'ведмедю', ring: 'Гул' },
 };
 /** A scene of the common script in which only some lines are said differently, by their number. */
 export const over = (scene: Words, lines: Record<number, string>): Words => scene.map(([who, text], i) => [who, lines[i] ?? text] as const);

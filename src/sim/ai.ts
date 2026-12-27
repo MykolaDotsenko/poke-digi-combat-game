@@ -2,7 +2,7 @@ import { D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type Fighter, type Wor
 import { depth, knotsOf, stringsOf } from './strings';
 import { DANGER, STRIP, inStrip } from './hazard';
 import { BURST, METER, STAGE, SUPER } from './constants';
-import { def, moveOf, stageOf, waits } from './fighter';
+import { def, denned, moveOf, stageOf, waits } from './fighter';
 import { B, F, PLOYS, open, payback, sight, type Ploy, type Sight, type Step } from './ploys';
 import { temperOf, type Table, type Temper } from './temper';
 
@@ -212,6 +212,17 @@ export class Ai {
     // Still water: a beast that can answer lets a blow come that a guard would have to swallow.
     if (near && def(f).moves.trick.mirror && em.startup - e.t === 5 && f.y === 0 && this.chance(t.fancy >> 1))
       return this.instead(s, [B | SPECIAL, 2], [0, 6]);
+    // Or it lies down, and lets the blow knock at a closed door.
+    if (near && def(f).moves.trick.den && em.startup - e.t === 7 && f.y === 0 && !s.shut && this.chance(t.fancy >> 1))
+      return this.instead(s, [B | SPECIAL, 2], [0, 4]);
+    // Nobody who knows better strikes a sleeping bear: he is picked up, or left alone.
+    if (denned(e) && f.y === 0 && f.state !== 'attack' && !this.plan.length && this.seen === 0) {
+      this.seen = 1;
+      if (this.chance(t.guard)) {
+        this.plan = (dist < 2400 && this.chance(t.guard) && PLOYS.grab({ ...s, dist: Math.min(dist, reach) })) || PLOYS.shield(s) || [];
+        return Math.max(0, this.follow(s));
+      }
+    }
     // A knock left in the floor: step on it and it rings. Whoever has seen it jumps over.
     const laid = w.shots.find((x) => x.owner !== this.me && x.move === 'trick' && waits(x) && x.wait === 0);
     if (laid && f.y === 0 && f.state !== 'attack' && !(this.plan[0]?.b & U)) {
@@ -247,6 +258,9 @@ export class Ai {
   /** The own blow is under way: a string, a follow-up, or thoughts about a guard that has swallowed it. */
   private press(s: Sight, t: Tune, temper: Temper): number {
     const { f, e } = s;
+    // Asleep: once enough has been saved, and whoever brought it is still at the door, he gets up.
+    if (denned(f)) return f.lair > 110 && s.dist < 2100 && this.chance(12 + t.fancy) ? HEAVY : 0;
+    if (denned(e) && this.chance(t.guard)) return 0;
     if (!f.touched) this.judged = false;
     else if (e.state === 'blockstun') {
       // A string that has been begun is mostly carried through, sometimes even into a guard.

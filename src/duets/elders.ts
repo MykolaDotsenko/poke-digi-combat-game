@@ -6,7 +6,7 @@ import { span } from '../render/units';
 import type { Habit, Whim } from '../render/habit';
 import { duet, type Duet } from './score';
 import { KNEEL, gestures, kid } from './gestures';
-import { squirrel, wolf } from './first';
+import { bear, squirrel, wolf } from './first';
 import { dazhboh, god, mokosha, svaroh, veles } from './elder';
 
 /** What each of the grown ones is like with somebody small: anybody's child, their own too. */
@@ -440,4 +440,5 @@ export const elders: Partial<Record<Kin | CharId, Duet<Habit, Whim>>> = {
   svaroh,
   wolf,
   squirrel,
+  bear,
 };

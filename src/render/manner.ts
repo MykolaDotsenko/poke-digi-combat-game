@@ -4,6 +4,7 @@ import { god } from '../kin/god/motion';
 import { drake } from '../kin/drake/motion';
 import { wolf } from '../kin/wolf/motion';
 import { squirrel } from '../kin/squirrel/motion';
+import { bear } from '../kin/bear/motion';
 import { lynx } from '../kin/lynx/motion';
 import { aspect } from '../cast/aspect';
 import type { Fighter, Move } from '../sim/types';
@@ -105,6 +106,6 @@ export interface Manner {
   win(x: Omit<Play, 'm'>): Cue;
 }
 export const mannerOf = aspect<Manner>(
-  { lynx, wolf, squirrel, drake, crane, desman, god },
+  { lynx, wolf, squirrel, bear, drake, crane, desman, god },
   import.meta.glob('../cast/*/motion.ts', { eager: true, import: 'default' }),
 );

@@ -1,6 +1,6 @@
 import { FORM_POWER, FREE, METER, PARRY } from '../sim/constants';
-import { BITTEN, LOOSE, THUNDER, snatch } from '../sim/calls';
-import { def, hurtbox, invulnerable, maxHp, moveOf, overlap, rage, stageOf } from '../sim/fighter';
+import { BITTEN, LOOSE, THUNDER, doze, snatch } from '../sim/calls';
+import { def, denned, hurtbox, invulnerable, maxHp, moveOf, overlap, rage, stageOf } from '../sim/fighter';
 import { set } from '../sim/state';
 import type { Move } from '../sim/types';
 import { GIFTS } from './heroes';
@@ -138,6 +138,13 @@ export function harm(q: Quest, given: Harm): 'miss' | 'block' | 'parry' | 'hit' 
     f.vx = h.dir * 60;
     w.hitstop = 5;
     w.events.push({ type: 'block', by: 1, x, y });
+    return 'block';
+  }
+  const den = h.burn ? undefined : denned(f);
+  if (den) {
+    doze(w, 0, den, h.damage, x, y);
+    q.safe = 16;
+    w.hitstop = 5;
     return 'block';
   }
   f.hp = Math.max(0, f.hp - h.damage);
@@ -337,7 +344,9 @@ export function wound(q: Quest, e: Foe, m: Move, damage: number, x: number, y: n
 /** Everybody the arm of the hero reaches in this tick. */
 export function blows(q: Quest) {
   const f = q.w.f[0],
-    m = moveOf(f);
+    own = moveOf(f),
+    // everything he has slept through goes to everybody around
+    m = own?.rouse && f.lair ? { ...own, damage: own.damage + f.lair } : own;
   for (const e of q.foes) if (e.hurt) e.hurt--;
   if (!m || m.projectile || stageOf(m, f.t) !== 1 || !m.box[2]) return null;
   const y = q.floor + f.y,

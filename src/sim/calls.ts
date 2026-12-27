@@ -141,6 +141,28 @@ export function vent(w: World, i: 0 | 1, m: Move, x: number, y: number): Move {
     launch: m.launch ?? (n === HOT ? [70, 140] : undefined),
   };
 }
+/** Whatever has knocked at the den: he takes a little of it, and remembers all of it. */
+export function doze(w: World, i: 0 | 1, m: Move, damage: number, x: number, y: number) {
+  const f = w.f[i],
+    [share, most] = m.den!;
+  f.hp = Math.max(1, f.hp - Math.trunc((damage * share) / 100));
+  f.lair = Math.min(most, f.lair + damage);
+  w.events.push({ type: 'doze', by: i, x, y, n: f.lair });
+}
+/** The blow he wakes with: everything saved is in it, and it throws the farther, the more there was. */
+export function heave(w: World, i: 0 | 1, m: Move): Move {
+  const f = w.f[i],
+    n = f.lair;
+  if (!m.rouse || !n) return m;
+  f.lair = 0;
+  return {
+    ...m,
+    damage: m.damage + n,
+    hitstop: m.hitstop + Math.trunc(n / 24),
+    push: m.push + Math.trunc(n / 4),
+    blockstun: m.blockstun + 4,
+  };
+}
 const FLOCK: Move = {
   id: 'flock',
   startup: 1,

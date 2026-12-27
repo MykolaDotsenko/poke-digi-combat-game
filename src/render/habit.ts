@@ -8,6 +8,7 @@ import { aspect } from '../cast/aspect';
 import { lynx } from '../kin/lynx/habits';
 import { wolf } from '../kin/wolf/habits';
 import { squirrel } from '../kin/squirrel/habits';
+import { bear } from '../kin/bear/habits';
 import { drake } from '../kin/drake/habits';
 import { crane } from '../kin/crane/habits';
 import { desman } from '../kin/desman/habits';
@@ -67,7 +68,7 @@ export interface Habits {
   cub: readonly Whim[];
 }
 export const habitsOf = aspect<Habits>(
-  { lynx, wolf, squirrel, drake, crane, desman, god },
+  { lynx, wolf, squirrel, bear, drake, crane, desman, god },
   import.meta.glob('../cast/*/habits.ts', { eager: true, import: 'default' }),
 );
 

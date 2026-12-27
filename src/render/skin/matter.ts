@@ -3,7 +3,7 @@ import { dot, float, mix, normalViewGeometry, output, positionWorld, sin, smooth
 import type { N } from './parts';
 
 /** What a body may turn into when a sentence falls: one coat over everything it wears, closing from one height to another. */
-export type Matter = 'glass' | 'clay' | 'ice' | 'bronze' | 'stone' | 'wood' | 'gold' | 'wool' | 'iron' | 'shade' | 'amber';
+export type Matter = 'glass' | 'clay' | 'ice' | 'bronze' | 'stone' | 'wood' | 'gold' | 'wool' | 'iron' | 'shade' | 'amber' | 'wax';
 interface Stuff {
   /** its shadows and its lights */ dark: string;
   pale: string;
@@ -22,6 +22,7 @@ export const MATTER: Record<Matter, Stuff> = {
   iron: { dark: '#4a0400', pale: '#ff9030', gloss: 0.3, hot: 0.55 },
   shade: { dark: '#07070f', pale: '#3d3f5c', gloss: 0.15, hot: 0 },
   amber: { dark: '#7a2402', pale: '#ffa938', gloss: 1, hot: 0.25 },
+  /** honeycomb, still warm */ wax: { dark: '#b06a1e', pale: '#ffe39a', gloss: 0.34, hot: 0.12 },
 };
 /** Where the coat already lies (between two heights over the floor, m) and what it is made of. */
 export class Coat {

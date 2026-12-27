@@ -13,7 +13,7 @@ import { LANDS } from '../lands';
 import { showFor, showOf, type Beat } from '../show';
 import { PALETTE } from '../fx/pool';
 import { CHARS } from '../../sim/chars';
-import { def, moveOf, stageOf } from '../../sim/fighter';
+import { def, denned, moveOf, stageOf } from '../../sim/fighter';
 
 /** Height and tilt of the light that a heavy blow leaves in the air. */
 const ARCS: Record<string, readonly [number, number]> = {
@@ -63,6 +63,7 @@ export class Report extends Camera {
       // sleep is seen before it comes: sand in the eyes first, then breath in rings
       const x = f.x * MM,
         y = (f.y + (def(f).height * 9) / 10) * MM;
+      if (denned(f)) fx.slumber(x, f.lair / 220, f.facing, f.t);
       if (f.asleep) fx.slept(x + f.facing * 0.25, y - 0.25, f.t, f.facing);
       else if (f.drowse > 25 && w.tick % 2 === 0 && f.state !== 'ko') fx.drowsy(x, y, f.drowse / DROWSE);
     }
@@ -144,6 +145,20 @@ export class Report extends Camera {
         fx.shock(x, e.y * MM, PALETTE.resin.mid, 1.2, 0.24);
         fx.needles(x, e.y * MM, 10, 4, w.f[e.by].move === 'super' ? w.f[e.by].facing : -Math.sign(x));
         this.shake = Math.max(this.shake, 0.06);
+      } else if (e.type === 'doze') {
+        fx.cell(e.x * MM, e.y * MM, 0.3 + e.n / 900, 0.34, e.n > 150);
+        fx.spill(e.x * MM, e.y * MM, 5 + Math.round(e.n / 24), 1.2);
+        this.shake = Math.max(this.shake, 0.05);
+      } else if (e.type === 'rouse') {
+        const k = Math.min(1, e.n / 220);
+        fx.shock(e.x * MM, 0.05, PALETTE.honey.mid, 2 + 2.4 * k, 0.5, true);
+        fx.dust(e.x * MM, 10 + Math.round(12 * k), 1.4 + k);
+        if (k > 0.3) {
+          fx.cell(e.x * MM, e.y * MM + 0.2, 0.5 + 0.3 * k, 0.5, true);
+          fx.debris(e.x * MM, Math.round(8 * k));
+        }
+        this.shake = Math.max(this.shake, 0.08 + 0.16 * k);
+        this.punch = Math.max(this.punch, 0.3 + 0.6 * k);
       } else if (e.type === 'heat') {
         const t = this.rigs[e.by].hand;
         fx.clang(t.x, t.y, 0.45 + 0.18 * e.n);
@@ -223,8 +238,8 @@ export class Report extends Camera {
         if (f.state === 'attack' && f.move === 'dive') {
           const el = CHARS[f.char].element;
           fx.crater(x + (el !== 'ember' ? f.facing * 0.4 : 0), el);
-          this.shake = Math.max(this.shake, el === 'ember' ? 0.34 : el === 'hum' ? 0.26 : 0.16);
-          if (el === 'ember') this.punch = Math.max(this.punch, 0.35);
+          this.shake = Math.max(this.shake, el === 'ember' || el === 'honey' ? 0.34 : el === 'hum' ? 0.26 : 0.16);
+          if (el === 'ember' || el === 'honey') this.punch = Math.max(this.punch, 0.35);
         } else showFor(f).land(this, x);
       } else if (e.type === 'jump') fx.dust(w.f[e.by].x * MM, showFor(w.f[e.by]).jump, 0.8);
       else if (e.type === 'dash') fx.dust(w.f[e.by].x * MM, 7, 1.3);

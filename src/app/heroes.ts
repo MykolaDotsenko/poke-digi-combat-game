@@ -24,6 +24,7 @@ const KNACK: Record<HeroId, { call: string; way: string }> = {
   dazhboh: { call: 'Сміх', way: 'Найшвидший. Зерна лікують його втричі краще, а сміх обпікає ворогів поруч.' },
   mokosha: { call: 'Спів', way: 'Нитка на рукаві: падіння в прірву майже не болить. На спів котяться зерна.' },
   svaroh: { call: 'Дзвін', way: 'Кожен удар важкий, і щити його не тримають. Найміцніший і найповільніший.' },
+  medobir: { call: 'Гудіння', way: 'Зерна з медом лікують удвічі краще. На гудіння рій жалить усіх поруч.' },
 };
 const SHE: ReadonlySet<HeroId> = new Set<HeroId>(['mys', 'zivra', 'vykhluna', 'mokosha']);
 /** How far somebody has come on a road: `null` = has not set out yet, or has reached its end. */

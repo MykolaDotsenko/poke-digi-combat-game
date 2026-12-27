@@ -91,6 +91,26 @@ const rings = (p: N): { line: N; star: N } => {
     star: smoothstep(0.015, 0.009, d).mul(outer),
   };
 };
+/** A piece of comb on each shoulder: seven cells, and light in the middle one. */
+const cells = (p: N): { line: N; star: N } => {
+  const q: N = vec2(p.x.add(0.005), p.y.sub(1.665)),
+    outer: N = smoothstep(0.27, 0.31, p.z.abs()).mul(smoothstep(0.05, 0.35, (normalGeometry as N).z.mul(p.z.sign()))),
+    hex = (x: number, y: number): N => {
+      const a: N = q.sub(vec2(x, y)).abs();
+      return a.x.max(a.x.mul(0.5).add(a.y.mul(0.866)));
+    },
+    R = 0.031;
+  let line: N = float(0),
+    full: N = smoothstep(R * 0.62, R * 0.4, hex(0, 0));
+  for (let i = 0; i < 7; i++) {
+    const a = ((i - 1) / 6) * Math.PI * 2,
+      d = i ? R * 2.1 : 0,
+      h: N = hex(Math.cos(a) * d, Math.sin(a) * d);
+    line = line.max(smoothstep(0.0052, 0.002, h.sub(R).abs()));
+    if (i === 2 || i === 4) full = full.max(smoothstep(R * 0.62, R * 0.4, h).mul(0.6));
+  }
+  return { line: line.mul(outer), star: full.mul(outer) };
+};
 /** Night over the steppe: deep blue, a milky road across it, and stars of two sizes that take turns to shine. */
 const sky = (p: N, t: N, c: Pelt['sky']): { night: N; stars: N } => {
   const road: N = smoothstep(
@@ -211,7 +231,7 @@ export function mane(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
       .add(lamp.mul(claw).mul(0.7))
       .add(paint.mul(blade).mul(rim.pow(2)).mul(0.5));
   } else {
-    const { line, star } = pelt.mark === 'wagon' ? wagon(p) : rings(p),
+    const { line, star } = { wagon, rings, comb: cells }[pelt.mark](p),
       mark: N = line.mul(0.55).max(star).mul(fur),
       wink: N = sin(pw.time.mul(2.3).add(floor(p.y.mul(9)).mul(1.9)))
         .mul(0.22)

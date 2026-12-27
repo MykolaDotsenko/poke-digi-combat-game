@@ -6,6 +6,7 @@ import { drake } from '../kin/drake/rules';
 import { lynx } from '../kin/lynx/rules';
 import { wolf } from '../kin/wolf/rules';
 import { squirrel } from '../kin/squirrel/rules';
+import { bear } from '../kin/bear/rules';
 import type { Blow } from './finale';
 import type { Fighter, World } from './types';
 
@@ -34,6 +35,6 @@ export interface Rules {
   };
 }
 export const rulesOf = aspect<Rules>(
-  { lynx, wolf, squirrel, drake, crane, desman, god },
+  { lynx, wolf, squirrel, bear, drake, crane, desman, god },
   import.meta.glob('../cast/*/rules.ts', { eager: true, import: 'default' }),
 );

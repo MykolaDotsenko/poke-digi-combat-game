@@ -294,6 +294,6 @@ const BASE: Record<string, Move> = Object.fromEntries([
     heavy: true,
   }),
 ]);
-/** The common moves with a cub's own numbers on top. */
+/** The common moves with a cub's own numbers on top; one that only this cub has must be written out in full. */
 export const kid = (own: Record<string, Partial<Move>> = {}): Record<string, Move> =>
-  Object.fromEntries(Object.entries(BASE).map(([id, b]) => [id, { ...b, ...own[id] }]));
+  Object.fromEntries(Object.keys({ ...BASE, ...own }).map((id) => [id, { ...BASE[id], ...own[id], id }]));

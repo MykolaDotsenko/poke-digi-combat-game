@@ -20,8 +20,8 @@ import {
   STAGE,
   TREAD,
 } from './constants';
-import { charge, def, defends, hurtbox, invulnerable, maxHp, moveOf, overlap, rage, stageOf, waits } from './fighter';
-import { BITTEN, BLAZE, LOOSE, MILD, THUNDER, cloud, snatch, stoke, vent } from './calls';
+import { charge, def, defends, denned, hurtbox, invulnerable, maxHp, moveOf, overlap, rage, stageOf, waits } from './fighter';
+import { BITTEN, BLAZE, LOOSE, MILD, THUNDER, cloud, doze, heave, snatch, stoke, vent } from './calls';
 import { set } from './state';
 import { start } from './control';
 import { rulesOf } from './rules';
@@ -204,6 +204,15 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
   }
   // Whoever strikes is wide awake for it.
   if (a.drowse > 0 && !isShot) a.drowse = Math.max(0, a.drowse - SHED);
+  const den = !m.unblockable && m.id !== 'finale' && denned(v);
+  if (den) {
+    // Nobody at home. That is, somebody; and he will remember it.
+    doze(w, (1 - by) as 0 | 1, den, dmg, x, y);
+    charge(a, 10);
+    charge(v, 14);
+    w.hitstop = Math.max(w.hitstop, Math.min(8, m.hitstop));
+    return;
+  }
   if (v.armor > 0 && v.state === 'attack' && !m.unblockable) {
     v.armor--;
     v.hp = Math.max(1, v.hp - (dmg >> 1));
@@ -323,7 +332,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     heavy: solid,
     damage: dmg,
     element: el,
-    special: (isShot && solid) || !!m.cost || ['rush', 'rise', 'dive', 'finale', 'trick', 'crater', 'reply'].includes(m.id),
+    special: (isShot && solid) || !!m.cost || ['rush', 'rise', 'dive', 'finale', 'trick', 'crater', 'reply', 'wake'].includes(m.id),
     dir,
     counter,
   });
@@ -378,7 +387,7 @@ export function attacks(w: World) {
           ? { ...m, push: -Math.max(0, Math.trunc((Math.abs(v.x - a.x) - HAUL) / 9)) }
           : m;
     pending.push(() => {
-      const hot = vent(w, i, blow, x, y);
+      const hot = heave(w, i, vent(w, i, blow, x, y));
       strike(w, i, hot, hot.damage, x, y, dir, false);
       if (w.boss && i) drink(w, blow);
     });

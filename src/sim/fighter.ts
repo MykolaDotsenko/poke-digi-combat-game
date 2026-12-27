@@ -76,6 +76,7 @@ export function fighter(char: CharId, side: 0 | 1, mods: Mods, rounds = 0, meter
     drowse: 0,
     asleep: false,
     gum: 0,
+    lair: 0,
     mark: 0,
     bounced: false,
   };
@@ -91,6 +92,11 @@ export const rim = (w: World) => (w.open ? 1e9 : w.boss ? DEN : STAGE);
 export const slick = (w: World, f: Fighter) => w.hazard?.ground === 'mere' && f.y === 0 && inStrip(w.hazard, f.x, STAGE);
 /** Friction: how much of its speed a body keeps, in tenths. On ice almost everything. */
 export const drag = (w: World, f: Fighter, tenths: number) => Math.trunc((f.vx * (slick(w, f) ? 93 : tenths * 10)) / 100);
+/** Curled up asleep this very moment: the blow that he sleeps in. */
+export const denned = (f: Fighter): Move | undefined => {
+  const m = moveOf(f);
+  return m?.den && stageOf(m, f.t) === 1 ? m : undefined;
+};
 export const backOf = (f: Fighter) => (f.facing > 0 ? L : R);
 /** Holding away from the opponent guards as well as the guard button does; only the button can parry. */
 export const defends = (f: Fighter) =>

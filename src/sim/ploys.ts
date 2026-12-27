@@ -86,8 +86,10 @@ const PLAN = {
     hit(SPECIAL, 5),
   rush: () => hit(F | SPECIAL, 4),
   rise: () => hit(D | SPECIAL, 4),
-  trick: (s) => !def(s.f).moves.trick.projectile && !def(s.f).moves.trick.mirror && hit(B | SPECIAL, 4),
+  trick: (s) => !def(s.f).moves.trick.projectile && !def(s.f).moves.trick.mirror && !def(s.f).moves.trick.den && hit(B | SPECIAL, 4),
   mirror: (s) => !!def(s.f).moves.trick.mirror && hit(B | SPECIAL, 6),
+  /** Lies down to sleep in the middle of a fight. */
+  den: (s) => !!def(s.f).moves.trick.den && [...hit(B | SPECIAL), done(70)],
   /** Leaves a knock in the floor and backs away from it. */
   trap: (s) => def(s.f).moves.trick.projectile?.speed === 0 && !s.trap && [...hit(B | SPECIAL), done(), hold(B, 12 + s.roll(10))],
   // on the way in

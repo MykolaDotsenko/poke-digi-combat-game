@@ -4,7 +4,7 @@ import type { CharId, World } from '../sim/types';
 /** Those who may go on the adventure, see ./heroes.ts. */
 export type HeroId = Extract<
   CharId,
-  'siroman' | 'mys' | 'zivra' | 'perun' | 'kordrak' | 'tykhovii' | 'vykhluna' | 'veles' | 'dazhboh' | 'mokosha' | 'svaroh'
+  'siroman' | 'mys' | 'zivra' | 'perun' | 'kordrak' | 'tykhovii' | 'vykhluna' | 'veles' | 'dazhboh' | 'mokosha' | 'svaroh' | 'medobir'
 >;
 
 /**

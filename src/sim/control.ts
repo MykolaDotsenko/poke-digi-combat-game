@@ -1,5 +1,5 @@
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type Fighter, type Form, type State, type World } from './types';
-import { rage, backOf, def, defends, rim, slick, stuck, waits } from './fighter';
+import { rage, backOf, def, defends, denned, rim, slick, stuck, waits } from './fighter';
 import { knotsOf } from './strings';
 import { set } from './state';
 import { AIM, ASCEND, BUFFER, BURST, CHAIN, EVOLVE, FREE, FREEZE, HUSH, METER, PARRY, PRESS, SHAKE, SUPER, SURGE_TICKS } from './constants';
@@ -22,6 +22,8 @@ export function start(w: World, i: 0 | 1, id: string, path?: string) {
   f.nth = 0;
   f.lastHit = -99;
   f.armor = m.armor ? 1 : 0;
+  if (m.rouse) w.events.push({ type: 'rouse', by: i, x: f.x, y: f.y + 1000, n: f.lair });
+  else f.lair = 0;
   f.bufT = 0;
   f.btn = f.buf;
   if (f.y === 0 && !slick(w, f)) f.vx = 0;
@@ -227,6 +229,9 @@ export function control(w: World, i: 0 | 1, input: number) {
       f.vx = 0;
       set(f, 'guard');
     }
+  } else if (denned(f)) {
+    // Any button wakes him before his time.
+    if (f.bufT && f.t > d.moves[f.move].startup + 5) start(w, i, 'wake');
   } else if (
     f.state === 'attack' &&
     !f.touched &&

@@ -1,10 +1,10 @@
-import { Fangs } from './fangs';
+import { Honey } from './honey';
 import type { Element } from '../../sim/types';
 import { PALETTE, hot } from './pool';
 import * as THREE from 'three/webgpu';
 
 /** What a blow looks like where it lands, and what the strongest moves do to the ring. */
-export class Blows extends Fangs {
+export class Blows extends Honey {
   impact(x: number, y: number, el: Element, power: number, dir: number) {
     const p = PALETTE[el],
       z = 0.75,
@@ -97,6 +97,15 @@ export class Blows extends Fangs {
     } else if (el === 'pack') {
       if (power > 0.25) this.claws(x, y, dir, 0.5 + power * 0.75);
       this.dusk(x, y, Math.round(4 + power * 12), 3 + power * 4, dir);
+    } else if (el === 'resin') {
+      this.drip(x, y, Math.round(4 + power * 9), 1.4 + power);
+      this.needles(x, y, Math.round(3 + power * 9), 3 + power * 3, dir);
+    } else if (el === 'honey') {
+      this.spill(x, y, Math.round(4 + power * 12), 1.5 + power, dir);
+      if (power > 0.5) {
+        this.cell(x, y, 0.26 + power * 0.2, 0.3, power > 0.9);
+        this.wax(x, y, Math.round(power * 9), dir, 5);
+      }
     } else
       for (let i = 0; i < 2 + power * 4; i++)
         this.bolt(

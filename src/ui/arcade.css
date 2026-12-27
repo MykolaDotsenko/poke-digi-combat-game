@@ -561,9 +561,9 @@ legend {
     font-size: 11.2px;
   }
   .roster.crowd {
-    grid-auto-columns: minmax(44px, 1fr);
+    grid-auto-columns: minmax(40px, 1fr);
     gap: 2px;
-    width: 52vw;
+    width: 53vw;
     padding: 5px;
   }
   .panel .roster.crowd .tile b {

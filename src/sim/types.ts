@@ -15,7 +15,20 @@ import type { Judgement, Toll } from './doom';
 import type { Hazard } from './hazard';
 
 /** Everyone who can be chosen, in the order of the menu. */
-const HEROES = ['zivra', 'kordrak', 'tykhovii', 'vykhluna', 'perun', 'veles', 'dazhboh', 'mokosha', 'svaroh', 'siroman', 'mys'] as const;
+const HEROES = [
+  'zivra',
+  'kordrak',
+  'tykhovii',
+  'vykhluna',
+  'perun',
+  'veles',
+  'dazhboh',
+  'mokosha',
+  'svaroh',
+  'siroman',
+  'mys',
+  'medobir',
+] as const;
 /** Those one meets on the road and cannot be. */
 export const BOSSES = ['nadrohryz'] as const;
 /** Those who fight like anybody else, but only on the other side. */
@@ -25,11 +38,11 @@ export type CharId = (typeof HEROES)[number] | (typeof BOSSES)[number] | (typeof
 export const CAST: readonly CharId[] = HEROES;
 export const isBoss = (c: CharId) => (BOSSES as readonly CharId[]).includes(c);
 /** What a beast is built like: its kin lends it movements, sounds and armour (see src/cast). */
-export type Kin = 'lynx' | 'wolf' | 'squirrel' | 'drake' | 'crane' | 'desman' | 'god' | 'mole';
+export type Kin = 'lynx' | 'wolf' | 'squirrel' | 'bear' | 'drake' | 'crane' | 'desman' | 'god' | 'mole';
 export type Form = -1 | 0 | 1 | 2;
 export type Level = 'mid' | 'low' | 'high';
 export type Element =
-  'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'sun' | 'thread' | 'forge' | 'pack' | 'hush' | 'amber' | 'resin';
+  'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'sun' | 'thread' | 'forge' | 'pack' | 'hush' | 'amber' | 'resin' | 'honey';
 
 /** [left, bottom, right, top] in millimetres, relative to the feet, facing right. */
 export type Box = readonly [number, number, number, number];
@@ -118,6 +131,10 @@ export interface Move {
   lull?: number;
   /** Resin sticks to whoever is struck for this many ticks, half as long through a guard: he walks, dashes and jumps worse, and a heavy blow of hers cracks it. */
   gum?: number;
+  /** Curled up asleep: whatever strikes him takes only this share of its damage, per cent, moves him nowhere, and is saved up to such a sum. */
+  den?: readonly [share: number, most: number];
+  /** Everything he has slept through is in this blow. */
+  rouse?: boolean;
   /** What the landing turns into. */
   then?: string;
   heavy?: boolean;
@@ -260,6 +277,8 @@ export interface Fighter {
   asleep: boolean;
   /** Ticks for which resin still clings to the body. */
   gum: number;
+  /** Damage that has knocked at the den and waits for him to wake. */
+  lair: number;
   /** Place marked by a move that seeks its target. */
   mark: number;
   /** One bounce off the edge of the ring per combo. */
@@ -321,6 +340,8 @@ export type GameEvent =
   | { type: 'lull' | 'nod' | 'wake'; by: 0 | 1; x: number; y: number; n: number }
   /** Resin: it has caught him, a heavy blow has cracked it, it has dried up and fallen off; she has kicked off the edge of the ring. */
   | { type: 'gum' | 'crack' | 'dry' | 'kick'; by: 0 | 1; x: number; y: number }
+  /** Den: somebody has struck the sleeper (`n` = how much is saved by now); he is awake, and all of it comes back. */
+  | { type: 'doze' | 'rouse'; by: 0 | 1; x: number; y: number; n: number }
   /** Part of the meter has changed hands: from the one at `x`, `y` to `by`. */
   | { type: 'steal'; by: 0 | 1; x: number; y: number; n: number }
   | { type: 'shot' | 'shotEnd'; by: 0 | 1; x: number; y: number }

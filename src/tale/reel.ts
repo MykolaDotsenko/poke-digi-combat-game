@@ -205,6 +205,23 @@ export const REEL: readonly Shot[] = [
     ],
   },
   {
+    cast: ['medobir', 'zivra'],
+    at: [0],
+    look: 1,
+    place: 'forest',
+    long: 3.5,
+    from: { x: -0.1, y: 1.2, z: 6.6, turn: 0.45, up: -0.5 },
+    to: { x: 0.2, y: 1.7, z: 6.8, turn: 0, up: -0.5 },
+    aside: 1.1,
+    tall: 1.5,
+    lines: [[0.5, 3.4, 'Прокинувся зарано. Хтось украв пів сну.']],
+    named: 0.6,
+    cues: [
+      [0.1, { mood: 'weary' }, 0],
+      [1.5, { move: 'rise' }, 0],
+    ],
+  },
+  {
     long: 5.3,
     from: still,
     to: still,
