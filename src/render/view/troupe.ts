@@ -193,10 +193,12 @@ export class Troupe extends Scenery {
     const { rigs } = this,
       all = (on: boolean) => {
         this.peril.warm(on);
+        this.epics.reveal(on);
         for (const r of rigs) r.reveal(on);
         if (this.opt.third) this.crown?.reveal(on);
       };
     this.peril.show(ground);
+    if (!this.opt.dex) this.epics.cast(rigs.map((r) => r.char));
     const first = this.settle();
     all(true);
     // The driver compiles on its own threads while the page stays alive.
@@ -209,6 +211,7 @@ export class Troupe extends Scenery {
       for (const g of [
         this.stage.group,
         this.peril.group,
+        this.epics.group,
         this.fx.group,
         ...[...rigs, ...(this.opt.third && this.crown ? [this.crown] : []), ...this.cubs].map((r) => r.group),
       ]) {

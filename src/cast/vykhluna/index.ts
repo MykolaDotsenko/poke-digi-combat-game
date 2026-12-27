@@ -1,7 +1,7 @@
 import { banter } from './banter';
 import { cub } from './cub';
 import { story } from './story';
-import { HIP, SPECIALS, m, type Beast } from '../beast';
+import { HIP, SPECIALS, epic, m, type Beast } from '../beast';
 
 /** Desman from under the ice: slow, short in the arm and hard to move; every heavy blow has an echo, and the floor is water to her. */
 export const vykhluna: Beast = {
@@ -405,6 +405,19 @@ export const vykhluna: Beast = {
         launch: [52, 172],
         heavy: true,
       }),
+      epic({
+        startup: 20,
+        active: 56,
+        recovery: 40,
+        damage: 40,
+        level: 'low',
+        box: [0, 0, 1000, 1500],
+        wave: 150,
+        multi: [6, 9],
+        push: 26,
+        hitstop: 2,
+        last: { damage: 194, launch: [96, 170] },
+      }),
       m('finale', {
         startup: 11,
         active: 20,
@@ -429,7 +442,7 @@ export const vykhluna: Beast = {
     { name: 'Поріг', keys: ['H', 'L', 'H'], moves: ['heavy', 'stamp', 'crown'] },
     { name: 'Весло', keys: ['dL', 'L', 'H'], moves: ['low', 'stamp', 'tail'] },
   ],
-  great: { super: 'Сім стуків!', comet: 'Дзвін із дна!' },
+  great: { super: 'Сім стуків!', comet: 'Дзвін із дна!', epic: 'Дев’ятий вал!' },
   last: 'Хто там?',
   doom: {
     name: 'Озерний дзвін',

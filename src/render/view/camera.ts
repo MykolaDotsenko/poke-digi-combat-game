@@ -4,8 +4,10 @@ import { Troupe } from './troupe';
 import * as THREE from 'three/webgpu';
 import { isBoss, type World } from '../../sim/types';
 import { MM } from '../units';
-import { BREAK, ENTRY } from '../../sim/constants';
+import { BREAK, ENTRY, EPIC } from '../../sim/constants';
 import { showFor, showOf } from '../show';
+import { FACE, calmOf, raging } from '../epic';
+import { EPICS } from '../epic/book';
 
 /** What kind of moment is on the screen. */
 export interface Instant {
@@ -45,6 +47,43 @@ export class Camera extends Troupe {
     this.shake = Math.max(this.shake, 0.3 * k);
     this.punch = Math.max(this.punch, k);
   }
+  /** the picture shows a face, and the next one will not */ private near = false;
+  /** An epic strike: the face while the name is called, the whole body as it gathers, and from below and far away what comes of it. */
+  private grand(w: World, i: 0 | 1, tz: number): Aim {
+    const f = w.f[i],
+      d = f.facing,
+      calm = calmOf(w, i),
+      tall = this.cam.aspect < 1,
+      x = f.x * MM;
+    if (calm !== undefined) {
+      const { mouth } = this.rigs[i];
+      if (calm < FACE) {
+        this.near = true;
+        return {
+          x: mouth.x - d * 0.02,
+          y: mouth.y + 0.1,
+          z: (tall ? 6 : 4.2) - calm * 1.4,
+          turn: d * -0.42,
+          up: -0.3,
+          rate: w.freeze > EPIC - 2 ? Infinity : 14,
+        };
+      }
+      const cut = this.near;
+      this.near = false;
+      if (calm < 0.7)
+        return { x: x + d * 0.35, y: 1.5, z: tall ? 9.4 : 6.4, turn: d * (-0.42 + calm * 0.3), up: -0.95, rate: cut ? Infinity : 11 };
+      return { x: x + d * 0.5, y: 1.75, z: (tall ? 11 : 7.6) - (calm - 0.7) * 2.6, turn: d * -0.14, up: -1.1, rate: 9 };
+    }
+    const { y = 2.6, z = 14, ahead = 0 } = EPICS[f.char]?.view ?? {};
+    return {
+      x: Math.max(-4.2, Math.min(4.2, ((x + w.f[1 - i].x * MM) / 2) * 0.9 + d * ahead)),
+      y,
+      z: Math.max(tz, z * (tall ? 1.5 : 1)),
+      turn: d * 0.1,
+      up: -y * 0.42,
+      rate: 7,
+    };
+  }
   /** Where the camera would like to be. */
   protected shot(w: World, { after, cinema, hold, holy }: Instant): Aim {
     // A film knows its own way and has already smoothed it.
@@ -66,6 +105,7 @@ export class Camera extends Troupe {
     let rate = 6,
       turn = this.look.x * 0.018;
     let up = 0.42;
+    const great = holy ? -1 : w.f.findIndex((f, i) => raging(f) && (!w.freeze || w.freezeBy === i));
     if (holy) {
       // Low and close while the beast gathers, back and up with it, then a slow half turn around the open wings.
       const f = w.f[w.freezeBy],
@@ -97,6 +137,8 @@ export class Camera extends Troupe {
         up = 0;
         rate = 9;
       }
+    } else if (great >= 0) {
+      ({ x: tx, y: ty, z: tz, turn, up, rate } = this.grand(w, great as 0 | 1, tz));
     } else if (w.freeze > 0) {
       const f = w.f[w.freezeBy];
       const { pause } = showFor(f),

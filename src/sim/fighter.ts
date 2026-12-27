@@ -1,6 +1,6 @@
 import { GUARD, L, R, type CharDef, type CharId, type Fighter, type Mods, type Move, type Shot, type World } from './types';
 import { CHARS, CUBS } from './chars';
-import { DEN, FREE, GUARD_MAX, METER, STAGE, STICKY, SURGE_TICKS } from './constants';
+import { DEN, EPIC, FREE, GUARD_MAX, HUSH, METER, STAGE, STICKY, SURGE_TICKS } from './constants';
 import { inStrip } from './hazard';
 
 /** One fighter: how it is born, what it is doing and where it can be hurt. */
@@ -12,6 +12,8 @@ export const own = (m: Mods) => (m.cub ? -1 : m.fixed);
 export const moveOf = (f: Fighter): Move | undefined => (f.state === 'attack' ? def(f).moves[f.move] : undefined);
 /** 0 startup, 1 active, 2 recovery */
 export const stageOf = (m: Move, t: number): 0 | 1 | 2 => (t < m.startup ? 0 : t < m.startup + m.active ? 1 : 2);
+/** How long the world stands still before a strike that is paid for with the meter. */
+export const hush = (m: Move) => (m.id === 'epic' ? EPIC : HUSH);
 export const maxHp = (f: Pick<Fighter, 'char' | 'mods'>) => Math.trunc(((f.mods.cub ? CUBS : CHARS)[f.char].hp * f.mods.hp) / 100);
 /** What despair adds to his blows, per cent. */
 export const rage = (f: Fighter) => {

@@ -38,6 +38,7 @@ function wish(q: Quest, input: number) {
   let v = input & ~U;
   if (input & GUARD) v &= ~LIGHT; // there is nobody to throw
   if (now & SURGE) {
+    v &= ~(L | R); // running does not change what the button means
     // the great one of the ring needs a ring; here a full measure makes him grow and half of it calls the pack
     if (f.surge > 0) v = f.meter >= SUPER ? v | D : v & ~SURGE;
     else if (f.meter < SUPER) v &= ~SURGE;

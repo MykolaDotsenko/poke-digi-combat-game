@@ -1,7 +1,7 @@
 import { banter } from './banter';
 import { cub } from './cub';
 import { story } from './story';
-import { HIP, SPECIALS, m, type Beast } from '../beast';
+import { HIP, SPECIALS, epic, m, type Beast } from '../beast';
 
 /** Veles, lord of herds, roots and riddles: slow, heavy, and always leaves with something that was yours. */
 export const veles: Beast = {
@@ -393,6 +393,16 @@ export const veles: Beast = {
         launch: [54, 172],
         heavy: true,
       }),
+      epic({
+        startup: 16,
+        active: 56,
+        recovery: 28,
+        damage: 48,
+        box: [0, 0, 4300, 2300],
+        multi: [5, 11],
+        hitstop: 3,
+        last: { damage: 224, launch: [36, 214] },
+      }),
       m('finale', {
         startup: 13,
         active: 20,
@@ -418,7 +428,7 @@ export const veles: Beast = {
     { name: 'Корінь у п’яту', keys: ['H', 'L', 'H'], moves: ['heavy', 'stamp', 'crown'] },
     { name: 'Ведмежий танець', keys: ['dL', 'L', 'H'], moves: ['low', 'stamp', 'whirl'] },
   ],
-  great: { super: 'Ведмежа ніч!', comet: 'Ведмідь із неба!' },
+  great: { super: 'Ведмежа ніч!', comet: 'Ведмідь із неба!', epic: 'Корона пущі!' },
   last: 'Стань деревом!',
   doom: {
     name: 'Місце в гаю',

@@ -1,7 +1,7 @@
 import { banter } from './banter';
 import { cub } from './cub';
 import { story } from './story';
-import { HIP, SPECIALS, m, type Beast } from '../beast';
+import { HIP, SPECIALS, epic, m, type Beast } from '../beast';
 
 /** Heavy ember drake: long arms, armour, few but painful hits. */
 export const kordrak: Beast = {
@@ -395,6 +395,17 @@ export const kordrak: Beast = {
         launch: [60, 168],
         heavy: true,
       }),
+      epic({
+        startup: 18,
+        active: 62,
+        recovery: 34,
+        damage: 38,
+        box: [400, 300, 7600, 2300],
+        multi: [10, 6],
+        push: 14,
+        hitstop: 1,
+        last: { damage: 290, launch: [110, 150] },
+      }),
       m('finale', {
         startup: 10,
         active: 20,
@@ -419,7 +430,7 @@ export const kordrak: Beast = {
     { name: 'Обвал', keys: ['H', 'L', 'H'], moves: ['heavy', 'stamp', 'crown'] },
     { name: 'Корінь гори', keys: ['dL', 'L', 'H'], moves: ['low', 'stamp', 'tail'] },
   ],
-  great: { super: 'Мале сонце!', comet: 'Камінь із неба!' },
+  great: { super: 'Мале сонце!', comet: 'Камінь із неба!', epic: 'Подих вулкана!' },
   last: 'Горно світанку!',
   doom: {
     name: 'Обпалена глина',

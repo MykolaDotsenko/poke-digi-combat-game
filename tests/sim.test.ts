@@ -1,3 +1,4 @@
+import { epicSound } from '../src/audio/epic';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { voiceOf } from '../src/audio/voice';
 import { BEASTS } from '../src/cast';
@@ -190,9 +191,14 @@ describe('combat rules', () => {
               log.push(JSON.stringify(a));
               for (const v of a.flat()) if (typeof v === 'number') expect(Number.isFinite(v)).toBe(true);
             };
-          const play = voiceOf(c).swings[id];
-          expect(play, `${c} ${id}`).toBeTypeOf('function');
-          play({ tone: put, air: put, cry: put, hiss: put, shout: put }, CHARS[c].moves[id].startup / 60);
+          const desk = { tone: put, air: put, cry: put, hiss: put, shout: put },
+            { startup, multi = [1, 1] } = CHARS[c].moves[id];
+          if (id === 'epic') epicSound(desk, CHARS[c].element, startup / 60, ...multi);
+          else {
+            const play = voiceOf(c).swings[id];
+            expect(play, `${c} ${id}`).toBeTypeOf('function');
+            play(desk, startup / 60);
+          }
           expect(log.length).toBeGreaterThan(0);
           heard.add(log.join());
         }

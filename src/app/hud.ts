@@ -260,7 +260,10 @@ export function drawHud(dt: number) {
               : f.meter >= SUPER
                 ? 'Супер-удар'
                 : '';
-    const who = !lbl || (i && cfg.mode !== 'duo') ? lbl : `${lbl}: ${input.name(SURGE, i)}`;
+    // a full meter leaves a choice, and the bar names both halves of it in turn
+    const grand = BEASTS[f.char].great.epic && f.form >= 0 && f.meter >= METER && now % 4400 > 2200,
+      text = !lbl ? '' : grand ? 'Епічний удар: вперед + ' : `${lbl}: `,
+      who = !lbl || (i && cfg.mode !== 'duo') ? (grand && lbl ? 'Епічний удар' : lbl) : text + input.name(SURGE, i);
     if (!(i && live.world.boss) && $('b', m).textContent !== who) $('b', m).textContent = who;
     const c = $(`.combo.p${2 - i}`);
     live.comboT[i] -= dt * 60;

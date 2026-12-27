@@ -26,6 +26,8 @@ import {
 import { mannerOf, type Manner, type Cue } from './manner';
 import { footed } from './moves';
 import type { Pose, Poses } from './poses';
+import { EPICS } from './epic/book';
+import { epic } from './epic/body';
 import { PUSH_OFF, SIT_UP } from './poses';
 
 export { JOINTS, PARENT, Shape } from './body';
@@ -123,6 +125,7 @@ export interface Blow {
   turn: number;
   landed: number;
   /** strides of a run in the open country, and whether a sail is open there */ run?: number;
+  /** 0..1 through the pause in which the name of an epic strike is called */ calm?: number;
   sail?: boolean;
 }
 const CALM: Blow = { zone: 1, hard: false, side: 1, turn: 0, landed: 99 };
@@ -304,6 +307,7 @@ export function direct(f: Fighter, time: number, out: Shape, blow: Blow = CALM, 
     out.copy(fromPose(q));
     return { key, soft };
   };
+  if (m && f.move === 'epic' && EPICS[f.char]) return epic(f, p, k, stance, blow.calm, time, out);
   if (m) {
     const st = stageOf(m, f.t),
       key = `${f.move}:${f.touched && f.move === 'throw' ? 1 : 0}`,

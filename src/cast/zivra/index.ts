@@ -1,7 +1,7 @@
 import { banter } from './banter';
 import { cub } from './cub';
 import { story } from './story';
-import { HIP, SPECIALS, m, type Beast } from '../beast';
+import { HIP, SPECIALS, epic, m, type Beast } from '../beast';
 
 /** Fast storm lynx: short reach, long strings, slippery. */
 export const zivra: Beast = {
@@ -372,6 +372,16 @@ export const zivra: Beast = {
         ],
         heavy: true,
       }),
+      epic({
+        startup: 14,
+        active: 38,
+        recovery: 28,
+        damage: 74,
+        box: [-300, 0, 3600, 3300],
+        multi: [3, 13],
+        hitstop: 7,
+        last: { damage: 212, launch: [84, 190] },
+      }),
       m('finale', {
         startup: 6,
         active: 16,
@@ -397,7 +407,7 @@ export const zivra: Beast = {
     { name: 'Обман', keys: ['H', 'L', 'H'], moves: ['heavy', 'flick', 'crown'] },
     { name: 'Тінь трави', keys: ['dL', 'L', 'H'], moves: ['low', 'flick', 'hook'] },
   ],
-  great: { super: 'Сім іскор!', comet: 'Грозовий град!' },
+  great: { super: 'Сім іскор!', comet: 'Грозовий град!', epic: 'Розлом неба!' },
   last: 'Небо в іклах!',
   doom: {
     name: 'Громове скло',

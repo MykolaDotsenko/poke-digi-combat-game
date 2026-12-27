@@ -1,7 +1,7 @@
 import { banter } from './banter';
 import { cub } from './cub';
 import { story } from './story';
-import { HIP, SPECIALS, m, type Beast } from '../beast';
+import { HIP, SPECIALS, epic, m, type Beast } from '../beast';
 
 /** Beekeeper of the old wood: slow, enormous, kind. Strike him while he sleeps, and he will give all of it back at once. */
 export const medobir: Beast = {
@@ -21,7 +21,7 @@ export const medobir: Beast = {
     id: 'medobir',
     kin: 'bear',
     element: 'honey',
-    hp: 1110,
+    hp: 1095,
     walk: 41,
     back: 32,
     dash: 128,
@@ -394,6 +394,17 @@ export const medobir: Beast = {
         launch: [60, 168],
         heavy: true,
       }),
+      epic({
+        startup: 30,
+        active: 34,
+        recovery: 44,
+        damage: 104,
+        box: [-1150, 0, 1150, 4600],
+        seek: [15, 700, 5200],
+        multi: [2, 25],
+        hitstop: 12,
+        last: { damage: 182, launch: [40, 196] },
+      }),
       m('finale', {
         startup: 11,
         active: 13,
@@ -419,7 +430,7 @@ export const medobir: Beast = {
     { name: 'Кладка', keys: ['H', 'L', 'H'], moves: ['heavy', 'stamp', 'crown'] },
     { name: 'Корінь', keys: ['dL', 'L', 'H'], moves: ['low', 'stamp', 'cuff'] },
   ],
-  great: { super: 'Ліс прокидається!', comet: 'Дуб упав!' },
+  great: { super: 'Ліс прокидається!', comet: 'Дуб упав!', epic: 'Велика Ведмедиця!' },
   last: 'Перший день весни!',
   doom: {
     name: 'Воскова колиска',

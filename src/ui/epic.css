@@ -1,0 +1,138 @@
+/* The name of an epic strike, called over the whole picture. */
+#epic {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  visibility: hidden;
+  --c: #ffd24a;
+}
+#epic.on {
+  visibility: visible;
+  animation: epic-stay 1.95s linear both;
+}
+#epic::before,
+#epic::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 12.5vh;
+  background: #050309;
+  animation: inherit;
+}
+#epic::before {
+  top: 0;
+  border-bottom: 3px solid var(--c);
+}
+#epic::after {
+  bottom: 0;
+  border-top: 3px solid var(--c);
+}
+#epic.on::before {
+  animation: epic-top 1.95s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+#epic.on::after {
+  animation: epic-low 1.95s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+#epic p {
+  position: absolute;
+  left: 5vw;
+  bottom: 17vh;
+  margin: 0;
+  max-width: 90vw;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.28em;
+  font: 900 clamp(38px, 9.4vw, 148px) / 0.98 var(--display, inherit);
+  color: #fff;
+  text-transform: uppercase;
+  transform: skewX(-9deg) rotate(-3deg);
+  transform-origin: 0 100%;
+}
+#epic.r p {
+  left: auto;
+  right: 5vw;
+  justify-content: flex-end;
+  transform-origin: 100% 100%;
+}
+#epic b {
+  font-weight: inherit;
+  -webkit-text-stroke: 0.09em #0a0612;
+  paint-order: stroke fill;
+  text-shadow:
+    0.045em 0.05em 0 var(--c),
+    0.09em 0.1em 0 #0a0612;
+  opacity: 0;
+}
+#epic.on b {
+  animation: epic-word 0.34s cubic-bezier(0.15, 1.5, 0.4, 1) both;
+  animation-delay: calc(0.42s + var(--i) * 0.2s);
+}
+#epic.r small {
+  text-align: right;
+}
+body:has(#epic.on) #touch {
+  opacity: 0.22;
+}
+#epic small {
+  flex-basis: 100%;
+  font-size: 0.2em;
+  letter-spacing: 0.24em;
+  color: var(--c);
+  -webkit-text-stroke: 0.12em #0a0612;
+  paint-order: stroke fill;
+}
+body:has(#epic.on) :is(#tip, .note, #call, #cut) {
+  visibility: hidden;
+}
+@keyframes epic-stay {
+  0%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes epic-top {
+  0%,
+  100% {
+    transform: translateY(-102%);
+  }
+  9%,
+  62% {
+    transform: none;
+  }
+}
+@keyframes epic-low {
+  0%,
+  100% {
+    transform: translateY(102%);
+  }
+  9%,
+  62% {
+    transform: none;
+  }
+}
+@keyframes epic-word {
+  from {
+    opacity: 0;
+    transform: scale(2.5);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #epic p {
+    bottom: 30vh;
+    font-size: clamp(38px, 13vw, 96px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #epic.on b {
+    animation-duration: 0.01s;
+  }
+}

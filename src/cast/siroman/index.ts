@@ -1,7 +1,7 @@
 import { banter } from './banter';
 import { cub } from './cub';
 import { story } from './story';
-import { HIP, SPECIALS, m, type Beast } from '../beast';
+import { HIP, SPECIALS, epic, m, type Beast } from '../beast';
 
 /** Grey wolf of the steppe: long strings, a pack that bites after him, and the worse it goes the harder he strikes. */
 export const siroman: Beast = {
@@ -374,6 +374,17 @@ export const siroman: Beast = {
         ],
         heavy: true,
       }),
+      epic({
+        startup: 24,
+        active: 40,
+        recovery: 34,
+        damage: 70,
+        box: [-1100, 0, 1100, 3000],
+        seek: [17, 700, 5200],
+        multi: [3, 15],
+        hitstop: 8,
+        last: { damage: 200, launch: [70, 180] },
+      }),
       m('finale', {
         startup: 6,
         active: 16,
@@ -399,7 +410,7 @@ export const siroman: Beast = {
     { name: 'За литку', keys: ['dL', 'L', 'H'], moves: ['low', 'rake', 'lift'] },
     { name: 'Два ікла', keys: ['H', 'H'], moves: ['heavy', 'hook'] },
   ],
-  great: { super: 'Дика зграя!', comet: 'Місячна стежка!' },
+  great: { super: 'Дика зграя!', comet: 'Місячна стежка!', epic: 'Паща ночі!' },
   last: 'Північне полювання!',
   doom: {
     name: 'До ранку зі зграєю',

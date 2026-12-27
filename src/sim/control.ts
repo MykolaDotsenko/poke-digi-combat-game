@@ -1,8 +1,8 @@
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type Fighter, type Form, type State, type World } from './types';
-import { rage, backOf, def, defends, denned, rim, slick, stuck, waits } from './fighter';
+import { rage, backOf, def, defends, denned, hush, rim, slick, stuck, waits } from './fighter';
 import { knotsOf } from './strings';
 import { set } from './state';
-import { AIM, ASCEND, BUFFER, BURST, CHAIN, EVOLVE, FREE, FREEZE, HUSH, METER, PARRY, PRESS, SHAKE, SUPER, SURGE_TICKS } from './constants';
+import { AIM, ASCEND, BUFFER, BURST, CHAIN, EVOLVE, FREE, FREEZE, METER, PARRY, PRESS, SHAKE, SUPER, SURGE_TICKS } from './constants';
 
 /** From buttons to moves: strings typed ahead, directions, jumps and dashes. */
 
@@ -35,7 +35,7 @@ export function start(w: World, i: 0 | 1, id: string, path?: string) {
     w.events.push({ type: 'finale', by: i });
   } else if (m.cost) {
     f.meter -= m.cost;
-    w.freeze = HUSH;
+    w.freeze = hush(m);
     w.freezeBy = i;
     if (f.y > 0) f.vx = 0;
     w.events.push({ type: 'super', by: i, move: id }, { type: 'swing', by: i, heavy: true, move: id });
@@ -67,6 +67,10 @@ export function remember(f: Fighter, input: number, buttons: number[]) {
   } else if (f.dirT) f.dirT--;
 }
 
+/** Towards the opponent with a full meter: whoever is grown up has one strike like that. */
+const epic = (f: Fighter, aim: number) =>
+  f.y === 0 && f.form >= 0 && f.meter >= METER && !!(aim & (f.facing > 0 ? R : L)) && !(aim & D) && !!def(f).moves.epic;
+
 /** Which move the buffered button means in the current stance. */
 function wanted(f: Fighter, input: number): string {
   if (!f.bufT) return '';
@@ -84,6 +88,8 @@ function wanted(f: Fighter, input: number): string {
     case SPECIAL:
       return air ? 'dive' : down ? 'rise' : fwd ? 'rush' : away ? 'trick' : 'shot';
     case SURGE: {
+      // The whole meter and a step towards him: the greatest of his own.
+      if (epic(f, aim)) return 'epic';
       // In the air or crouching the button always means the super strike; standing it does only while nothing greater is ready.
       const able = f.meter >= SUPER;
       if (air) return able ? 'comet' : '';
@@ -160,7 +166,15 @@ export function control(w: World, i: 0 | 1, input: number) {
   if (FREE.has(f.state)) {
     f.facing = foe.x >= f.x ? 1 : -1;
     const dir = input & R ? 1 : input & L ? -1 : 0;
-    if (f.bufT && f.buf === SURGE && f.form < 2 && !f.mods.fixed && f.meter >= METER && !((f.bufDir | input) & D)) {
+    if (
+      f.bufT &&
+      f.buf === SURGE &&
+      f.form < 2 &&
+      !f.mods.fixed &&
+      f.meter >= METER &&
+      !((f.bufDir | input) & D) &&
+      !epic(f, f.bufDir | input)
+    ) {
       // A second full meter while evolved climbs one stage higher.
       f.meter = 0;
       f.form = (f.form + 1) as Form;
@@ -253,13 +267,14 @@ export function control(w: World, i: 0 | 1, input: number) {
     const m = d.moves[f.move];
     if (m.jumpCancel && input & U && f.y === 0) return jump(w, i, input | (f.facing > 0 ? R : L));
     let id = wanted(f, input);
+    const goes = (x: string) => !!m.cancel?.includes(x === 'epic' ? 'super' : x);
     // A learned string goes first, unless a direction asks for a blow that is possible here.
     const path = `${f.path} ${keyOf(f.buf)}`,
       knot = f.path && id ? knotsOf(f)[path] : undefined,
-      asked = (f.bufDir & (D | L | R)) !== 0 && m.cancel?.includes(id);
+      asked = (f.bufDir & (D | L | R)) !== 0 && goes(id);
     if (knot && !asked) return start(w, i, knot.move, path);
-    if (id && f.buf === LIGHT && !m.cancel?.includes(id)) id = CHAIN[f.move] ?? id;
+    if (id && f.buf === LIGHT && !goes(id)) id = CHAIN[f.move] ?? id;
     if (id === 'rush' && f.buf === LIGHT && !foe.combo) id = ''; // tapping stops on a guard
-    if (id && m.cancel?.includes(id) && !(id === 'shot' && w.shots.some((s) => s.owner === i && !waits(s)))) start(w, i, id);
+    if (id && goes(id) && !(id === 'shot' && w.shots.some((s) => s.owner === i && !waits(s)))) start(w, i, id);
   }
 }

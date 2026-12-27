@@ -41,7 +41,9 @@ export interface Beast {
   def: CharDef;
   /** the first stage as a fighter */ cub: Kid;
   strings: readonly Str[];
-  great: Record<'super' | 'comet', string>;
+  /** super strikes; `epic` takes the whole meter, how it looks stands in its epic.ts */ great: Record<'super' | 'comet', string> & {
+    epic?: string;
+  };
   /** name of the finale */ last: string;
   grab: { path: readonly Key[]; score: Score };
   finale: Score;
@@ -55,4 +57,19 @@ export interface Beast {
 /** Height of the hips of a standing beast, in thousandths of a metre. */
 export const HIP = 1100;
 export const m = (id: string, o: Omit<Move, 'id'>): [string, Move] => [id, { id, ...o }];
+/** The greatest strike of a grown beast. What it does not say is the same for all of them. */
+export const epic = (
+  o: Pick<Move, 'startup' | 'active' | 'recovery' | 'damage' | 'box' | 'multi'> & { last: NonNullable<Move['last']> } & Partial<Move>,
+): [string, Move] =>
+  m('epic', {
+    hitstun: 40,
+    blockstun: 20,
+    push: 4,
+    level: 'mid',
+    hitstop: 4,
+    cost: 1000,
+    invuln: [0, o.startup + o.active],
+    ...o,
+    last: { hitstop: 18, heavy: true, ...o.last },
+  });
 export const SPECIALS = ['shot', 'rush', 'rise', 'trick', 'finale', 'super'] as const;

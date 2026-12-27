@@ -1,7 +1,7 @@
 import { banter } from './banter';
 import { cub } from './cub';
 import { story } from './story';
-import { HIP, SPECIALS, m, type Beast } from '../beast';
+import { HIP, SPECIALS, epic, m, type Beast } from '../beast';
 
 /** Ice crane: the longest reach of all and the patience to use it; nothing quick at close quarters. */
 export const tykhovii: Beast = {
@@ -404,6 +404,17 @@ export const tykhovii: Beast = {
         ],
         heavy: true,
       }),
+      epic({
+        startup: 16,
+        active: 60,
+        recovery: 32,
+        damage: 42,
+        box: [-900, 0, 900, 2600],
+        seek: [15, 700, 5200],
+        multi: [8, 7],
+        hitstop: 1,
+        last: { damage: 290, launch: [40, 200] },
+      }),
       m('finale', {
         startup: 9,
         active: 18,
@@ -428,7 +439,7 @@ export const tykhovii: Beast = {
     { name: 'Тонка крига', keys: ['H', 'L', 'H'], moves: ['heavy', 'scrape', 'crown'] },
     { name: 'Коло на воді', keys: ['dL', 'L', 'H'], moves: ['low', 'scrape', 'whirl'] },
   ],
-  great: { super: 'Сім подихів!', comet: 'Білий дощ!' },
+  great: { super: 'Сім подихів!', comet: 'Білий дощ!', epic: 'Квітка зими!' },
   last: 'Тиша',
   doom: {
     name: 'Перша сніжинка',

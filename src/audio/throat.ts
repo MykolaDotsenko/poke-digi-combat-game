@@ -3,8 +3,8 @@ import type { CharId, World } from '../sim/types';
 import { voiceOf, whoIs, type Who } from './voice';
 import { CHARS, CUBS } from '../sim/chars';
 import { BOOMS, type Desk, type Grain } from './foley';
-import { moveOf } from '../sim/fighter';
-import { HUSH } from '../sim/constants';
+import { hush, moveOf } from '../sim/fighter';
+import { epicSound } from './epic';
 
 /** Everything that rings, hisses and roars: single sounds without knowledge of the fight. */
 export class Throat extends Mixer {
@@ -255,14 +255,17 @@ export class Throat extends Mixer {
     const f = w.f[i],
       m = moveOf(f),
       { swings, loud } = voiceOf(whoIs(f)),
+      grand = move === 'epic',
       play = swings[move];
-    if (!m || !play) return;
+    if (!m || (!play && !grand)) return;
     this.quiet(i);
     const g = this.ctx!.createGain();
     g.gain.value = loud;
     g.connect(this.seat(f.x));
     this.lines[i] = g;
-    play(this.desk(g, whoIs(f)), (m.startup + (m.cost ? HUSH : 0)) / 60); // a super strike sounds through the pause before it
+    const lead = (m.startup + (m.cost ? hush(m) : 0)) / 60; // a super strike sounds through the pause before it
+    if (grand) epicSound(this.desk(g, whoIs(f)), CHARS[f.char].element, lead, ...(m.multi ?? [1, 1]));
+    else play(this.desk(g, whoIs(f)), lead);
   }
   protected boom(key: string, x: number) {
     BOOMS[key]?.(this.desk(this.seat(x)));

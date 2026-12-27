@@ -1,7 +1,7 @@
 import { coach, flash, input, live, opt, sound, tip, view } from './desk';
 import { rite } from '../sim/scene';
 import { BREAK, METER } from '../sim/constants';
-import { again, banner, note, say } from './calls';
+import { again, banner, note, proclaim, say } from './calls';
 import { hush, speak, rest } from './speech';
 import { DEX, ECHO, VOW } from '../story';
 import { KIND, NAME, stageName } from './words';
@@ -133,7 +133,10 @@ export function react() {
       note(e.by, 'Милість', true);
       acclaim(live.world, 1000);
     } else if (e.type === 'timeup') say('Час!', true);
-    else if (e.type === 'super') {
+    else if (e.type === 'super' && e.move === 'epic') {
+      proclaim(e.by, BEASTS[live.world.f[e.by].char].great.epic!);
+      if (cfg.mode !== 'duo') input.buzz(160, 1);
+    } else if (e.type === 'super') {
       banner(
         e.by,
         (live.world.f[e.by].form < 0 ? BEASTS[live.world.f[e.by].char].cub : BEASTS[live.world.f[e.by].char]).great[

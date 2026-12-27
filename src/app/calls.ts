@@ -1,5 +1,6 @@
 import { $, call, cut, live } from './desk';
 import { COLOR } from './words';
+import '../ui/epic.css';
 
 /** Words on the screen: calls, praise, names. */
 
@@ -21,6 +22,28 @@ export const note = (by: number, text: string, hot = false, row = false) => {
   n.classList.toggle('row', row);
   again(n, 'on');
 };
+/** An epic strike is called by name over the whole picture, word by word. */
+export function proclaim(by: number, text: string) {
+  const el = $('#epic');
+  el.style.setProperty('--c', COLOR[live.world.f[by].char]);
+  el.classList.toggle('r', by === 1);
+  const p = document.createElement('p'),
+    kind = document.createElement('small');
+  kind.textContent = 'Епічний удар';
+  p.append(
+    kind,
+    ...text.split(' ').map((w, i) => {
+      const b = document.createElement('b');
+      b.textContent = w;
+      b.style.setProperty('--i', String(i));
+      return b;
+    }),
+  );
+  el.replaceChildren(p);
+  again(el, 'on');
+  // only its own end counts, not that of the words inside
+  el.onanimationend = (e) => e.target === el && !e.pseudoElement && el.classList.remove('on');
+}
 export function banner(by: number, text: string, sub = '') {
   cut.style.setProperty('--c', COLOR[live.world.f[by].char]);
   cut.classList.toggle('r', by === 1);

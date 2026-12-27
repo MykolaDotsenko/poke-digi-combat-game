@@ -18,12 +18,15 @@ import { MM } from '../units';
 import { Coda } from '../coda';
 import { Judge } from '../doom';
 import { Duo, type Player } from '../duet';
+import { FACE, calmOf } from '../epic';
+import type { Blow } from '../motion';
 
 /** The whole picture, frame by frame. */
 export class View extends Report {
   protected low = 0;
   protected drama = 0;
   protected cool = 0;
+  private solo = false;
   protected col = new THREE.Color();
   frame(w: World, ticks: number, dt: number, time: number, draw = true) {
     const m = this.moment(w);
@@ -44,7 +47,8 @@ export class View extends Report {
               : this.night * 0.8) -
         this.drama) *
       Math.min(1, dt * 14);
-    this.stage.drama.value = this.drama;
+    // an epic strike brings an air of its own
+    this.stage.drama.value = this.drama * (1 - this.epics.shade);
     this.night = Math.max(0, this.night - dt * 2.4);
     this.figures(w, m, ticks, dt, time);
     this.watch(dt, time);
@@ -95,6 +99,7 @@ export class View extends Report {
         continue;
       }
       r.group.rotation.y = 0;
+      (r.blow as Blow).calm = calmOf(w, i);
       r.update(
         f,
         own || holy ? ticks : run,
@@ -128,6 +133,15 @@ export class View extends Report {
       this.crown.update(third.f, run, time + 0.7, this.col.set(PALETTE[CHARS[third.f.char].element].mid), false);
       this.crown.group.position.z = third.z;
     } else this.crown?.update({ ...b, form: 2 }, run, time + 1.3, this.col.set('#ffd884'), false);
+    // the face of the one who calls: everybody else is out of the picture for that moment
+    const caller = ([0, 1] as const).find((i) => (calmOf(w, i) ?? 1) < FACE);
+    if (caller !== undefined || this.solo) {
+      this.rigs[caller === undefined ? 0 : 1 - caller].group.visible = this.rigs[caller ?? 1].group.visible = caller === undefined;
+      if (caller !== undefined) this.rigs[caller].group.visible = true;
+      for (const c of this.cubs) c.group.visible = caller === undefined;
+      this.solo = caller !== undefined;
+    }
+    this.epics.frame(w, this.rigs, run || w.freeze ? ticks : 0, dt, time, this.look.x, this.opt.flash);
     if (this.opt.dex) this.display();
     this.fidget(w);
     this.judge.show(w, this);

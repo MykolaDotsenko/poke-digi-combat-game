@@ -40,8 +40,19 @@ export const LESSONS: Lesson[] = [
   { task: 'Удар згори', how: (n) => `назад + ${n(HEAVY)}: пробиває блок у присіді`, done: (_, e) => used(e, 'crown') },
   { task: 'Удар із розгону', how: (n) => `${n(DASH)}, а тоді ${n(HEAVY)}`, done: (_, e) => used(e, 'lunge') },
   { task: 'Таємний прийом', how: (n) => `назад + ${n(SPECIAL)}`, done: (_, e) => used(e, 'trick') },
-  { task: 'Супер-удар', how: (n) => `пів шкали: ${n(D)} + ${n(SURGE)}`, meter: 'half', done: (_, e) => by0(e, 'super') },
-  { task: 'Еволюціонуй', how: (n) => `шкала повна: ${n(SURGE)}`, meter: 'full', done: (_, e) => by0(e, 'surge') },
+  {
+    task: 'Супер-удар',
+    how: (n) => `пів шкали: ${n(D)} + ${n(SURGE)}`,
+    meter: 'half',
+    done: (_, e) => e.some((x) => x.type === 'super' && x.by === 0 && x.move !== 'epic'),
+  },
+  {
+    task: 'Епічний удар',
+    how: (n) => `шкала повна: вперед + ${n(SURGE)}`,
+    meter: 'full',
+    done: (_, e) => e.some((x) => x.type === 'super' && x.by === 0 && x.move === 'epic'),
+  },
+  { task: 'Еволюціонуй', how: (n) => `шкала повна: ${n(SURGE)} без напрямку`, meter: 'full', done: (_, e) => by0(e, 'surge') },
   { task: 'Заверши фіналом', how: (n) => `${n(SURGE)}, поки триває форма`, meter: 'once', done: (_, e) => by0(e, 'finale') },
 ];
 

@@ -260,7 +260,8 @@ export class Sound extends Throat {
         this.dip(0.65, 0.3);
         break;
       case 'super':
-        this.dip(0.6, 0.5);
+        if (e.move === 'epic') this.dip(0.8, 1.5);
+        else this.dip(0.6, 0.5);
         break;
       case 'string': {
         // The whole row has landed: a struck plate and three steps up, each beast from its own root.

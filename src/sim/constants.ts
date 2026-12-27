@@ -14,6 +14,8 @@ export const PARRY = 8,
 /** A super strike costs half the meter, and the world holds its breath for this long. */
 export const SUPER = 500,
   HUSH = 30;
+/** The epic strike takes the whole meter; before it the world stands still long enough for his name to be called. */
+export const EPIC = 78;
 /** Hoarfrost lasts this long after the last touch; a bound body stands still for so many ticks. */
 export const RIME = 420,
   BOUND = 46;

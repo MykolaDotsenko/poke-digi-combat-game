@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { Stage } from '../stage';
 import { Fx } from '../fx';
 import { Peril } from '../peril';
+import { Epics } from '../epic';
 import { pass, texture, uv, vec3 } from 'three/tsl';
 import type { Locale } from '../../lands';
 import type { Pose } from '../../tale/shot';
@@ -31,6 +32,7 @@ export class Scenery {
   protected stage = new Stage();
   readonly fx = new Fx();
   protected peril = new Peril();
+  protected epics = new Epics();
   protected post!: THREE.RenderPipeline;
   protected pass!: ReturnType<typeof pass>;
   protected useBloom = true;
@@ -73,7 +75,7 @@ export class Scenery {
     kick.position.set(-6, 4, -9);
     this.scene.background = new THREE.Color('#120d1c');
     this.scene.fog = new THREE.Fog('#3a2338', 13, 40);
-    this.scene.add(this.stage.group, this.peril.group, this.fx.group, this.sun, this.sun.target, rift, kick, sky);
+    this.scene.add(this.stage.group, this.peril.group, this.epics.group, this.fx.group, this.sun, this.sun.target, rift, kick, sky);
     this.scene.environmentIntensity = 0.5;
     this.stage.lit([this.sun, sky]);
     this.stage.onfree = (p) => {

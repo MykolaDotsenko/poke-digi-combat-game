@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import type { World } from '../../sim/types';
 import { rite } from '../../sim/scene';
 import { inStrip } from '../../sim/hazard';
-import { ASCEND, BOUND, BREAK, DROWSE, HUSH, LEASH, STAGE } from '../../sim/constants';
+import { ASCEND, BOUND, BREAK, DROWSE, LEASH, STAGE } from '../../sim/constants';
 import { MM } from '../units';
 import { weight } from '../../weight';
 import { deeds } from '../../kin/mole/show';
@@ -13,7 +13,7 @@ import { LANDS } from '../lands';
 import { showFor, showOf, type Beat } from '../show';
 import { PALETTE } from '../fx/pool';
 import { CHARS } from '../../sim/chars';
-import { def, denned, moveOf, stageOf } from '../../sim/fighter';
+import { def, denned, hush, moveOf, stageOf } from '../../sim/fighter';
 
 /** Height and tilt of the light that a heavy blow leaves in the air. */
 const ARCS: Record<string, readonly [number, number]> = {
@@ -42,6 +42,7 @@ export class Report extends Camera {
   /** Called once for every tick of the simulation, so that a slow screen misses no effect. */
   events(w: World) {
     this.happen(w);
+    this.epics.tick(w, this);
     this.play(w);
     const holy = rite(w);
     if (holy) this.ascend(w, holy);
@@ -343,7 +344,12 @@ export class Report extends Camera {
       if (!m) continue;
       const act = { ...still, m, st: stageOf(m, f.t), n: f.t - m.startup };
       // The world is still before a super strike; only the element moves.
-      if (m.cost && w.freeze && w.freezeBy === i) show.hush(act, (HUSH - w.freeze) / HUSH);
+      if (m.cost && w.freeze && w.freezeBy === i) {
+        const k = 1 - w.freeze / hush(m);
+        // an epic strike gathers in a way of its own, see src/cast/<name>/epic.ts
+        if (m.id === 'epic') fx.gather(this.rigs[i].core, el, k);
+        else show.hush(act, k);
+      }
       if (w.hitstop || w.freeze) continue;
       const arc = m.heavy && f.t === m.startup && ARCS[m.id];
       if (arc) fx.arc(x + d * 0.35 * big, y + arc[0] * big, d, 1.3 * big, arc[1], el);

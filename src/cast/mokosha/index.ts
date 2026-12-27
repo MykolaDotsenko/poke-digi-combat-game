@@ -1,7 +1,7 @@
 import { banter } from './banter';
 import { cub } from './cub';
 import { story } from './story';
-import { HIP, SPECIALS, m, type Beast } from '../beast';
+import { HIP, SPECIALS, epic, m, type Beast } from '../beast';
 
 /** Mokosha, who holds the threads: patient, hard to hurt, and in no hurry to have anybody close by. */
 export const mokosha: Beast = {
@@ -387,6 +387,17 @@ export const mokosha: Beast = {
         tie: 150,
         heavy: true,
       }),
+      epic({
+        startup: 16,
+        active: 62,
+        recovery: 30,
+        damage: 44,
+        box: [200, 0, 6200, 2600],
+        multi: [6, 10],
+        push: -18,
+        hitstop: 2,
+        last: { damage: 216, launch: [70, 186] },
+      }),
       m('finale', {
         startup: 13,
         active: 20,
@@ -412,7 +423,7 @@ export const mokosha: Beast = {
     { name: 'Червоний чобіт', keys: ['H', 'L', 'H'], moves: ['heavy', 'stamp', 'crown'] },
     { name: 'Вузлик на згадку', keys: ['dL', 'L', 'H'], moves: ['low', 'stamp', 'whirl'] },
   ],
-  great: { super: 'Золоте руно!', comet: 'Веретено з неба!' },
+  great: { super: 'Золоте руно!', comet: 'Веретено з неба!', epic: 'Рушник долі!' },
   last: 'Вузол долі!',
   doom: {
     name: 'Клубок',

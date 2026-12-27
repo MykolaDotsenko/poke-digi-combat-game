@@ -1,7 +1,7 @@
 import { banter } from './banter';
 import { cub } from './cub';
 import { story } from './story';
-import { HIP, SPECIALS, m, type Beast } from '../beast';
+import { HIP, SPECIALS, epic, m, type Beast } from '../beast';
 
 /** Black squirrel of the pines: the lightest and the quickest of all. Resin holds whoever she has touched, and she kicks off the edge of the ring as off a trunk. */
 export const mys: Beast = {
@@ -379,6 +379,18 @@ export const mys: Beast = {
         ],
         heavy: true,
       }),
+      epic({
+        startup: 16,
+        active: 60,
+        recovery: 30,
+        damage: 42,
+        box: [0, 0, 1300, 3400],
+        wave: 90,
+        multi: [8, 7],
+        push: 18,
+        hitstop: 1,
+        last: { damage: 280, launch: [64, 224] },
+      }),
       m('finale', {
         startup: 6,
         active: 16,
@@ -404,7 +416,7 @@ export const mys: Beast = {
     { name: 'Погані вісті', keys: ['dL', 'L', 'H'], moves: ['low', 'rake', 'lift'] },
     { name: 'Хвостом', keys: ['H', 'H'], moves: ['heavy', 'hook'] },
   ],
-  great: { super: 'Мисію по древу!', comet: 'Шишкопад!' },
+  great: { super: 'Мисію по древу!', comet: 'Шишкопад!', epic: 'Золотий вихор!' },
   last: 'Від корон до коріння!',
   doom: {
     name: 'Бурштиновий скарб',

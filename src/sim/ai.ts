@@ -171,7 +171,10 @@ export class Ai {
 
   /** The evolution, the finale, the super strike: only when the meter allows it. */
   private great({ f, e, dist }: Sight, t: Tune, temper: Temper) {
-    if (f.meter >= METER && f.form < 2 && dist > (f.form > 0 ? 900 : 1700) && this.chance(60)) this.queue([SURGE, 2], [0, 2]);
+    const own = f.form >= 0 && f.meter >= METER ? def(f).moves.epic : undefined;
+    // A full meter may also go into one great strike: rather when it could end the round.
+    if (own && e.y === 0 && dist > 800 && dist < 3000 && this.chance(e.hp < 330 ? 60 : 12 + t.fancy)) this.queue([F | SURGE, 2], [0, 3]);
+    else if (f.meter >= METER && f.form < 2 && dist > (f.form > 0 ? 900 : 1700) && this.chance(60)) this.queue([SURGE, 2], [0, 2]);
     else if (
       f.surge > 0 &&
       (!f.mods.fixed || f.meter >= METER) &&

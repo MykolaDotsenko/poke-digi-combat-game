@@ -1,7 +1,7 @@
 import { banter } from './banter';
 import { cub } from './cub';
 import { story } from './story';
-import { HIP, SPECIALS, m, type Beast } from '../beast';
+import { HIP, SPECIALS, epic, m, type Beast } from '../beast';
 
 /** Perun, as the chronicle has him: silver head, golden moustache, a stone axe. Slow to swing, and the thunder is always a moment late. */
 export const perun: Beast = {
@@ -404,6 +404,17 @@ export const perun: Beast = {
         launch: [54, 172],
         heavy: true,
       }),
+      epic({
+        startup: 24,
+        active: 34,
+        recovery: 36,
+        damage: 118,
+        box: [-950, 0, 950, 5200],
+        seek: [17, 700, 5200],
+        multi: [2, 24],
+        hitstop: 12,
+        last: { damage: 210, launch: [60, 206] },
+      }),
       m('finale', {
         startup: 13,
         active: 20,
@@ -429,7 +440,7 @@ export const perun: Beast = {
     { name: 'Під корінь', keys: ['H', 'L', 'H'], moves: ['heavy', 'stamp', 'crown'] },
     { name: 'Дубова брама', keys: ['dL', 'L', 'H'], moves: ['low', 'stamp', 'whirl'] },
   ],
-  great: { super: 'Орлиний грім!', comet: 'Кам’яна гроза!' },
+  great: { super: 'Орлиний грім!', comet: 'Кам’яна гроза!', epic: 'Громова сокира!' },
   last: 'Суд неба!',
   doom: {
     name: 'Пам’ятник хоробрості',

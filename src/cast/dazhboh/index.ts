@@ -1,7 +1,7 @@
 import { banter } from './banter';
 import { cub } from './cub';
 import { story } from './story';
-import { HIP, SPECIALS, m, type Beast } from '../beast';
+import { HIP, SPECIALS, epic, m, type Beast } from '../beast';
 
 /** Dazhboh, who gives the sun away: quick, long in the arm, and made of rather thin gold. */
 export const dazhboh: Beast = {
@@ -392,6 +392,18 @@ export const dazhboh: Beast = {
         launch: [54, 176],
         heavy: true,
       }),
+      epic({
+        startup: 20,
+        active: 52,
+        recovery: 32,
+        damage: 44,
+        box: [0, 0, 1200, 3000],
+        wave: 130,
+        multi: [6, 8],
+        push: 30,
+        hitstop: 2,
+        last: { damage: 220, launch: [100, 170] },
+      }),
       m('finale', {
         startup: 12,
         active: 20,
@@ -417,7 +429,7 @@ export const dazhboh: Beast = {
     { name: 'Полуденна тінь', keys: ['H', 'L', 'H'], moves: ['heavy', 'stamp', 'crown'] },
     { name: 'Сонцеворот', keys: ['dL', 'L', 'H'], moves: ['low', 'stamp', 'whirl'] },
   ],
-  great: { super: 'Сонячний гін!', comet: 'Стовп світла!' },
+  great: { super: 'Сонячний гін!', comet: 'Стовп світла!', epic: 'Колесо сонця!' },
   last: 'Полудень!',
   doom: {
     name: 'Місце під сонцем',

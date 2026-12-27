@@ -1,7 +1,7 @@
 import { banter } from './banter';
 import { cub } from './cub';
 import { story } from './story';
-import { HIP, SPECIALS, m, type Beast } from '../beast';
+import { HIP, SPECIALS, epic, m, type Beast } from '../beast';
 
 /** Svaroh, who forged the sky: the chronicle calls him a smith, and fire his son. The slowest of all, and every blow on his guard only heats his hammer. */
 export const svaroh: Beast = {
@@ -392,6 +392,16 @@ export const svaroh: Beast = {
         launch: [54, 172],
         heavy: true,
       }),
+      epic({
+        startup: 26,
+        active: 40,
+        recovery: 34,
+        damage: 80,
+        box: [-5200, 0, 5200, 700],
+        multi: [3, 17],
+        hitstop: 9,
+        last: { damage: 190, launch: [50, 214] },
+      }),
       m('finale', {
         startup: 13,
         active: 20,
@@ -417,7 +427,7 @@ export const svaroh: Beast = {
     { name: 'Сім потів', keys: ['L', 'L', 'L', 'H'], moves: ['light', 'light2', 'elbow', 'whirl'] },
     { name: 'З-під ковадла', keys: ['dL', 'L', 'H'], moves: ['low', 'elbow', 'lift'] },
   ],
-  great: { super: 'Небесна іскра!', comet: 'Обережно, ковадло!' },
+  great: { super: 'Небесна іскра!', comet: 'Обережно, ковадло!', epic: 'Молот небес!' },
   last: 'Куй, поки гаряче!',
   doom: {
     name: 'Перекувати',
