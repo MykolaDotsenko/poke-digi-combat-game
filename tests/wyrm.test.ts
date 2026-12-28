@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { settles } from '../src/sim/hunger';
 import { tame, type Deed } from '../src/sim/giant';
 import { LETTERS, NIGHT, SILENT, bared, gulping, wyrmOf } from '../src/sim/wyrm';
 import { createWorld, step } from '../src/sim/world';
-import { CAST, D, HEAVY, LIGHT, SPECIAL, U, type CharId, type World } from '../src/sim/types';
+import { CAST, D, DASH, HEAVY, L, LIGHT, SPECIAL, U, type CharId, type World } from '../src/sim/types';
 import { ARENAS, COMMON } from '../src/lands';
 import { chapterOf, chaptersOf, foeOf, open as opened } from '../src/tale';
 import { voiceOf } from '../src/audio/voice';
@@ -117,6 +118,16 @@ describe('The serpent with three hungers', () => {
         return 0;
       });
       expect(seen.includes('crash')).toBe(away);
+    }
+  });
+  it('gives everybody an eighth of a second to notice the shadow, and then time to leap out of the shadow', () => {
+    for (const me of CAST) {
+      const w = ring(me);
+      act(w, 'slam', 0, 1600);
+      const hp = w.f[0].hp;
+      let n = 0;
+      play(w, 100, () => (w.f[1].move === 'slam' && w.f[1].t > settles(w.f[0]) + 7 ? L | (n++ % 6 < 2 ? DASH : 0) : 0));
+      expect(w.f[0].hp, me).toBe(hp);
     }
   });
   it('is jumped over when the whole neck comes along the floor', () => {

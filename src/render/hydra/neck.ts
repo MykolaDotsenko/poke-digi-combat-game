@@ -47,6 +47,7 @@ export class Neck {
   private curve = new THREE.CubicBezierCurve3(new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3());
   private skin!: THREE.SkinnedMesh;
   private geos: THREE.BufferGeometry[] = [];
+  /** the hide, and a simpler one for weak devices */ private coats: THREE.Material[] = [];
   private mats: THREE.Material[] = [];
   private gleam: N = uniform(1);
   private last = new THREE.Quaternion();
@@ -87,7 +88,9 @@ export class Neck {
         ) as N;
         m.material = e;
       } else {
-        m.material = scale(this.pw, own, back);
+        this.coats = [scale(this.pw, own, back), scale(this.pw, own, back, true)];
+        this.mats.push(this.coats[1]);
+        m.material = this.coats[0];
         m.castShadow = m.receiveShadow = true;
         this.skin = m;
         this.geos = [m.geometry, lighter(m.geometry, 1), lighter(m.geometry, 2)];
@@ -106,6 +109,7 @@ export class Neck {
   detail(how: 0 | 1 | 2, far: boolean) {
     this.skin.geometry = this.geos[far ? how : how > 1 ? 1 : 0];
     this.skin.castShadow = !far || how < 2;
+    this.skin.material = this.coats[how > 1 ? 1 : 0];
   }
   private a = new THREE.Vector3();
   private b = new THREE.Vector3();

@@ -35,6 +35,8 @@ import {
 
 /** The mind of the three-headed one: whose turn it is, what they do, and what a blow does to them. What he is stands in wyrm.ts. */
 
+/** When the shadow of a falling head stops following somebody: sooner over those whose leap is short, so that they too can get out of it. */
+export const settles = (p: Fighter) => 42 - Math.max(0, Math.min(11, Math.trunc((140 - def(p).dash) / 2)));
 /** One tick of a neck, instead of everything that happens to a body with feet. */
 export const drift = (f: Fighter) => {
   const m = moveOf(f);
@@ -194,12 +196,12 @@ function act(w: World, b: Wyrm, f: Fighter) {
       break;
     // Hangs over the player, and the shadow stops a moment before the teeth do.
     case 'slam':
-      if (t < 42) reach(f, p.x, 3300, 6, 330);
-      if (t === 42) {
+      if (t < settles(p)) reach(f, p.x, 3300, 6, 330);
+      if (t === settles(p)) {
         b.mark = p.x;
         tell(w, 'shade', p.x, 0, m.startup - t);
       }
-      if (t > 42 && t < m.startup - 5) reach(f, b.mark, 3650, 4);
+      if (t > settles(p) && t < m.startup - 5) reach(f, b.mark, 3650, 4);
       if (t >= m.startup - 5) reach(f, b.mark, 0, 2, 1200);
       if (t === m.startup) tell(w, 'land', f.x);
       if (t === end && !f.touched) {

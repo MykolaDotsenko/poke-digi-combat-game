@@ -1,3 +1,4 @@
+import { gunzipSync } from 'node:zlib';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -70,5 +71,14 @@ describe('Shape of the code', () => {
     expect(seen('busts').sort()).toEqual(folders.flatMap((d) => [0, 1, 2, 3].map((n) => `${d.name}-${n}`)).sort());
     const lands = readdirSync(resolve(SRC, 'render/lands')).filter((f) => !/^(index|kit)\.ts$/.test(f));
     expect(seen('places').sort()).toEqual(lands.map((f) => f.replace('.ts', '')).sort());
+  });
+  it('has a lighter version of every body for weak devices (tools/lighten.mjs)', () => {
+    const dir = 'src/assets/models';
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.glb.gz'))) {
+      const glb = gunzipSync(readFileSync(`${dir}/${f}`)),
+        json = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
+      const lists = json.meshes.some((m: { primitives: { extras?: { lods?: unknown } }[] }) => m.primitives.some((p) => p.extras?.lods));
+      expect(lists, f).toBe(true);
+    }
   });
 });

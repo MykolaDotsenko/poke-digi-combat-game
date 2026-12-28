@@ -1183,28 +1183,32 @@ describe('Vykhluna', () => {
     expect(Math.max(...hurt)).toBe(hurt[CAST.indexOf('vykhluna')]);
     expect(Math.min(...hurt)).toBeGreaterThan(0);
   });
-  it('is an even match for all the others', () => {
-    const me = 'vykhluna';
-    for (const foe of CAST.filter((c) => c !== me)) {
-      const N = 200;
-      let won = 0,
-        dmg = 0,
-        ticks = 0;
-      for (let s = 1; s <= N; s++) {
-        const side = s % 2 === 0,
-          r = match(s * 13, side ? me : foe, side ? foe : me);
-        expect(r.w.phase).toBe('end');
-        for (const f of r.w.f) expect([f.x, f.y, f.vx, f.vy, f.hp, f.meter].every(Number.isInteger)).toBe(true);
-        if (r.w.f[r.w.f[0].rounds > r.w.f[1].rounds ? 0 : 1].char === me) won++;
-        dmg = Math.max(dmg, r.maxDamage);
-        ticks += r.n;
+  it.each(CAST.filter((c) => c !== 'vykhluna'))(
+    'is an even match for %s',
+    (foe) => {
+      const me = 'vykhluna';
+      {
+        const N = 200;
+        let won = 0,
+          dmg = 0,
+          ticks = 0;
+        for (let s = 1; s <= N; s++) {
+          const side = s % 2 === 0,
+            r = match(s * 13, side ? me : foe, side ? foe : me);
+          expect(r.w.phase).toBe('end');
+          for (const f of r.w.f) expect([f.x, f.y, f.vx, f.vy, f.hp, f.meter].every(Number.isInteger)).toBe(true);
+          if (r.w.f[r.w.f[0].rounds > r.w.f[1].rounds ? 0 : 1].char === me) won++;
+          dmg = Math.max(dmg, r.maxDamage);
+          ticks += r.n;
+        }
+        console.info(`vykhluna against ${foe}: ${won}/${N}, max combo damage ${dmg}, match ${(ticks / N / 60).toFixed(0)} s`);
+        expect(won / N).toBeGreaterThan(0.33);
+        expect(won / N).toBeLessThan(0.67);
+        expect(dmg).toBeLessThan(620);
       }
-      console.info(`vykhluna against ${foe}: ${won}/${N}, max combo damage ${dmg}, match ${(ticks / N / 60).toFixed(0)} s`);
-      expect(won / N).toBeGreaterThan(0.33);
-      expect(won / N).toBeLessThan(0.67);
-      expect(dmg).toBeLessThan(620);
-    }
-  }, 60000);
+    },
+    60000,
+  );
 });
 
 describe('dangers of the arenas', () => {
