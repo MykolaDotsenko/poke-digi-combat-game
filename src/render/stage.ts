@@ -25,6 +25,7 @@ import { toView, type N } from './lands/kit';
 import { weld, weldable } from './light';
 import { Cracks, Quake } from './quake';
 import { lay } from './strokes';
+import { overgrown, sow, type Coat } from './crust';
 import { load, unpack } from './unpack';
 
 const image = async (name: string, srgb: boolean, repeat = false) => {
@@ -105,8 +106,11 @@ export class Stage {
       load('arena/ruins.glb.gz'),
       image('turf', false, true),
       image('litter', false, true),
-    ]).then(([c, r, rock, ruins, turf, litter]) => {
+      image('growth', false, true),
+      image('frost', false, true),
+    ]).then(([c, r, rock, ruins, turf, litter, growth, frost]) => {
       lay(turf, litter);
+      sow(growth, frost);
       this.ring = [c, r];
       this.rock = rock;
       ruins.scene.traverse((o) => {
@@ -116,7 +120,7 @@ export class Stage {
   }
 
   /** Sculpted rock for anything built of stone: triplanar relief, baked shadow, worn edges, optional bronze; `top` = what settles on it: moss, ash or snow. */
-  private masonry(tint: string, scale: number, baked: boolean, inlay = 1, top: N = vec3(0.035, 0.075, 0.05)) {
+  private masonry(tint: string, scale: number, baked: boolean, inlay = 1, top: N = vec3(0.035, 0.075, 0.05), coat: Coat = {}) {
     const m = weldable(new THREE.MeshStandardNodeMaterial()),
       rock = this.rock,
       p: N = positionWorld.mul(uniform(scale)),
@@ -136,10 +140,9 @@ export class Stage {
       broad: N = mx_noise_float(positionWorld.mul(0.55)).mul(0.5).add(0.5);
     let col: N = (uniform(new THREE.Color(tint)) as N).mul(h.mul(1.5).add(0.28)).mul(broad.mul(0.5).add(0.72));
     col = col.add(vec3(0.16, 0.13, 0.12).mul(v.y).mul(h));
-    const moss: N = smoothstep(0.35, 0.8, n.y.add(broad.mul(0.5)).sub(0.3))
-      .mul(smoothstep(0.3, 0.7, h))
-      .mul(0.55);
-    col = mix(col, top, moss);
+    const moss: N = smoothstep(0.35, 0.8, n.y.add(broad.mul(0.5)).sub(0.3)).mul(smoothstep(0.3, 0.7, h).mul(0.6).add(0.4));
+    const grown = overgrown(col, positionWorld, n, moss, broad, top, coat);
+    col = grown.paint;
     const br: N = smoothstep(0.35, 0.65, v.z)
         .mul(inlay)
         .mul(smoothstep(0.12, 0.3, h)),
@@ -147,6 +150,7 @@ export class Stage {
     m.colorNode = mix(col, mix(vec3(0.62, 0.33, 0.13), vec3(0.1, 0.25, 0.2), pat), br).mul(v.x.mul(v.x).mul(0.85).add(0.15));
     m.metalnessNode = br;
     m.roughnessNode = mix(h.mul(-0.25).add(0.98), mix(float(0.3), float(0.7), pat), br);
+    m.roughnessNode = (m.roughnessNode as N).add(grown.rough).clamp(0.05, 1);
     m.envMapIntensity = 0.75;
     return m;
   }

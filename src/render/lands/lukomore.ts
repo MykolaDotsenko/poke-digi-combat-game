@@ -6,7 +6,7 @@ import { sheet } from '../quest/brine';
 import { heavens } from '../quest/heavens';
 import { Terrain, spot } from '../quest/terrain';
 import { Grass } from '../quest/grass';
-import { mood, parts, stuff } from '../quest/stuff';
+import { PLANTS, mood, parts, stuff } from '../quest/stuff';
 import { halo } from '../quest/works';
 
 /** Lukomorye: an island that was not here yesterday, an evening the colour of a shell, and a light for whoever is late. */
@@ -56,13 +56,15 @@ const grow: Land['grow'] = async (k) => {
   const things = await parts('lukomore'),
     lit = mood('#ffcf8a'),
     lamp = mood('#ffb347'),
-    mat = stuff(k.t, lit),
+    grown = { moss: vec3(0.1, 0.16, 0.06), lichen: vec3(0.6, 0.44, 0.2) },
+    mat = stuff(k.t, lit, undefined, undefined, grown),
+    alive = stuff(k.t, lit, undefined, undefined, { blows: k.blows }),
     fire = stuff(k.t, lamp),
     rnd = dice(41);
   const put = (name: string, x: number, z: number, turn: number, size = 1, sink = 0.08, on: THREE.Material = mat) => {
     const p = spot(land.line, x, z);
     if (!p) return;
-    const o = new THREE.Mesh(things.get(name)!, on);
+    const o = new THREE.Mesh(things.get(name)!, on === mat && PLANTS.test(name) ? alive : on);
     o.position.copy(p).y -= sink;
     o.rotation.y = turn;
     o.scale.setScalar(size);
@@ -113,7 +115,10 @@ const grow: Land['grow'] = async (k) => {
 };
 
 export const lukomore: Land = {
-  air: { ...(clime.air(clime.at(clime.origin.value)) as Air) },
+  air: {
+    ...(clime.air(clime.at(clime.origin.value)) as Air),
+    cast: { kind: 'net', power: 0.8, size: 3.4, tint: '#fff2d0', below: true, floor: 0.1 },
+  },
   ground: { dust: '#d8b088', crumbs: ['#a87a58', '#6a5048'] },
   wound: { dark: '#2a1c20', glow: '#8ff0ff', shine: 0.5, cool: 1, heal: 12 },
   struck: (fx, x, power) => {

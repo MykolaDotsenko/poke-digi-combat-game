@@ -3,6 +3,7 @@ import { cameraViewMatrix, positionWorld, smoothstep, texture, vec2, vec3, vec4 
 import type { Fx } from '../fx';
 import type { Ground } from '../fx/soil';
 import type { Wound } from '../quake';
+import type { Coat } from '../crust';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* TSL node types are loose, so the shader code of the lands works on `any`. */
@@ -17,7 +18,7 @@ export interface Kit {
   parts: Map<string, THREE.Mesh>;
   lamps: THREE.PointLight[];
   paint: (url: string) => Promise<THREE.Texture>;
-  masonry: (tint: string, scale: number, baked: boolean, inlay?: number, top?: N) => THREE.MeshStandardNodeMaterial;
+  masonry: (tint: string, scale: number, baked: boolean, inlay?: number, top?: N, coat?: Coat) => THREE.MeshStandardNodeMaterial;
   horizon: (m: THREE.Material, g: THREE.Group) => void;
   /** grass and the like, thinned on weak devices: 1 = all of it */
   lush: ((share: number) => void)[];
@@ -31,6 +32,18 @@ export interface Kit {
   struck: ((x: number, power: number) => void)[];
   /** called on every frame while the land is on screen; `x` and `orbit` belong to the camera */
   live: ((time: number, x: number, orbit: number) => void)[];
+}
+/** What breaks the light: `leaves` and `clouds` between the sun and the ground, a `net` from water, crystals or molten stone. */
+export type Glint = 'leaves' | 'clouds' | 'net';
+export interface Cast {
+  kind: Glint;
+  /** how much of the light plays, 0..1 */ power: number;
+  /** metres until the pattern repeats */ size: number;
+  tint: string;
+  /** what is left where it does not shine: white = plain shade */ shade?: string;
+  /** it comes from under the feet and fades with height */ below?: boolean;
+  /** how much of it lies on the ground itself */ floor?: number;
+  pace?: number;
 }
 /** Light and mist of an arena: colour and strength of each lamp, and how strongly the sky shows in metal. */
 export interface Air {
@@ -50,6 +63,8 @@ export interface Air {
   mist: [string, number];
   /** the colours of the finished picture: its darks, its lights, contrast and depth of colour (1 = as it is) */
   tone: { dark: string; light: string; punch: number; rich: number };
+  /** the light that plays over the ground and the fighters */
+  cast?: Cast;
 }
 export interface Land {
   air: Air;

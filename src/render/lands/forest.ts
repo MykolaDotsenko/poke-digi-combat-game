@@ -5,7 +5,7 @@ import { forestAir as clime } from '../quest/climes/forest';
 import { heavens } from '../quest/heavens';
 import { Terrain, spot } from '../quest/terrain';
 import { Grass } from '../quest/grass';
-import { mood, parts, stuff } from '../quest/stuff';
+import { PLANTS, mood, parts, stuff } from '../quest/stuff';
 
 /** The walking forest: a glade in its thicket, lit by its own mushrooms. The adventure walks through it from one end to the other. */
 
@@ -38,12 +38,14 @@ const grow: Land['grow'] = async (k) => {
   k.live.push((_, x) => grass.follow(x, 17));
   const things = await parts('forest'),
     quiet = mood('#ffd45a'),
-    mat = stuff(k.t, quiet),
+    grown = { moss: vec3(0.05, 0.13, 0.05), lichen: vec3(0.3, 0.46, 0.34) },
+    mat = stuff(k.t, quiet, undefined, undefined, grown),
+    alive = stuff(k.t, quiet, undefined, undefined, { blows: k.blows }),
     rnd = dice(23);
   const put = (name: string, x: number, z: number, turn: number, size = 1, sink = 0.08) => {
     const p = spot(land.line, x, z);
     if (!p) return;
-    const o = new THREE.Mesh(things.get(name)!, mat);
+    const o = new THREE.Mesh(things.get(name)!, PLANTS.test(name) ? alive : mat);
     o.position.copy(p).y -= sink;
     o.rotation.y = turn;
     o.scale.setScalar(size);
@@ -86,7 +88,10 @@ const grow: Land['grow'] = async (k) => {
 };
 
 export const forest: Land = {
-  air: { ...(clime.air(clime.at(clime.origin.value)) as Air) },
+  air: {
+    ...(clime.air(clime.at(clime.origin.value)) as Air),
+    cast: { kind: 'leaves', power: 1, size: 3.4, tint: '#ffe6a0', shade: '#4a86a0', floor: 0.7 },
+  },
   ground: { dust: '#6f7a58', crumbs: ['#4a3626', '#2f4a30'] },
   wound: { dark: '#120f0c', glow: '#6affd0', shine: 0.7, cool: 1, heal: 14 },
   struck: (fx, x, power) => {

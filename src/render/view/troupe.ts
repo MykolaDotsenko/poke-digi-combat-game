@@ -1,3 +1,4 @@
+import { fine } from '../crust';
 import { Scenery } from './scenery';
 import { Rig } from '../rig';
 import { Cub } from '../cub';
@@ -32,6 +33,7 @@ export class Troupe extends Scenery {
     this.useBloom = level < 4;
     this.trim();
     this.stage.lush(level < 2 ? 1 : level < 4 ? 0.55 : 0.25);
+    fine.value = level < 3 ? 1 : 0;
     this.resize();
     this.focusLens();
   }

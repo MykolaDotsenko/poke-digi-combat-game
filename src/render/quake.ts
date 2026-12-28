@@ -87,6 +87,18 @@ export function gale(blows: N, p: N, long = 1.7): N {
   return sum;
 }
 
+/** The same gust from one blow for a single place, reckoned outside the graphics card. */
+export function gust(b: THREE.Vector4, x: number, z: number, long = 2.2): [number, number] {
+  const ax = x - b.x,
+    az = z + 0.1,
+    d = Math.max(0.05, Math.hypot(ax, az)),
+    front = d - b.y * SPEED * 1.15,
+    s = THREE.MathUtils.smoothstep,
+    k =
+      (1 - s(Math.abs(front), 0, 1.5) - (1 - s(Math.abs(front + 2.1), 0, 1.3)) * 0.55) * b.z * (1 - s(b.y, 0.1, long)) * (1 - s(d, 3, 13));
+  return [(ax / d) * k, (az / d) * k];
+}
+
 /** Cracks that heavy falls leave in the floor. They glow at first, cool down, stay for a while and close. */
 export class Cracks {
   readonly mesh: THREE.InstancedMesh;

@@ -20,6 +20,7 @@ import {
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gale, ripple } from '../quake';
+import { rime } from '../crust';
 import { birds, perches } from '../flock';
 import { toView, dice, far, sheet, floorOf, lay, setter, lamp, prism, type Land, type N } from './kit';
 
@@ -89,8 +90,11 @@ const grow: Land['grow'] = async (k) => {
         .add(0.5),
       k1: N = texture(k.rock, p.xz.mul(0.9));
     const col: N = body.mul(veil.mul(0.5).add(0.72)).add(vec3(0.45, 0.68, 0.8).mul(top.mul(0.7).add(deep)));
-    m.colorNode = mix(col, snow.mul(k1.z.mul(0.22).add(0.84)), cover);
-    m.roughnessNode = mix(top.mul(0.4).add(veil.mul(0.1)).add(0.07), float(0.92), cover);
+    // where the wind has bared the ice, stars of hoarfrost grow on it
+    const { ice: star, spine } = rime(p.xz, 3.1, smoothstep(0.44, 0.7, veil.mul(0.7).add(cover.mul(0.25)).add(top.mul(0.1))));
+    const frosted: N = star.mul(0.62).add(spine.mul(star).mul(0.3));
+    m.colorNode = mix(mix(col, vec3(0.62, 0.8, 0.92), frosted), snow.mul(k1.z.mul(0.22).add(0.84)), cover);
+    m.roughnessNode = mix(top.mul(0.4).add(veil.mul(0.1)).add(0.07).add(frosted.mul(0.5)), float(0.92), cover);
     m.metalnessNode = float(0);
     m.normalNode = toView(
       vec3(
@@ -210,7 +214,7 @@ const grow: Land['grow'] = async (k) => {
     grow(-8.9, -1.6, 1.5, 6);
     grow(9.2, -1.5, 1.7, 6);
   }
-  const put = setter(k, k.masonry('#8f97a8', 0.5, true, 0.8, snow));
+  const put = setter(k, k.masonry('#8f97a8', 0.5, true, 0.8, snow, { frost: true }));
   const seats = [put('pillarC', -4.9, -0.1, -8.3, 0.5, 1), put('pillarB', 3.2, -0.1, -8.6, 2, 0.92)];
   put('pillarA', -9.6, -0.3, -7.6, 1, 1);
   const down = put('pillarC', -0.9, 0.4, -9, 0, 0.8);
@@ -280,6 +284,7 @@ export const mere: Land = {
     glare: [-17, 5, 0.8, '#ffd0a8'],
     mist: ['#f0cfd6', 0.6],
     tone: { dark: '#e2e6ff', light: '#fff6ec', punch: 1.05, rich: 1.06 },
+    cast: { kind: 'net', power: 0.55, size: 3.6, tint: '#d8f0ff', below: true, floor: 0.4, pace: 0.5 },
   },
   ground: { dust: '#eaf0fb', crumbs: ['#dcecf8', '#9cc4dc'] },
   wound: { dark: '#f6fcff', glow: '#4fd6ff', shine: 1, cool: 0.9, heal: 8 },

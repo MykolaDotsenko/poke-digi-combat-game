@@ -5,6 +5,9 @@ import {
   Fn,
   If,
   Loop,
+  cross,
+  dFdx,
+  dFdy,
   exp,
   float,
   fract,
@@ -34,6 +37,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import type { N } from '../skin/parts';
 import type { Air } from '../lands/kit';
+import { Patterns, through } from './cast';
 
 /** The way of one striking limb across the picture during the latest tick. */
 export interface Smear {
@@ -69,6 +73,7 @@ export class Lens {
   private light = uniform(new THREE.Color(1, 1, 1));
   private punch = uniform(1);
   private depthOfColour = uniform(1);
+  readonly patterns = new Patterns();
   private glare = new THREE.Vector3();
   private smears = [0, 1].map(() => ({ tip: uniform(new THREE.Vector2()), way: uniform(new THREE.Vector2()), wide: uniform(0.05) }));
   private outputs: Record<Finish, N>;
@@ -209,14 +214,14 @@ export class Lens {
       return sum.mul(0.25).mul(this.beam);
     };
     /** Mist on the ground: thick near the floor, thicker with distance, drifting; none between the camera and the fighters. */
-    const haze = (at: N, here: N): N => {
-      const p: N = world.mul(vec4(getViewPosition(at, depth.sample(at).r, back), 1)).xyz.toVar(),
-        drift: N = mx_noise_float(vec3(p.x.mul(0.22).add(this.time.mul(0.07)), p.y.mul(0.55), p.z.mul(0.16)))
-          .add(mx_noise_float(vec3(p.x.mul(0.6).sub(this.time.mul(0.1)), p.y.mul(1.3), p.z.mul(0.4))).mul(0.5))
-          .mul(smoothstep(44, 26, here)) // the painted world is too far away for its own drift
-          .mul(0.55)
-          .add(0.62)
-          .clamp(0, 1.2);
+    const place = (at: N): N => world.mul(vec4(getViewPosition(at, depth.sample(at).r, back), 1)).xyz;
+    const haze = (p: N, here: N): N => {
+      const drift: N = mx_noise_float(vec3(p.x.mul(0.22).add(this.time.mul(0.07)), p.y.mul(0.55), p.z.mul(0.16)))
+        .add(mx_noise_float(vec3(p.x.mul(0.6).sub(this.time.mul(0.1)), p.y.mul(1.3), p.z.mul(0.4))).mul(0.5))
+        .mul(smoothstep(44, 26, here)) // the painted world is too far away for its own drift
+        .mul(0.55)
+        .add(0.62)
+        .clamp(0, 1.2);
       return smoothstep(this.focus.add(1.6), this.focus.add(13), here)
         .mul(exp(p.y.max(0).mul(-0.5)))
         .mul(smoothstep(60, 24, here).mul(0.65).add(0.35))
@@ -281,7 +286,9 @@ export class Lens {
         });
       });
       const picture: N = sum.div(sum.a).rgb.toVar();
-      picture.assign(mix(picture, this.mist, haze(at, here)));
+      const p: N = place(at).toVar();
+      this.play(picture, p, here);
+      picture.assign(mix(picture, this.mist, haze(p, here)));
       // Whatever lies behind the ring steps back a little: paler and quieter, so that the eye goes to the two in front.
       const back: N = smoothstep(this.focus.add(2.2), this.focus.add(7), here).mul(0.08);
       picture.assign(mix(picture, vec3(picture.dot(vec3(0.3, 0.55, 0.15))).mul(0.9), back));
@@ -310,7 +317,13 @@ export class Lens {
       return mix(picture, picture.mul(vec3(0.14, 0.1, 0.2)), line);
     });
     const fringe: N = uv().sub(0.5).mul(this.split),
-      plain: N = vec3(color.sample(uv().add(fringe)).r, color.sample(uv()).g, color.sample(uv().sub(fringe)).b);
+      plain: N = vec3(color.sample(uv().add(fringe)).r, color.sample(uv()).g, color.sample(uv().sub(fringe)).b),
+      simple: N = Fn(() => {
+        const at: N = uv().toVar(),
+          picture: N = plain.toVar();
+        this.play(picture, place(at).toVar(), away(at).toVar());
+        return picture;
+      })();
     // The contour is drawn on finished pixels, so the picture is smoothed once more as the eye will see it. Smoothing costs
     // sharpness, therefore the last step gives it back; a picture smaller than the screen is enlarged along its own edges.
     const still = (picture: N): N => {
@@ -325,7 +338,7 @@ export class Lens {
     };
     const seen = (picture: N): N => still(renderOutput(vec4(this.grade(picture), 1))),
       best: N = still(fxaa(seen(inked(rich).add(glow)))),
-      good: N = still(fxaa(seen(inked(plain).add(glow))));
+      good: N = still(fxaa(seen(inked(simple).add(glow))));
     // A picture larger than the screen is gathered back into it: every point of the screen is the mean of all that lies under it.
     const under: N = vec2(1, 1).div(screenSize).mul(0.25),
       fine: N = rtt(
@@ -348,6 +361,15 @@ export class Lens {
       bare: fsr1(seen(plain), 0.35),
     };
     this.use('whole', 1);
+  }
+  /** The light that plays over everything, and the air in front of it. */
+  private play(picture: N, p: N, here: N) {
+    const slope: N = cross(dFdx(p) as N, dFdy(p) as N),
+      level: N = smoothstep(0.7, 0.93, slope.y.abs().div(length(slope).max(1e-9)));
+    If(this.patterns.strength.greaterThan(0.001).and(here.lessThan(34)), () => {
+      picture.assign(this.patterns.on(picture, p, here, this.focus, level));
+    });
+    picture.assign(through(picture, here, this.focus.add(1.6), this.mist, this.fog));
   }
   /** Violet shadows, amber highlights, dark edges, a little grain against banding. */
   private grade(picture: N): N {
@@ -374,7 +396,8 @@ export class Lens {
     this.post.needsUpdate = true;
   }
   /** Takes over the far light, the mist and the colours of an arena. */
-  dress({ glare, mist, tone }: Air) {
+  dress({ glare, mist, tone, cast }: Air) {
+    this.patterns.dress(cast);
     this.glare.set(glare[0], glare[1], -60);
     this.beam.value.set(glare[3]).multiplyScalar(glare[2]);
     this.mist.value.set(mist[0]);
@@ -393,6 +416,7 @@ export class Lens {
   private spot = new THREE.Vector3();
   frame(aspect: number, focus: number, soft: number, wet: number) {
     this.wet.value = wet;
+    this.patterns.turn(this.time.value);
     this.shape.value = aspect;
     this.focus.value = focus;
     this.soft.value = soft;

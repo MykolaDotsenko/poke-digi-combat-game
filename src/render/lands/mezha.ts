@@ -183,6 +183,7 @@ export const mezha: Land = {
     glare: [0, 5, 0.45, '#b8c8ff'],
     mist: ['#7f9cff', 0.16],
     tone: { dark: '#e2e6ff', light: '#fff4e6', punch: 1.08, rich: 1.1 },
+    cast: { kind: 'net', power: 0.85, size: 3.6, tint: '#bcd4ff', below: true, floor: 0.35 },
   },
   ground: { dust: '#c4d0e6', crumbs: ['#8a93a4', '#5c6674'] },
   wound: { dark: '#141c2c', glow: '#ffb860', shine: 0.9, cool: 1, heal: 10 },

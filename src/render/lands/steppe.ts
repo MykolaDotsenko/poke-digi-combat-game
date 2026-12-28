@@ -5,7 +5,7 @@ import { steppeAir as clime } from '../quest/climes/steppe';
 import { heavens } from '../quest/heavens';
 import { Terrain, spot } from '../quest/terrain';
 import { Grass } from '../quest/grass';
-import { mood, parts, stuff } from '../quest/stuff';
+import { PLANTS, mood, parts, stuff } from '../quest/stuff';
 
 /**
  * The open steppe before the Oak. The adventure walks through it from one end to the other (src/render/quest);
@@ -40,13 +40,15 @@ const grow: Land['grow'] = async (k) => {
   k.live.push((_, x) => grass.follow(x, 17));
   const things = await parts('steppe'),
     quiet = mood('#ffc070'),
-    mat = stuff(k.t, quiet, clime.mask(float(0).add(clime.origin)).first),
+    grown = { moss: vec3(0.14, 0.17, 0.05), lichen: vec3(0.6, 0.42, 0.1) },
+    mat = stuff(k.t, quiet, clime.mask(float(0).add(clime.origin)).first, undefined, grown),
+    alive = stuff(k.t, quiet, clime.mask(float(0).add(clime.origin)).first, undefined, { blows: k.blows }),
     rnd = dice(12);
   quiet.glow.value = 0.5;
   const put = (name: string, x: number, z: number, turn: number, size = 1, sink = 0) => {
     const p = spot(land.line, x, z);
     if (!p) return;
-    const o = new THREE.Mesh(things.get(name)!, mat);
+    const o = new THREE.Mesh(things.get(name)!, PLANTS.test(name) ? alive : mat);
     o.position.copy(p).y -= sink;
     o.rotation.y = turn;
     o.scale.setScalar(size);
@@ -71,7 +73,10 @@ const grow: Land['grow'] = async (k) => {
 };
 
 export const steppe: Land = {
-  air: { ...(clime.air(clime.at(0)) as Air) },
+  air: {
+    ...(clime.air(clime.at(0)) as Air),
+    cast: { kind: 'clouds', power: 0.7, size: 16, tint: '#fff0c8', shade: '#6a8ad8', pace: 1.3 },
+  },
   ground: { dust: '#8f8a6a', crumbs: ['#5a4632', '#4c5a2c'] },
   wound: { dark: '#1a120c', glow: '#ffb860', shine: 0.6, cool: 1, heal: 14 },
   struck: (fx, x, power) => {

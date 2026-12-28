@@ -17,6 +17,7 @@ import {
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ripple } from '../quake';
+import { maze } from '../crust';
 import { toView, dice, far, sheet, floorOf, lay, setter, lamp, flame, prism, type Land, type N } from './kit';
 
 /** Where fire breaks out of the terraces. */
@@ -92,11 +93,14 @@ const grow: Land['grow'] = async (k) => {
           .add(0.5)
           .add(smoothstep(5, 9, length(p.xz)).mul(0.22)),
       );
+    // ash bakes into a crust that shrinks along a labyrinth
+    const curl = maze(p.xz, 1.4),
+      crusty: N = smoothstep(0.3, 0.6, ash.add(curl.ridge.sub(0.5).mul(0.5)).mul(ash.mul(4).min(1)));
     m.normalNode = toView(vec3(s.x.negate(), 1, s.y.negate()).normalize());
     m.colorNode = mix(
       mix(vec3(0.3, 0.275, 0.31).mul(grey.mul(2.6).add(0.1)), vec3(0.62, 0.31, 0.11).mul(c.r.mul(1.4).add(0.3)), gold),
-      vec3(0.115, 0.1, 0.105),
-      ash.mul(0.75).mul(gold.oneMinus()),
+      vec3(0.13, 0.112, 0.118).mul(curl.ridge.mul(0.9).add(0.5)).mul(curl.lit.mul(0.9).add(1)),
+      crusty.mul(0.8).mul(gold.oneMinus()),
     ).mul(a.z.mul(0.8).add(0.55));
     m.roughnessNode = mix(r.z.mul(0.45).add(0.32), float(0.95), ash);
     m.metalnessNode = gold.mul(0.9);
@@ -104,6 +108,12 @@ const grow: Land['grow'] = async (k) => {
       .mul(0.5)
       .add(0.5);
     // the fire in the seams surges as the shock runs over them
+    const ember: N = curl.ridge
+      .oneMinus()
+      .pow(4)
+      .mul(crusty)
+      .mul(smoothstep(0.45, 0.75, run))
+      .mul(0.34);
     m.emissiveNode = heat(
       hot.mul(
         run
@@ -111,7 +121,9 @@ const grow: Land['grow'] = async (k) => {
           .add(0.42)
           .add(ripple(k.blows, p, 1.5, 0.9).mul(0.75)),
       ),
-    ).mul(1.5);
+    )
+      .mul(1.5)
+      .add(vec3(1, 0.2, 0.03).mul(ember));
     m.envMapIntensity = 0.75;
     lay(k, m);
   }
@@ -153,7 +165,7 @@ const grow: Land['grow'] = async (k) => {
     return m;
   };
   const dust: N = vec3(0.1, 0.085, 0.09),
-    stone = under(k.masonry('#5d545e', 0.5, true, 1, dust), 0.62),
+    stone = under(k.masonry('#5d545e', 0.5, true, 1, dust, { lichen: vec3(0.4, 0.3, 0.08) }), 0.62),
     basalt = under(k.masonry('#4d4650', 0.42, false, 0, dust), 0.62),
     put = setter(k, stone);
   {
@@ -246,6 +258,7 @@ export const forge: Land = {
     glare: [0, 1.5, 0.4, '#ff8a3c'],
     mist: ['#ff6a2c', 0.4],
     tone: { dark: '#ece2ff', light: '#fff2e0', punch: 1.07, rich: 1.04 },
+    cast: { kind: 'net', power: 0.95, size: 5.2, tint: '#ff7a2c', below: true, floor: 0.45, pace: 0.7 },
   },
   ground: { dust: '#7a6c70', crumbs: ['#4a4048', '#2c252b'] },
   wound: { dark: '#120a0a', glow: '#ff5a14', shine: 1, cool: 3.4, heal: 14 },

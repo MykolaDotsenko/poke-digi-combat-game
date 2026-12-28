@@ -278,7 +278,7 @@ const grow: Land['grow'] = async (k) => {
     heap(9.6, -1.7, 1.4, 8);
   }
   // The feet of the columns that carry the circle above: from here they stand on their heads.
-  const put = setter(k, k.masonry('#5f7f90', 0.5, true, 0.9, vec3(0.05, 0.22, 0.24)));
+  const put = setter(k, k.masonry('#5f7f90', 0.5, true, 0.9, vec3(0.05, 0.22, 0.24), { lichen: vec3(0.2, 0.5, 0.46) }));
   put('pillarC', -5.1, -0.1, -8, 0.5, 1);
   put('pillarB', 3.1, -0.1, -8.8, 2, 0.95);
   put('pillarA', 9.9, -0.2, -8, 1, 1);
@@ -318,6 +318,7 @@ export const underice: Land = {
     glare: [-9, 4, 0.13, '#a8fff8'],
     mist: ['#1f93b4', 0.42],
     tone: { dark: '#dfe6ff', light: '#fff8f4', punch: 1.1, rich: 1.04 },
+    cast: { kind: 'net', power: 0.9, size: 3, tint: '#c8fff8', below: true, floor: 0.8 },
   },
   // the lamps are pearls: they flare with every knock of the bell
   lamp: (i, power, time, _, jolt) => power * (0.7 + 1.1 * Math.exp(-((time - 0.6 - i * 0.2 + TOLL) % TOLL) * 1.3) + jolt * 0.8),

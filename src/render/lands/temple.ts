@@ -21,6 +21,7 @@ import {
 import { HALF, dice, toView, flame, type Land, type N } from './kit';
 import { load } from '../unpack';
 import { gale, ripple } from '../quake';
+import { overgrown } from '../crust';
 import { birds, perches } from '../flock';
 import { lighter, weldable } from '../light';
 
@@ -36,6 +37,8 @@ const CORNICES: [number, number, number][] = [
   [3.3, 3.2, -7.7],
   [-2.9, 2.8, -7.9],
 ];
+const MOSS: N = vec3(0.085, 0.115, 0.045),
+  OCHRE = { lichen: vec3(0.44, 0.27, 0.1) as N };
 const grow: Land['grow'] = async (k) => {
   const { g, t, storm, rock, parts } = k,
     k0 = k,
@@ -178,8 +181,16 @@ const grow: Land['grow'] = async (k) => {
       gold: N = smoothstep(0.08, 0.22, c.r.sub(c.b.mul(1.6)))
         .mul(smoothstep(0.62, 0.42, r.z))
         .mul(hot.oneMinus());
-    fm.colorNode = c.mul(k.z.mul(0.7).add(0.62)).mul(1.12);
-    fm.roughnessNode = r.z.mul(k.z.mul(-0.16).add(1.06)).clamp(0.07, 1);
+    // moss creeps in from the edge, and lichen sits where nobody treads
+    const slow: N = mx_noise_float(vec3(p.x.mul(0.42), 5, p.z.mul(0.55)))
+        .mul(0.5)
+        .add(0.5),
+      old: N = smoothstep(0.66, 1.02, slow.add(smoothstep(5.2, 9.2, length(p.xz)).mul(0.5)))
+        .mul(hot.max(gold).oneMinus())
+        .mul(dry),
+      grown = overgrown(c.mul(k.z.mul(0.7).add(0.62)).mul(1.12), p, vec3(0, 1, 0), old, slow, MOSS, OCHRE);
+    fm.colorNode = grown.paint;
+    fm.roughnessNode = r.z.mul(k.z.mul(-0.16).add(1.06)).add(grown.rough).clamp(0.07, 1);
     fm.metalnessNode = gold.mul(0.9);
     fm.emissiveNode = vec3(1, 0.19, 0.022)
       .mul(hot)
@@ -197,8 +208,8 @@ const grow: Land['grow'] = async (k) => {
   g.add(deck);
 
   // ---- masonry ----
-  const wall = k.masonry('#8c7880', 0.5, true),
-    cliff = k.masonry('#5c4c58', 0.16, true);
+  const wall = k.masonry('#8c7880', 0.5, true, 1, MOSS, OCHRE),
+    cliff = k.masonry('#5c4c58', 0.16, true, 1, MOSS, OCHRE);
   const put = (n: string, x: number, y: number, z: number, turn = 0, s = 1, m = wall) => {
     const q = new THREE.Mesh(parts.get(n)!.geometry, m);
     q.position.set(x, y, z);
@@ -297,8 +308,8 @@ const grow: Land['grow'] = async (k) => {
   });
   // ---- giant stone guardians: the last form of the first two beasts, carved by those who built the ring; see tools/carve.mjs ----
   const { scene: carved } = await load('arena/guardians.glb.gz'),
-    stone = k.masonry('#90808c', 1.1, false),
-    wing = k.masonry('#90808c', 1.1, false),
+    stone = k.masonry('#90808c', 1.1, false, 1, MOSS, OCHRE),
+    wing = k.masonry('#90808c', 1.1, false, 1, MOSS, OCHRE),
     gold = weldable(new THREE.MeshStandardNodeMaterial({ metalness: 1, side: THREE.DoubleSide }));
   wing.side = THREE.DoubleSide;
   // Old gilding: worn to bronze, green where the rain collects.
@@ -346,6 +357,7 @@ export const temple: Land = {
     glare: [5, 7, 0.8, '#ffb070'],
     mist: ['#c9809a', 0.5],
     tone: { dark: '#ece6ff', light: '#fff4e4', punch: 1.06, rich: 1.05 },
+    cast: { kind: 'clouds', power: 0.75, size: 13, tint: '#ffd2a0', shade: '#8a5ad0' },
   },
   ground: { dust: '#8d7a80', crumbs: ['#6b5c68', '#443a48'] },
   wound: { dark: '#150d12', glow: '#ff7a34', shine: 0.7, cool: 1.4, heal: 14 },

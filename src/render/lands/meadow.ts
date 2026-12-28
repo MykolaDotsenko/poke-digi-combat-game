@@ -20,6 +20,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HALF, toView, type Land, type N } from './kit';
 import { turfOf } from '../strokes';
 import { gale, ripple } from '../quake';
+import { maze } from '../crust';
 import { birds, perches } from '../flock';
 
 /** Lightning rods of the meadow: foot x, height, foot z. */
@@ -68,9 +69,14 @@ const grow: Land['grow'] = async (k) => {
     const hot: N = smoothstep(0.18, 0.6, c.r.sub(c.b.mul(2.2)).sub(c.g.mul(0.7))),
       grey: N = c.dot(vec3(0.3, 0.5, 0.2));
     const soil: N = smoothstep(0.5, 0.72, n.add(smoothstep(4.5, 9, far).mul(0.38))).mul(hot.oneMinus()),
-      moss: N = smoothstep(0.42, 0.62, n.add(k.z.mul(0.2))).mul(0.7);
+      curl = maze(p.xz, 1.15),
+      moss: N = smoothstep(0.42, 0.6, n.add(k.z.mul(0.2)).add(curl.ridge.sub(0.5).mul(0.34))).mul(0.86);
     fm.normalNode = toView(vec3(s.x.negate(), 1, s.y.negate()).normalize());
-    const stone: N = mix(vec3(0.7, 0.67, 0.6).mul(grey.mul(2.9).add(0.12)), vec3(0.16, 0.19, 0.06), moss),
+    const stone: N = mix(
+        vec3(0.7, 0.67, 0.6).mul(grey.mul(2.9).add(0.12)),
+        vec3(0.17, 0.21, 0.06).mul(curl.ridge.mul(0.45).add(0.75)).mul(curl.lit.mul(0.45).add(1)),
+        moss,
+      ),
       earth: N = mix(vec3(0.13, 0.085, 0.045), vec3(0.26, 0.22, 0.07), k2.z);
     fm.colorNode = mix(stone.mul(k.z.mul(0.7).add(0.62)), earth.mul(k.z.mul(0.8).add(0.5)), soil);
     fm.roughnessNode = mix(r.z.mul(0.5).add(0.38), float(0.95), soil.max(moss));
@@ -195,7 +201,7 @@ const grow: Land['grow'] = async (k) => {
   grass.receiveShadow = true;
   g.add(grass);
   // ---- standing stones ----
-  const wall = k.masonry('#a39f90', 0.5, true, 0),
+  const wall = k.masonry('#a39f90', 0.5, true, 0, vec3(0.1, 0.14, 0.035), { lichen: vec3(0.56, 0.43, 0.09) }),
     set = (n: string, x: number, y: number, z: number, turn = 0, s = 1) => {
       const q = new THREE.Mesh(parts.get(n)!.geometry, wall);
       q.position.set(x, y, z);
@@ -327,6 +333,7 @@ export const meadow: Land = {
     glare: [7, 6, 0.85, '#ffdc9c'],
     mist: ['#d8b27c', 0.55],
     tone: { dark: '#e6ecff', light: '#fff5e0', punch: 1.07, rich: 1.06 },
+    cast: { kind: 'clouds', power: 0.72, size: 15, tint: '#ffe0a0', shade: '#6a86c0', pace: 1.5 },
   },
   ground: { dust: '#a08a5c', crumbs: ['#6b5836', '#4c4a2a'] },
   wound: { dark: '#1a140a', glow: '#4dffd0', shine: 0.75, cool: 1.1, heal: 14 },

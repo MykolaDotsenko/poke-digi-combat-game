@@ -4,7 +4,7 @@ import { LEVEL, river, tongue } from '../quest/river';
 import { riverAir as clime } from '../quest/climes/bridge';
 import { heavens } from '../quest/heavens';
 import { span } from '../quest/span';
-import { mood, parts, stuff } from '../quest/stuff';
+import { PLANTS, mood, parts, stuff } from '../quest/stuff';
 import type { Air, Land } from './kit';
 
 /** The red-hot bridge over the river of fire, at night. The adventure comes here from its burnt bank. */
@@ -31,6 +31,7 @@ const grow: Land['grow'] = async (k) => {
     hot = mood('#ff5a1c'),
     quiet = mood('#ff6a24'),
     mat = stuff(k.t, quiet),
+    alive = stuff(k.t, quiet, undefined, undefined, { blows: k.blows }),
     flood = river(k.t, clime);
   near.add(
     flood,
@@ -49,7 +50,7 @@ const grow: Land['grow'] = async (k) => {
   rear.position.z = -4;
   near.add(rear);
   const put = (name: string, x: number, y: number, z: number, turn: number, size: number, own = mat) => {
-    const o = new THREE.Mesh(things.get(name)!, own);
+    const o = new THREE.Mesh(things.get(name)!, PLANTS.test(name) ? alive : own);
     o.position.set(x, y, z);
     o.rotation.y = turn;
     o.scale.setScalar(size);
@@ -96,7 +97,10 @@ const grow: Land['grow'] = async (k) => {
 };
 
 export const bridge: Land = {
-  air: { ...(clime.air(clime.at(clime.origin.value)) as Air) },
+  air: {
+    ...(clime.air(clime.at(clime.origin.value)) as Air),
+    cast: { kind: 'net', power: 0.9, size: 4.6, tint: '#ff7430', below: true, floor: 0.3, pace: 0.8 },
+  },
   ground: { dust: '#7a4a42', crumbs: ['#3a1c1a', '#8a4a2c'] },
   wound: { dark: '#120606', glow: '#ff7a2a', shine: 1.6, cool: 1.8, heal: 14 },
   struck: (fx, x, power) => {

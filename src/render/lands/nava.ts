@@ -5,7 +5,7 @@ import { navaAir as clime } from '../quest/climes/nava';
 import { heavens } from '../quest/heavens';
 import { Terrain, spot } from '../quest/terrain';
 import { Grass } from '../quest/grass';
-import { mood, parts, stuff } from '../quest/stuff';
+import { PLANTS, mood, parts, stuff } from '../quest/stuff';
 
 /** Nava: a hall under the roots of the Oak, lit by acorns and by those who rise. The adventure walks through it from one end to the other. */
 
@@ -38,7 +38,9 @@ const grow: Land['grow'] = async (k) => {
   const things = await parts('nava'),
     quiet = mood('#8af0e4'),
     lit = mood('#ffb040'),
-    mat = stuff(k.t, quiet),
+    grown = { moss: vec3(0.05, 0.16, 0.16), lichen: vec3(0.2, 0.5, 0.52) },
+    mat = stuff(k.t, quiet, undefined, undefined, grown),
+    alive = stuff(k.t, quiet, undefined, undefined, { blows: k.blows }),
     warm = stuff(k.t, lit),
     rnd = dice(61);
   k.live.push((time) => {
@@ -48,7 +50,7 @@ const grow: Land['grow'] = async (k) => {
   const put = (name: string, x: number, z: number, turn: number, size = 1, sink = 0.08, m = mat) => {
     const p = spot(land.line, x, z);
     if (!p) return;
-    const o = new THREE.Mesh(things.get(name)!, m);
+    const o = new THREE.Mesh(things.get(name)!, m === mat && PLANTS.test(name) ? alive : m);
     o.position.copy(p).y -= sink;
     o.rotation.y = turn;
     o.scale.setScalar(size);
@@ -105,7 +107,10 @@ const grow: Land['grow'] = async (k) => {
 };
 
 export const nava: Land = {
-  air: { ...(clime.air(clime.at(clime.origin.value)) as Air) },
+  air: {
+    ...(clime.air(clime.at(clime.origin.value)) as Air),
+    cast: { kind: 'net', power: 0.7, size: 4.2, tint: '#9adcff', below: true, floor: 0.16, pace: 0.5 },
+  },
   ground: { dust: '#6a5a86', crumbs: ['#3a2a44', '#241a34'] },
   wound: { dark: '#0a0612', glow: '#8a6aff', shine: 0.8, cool: 1, heal: 14 },
   struck: (fx, x, power) => {

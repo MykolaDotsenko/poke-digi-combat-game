@@ -20,6 +20,8 @@ import {
   vec2,
   vec3,
 } from 'three/tsl';
+import { overgrown } from '../crust';
+import { gust } from '../quake';
 import { load } from '../unpack';
 
 /** What the inhabitants of the meadows and their things are made of. The models come from tools/build_steppe.py. */
@@ -53,12 +55,56 @@ export const mood = (hue = '#ffb347'): Mood => ({
   blow: uniform(new THREE.Vector3()),
 });
 
+/** Things that stand in the open for years: moss and lichen on their stone, and trees that bow to wind and blows. */
+export interface Growing {
+  moss?: N;
+  lichen?: N;
+  /** the last heavy blows; whoever has them sways from the root up */ blows?: N;
+}
+/** Whatever has a root and no weight on it. */
+export const PLANTS = /^(birch|pine|spruce|oak|fern|tree|bush|pear|kalyna|bells|caps|curl)$/;
+const from = new THREE.Vector3(),
+  size = new THREE.Vector3();
+/** How far the wind and the blows push a whole tree, metres at a metre of height, in the tree's own directions. Reckoned once for each tree. */
+function push(o: THREE.Object3D, time: number, blows: THREE.Vector4[], to: THREE.Vector4) {
+  from.setFromMatrixPosition(o.matrixWorld);
+  size.setFromMatrixScale(o.matrixWorld);
+  const wind = 0.6 * Math.sin(time * 0.9 + from.x * 0.35) + 0.25 * Math.sin(time * 2.1 + from.x * 1.3 + from.z) + 0.5;
+  let x = wind * -0.028,
+    z = 0;
+  for (const b of blows) {
+    const g = gust(b, from.x, from.z);
+    x += g[0] * 0.12;
+    z += g[1] * 0.09;
+  }
+  const a = o.rotation.y;
+  // the length of a push is given in metres, the tree may be drawn larger than it was built
+  to.set((x * Math.cos(a) - z * Math.sin(a)) / size.x, (x * Math.sin(a) + z * Math.cos(a)) / size.x, size.y, from.x * 7);
+}
+/** A trunk bends little below and more above; a flower gives way at once; twigs far from the trunk tremble by themselves. */
+function sway(t: N, blows: N, q: N): N {
+  const own: N = uniform(new THREE.Vector4()).onObjectUpdate((({ object }: { object: THREE.Object3D }, self: { value: THREE.Vector4 }) => {
+      push(object, t.value, blows.array, self.value);
+    }) as never),
+    high: N = q.y.mul(own.z).max(0),
+    bend: N = high.mul(high).div(high.add(2.4)),
+    leaf: N = sin(t.mul(3.7).add(q.x.mul(5)).add(q.y.mul(3)).add(own.w))
+      .mul(q.x.abs().add(q.z.abs()).min(1.6))
+      .mul(0.01);
+  return vec3(own.x.mul(bend).add(leaf), leaf.mul(0.8), own.y.mul(bend).add(leaf.mul(0.6)));
+}
 /**
  * Painted in three tones like the fighters: a clear shadow, a clear light, a bright edge.
  * uv.y tells the kind: 0 cloth and skin, 1 polished, 2 metal, 3 light, 4 straw, 5 stone, 6 earth, 7 a root that stands, 8 one that lies;
  * uv.x how loosely it hangs, on stone and on roots how much it glows.
  */
-export function stuff(t: N, k: Mood, frost: N = float(0) as N, sewn?: (at: N, cloth: N) => N): THREE.MeshStandardNodeMaterial {
+export function stuff(
+  t: N,
+  k: Mood,
+  frost: N = float(0) as N,
+  sewn?: (at: N, cloth: N) => N,
+  own: Growing = {},
+): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }),
     way: N = attribute('uv', 'vec2'),
     at: N = vec2(way.x, way.y.oneMinus()), // the exporter turns this one upside down
@@ -81,7 +127,8 @@ export function stuff(t: N, k: Mood, frost: N = float(0) as N, sewn?: (at: N, cl
     small: N = sin(t.mul(5.1).sub(loose.mul(8)).add(q.z.mul(9)).add(q.x.mul(7)));
   m.positionNode = q
     .add(vec3(wave.mul(0.055).add(small.mul(0.016)), wave.mul(0.012), small.mul(0.03).add(wave.mul(0.03))).mul(loose))
-    .add((k.blow as N).mul(loose.mul(loose)));
+    .add((k.blow as N).mul(loose.mul(loose)))
+    .add(own.blows ? sway(t, own.blows, q) : vec3(0, 0, 0));
   const tone: N = mx_noise_float(q.mul(3.2)).mul(0.08).add(1),
     grain: N = mx_noise_float(q.mul(vec3(46, 9, 46)))
       .mul(straw)
@@ -110,10 +157,16 @@ export function stuff(t: N, k: Mood, frost: N = float(0) as N, sewn?: (at: N, cl
     .mul(furrow.mul(0.62).add(1).clamp(0.35, 1.45));
   m.normalNode = bumpMap(chips.mul(0.045).sub(crack.mul(0.02)).mul(rough).add(furrow.mul(0.04)) as N);
   // hoarfrost lies on whatever looks up
-  const rime: N = smoothstep(0.25, 0.75, (normalWorld as N).y.add(mx_noise_float(w.mul(5)).mul(0.35)))
+  const up_: N = (normalWorld as N).y;
+  if (own.moss) {
+    const slow: N = mx_noise_float(w.mul(0.9)).mul(0.5).add(0.5),
+      grown = overgrown(paint, w, normalWorld, smoothstep(0.5, 1.35, up_.add(slow.mul(0.7))), slow, own.moss, { lichen: own.lichen }, 1.4);
+    paint = mix(paint, grown.paint, stone);
+  }
+  const cold: N = smoothstep(0.25, 0.75, up_.add(mx_noise_float(w.mul(5)).mul(0.35)))
     .mul(frost)
     .mul(light.oneMinus());
-  paint = mix(paint, vec3(0.72, 0.84, 1), rime.mul(0.72));
+  paint = mix(paint, vec3(0.72, 0.84, 1), cold.mul(0.72));
   // it falls apart into sparks from the feet up
   const torn: N = mx_noise_float(q.mul(9)).mul(0.5).add(0.5),
     edge: N = smoothstep(gone.add(0.09), gone, torn).mul(step(0.001, gone));

@@ -21,6 +21,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HALF, far, flame, lamp, sheet, toView, type Land, type N } from './kit';
 import { turfOf } from '../strokes';
 import { gale, ripple } from '../quake';
+import { rime } from '../crust';
 import { birds, perches } from '../flock';
 import { idols, owl, tube, type Idol } from '../idols';
 
@@ -122,9 +123,10 @@ const grow: Land['grow'] = async (k) => {
     const hot: N = smoothstep(0.18, 0.6, c.r.sub(c.b.mul(2.2)).sub(c.g.mul(0.7))),
       grey: N = c.dot(vec3(0.3, 0.5, 0.2));
     const soil: N = smoothstep(0.5, 0.72, n.add(smoothstep(4.5, 9, far).mul(0.38))).mul(hot.oneMinus()),
-      moss: N = smoothstep(0.42, 0.62, n.add(k.z.mul(0.2))).mul(0.55);
+      needles = rime(p.xz, 2.2, smoothstep(0.3, 0.74, n.add(k.z.mul(0.16)))),
+      moss: N = needles.ice.mul(0.7).add(needles.spine.mul(needles.ice).mul(0.3));
     fm.normalNode = toView(vec3(s.x.negate(), 1, s.y.negate()).normalize());
-    const stone: N = mix(vec3(0.62, 0.66, 0.74).mul(grey.mul(2.9).add(0.12)), vec3(0.62, 0.72, 0.9), moss.mul(0.6)),
+    const stone: N = mix(vec3(0.62, 0.66, 0.74).mul(grey.mul(2.9).add(0.12)), vec3(0.62, 0.72, 0.9), moss.mul(0.72)),
       earth: N = mix(vec3(0.05, 0.07, 0.075), vec3(0.11, 0.16, 0.15), k2.z);
     fm.colorNode = mix(stone.mul(k.z.mul(0.7).add(0.62)), earth.mul(k.z.mul(0.8).add(0.5)), soil);
     fm.roughnessNode = mix(r.z.mul(0.5).add(0.38), float(0.95), soil.max(moss));
@@ -251,7 +253,7 @@ const grow: Land['grow'] = async (k) => {
   grass.receiveShadow = true;
   g.add(grass);
   // ---- standing stones ----
-  const wall = k.masonry('#8f97ad', 0.5, true, 0.7, vec3(0.74, 0.8, 0.95)),
+  const wall = k.masonry('#8f97ad', 0.5, true, 0.7, vec3(0.74, 0.8, 0.95), { frost: true }),
     set = (n: string, x: number, y: number, z: number, turn = 0, s = 1) => {
       const q = new THREE.Mesh(parts.get(n)!.geometry, wall);
       q.position.set(x, y, z);
@@ -274,7 +276,10 @@ const grow: Land['grow'] = async (k) => {
   // ---- the idols: old wood gone grey, hoarfrost on every ledge, and under the breast of each a sign that still breathes ----
   const { wood, signs } = idols(k, IDOLS);
   // ---- the flat stone, a wreath somebody keeps bringing, and a light in front of everyone ----
-  const stone = new THREE.Mesh(tube(0.72, 0.84, 0.34, -0.06, 18), k.masonry('#8f97ad', 1.1, false, 0.7, vec3(0.74, 0.8, 0.95)));
+  const stone = new THREE.Mesh(
+    tube(0.72, 0.84, 0.34, -0.06, 18),
+    k.masonry('#8f97ad', 1.1, false, 0.7, vec3(0.74, 0.8, 0.95), { frost: true }),
+  );
   stone.position.set(EMPTY[0], 0, EMPTY[1]);
   stone.castShadow = stone.receiveShadow = true;
   g.add(stone);
@@ -399,6 +404,7 @@ export const kapyshche: Land = {
     glare: [15, 13.3, 0.5, '#bcd2ff'],
     mist: ['#7fa6d8', 0.62],
     tone: { dark: '#dfe4ff', light: '#f6f4ff', punch: 1.08, rich: 1.1 },
+    cast: { kind: 'clouds', power: 0.4, size: 13, tint: '#cfe0ff', shade: '#4a5ad0' },
   },
   ground: { dust: '#9aa6c4', crumbs: ['#6c7690', '#454c66'] },
   wound: { dark: '#0a0c18', glow: '#b9a8ff', shine: 0.8, cool: 1.6, heal: 14 },

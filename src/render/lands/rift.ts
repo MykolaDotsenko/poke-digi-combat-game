@@ -109,9 +109,9 @@ const grow: Land['grow'] = async (k) => {
       return m;
     },
     dust: N = vec3(0.1, 0.24, 0.24);
-  const stone = glow(k.masonry('#756a92', 0.5, true, 0.8, dust)),
+  const stone = glow(k.masonry('#756a92', 0.5, true, 0.8, dust, { lichen: vec3(0.08, 0.42, 0.4) })),
     put = setter(k, stone),
-    crag = put('crag', 0, 0, 0, 0, 1, glow(k.masonry('#574c78', 0.16, true, 1, dust)));
+    crag = put('crag', 0, 0, 0, 0, 1, glow(k.masonry('#574c78', 0.16, true, 1, dust, { lichen: vec3(0.08, 0.42, 0.4) })));
   crag.geometry = crag.geometry.clone();
   {
     const p = crag.geometry.attributes.position;
@@ -258,6 +258,7 @@ export const rift: Land = {
     glare: [-5.6, 12.5, 0.2, '#9cfff0'],
     mist: ['#6a4ce0', 0.45],
     tone: { dark: '#ece4ff', light: '#f2fffb', punch: 1.06, rich: 1.05 },
+    cast: { kind: 'net', power: 0.85, size: 3.4, tint: '#7affea', below: true, floor: 0.45, pace: 0.8 },
   },
   ground: { dust: '#8a7cc0', crumbs: ['#6a5c98', '#43366e'] },
   wound: { dark: '#0c0818', glow: '#4dffe0', shine: 1, cool: 2.6, heal: 14 },

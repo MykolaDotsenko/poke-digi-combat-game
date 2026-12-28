@@ -212,7 +212,7 @@ const grow: Land['grow'] = async (k) => {
   }
   roots(k, rnd);
   // The ring stood on pillars once; they have been gnawed through, and every stump shows teeth.
-  const put = setter(k, k.masonry('#94808e', 0.55, true, 0.75, vec3(0.05, 0.05, 0.075)));
+  const put = setter(k, k.masonry('#94808e', 0.55, true, 0.75, vec3(0.05, 0.05, 0.075), { lichen: vec3(0.42, 0.3, 0.2) }));
   put('pillarC', -6.4, -1.4, -6.6, 0.7, 1);
   put('pillarB', 6.9, -1.1, -7.4, 2.2, 0.95);
   put('pillarA', -10.6, -0.5, -9.2, 1, 1.05);
@@ -271,6 +271,7 @@ export const heart: Land = {
     glare: [2.6, 6, 0.3, '#ffb45c'],
     mist: ['#7a5a70', 0.5],
     tone: { dark: '#e6e0ff', light: '#fff4e2', punch: 1.1, rich: 1.05 },
+    cast: { kind: 'net', power: 0.75, size: 4.8, tint: '#ffb24a', below: true, floor: 0.4, pace: 0.6 },
   },
   // a little current is left: it flickers, and every blow wakes it up
   lamp: (i, power, time, _, jolt) =>

@@ -98,7 +98,7 @@ export class Scenery {
   /** Moves the fight to another place: scenery, light and reflections. False if another wish came later. */
   async go(p: Locale) {
     const here = this.stage.place === p,
-      mine = await this.stage.go(p);
+      [mine] = await Promise.all([this.stage.go(p), this.ready.then(() => this.lens.patterns.load())]);
     if (mine && !here) {
       this.skies[p] ??= this.environment(p, await this.stage.sky(p));
       if (this.stage.place === p) this.light(p);

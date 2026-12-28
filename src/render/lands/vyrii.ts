@@ -6,7 +6,7 @@ import { heavens } from '../quest/heavens';
 import { Terrain, spot } from '../quest/terrain';
 import { Grass } from '../quest/grass';
 import { Flight, shaft } from '../quest/heights';
-import { mood, parts, stuff } from '../quest/stuff';
+import { PLANTS, mood, parts, stuff } from '../quest/stuff';
 
 /** Vyrii: a bough as wide as a meadow in the crown of the Oak, where it is autumn and morning at once. */
 
@@ -48,12 +48,14 @@ const grow: Land['grow'] = async (k) => {
   k.live.push((_, x) => grass.follow(x, 17));
   const things = await parts('vyrii'),
     lit = mood('#ffc860'),
-    mat = stuff(k.t, lit),
+    grown = { moss: vec3(0.2, 0.2, 0.04), lichen: vec3(0.62, 0.46, 0.14) },
+    mat = stuff(k.t, lit, undefined, undefined, grown),
+    alive = stuff(k.t, lit, undefined, undefined, { blows: k.blows }),
     rnd = dice(83);
   const put = (name: string, x: number, z: number, turn: number, size = 1, sink = 0.08) => {
     const p = spot(land.line, x, z);
     if (!p) return;
-    const o = new THREE.Mesh(things.get(name)!, mat);
+    const o = new THREE.Mesh(things.get(name)!, PLANTS.test(name) ? alive : mat);
     o.position.copy(p).y -= sink;
     o.rotation.y = turn;
     o.scale.setScalar(size);
@@ -125,7 +127,10 @@ const grow: Land['grow'] = async (k) => {
 };
 
 export const vyrii: Land = {
-  air: { ...(clime.air(clime.at(clime.origin.value)) as Air) },
+  air: {
+    ...(clime.air(clime.at(clime.origin.value)) as Air),
+    cast: { kind: 'leaves', power: 0.8, size: 3.8, tint: '#ffd88a', shade: '#8a5ac0', floor: 0.8 },
+  },
   ground: { dust: '#c89a5a', crumbs: ['#9a6a34', '#6a4420'] },
   wound: { dark: '#2a1408', glow: '#ffc45a', shine: 0.6, cool: 1, heal: 14 },
   struck: (fx, x, power) => {
