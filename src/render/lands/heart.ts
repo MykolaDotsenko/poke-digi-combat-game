@@ -21,7 +21,11 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toView, dice, far, sheet, floorOf, lay, setter, lamp, type Kit, type Land, type N } from './kit';
 import { gale, ripple } from '../quake';
+import { hollow, ledges, pool as water, skyIn, type Seat } from '../growth';
+import { amber, arches, columns, lanterns } from '../cave';
 
+/** How much of the clay lies under the water that drips from the lake. */
+const POOLS = 0.34;
 const AMBER: N = vec3(1.25, 0.5, 0.09),
   LAKE: N = vec3(0.12, 0.5, 0.68);
 /** Every blow is lightning in here: how brightly the place still burns from the last ones. */
@@ -38,12 +42,12 @@ const ore = (p: N): N =>
   smoothstep(0.045, 0, mx_noise_float(vec3(p.x.mul(0.62), 3, p.z.mul(0.78))).abs()).mul(smoothstep(-0.3, 0.3, mx_noise_float(p.mul(0.3))));
 
 /** Clay trodden by something heavy, wet in the hollows. */
-function clayfloor(k: Kit, m: THREE.MeshStandardNodeMaterial, carve: N, relief: N, hot: N) {
+function clayfloor(k: Kit, back: THREE.Texture, m: THREE.MeshStandardNodeMaterial, carve: N, relief: N, hot: N) {
   const p: N = positionWorld,
     lump: N = mx_fractal_noise_float(p.mul(vec3(0.9, 1, 0.9)), 4),
     dry: N = mx_worley_noise_float(vec3(p.x.mul(1.7).add(lump.mul(0.5)), 2, p.z.mul(2.1))),
     crack: N = smoothstep(0.62, 0.86, dry),
-    pool: N = smoothstep(0.02, 0.2, mx_noise_float(vec3(p.x.mul(0.34), 11, p.z.mul(0.5))).sub(0.12)),
+    pool: N = water(hollow(p), POOLS),
     ring: N = ripple(k.blows, p),
     vein: N = ore(p),
     foot = (x: N, y: N): N => smoothstep(1.7, 0.1, length(vec2(p.x.sub(x), p.z.mul(1.4)))).mul(smoothstep(1.4, 0, y)),
@@ -61,16 +65,24 @@ function clayfloor(k: Kit, m: THREE.MeshStandardNodeMaterial, carve: N, relief: 
       .mul(ring.mul(2.2).add(breath.mul(0.1)))
       .add(hot.mul(ring.mul(1.6).add(breath.mul(0.62))))
       .add(ring.mul(crack).mul(0.4)),
-  ).add(LAKE.mul(pool).mul(0.018));
-  m.roughnessNode = mix(float(0.82), float(0.24), pool);
+  ).add(
+    skyIn(back, vec2(ring.mul(0.06), mx_noise_float(vec3(p.x.mul(3), k.t.mul(0.3), p.z.mul(3))).mul(0.012)))
+      .mul(pool)
+      .mul(1.7),
+  );
+  m.roughnessNode = mix(float(0.8), float(0.42), pool);
   m.normalNode = toView(
     vec3(
       relief.x
+        .mul(pool.oneMinus())
         .add(mx_noise_float(p.mul(3.1)).mul(0.2).mul(pool.oneMinus()))
         .add(ring.mul(0.1))
         .negate(),
       1,
-      relief.y.add(mx_noise_float(p.mul(3.1).add(7)).mul(0.2).mul(pool.oneMinus())).negate(),
+      relief.y
+        .mul(pool.oneMinus())
+        .add(mx_noise_float(p.mul(3.1).add(7)).mul(0.2).mul(pool.oneMinus()))
+        .negate(),
     ).normalize(),
   );
   m.envMapIntensity = 0.8;
@@ -180,7 +192,7 @@ const grow: Land['grow'] = async (k) => {
   }
   {
     const { p, c, r, hot, grey } = floorOf(k),
-      m = clayfloor(k, new THREE.MeshStandardNodeMaterial(), grey.mul(2.2).add(0.42).clamp(0, 1.3), r.xy.sub(0.5).mul(0.6), hot);
+      m = clayfloor(k, back, new THREE.MeshStandardNodeMaterial(), grey.mul(2.2).add(0.42).clamp(0, 1.3), r.xy.sub(0.5).mul(0.6), hot);
     m.colorNode = (m.colorNode as N).add(c.mul(smoothstep(9.3, 7, length(p.xz))).mul(0.12));
     lay(k, m);
   }
@@ -203,7 +215,7 @@ const grow: Land['grow'] = async (k) => {
       );
     }
     geo.computeVertexNormals();
-    const m = clayfloor(k, new THREE.MeshStandardNodeMaterial(), float(1), vec2(0, 0), float(0));
+    const m = clayfloor(k, back, new THREE.MeshStandardNodeMaterial(), float(1), vec2(0, 0), float(0));
     m.transparent = true;
     m.opacityNode = smoothstep(42, 20, length(p.xz));
     const l = new THREE.Mesh(geo, m);
@@ -211,17 +223,57 @@ const grow: Land['grow'] = async (k) => {
     g.add(l);
   }
   roots(k, rnd);
+  columns(k, rnd);
+  arches(k, rnd);
   // The ring stood on pillars once; they have been gnawed through, and every stump shows teeth.
   const put = setter(k, k.masonry('#94808e', 0.55, true, 0.75, vec3(0.05, 0.05, 0.075), { lichen: vec3(0.42, 0.3, 0.2) }));
-  put('pillarC', -6.4, -1.4, -6.6, 0.7, 1);
-  put('pillarB', 6.9, -1.1, -7.4, 2.2, 0.95);
-  put('pillarA', -10.6, -0.5, -9.2, 1, 1.05);
-  put('pillarC', 11.4, -0.9, -9.6, 2.6, 1.05);
+  const stumps = [
+    put('pillarC', -6.4, -1.4, -6.6, 0.7, 1),
+    put('pillarB', 6.9, -1.1, -7.4, 2.2, 0.95),
+    put('pillarA', -10.6, -0.5, -9.2, 1, 1.05),
+    put('pillarC', 11.4, -0.9, -9.6, 2.6, 1.05),
+  ];
   for (let i = 0; i < 30; i++) {
     const a = Math.PI * (1.03 + rnd() * 0.94),
       r = 8.4 + rnd() * 3.4;
     put(`rock${i % 3}`, Math.cos(a) * r, -0.04, Math.sin(a) * r, rnd() * 6, 0.22 + rnd() ** 2 * 0.95);
   }
+  const on = (x: number, z: number, size: number): Seat => ({ at: new THREE.Vector3(x, -0.02, z), up: new THREE.Vector3(0, 1, 0), size }),
+    lit: Seat[] = ledges(stumps, rnd, 5, [0.14, 0.36], 0.4),
+    lumps: Seat[] = [];
+  // mushrooms stand in rings and families, most of them where the roots come out
+  for (const [x, z, n, wide] of [
+    [-4.6, -3.7, 8, 0.6],
+    [4.9, -4, 9, 0.7],
+    [8.2, -4.4, 7, 0.6],
+    [-8, -4.6, 8, 0.7],
+    [-1.4, -7.2, 6, 0.7],
+    [-5.4, 3.5, 6, 0.4],
+    [6, 3.6, 7, 0.45],
+    [0.9, 3.9, 4, 0.3],
+  ])
+    for (let i = 0; i < n; i++)
+      lit.push(
+        on(
+          x + (rnd() + rnd() - 1) * wide * 1.6,
+          z + (rnd() + rnd() - 1) * wide * 0.7,
+          z > 0 ? 0.1 + rnd() * 0.16 : 0.16 + rnd() ** 2 * 0.5,
+        ),
+      );
+  for (const [x, z, s] of [
+    [-3.4, -4.7, 0.3],
+    [-3.05, -4.5, 0.16],
+    [3.5, -5.2, 0.36],
+    [9.3, -3.7, 0.4],
+    [-9.3, -4.2, 0.42],
+    [-8.8, -3.9, 0.2],
+    [0.9, -9.6, 0.5],
+    [-4.2, 3.6, 0.13],
+    [7.3, 3.4, 0.16],
+  ])
+    lumps.push(on(x, z, s));
+  lanterns(k, lit);
+  amber(k, lumps);
   // Light of the floor and the wires is told by the lens: what stands far is only a dark shape.
   const dust = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   {
@@ -266,12 +318,13 @@ export const heart: Land = {
     kick: ['#6fd0f6', 4.8],
     fog: '#2a2338',
     shine: 1.35,
-    wet: 0.3,
+    wet: 0.24,
+    pools: POOLS,
     warm: '#ffb866',
     glare: [2.6, 6, 0.3, '#ffb45c'],
     mist: ['#7a5a70', 0.5],
     tone: { dark: '#e6e0ff', light: '#fff4e2', punch: 1.1, rich: 1.05 },
-    cast: { kind: 'net', power: 0.75, size: 4.8, tint: '#ffb24a', below: true, floor: 0.4, pace: 0.6 },
+    cast: { kind: 'net', power: 0.42, size: 6.4, tint: '#ffb24a', below: true, floor: 0.4, pace: 0.6 },
   },
   // a little current is left: it flickers, and every blow wakes it up
   lamp: (i, power, time, _, jolt) =>

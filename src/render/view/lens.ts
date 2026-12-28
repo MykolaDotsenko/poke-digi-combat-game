@@ -38,6 +38,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import type { N } from '../skin/parts';
 import type { Air } from '../lands/kit';
 import { Patterns, through } from './cast';
+import { hollow, pool } from '../growth';
 
 /** The way of one striking limb across the picture during the latest tick. */
 export interface Smear {
@@ -61,6 +62,8 @@ export class Lens {
   readonly soft = uniform(1);
   /** How much of a mirror the floor is: wet stone a little, ice a lot. */
   readonly wet = uniform(0);
+  /** How much of the floor lies under puddles. */
+  private pools = uniform(0);
   /** Thickness of the drawn line, in points of the picture. */
   readonly ink = uniform(1.6);
   private shape = uniform(16 / 9);
@@ -126,8 +129,12 @@ export class Lens {
     const mirror: N = Fn(([at, seed]: [N, N]) => {
       const seen: N = vec4(0, 0, 0, 0).toVar(),
         eye: N = getViewPosition(at, depth.sample(at).r, back).toVar(),
-        high: N = world.mul(vec4(eye, 1)).y.abs(),
-        floor: N = smoothstep(0.05, 0.015, high).mul(this.wet);
+        spot: N = world.mul(vec4(eye, 1)).toVar(),
+        low: N = smoothstep(0.05, 0.015, spot.y.abs()).toVar(),
+        floor: N = low.mul(this.wet).toVar();
+      If(this.pools.greaterThan(0).and(low.greaterThan(0.01)), () => {
+        floor.assign(low.mul(mix(this.wet, float(0.92), pool(hollow(spot), this.pools))));
+      });
       If(floor.greaterThan(0.01), () => {
         const up: N = view.mul(vec4(0, 1, 0, 0)).xyz,
           dir: N = eye.normalize().toVar(),
@@ -396,8 +403,9 @@ export class Lens {
     this.post.needsUpdate = true;
   }
   /** Takes over the far light, the mist and the colours of an arena. */
-  dress({ glare, mist, tone, cast }: Air) {
+  dress({ glare, mist, tone, cast, pools }: Air) {
     this.patterns.dress(cast);
+    this.pools.value = pools ?? 0;
     this.glare.set(glare[0], glare[1], -60);
     this.beam.value.set(glare[3]).multiplyScalar(glare[2]);
     this.mist.value.set(mist[0]);

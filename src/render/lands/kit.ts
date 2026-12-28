@@ -56,6 +56,8 @@ export interface Air {
   shine: number;
   /** how much of a mirror the floor is: 0 = dry earth, 1 = still water */
   wet: number;
+  /** puddles: how much of the floor they cover, 0..1; each of them is a clear mirror */
+  pools?: number;
   warm: string;
   /** where the light of the far world comes from: metres on the painted plane, its strength and colour; it breaks into beams around everything in its way */
   glare: [x: number, y: number, power: number, tint: string];

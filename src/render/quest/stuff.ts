@@ -62,7 +62,7 @@ export interface Growing {
   /** the last heavy blows; whoever has them sways from the root up */ blows?: N;
 }
 /** Whatever has a root and no weight on it. */
-export const PLANTS = /^(birch|pine|spruce|oak|fern|tree|bush|pear|kalyna|bells|caps|curl)$/;
+export const PLANTS = /^(birch|pine|spruce|oak|fern|tree|bush|pear|kalyna|bloom|bells|caps|curl)$/;
 const from = new THREE.Vector3(),
   size = new THREE.Vector3();
 /** How far the wind and the blows push a whole tree, metres at a metre of height, in the tree's own directions. Reckoned once for each tree. */

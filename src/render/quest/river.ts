@@ -25,7 +25,7 @@ type N = any;
 export const LEVEL = -4.2;
 
 /** Fire or water as far as one sees. It lies still under whoever goes over it: the picture is made from the place, not from the sheet. */
-export function river(t: N, clime: Climate) {
+export function river(t: N, clime: Climate, crust = 0) {
   const m = new THREE.MeshStandardNodeMaterial({ transparent: true }),
     w: N = positionWorld,
     x: N = w.x.add(clime.origin),
@@ -36,8 +36,9 @@ export function river(t: N, clime: Climate) {
     // the skin is torn into floes; between them the fire is white
     fold: N = mx_fractal_noise_float(vec3(at.x.mul(0.8), at.y.mul(0.8), t.mul(0.05)), 3),
     skin: N = mx_fractal_noise_float(vec3(at.x.add(fold.mul(0.9)), at.y.add(fold.mul(1.4)), t.mul(0.07)), 4),
-    seam: N = smoothstep(0.17, 0, abs(skin)),
-    floe: N = smoothstep(0.06, 0.34, abs(skin)),
+    seam: N = smoothstep(0.17 - crust * 0.09, 0, abs(skin)),
+    // `crust` = how much more of it has cooled: the floes are larger and darker
+    floe: N = smoothstep(0.06 - crust * 0.05, 0.34 - crust * 0.2, abs(skin)),
     breath: N = mx_noise_float(vec3(x.mul(0.12), z.mul(0.12), t.mul(0.35)))
       .mul(0.35)
       .add(0.85),

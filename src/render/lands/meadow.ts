@@ -21,8 +21,12 @@ import { HALF, toView, type Land, type N } from './kit';
 import { turfOf } from '../strokes';
 import { gale, ripple } from '../quake';
 import { maze } from '../crust';
+import { cushions, drops, flowers, hollow, ledges, pool, skyIn, type Bloom, type Seat } from '../growth';
+import { sheaves } from '../sheaves';
 import { birds, perches } from '../flock';
 
+/** How much of the old circle lies under rain water. */
+const POOLS = 0.34;
 /** Lightning rods of the meadow: foot x, height, foot z. */
 const RODS: [number, number, number][] = [
   [-5.4, 4.6, -3.6],
@@ -31,6 +35,7 @@ const RODS: [number, number, number][] = [
 
 const grow: Land['grow'] = async (k) => {
   const { g, t, storm, rock, parts } = k,
+    k0 = k,
     [ringC, ringR] = k.ring,
     back = await k.paint('meadow');
   /** Gusts roll over the grass as bands of light. */
@@ -67,26 +72,36 @@ const grow: Land['grow'] = async (k) => {
         .add(0.5),
       far: N = length(p.xz);
     const hot: N = smoothstep(0.18, 0.6, c.r.sub(c.b.mul(2.2)).sub(c.g.mul(0.7))),
-      grey: N = c.dot(vec3(0.3, 0.5, 0.2));
-    const soil: N = smoothstep(0.5, 0.72, n.add(smoothstep(4.5, 9, far).mul(0.38))).mul(hot.oneMinus()),
+      grey: N = c.dot(vec3(0.3, 0.5, 0.2)),
+      deep: N = hollow(p),
+      wet: N = pool(deep, POOLS),
+      // the stone round a puddle is dark with water
+      damp: N = pool(deep, POOLS + 0.13);
+    const soil: N = smoothstep(0.64, 0.78, n.add(smoothstep(5, 9, far).mul(0.38))).mul(hot.oneMinus()),
       curl = maze(p.xz, 1.15),
-      moss: N = smoothstep(0.42, 0.6, n.add(k.z.mul(0.2)).add(curl.ridge.sub(0.5).mul(0.34))).mul(0.86);
-    fm.normalNode = toView(vec3(s.x.negate(), 1, s.y.negate()).normalize());
+      moss: N = smoothstep(0.58, 0.72, n.add(k.z.mul(0.2)).add(curl.ridge.sub(0.5).mul(0.34))).mul(0.86);
+    const ring: N = drops(p, t)
+      .mul(0.22)
+      .add(gale(k0.blows, p, 1.3).mul(0.1));
+    fm.normalNode = toView(vec3(mix(s.x, ring.x, wet).negate(), 1, mix(s.y, ring.y, wet).negate()).normalize());
     const stone: N = mix(
-        vec3(0.7, 0.67, 0.6).mul(grey.mul(2.9).add(0.12)),
+        vec3(0.84, 0.8, 0.76).mul(grey.mul(3.6).add(0.2)),
         vec3(0.17, 0.21, 0.06).mul(curl.ridge.mul(0.45).add(0.75)).mul(curl.lit.mul(0.45).add(1)),
         moss,
       ),
       earth: N = mix(vec3(0.13, 0.085, 0.045), vec3(0.26, 0.22, 0.07), k2.z);
-    fm.colorNode = mix(stone.mul(k.z.mul(0.7).add(0.62)), earth.mul(k.z.mul(0.8).add(0.5)), soil);
-    fm.roughnessNode = mix(r.z.mul(0.5).add(0.38), float(0.95), soil.max(moss));
+    fm.colorNode = mix(stone.mul(k.z.mul(0.7).add(0.62)), earth.mul(k.z.mul(0.8).add(0.5)), soil)
+      .mul(damp.mul(-0.42).add(1))
+      .mul(wet.mul(-0.45).add(1));
+    fm.roughnessNode = mix(mix(mix(r.z.mul(0.5).add(0.38), float(0.95), soil.max(moss)), float(0.34), damp.mul(0.7)), float(0.05), wet);
     const pulse: N = sin(length(p.xz).mul(2.4).sub(t.mul(2.2)))
       .mul(0.5)
       .add(0.5);
     fm.emissiveNode = vec3(0.05, 1, 0.74)
       .mul(hot)
       .mul(pulse.pow(3).mul(1.7).add(0.28))
-      .add(vec3(0.3, 0.9, 1).mul(hot).mul(storm).mul(1.4));
+      .add(vec3(0.3, 0.9, 1).mul(hot).mul(storm).mul(1.4))
+      .add(skyIn(back, ring).mul(wet).mul(1.9));
     fm.envMapIntensity = 0.8;
   }
   const deck = new THREE.Mesh(new THREE.CircleGeometry(9.32, 96).rotateX(-Math.PI / 2), fm);
@@ -135,6 +150,12 @@ const grow: Land['grow'] = async (k) => {
       z = Math.sin(a) * r;
     if (z > -1.7 && z < 1.4) continue;
     for (let k = 0; k < 9; k++) put(x + (rnd() - 0.5) * 0.34, z + (rnd() - 0.5) * 0.34, 0.12 + rnd() * 0.24, 0);
+  }
+  // tufts between the camera and the ring; they stay below the feet of the fighters
+  for (let i = 0; i < 46; i++) {
+    const x = (rnd() - 0.5) * 23,
+      z = 3.5 + rnd() * 2;
+    for (let k = 0; k < 14; k++) put(x + (rnd() - 0.5) * 0.7, z + (rnd() - 0.5) * 0.3, 0.16 + rnd() * 0.34, 0);
   }
   for (let i = spots.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
@@ -219,13 +240,52 @@ const grow: Land['grow'] = async (k) => {
   ];
   const down = set('pillarC', -1.1, 0.3, -9.9, 0, 0.8);
   down.rotation.set(0, -0.4, Math.PI / 2 - 0.04);
+  // ---- what lives here: moss on every stone and in the joints, flowers in the grass, the last sheaves on the field ----
+  const stones: THREE.Mesh[] = [],
+    floor = (x: number, z: number, size: number): Seat => ({ at: new THREE.Vector3(x, 0, z), up: new THREE.Vector3(0, 1, 0), size });
+  const tufts: Seat[] = ledges([...seats, down], rnd, 26, [0.07, 0.26]);
+  for (let i = 0; i < 34; i++) {
+    const a = rnd() * 6.283,
+      r = 5.4 + rnd() * 3.4,
+      x = Math.cos(a) * r * 1.15,
+      z = Math.sin(a) * r;
+    if (z > -2.2 && z < 2.2) continue;
+    // cushions grow in families
+    for (let j = 0; j < 5; j++) tufts.push(floor(x + (rnd() - 0.5) * 0.7, z + (rnd() - 0.5) * 0.4, 0.05 + rnd() ** 2 * 0.17));
+  }
+  const patch = (kind: Bloom, n: number, each: number, spread: number, front = false) => {
+    const all: Seat[] = [];
+    for (let i = 0; i < n; i++) {
+      const cx = (rnd() - 0.5) * (front ? 21 : 24),
+        cz = front ? 3.7 + rnd() * 1.5 : -3.4 - rnd() ** 1.2 * 8;
+      for (let j = 0; j < each; j++) {
+        const x = cx + (rnd() + rnd() - 1) * spread,
+          z = cz + (rnd() + rnd() - 1) * spread * 0.6;
+        all.push({
+          ...floor(x, z, (front ? 0.24 : 0.4) + rnd() * 0.24),
+          at: new THREE.Vector3(x, Math.hypot(x, z) > 8.6 ? height(x, z) : 0, z),
+        });
+      }
+    }
+    return all;
+  };
+  flowers(k, 'poppy', [...patch('poppy', 13, 9, 1.3), ...patch('poppy', 6, 5, 0.6, true)]);
+  flowers(k, 'cornflower', [...patch('cornflower', 11, 9, 1.1), ...patch('cornflower', 5, 6, 0.5, true)]);
+  flowers(k, 'daisy', [...patch('daisy', 10, 10, 1.2), ...patch('daisy', 7, 6, 0.5, true)]);
+  sheaves(k, height, rnd);
   birds(k, [...perches(seats, rnd, 3), ...perches([down], rnd, 4)], { back: '#2b3140', belly: '#d8b070', glow: '#1fbfa0' }, rnd);
   for (let i = 0; i < 22; i++) {
     const a = Math.PI * (1.05 + rnd() * 0.9),
       r = 7.7 + rnd() * 2.4,
       q = set(`rock${i % 3}`, Math.cos(a) * r, 0.02, Math.sin(a) * r, rnd() * 6, 0.25 + rnd() ** 2 * 1.1);
     q.rotation.x = rnd() * 3;
+    stones.push(q);
   }
+  cushions(k, [...tufts, ...ledges(stones, rnd, 5, [0.05, 0.16])], {
+    deep: vec3(0.022, 0.05, 0.01),
+    tip: vec3(0.3, 0.42, 0.06),
+    rim: vec3(0.42, 0.5, 0.12),
+  });
   // ---- lightning rods with a caught storm on top ----
   const iron = new THREE.MeshStandardNodeMaterial({ metalness: 1 });
   {
@@ -329,6 +389,7 @@ export const meadow: Land = {
     fog: '#7c7466',
     shine: 3.4,
     wet: 0.16,
+    pools: POOLS,
     warm: '#ff5a28',
     glare: [7, 6, 0.85, '#ffdc9c'],
     mist: ['#d8b27c', 0.55],

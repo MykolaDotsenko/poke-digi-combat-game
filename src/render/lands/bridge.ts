@@ -1,11 +1,61 @@
 import * as THREE from 'three/webgpu';
-import { vec3 } from 'three/tsl';
+import {
+  Fn,
+  If,
+  float,
+  mix,
+  mx_fractal_noise_float,
+  mx_noise_float,
+  normalWorld,
+  positionWorld,
+  sin,
+  smoothstep,
+  vec3,
+  vec4,
+} from 'three/tsl';
 import { LEVEL, river, tongue } from '../quest/river';
 import { riverAir as clime } from '../quest/climes/bridge';
 import { heavens } from '../quest/heavens';
 import { span } from '../quest/span';
 import { PLANTS, mood, parts, stuff } from '../quest/stuff';
-import type { Air, Land } from './kit';
+import { dice, type Air, type Land, type N } from './kit';
+import { fine } from '../crust';
+import { berried } from '../growth';
+import { ripple } from '../quake';
+
+/**
+ * Wood that has burnt for a thousand years: coal broken into squares, and ash on whatever looks up. Where fire has not come yet the red wood of
+ * viburnum still shows. `skin` gives the colour, and in the last place how much fire looks out of the cracks.
+ */
+const burnt = (paint: N): N =>
+  Fn(() => {
+    const w: N = positionWorld,
+      wood: N = (paint as N).xyz.toVar(),
+      up: N = (normalWorld as N).y.toVar(),
+      out: N = vec4(0, 0, 0, 0).toVar();
+    If(fine.greaterThan(0.5), () => {
+      const grain: N = mx_fractal_noise_float(w.mul(vec3(5.5, 9, 1.1)), 3),
+        slow: N = mx_noise_float(w.mul(0.75).add(4)),
+        // coal cracks across the log and along it
+        rift: N = mx_noise_float(w.mul(vec3(3.4, 3.4, 5.2)).add(grain.mul(0.5))).abs(),
+        ash: N = smoothstep(0.35, 0.95, up.add(slow.mul(0.4)).add(grain.mul(0.35))),
+        coal: N = mix(vec3(0.035, 0.028, 0.045), vec3(0.17, 0.12, 0.15), grain.mul(0.5).add(0.5)),
+        alive: N = smoothstep(0.3, 0.55, slow.add(grain.mul(0.2))),
+        c: N = mix(mix(coal, wood.mul(0.75), alive.mul(0.6)), vec3(0.42, 0.38, 0.46), ash.mul(0.62));
+      out.assign(
+        vec4(c.mul(smoothstep(0.07, 0.01, rift).mul(-0.7).add(1)), smoothstep(0.045, 0.004, rift).mul(smoothstep(0.35, -0.15, slow))),
+      );
+    }).Else(() => {
+      const rift: N = mx_noise_float(w.mul(vec3(3.4, 3.4, 3.2)));
+      out.assign(
+        vec4(
+          mix(vec3(0.09, 0.07, 0.09), vec3(0.29, 0.25, 0.31), smoothstep(0.3, 1, up).mul(0.8)).mul(rift.mul(0.5).add(1)),
+          smoothstep(0.045, 0.004, rift.abs()).mul(0.3),
+        ),
+      );
+    });
+    return out;
+  })();
 
 /** The red-hot bridge over the river of fire, at night. The adventure comes here from its burnt bank. */
 
@@ -30,14 +80,29 @@ const grow: Land['grow'] = async (k) => {
   const things = await parts('bridge'),
     hot = mood('#ff5a1c'),
     quiet = mood('#ff6a24'),
+    ember = stuff(k.t, hot),
     mat = stuff(k.t, quiet),
     alive = stuff(k.t, quiet, undefined, undefined, { blows: k.blows }),
-    flood = river(k.t, clime);
+    flood = river(k.t, clime, 0.7),
+    rnd = dice(43);
+  things.set('bloom', berried(things.get('bloom')!, rnd, 26));
+  let skin!: N;
+  const wood = stuff(k.t, hot, float(0) as N, (_q, paint) => (skin = burnt(paint)).xyz),
+    w: N = positionWorld,
+    breath: N = sin(k.t.mul(0.9).add(w.x.mul(0.7)).add(w.z))
+      .mul(0.4)
+      .add(0.75);
+  // fire asleep in the cracks; a blow wakes it
+  wood.emissiveNode = (wood.emissiveNode as N).mul(0.45).add(
+    vec3(1.5, 0.3, 0.03)
+      .mul(skin.w)
+      .mul(breath.add(ripple(k.blows, w, 1.8, 1.1).mul(4))),
+  );
   near.add(
     flood,
     span(
       things,
-      stuff(k.t, hot),
+      wood,
       [
         [-28, 0, 0, 0],
         [0, 0, 28, 0],
@@ -46,18 +111,26 @@ const grow: Land['grow'] = async (k) => {
     ),
   );
   // the bridge is two decks wide here: the little ones watch from behind the rail
-  const rear = span(things, stuff(k.t, hot), [[-28, -0.02, 28, -0.02]], [[-40, 40]]);
+  const rear = span(things, wood, [[-28, -0.02, 28, -0.02]], [[-40, 40]]);
   rear.position.z = -4;
   near.add(rear);
   const put = (name: string, x: number, y: number, z: number, turn: number, size: number, own = mat) => {
-    const o = new THREE.Mesh(things.get(name)!, PLANTS.test(name) ? alive : own);
-    o.position.set(x, y, z);
-    o.rotation.y = turn;
-    o.scale.setScalar(size);
-    o.castShadow = z > -9;
-    o.receiveShadow = true;
-    near.add(o);
-  };
+      const o = new THREE.Mesh(things.get(name)!, PLANTS.test(name) ? alive : own);
+      o.position.set(x, y, z);
+      o.rotation.y = turn;
+      o.scale.setScalar(size);
+      o.castShadow = z > -9;
+      o.receiveShadow = true;
+      near.add(o);
+      return o;
+    },
+    // what a plain picture does without
+    extra: THREE.Object3D[] = [],
+    shady: THREE.Object3D[] = [];
+  k.lush.push((n) => {
+    for (const o of extra) o.visible = n > 0.6;
+    for (const o of shady) o.castShadow = n > 0.6;
+  });
   // a carved gate on the left, islands of basalt with viburnum on them behind the rail
   put('tower', -10.4, -0.05, -0.2, 0.72, 1, stuff(k.t, hot));
   for (const [x, z, s] of [
@@ -71,6 +144,20 @@ const grow: Land['grow'] = async (k) => {
     put('basalt', x + 1.5 * s, LEVEL - 0.9, z - 0.6, x + 2, s * 0.8);
     put('kalyna', x - 0.2, LEVEL + s * 1.15, z + 0.4, x, 1.1);
   }
+  // viburnum does not burn: it stands on columns of its own, as high as the planks
+  for (const [x, z, size, main] of [
+    [-7.4, -7.9, 1.5, 1],
+    [-2.7, -8.6, 1.25, 0],
+    [3.4, -8.2, 1.4, 1],
+    [8.6, -7.8, 1.6, 1],
+  ] as const) {
+    const own = [put('raft', x, -0.35, z, x, 1.05), put('bloom', x, -0.42, z, x * 2, size)];
+    extra.push(put('basalt', x + 1.1, -2.6, z - 0.7, x * 2, 1.1), ...(main ? [] : own));
+    shady.push(...own);
+  }
+  // coals that fell out of the beams
+  for (let i = 0; i < 16; i++)
+    extra.push(put('bomb', (rnd() - 0.5) * 24, 0.02, i % 3 ? -2.6 - rnd() * 3 : 2.1, rnd() * 6, 0.12 + rnd() ** 2 * 0.26, ember));
   const jets = SPOUTS.map(([x, z, h], i) => {
     const f = tongue(k.t, 2.4, h, i + 3, { column: true, wild: 1.6 });
     f.mesh.position.set(x, LEVEL - 0.2, z);
@@ -99,7 +186,12 @@ const grow: Land['grow'] = async (k) => {
 export const bridge: Land = {
   air: {
     ...(clime.air(clime.at(clime.origin.value)) as Air),
-    cast: { kind: 'net', power: 0.9, size: 4.6, tint: '#ff7430', below: true, floor: 0.3, pace: 0.8 },
+    // the moon is stronger here than on the way: cold from above, hot from below
+    sky: ['#7a86d8', 1.5],
+    rift: ['#a8c0ff', 5],
+    kick: ['#ff9a58', 3.4],
+    ground: '#8a3216',
+    cast: { kind: 'net', power: 0.5, size: 5.6, tint: '#ff7430', below: true, floor: 0.3, pace: 0.8 },
   },
   ground: { dust: '#7a4a42', crumbs: ['#3a1c1a', '#8a4a2c'] },
   wound: { dark: '#120606', glow: '#ff7a2a', shine: 1.6, cool: 1.8, heal: 14 },
