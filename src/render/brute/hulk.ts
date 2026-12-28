@@ -4,7 +4,7 @@ import { Cub } from '../cub';
 import { MM } from '../units';
 import { moveOf, stageOf } from '../../sim/fighter';
 import { heap } from '../skin/clay';
-import { below, open, type Boss, FULL } from '../../sim/giant';
+import { below, open, type Mole, FULL } from '../../sim/giant';
 import { BEASTS } from '../../cast';
 import type { CharId, Fighter } from '../../sim/types';
 import { KEYS, clock, put, rest, through, type Full, type Pose } from '../pup/pose';
@@ -51,7 +51,7 @@ export interface Pulse {
   time: number;
   stopped: boolean;
   foe?: Fighter;
-  boss?: Boss;
+  boss?: Mole;
   blow: { zone: number; hard: boolean; side: number };
 }
 

@@ -125,6 +125,13 @@ if (location.hash === '#shrine') {
   cfg.chapter[cfg.me] = 'shrine';
   if (cfg.trip?.chapter !== 'shrine') cfg.trip = null;
 }
+/** A link straight to the one who ate his own name. */
+if (location.hash === '#serpent') {
+  early.add('nenaid');
+  cfg.mode = 'road';
+  cfg.chapter[cfg.me] = 'nenaid';
+  if (cfg.trip?.chapter !== 'nenaid') cfg.trip = null;
+}
 /** A link that opens all the last scenes in the story. */
 if (location.hash === '#finals') early.add('finals');
 const run = (seq: [number, number, number?][], until?: (w: World) => boolean) => {
@@ -162,7 +169,7 @@ Object.assign(window, {
     still: () => {
       live.ai[1] = undefined;
     },
-    film: (c?: CharId) => (c ? play(chapterOf(c).film!, true, () => {}) : screen(() => void toHome())),
+    film: (c?: CharId, id?: string) => (c ? play(chapterOf(c, id).film!, true, () => {}) : screen(() => void toHome())),
     seek,
     saga: (i = 0) => legend(() => void toHome(), i),
     /** The adventure: sets out, walks with exact presses, answers with the state of things. */

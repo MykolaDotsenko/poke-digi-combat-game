@@ -2,6 +2,7 @@ import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type Fighter, ty
 import { rage, backOf, def, defends, denned, hush, rim, slick, stuck, waits } from './fighter';
 import { knotsOf } from './strings';
 import { set } from './state';
+import { wyrmOf } from './wyrm';
 import { AIM, ASCEND, BUFFER, BURST, CHAIN, EVOLVE, FREE, FREEZE, METER, PARRY, PRESS, SHAKE, SUPER, SURGE_TICKS } from './constants';
 
 /** From buttons to moves: strings typed ahead, directions, jumps and dashes. */
@@ -270,7 +271,8 @@ export function control(w: World, i: 0 | 1, input: number) {
     const goes = (x: string) => !!m.cancel?.includes(x === 'epic' ? 'super' : x);
     // A learned string goes first, unless a direction asks for a blow that is possible here.
     const path = `${f.path} ${keyOf(f.buf)}`,
-      knot = f.path && id ? knotsOf(f)[path] : undefined,
+      // without songs nothing keeps time: the next blow of a string does not come by itself
+      knot = f.path && id && !(i === 0 && wyrmOf(w)?.mute) ? knotsOf(f)[path] : undefined,
       asked = (f.bufDir & (D | L | R)) !== 0 && goes(id);
     if (knot && !asked) return start(w, i, knot.move, path);
     if (id && f.buf === LIGHT && !goes(id)) id = CHAIN[f.move] ?? id;

@@ -22,6 +22,7 @@ const TINT: Record<Element, string> = {
   honey: '#ffc23a',
   forge: '#ff8a3c',
   hush: '#c3bcff',
+  void: '#9fd8e6',
 };
 /** Seconds of light before the beast in it is gone. */
 const TAKEN = 1.15;

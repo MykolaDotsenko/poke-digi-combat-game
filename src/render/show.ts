@@ -14,6 +14,7 @@ import { god } from '../kin/god/show';
 import { drake } from '../kin/drake/show';
 import { crane } from '../kin/crane/show';
 import { mole } from '../kin/mole/show';
+import { wyrm } from '../kin/wyrm/show';
 
 /** One tick of a move. `n` counts from the first active tick, `st` is 0 startup, 1 active, 2 recovery; places are in metres. */
 export interface Act {
@@ -95,6 +96,6 @@ export const showFor = (f: Pick<Fighter, 'char' | 'form'>): Show => {
   return s;
 };
 export const showOf = aspect<Show>(
-  { lynx, wolf, squirrel, bear, drake, crane, desman, god, mole },
+  { lynx, wolf, squirrel, bear, drake, crane, desman, god, mole, wyrm },
   import.meta.glob('../cast/*/show.ts', { eager: true, import: 'default' }),
 );

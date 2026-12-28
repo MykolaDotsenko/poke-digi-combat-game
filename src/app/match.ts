@@ -1,3 +1,4 @@
+import { quietBorder } from '../render/saga/border';
 import { CUB } from '../sim/constants';
 import { $, call, coach, cut, game, go, hud, idle, input, live, menu, opt, sound, tip, touch, view } from './desk';
 import { cfg, save, type Stage } from './settings';
@@ -73,6 +74,7 @@ export const guest = () => (cfg.done.some((d) => d.endsWith('/root')) ? BOSSES[0
 export const guests = (): CharId[] => [
   ...(guest() ? [guest()!] : []),
   ...(cfg.done.some((d) => d.endsWith('/shrine')) ? [VILLAINS[0]] : []),
+  ...(cfg.done.some((d) => d.endsWith('/nenaid')) ? [BOSSES[1]] : []),
 ];
 /** The fight begins once more without a look at the two. */
 let retry = false;
@@ -129,6 +131,7 @@ export async function begin(demo: boolean, dex: CharId | null = null, meet = fal
   // From here to the end nothing waits, so the old picture gives way to the new one in a single step.
   opt.dex = dex;
   opt.film = opt.third = null;
+  quietBorder();
   view.daylight(where, null);
   enter();
   live.guest = next?.name ?? (echo ? 'Відлуння' : '');

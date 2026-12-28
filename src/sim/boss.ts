@@ -36,15 +36,17 @@ import {
   tear,
   tell,
   WALL,
-  type Boss,
+  type Mole,
 } from './giant';
+import { bruise, gag, hunt, taste } from './hunger';
+import type { Wyrm } from './wyrm';
 
 /** His mind: what he hears, what he decides, how he eats. What he is and what the others need to know of him is in giant.ts. */
 /** How fast he swims through the ground, and how near the middle of the ring he has to come up. */
 const SWIM = 118;
 
 /** Steps, leaps, landings and blows are sounds. Whoever stands, crouches or holds a guard makes none. */
-function listen(w: World, b: Boss) {
+function listen(w: World, b: Mole) {
   const p = w.f[0],
     landed = b.up && p.y === 0;
   b.up = p.y > 0;
@@ -60,7 +62,7 @@ function listen(w: World, b: Boss) {
   b.since = 0;
 }
 /** A few mouthfuls with pauses between them only make him stronger. */
-function digest(w: World, b: Boss, f: Fighter) {
+function digest(w: World, b: Mole, f: Fighter) {
   b.fed++;
   if (b.fed > 55 && f.combo) f.combo = f.comboDamage = 0;
   if (open(f) || b.fed < HOLD || !b.belly) return;
@@ -72,7 +74,8 @@ function digest(w: World, b: Boss, f: Fighter) {
 
 /** One tick of his mind; it stands where a player's buttons would be. */
 export function mind(w: World, live: boolean) {
-  const b = w.boss!,
+  if (w.boss!.kind === 'wyrm') return hunt(w, w.boss as Wyrm, live);
+  const b = w.boss as Mole,
     f = w.f[1];
   f.guard = GUARD_MAX;
   f.meter = 0;
@@ -106,7 +109,7 @@ export function mind(w: World, live: boolean) {
 }
 
 /** There was somebody in there. It taps, comes closer, and cannot hurt anybody. */
-function little(w: World, b: Boss, f: Fighter) {
+function little(w: World, b: Mole, f: Fighter) {
   const p = w.f[0],
     dx = p.x - f.x,
     m = moveOf(f);
@@ -132,7 +135,7 @@ function little(w: World, b: Boss, f: Fighter) {
   f.vx = go ? f.facing * def(f).walk : 0;
 }
 
-function decide(w: World, b: Boss, f: Fighter, dx: number) {
+function decide(w: World, b: Mole, f: Fighter, dx: number) {
   const dist = Math.abs(dx),
     behind = dx * f.facing < 0,
     room = rim(w) - f.x * Math.sign(dx || f.facing);
@@ -183,7 +186,7 @@ function decide(w: World, b: Boss, f: Fighter, dx: number) {
   }
   go(w, b, id);
 }
-function go(w: World, b: Boss, id: string) {
+function go(w: World, b: Mole, id: string) {
   b.row = id === b.last ? b.row + 1 : 1;
   b.last = id;
   b.wait = PAUSE[b.level] - 6 * b.might;
@@ -192,7 +195,7 @@ function go(w: World, b: Boss, id: string) {
 }
 
 /** What his longer moves do on the way. */
-function act(w: World, b: Boss, f: Fighter) {
+function act(w: World, b: Mole, f: Fighter) {
   const m = moveOf(f)!,
     { t } = f,
     p = w.f[0];
@@ -308,7 +311,7 @@ function act(w: World, b: Boss, f: Fighter) {
 }
 
 /** Too much at once: down he sits. */
-function burst(w: World, b: Boss, f: Fighter) {
+function burst(w: World, b: Mole, f: Fighter) {
   b.belly = FULL;
   b.last = 'gorge';
   b.wait = 26;
@@ -320,7 +323,8 @@ function burst(w: World, b: Boss, f: Fighter) {
 
 /** A blow that lands on him. Answers whether it was one, or only a try to lift him. */
 export function feed(w: World, m: Move, base: number, x: number, y: number, dir: number, shot: boolean): boolean {
-  const b = w.boss!,
+  if (w.boss!.kind === 'wyrm') return bruise(w, w.boss as Wyrm, m, base, x, y, dir, shot);
+  const b = w.boss as Mole,
     [a, f] = w.f,
     last = m.id === 'finale',
     el = def(a).element;
@@ -404,14 +408,19 @@ export function feed(w: World, m: Move, base: number, x: number, y: number, dir:
   }
   return true;
 }
+/** A blow of his was turned aside, or came back to him. */
+export const rebuff = (w: World, ticks: number) => (w.boss!.kind === 'wyrm' ? gag(w, w.boss as Wyrm, w.f[1], ticks) : jar(w, ticks));
 /** His bite drinks the light out of whoever it closes on, even through a guard. */
 export function drink(w: World, m: Move) {
   const e = w.events[w.events.length - 1];
-  if (m.id !== 'bite' || (e?.type !== 'hit' && e?.type !== 'block')) return;
+  if (w.boss!.kind === 'wyrm' || m.id !== 'bite' || (e?.type !== 'hit' && e?.type !== 'block')) return;
   const p = w.f[0],
     n = Math.min(p.meter, e.type === 'hit' ? 320 : 110);
   p.meter -= n;
-  w.boss!.gut += e.type === 'hit' ? 420 : 140;
-  if (w.boss!.gut >= STRONGER) grow(w, w.boss!, w.f[1]);
+  const b = w.boss as Mole;
+  b.gut += e.type === 'hit' ? 420 : 140;
+  if (b.gut >= STRONGER) grow(w, b, w.f[1]);
   tell(w, 'drain', p.x, 1000, n / 320);
 }
+/** One of his has landed on somebody without a guard. */
+export const tasted = (w: World, m: Move) => w.boss!.kind === 'wyrm' && taste(w, w.boss as Wyrm, m);

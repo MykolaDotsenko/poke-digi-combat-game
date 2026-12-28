@@ -7,9 +7,11 @@ import { DEX, ECHO, VOW } from '../story';
 import { KIND, NAME, stageName } from './words';
 import { maxHp } from '../sim/fighter';
 import { isBoss, type World } from '../sim/types';
-import type { Deed } from '../sim/giant';
+import { tame, type Deed } from '../sim/giant';
 import { cfg, save } from './settings';
 import { warn } from './hazards';
+import { DEEDS as HUNGERS } from './names';
+import { wyrmOf } from '../sim/wyrm';
 import { BEASTS } from '../cast';
 import { judging } from '../sim/doom';
 import { over } from './result';
@@ -40,7 +42,7 @@ function acclaim(w: World, late = 2100) {
     const name = (w.winner && live.guest) || stageName(f.char, f.form + 1);
     say(`${name} перемагає`, true);
     sound.hail('winner', name, { good: !w.winner || cfg.mode === 'duo', clean: f.hp >= maxHp(f) });
-    if (f.hp >= maxHp(f)) note(w.winner, 'Ані подряпини!', true, true);
+    if (f.hp >= maxHp(f) && !tame(w)) note(w.winner, 'Ані подряпини!', true, true);
   }, late);
 }
 /** What the giant from under the bottom does, in a word: praise for the player on the left, a warning on the right. */
@@ -59,13 +61,19 @@ const DEEDS: Partial<Record<Deed, readonly [by: 0 | 1, text: string]>> = {
   fed: [0, 'Наївся'],
 };
 function deed(what: Deed) {
-  const d = DEEDS[what];
+  const d = (wyrmOf(live.world) ? HUNGERS : DEEDS)[what];
+  if (what === 'come') banner(1, DEX.nenaid.stages[live.world.f[1].form + 1].name, 'Голова Ненаїда');
+  if (what === 'yield') banner(1, 'Ненаїд', 'Йому більше нічого кусати');
+  if (what === 'unname') {
+    banner(1, 'Наїд', 'Відкусив від свого імені «не»');
+    if (opt.flash) flash.animate([{ opacity: 0.8 }, { opacity: 0 }], 1200);
+  }
   if (what === 'shed') {
     banner(1, DEX[live.world.f[1].char].stages[0].name, 'Ось хто стукав');
     if (opt.flash) flash.animate([{ opacity: 0.85 }, { opacity: 0 }], 900);
   }
   if (d) note(d[0], d[1], true, d[0] === 0);
-  if (/^(surface|belch|stone|loose|shed)$/.test(what)) input.buzz(60, 0.8);
+  if (/^(surface|belch|stone|loose|shed|land|pound|held|bound)$/.test(what)) input.buzz(60, 0.8);
   else if (what === 'rap') input.buzz(20, 0.5);
 }
 export function react() {
@@ -113,8 +121,8 @@ export function react() {
       }
     } else if (e.type === 'ko') {
       // nobody has knocked the little one out: he is asleep
-      const asleep = live.world.boss?.stage === 3 && !live.world.winner;
-      say(asleep ? 'Заснув' : live.world.winner < 0 ? 'Нічия!' : 'Нокаут!', true);
+      const asleep = tame(live.world);
+      say(asleep ? (wyrmOf(live.world) ? 'Наївся' : 'Заснув') : live.world.winner < 0 ? 'Нічия!' : 'Нокаут!', true);
       // whoever may still pass a sentence is praised afterwards
       if (live.world.winner >= 0 && !judging(live.world)) acclaim(live.world);
       live.slowmo = live.world.f.some((f) => f.rounds >= live.world.wins) ? 1.9 : 0.9;

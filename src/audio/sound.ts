@@ -1,3 +1,4 @@
+import { tame } from '../sim/giant';
 import { BOSSES, type CharId } from '../sim/types';
 import { Throat } from './throat';
 import type { GameEvent, World } from '../sim/types';
@@ -25,7 +26,11 @@ export class Sound extends Throat {
     }
     this.out = this.sfx;
     this.floor(w);
+    const gone = w.phase === 'fight' && w.boss?.kind === 'wyrm' && w.boss.mute > 0;
+    if (gone !== this.gone && w.phase === 'fight') this.score?.swallow(gone);
+    this.gone = gone;
   }
+  /** the music is in somebody's belly */ private gone = false;
   /** Where we are, and where the ear already is. */
   private place: Locale = 'temple';
   private heard?: Locale;
@@ -412,7 +417,7 @@ export class Sound extends Throat {
         break;
       case 'ko':
         this.score?.close();
-        if (w.boss?.stage === 3 && !w.winner) break;
+        if (tame(w)) break;
         this.herald?.fall(w.winner < 0);
         if (w.winner >= 0) this.shout(whoIs(w.f[1 - w.winner]), 0.9, 0.7);
         this.tone('sine', 220, 28, t, 1.1, 1);

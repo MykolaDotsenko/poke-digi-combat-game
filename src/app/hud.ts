@@ -9,7 +9,10 @@ import { stringsOf } from '../sim/strings';
 import { keysOf } from './help';
 import { BURST, DROWSE, GUARD_MAX, METER, SUPER, SURGE_TICKS } from '../sim/constants';
 import { maxHp } from '../sim/fighter';
-import { FULL, open } from '../sim/giant';
+import { FULL, open, type Mole } from '../sim/giant';
+import { wyrmOf } from '../sim/wyrm';
+import { bars, clear, counsel, state, title } from './hungers';
+import { gnawed } from './names';
 import { DEX } from '../story';
 import { again } from './calls';
 import { heated, kindle, type Heat } from './faces';
@@ -36,7 +39,8 @@ function drawTip() {
     head = `${cfg.mode === 'duo' ? `Гравець ${judge + 1}. ` : ''}Обери за ${Math.max(1, Math.ceil((OFFER - doom!.t) / 60))} с`;
     text = `${input.name(SURGE, judge)}: присуд «${BEASTS[live.world.f[judge].char].doom!.name}». ${input.name(GUARD, judge)}: милість`;
   } else if (live.world.boss) {
-    if (live.world.phase === 'fight') [head, text] = whisper(live.world);
+    if (live.world.phase === 'fight')
+      [head, text] = wyrmOf(live.world) ? counsel(live.world, live.trip?.falls ?? 0) : whisper(live.world, live.world.boss as Mole);
   } else if (l && live.world.phase === 'fight') {
     head = coach.resting ? 'Є!' : `${coach.i + 1}/${LESSONS.length}. ${l.task}${coach.progress()}`;
     text = coach.resting ? l.task : l.how(n);
@@ -100,9 +104,8 @@ const WORDS: Record<string, readonly [string, string]> = {
   shed: ['Вихлуна: «Світло йде додому»', 'Не бий. Подивися'],
   little: ['Вихлуна: «Не бійся його. Він просто голодний»', 'Підійди й дай йому один легкий удар: це остання ложка'],
 };
-function whisper(w: World): [string, string] {
+function whisper(w: World, b: Mole): [string, string] {
   const f = w.f[1],
-    b = w.boss!,
     at = f.state === 'attack' ? f.move : '',
     now =
       b.stage === 3
@@ -166,11 +169,14 @@ export function drawHud(dt: number) {
       live.world.f[0].surge > 0 ||
       (live.world.f[0].combo > 1 && live.world.f[0].meter >= BURST),
   );
+  const wyrm = wyrmOf(live.world);
+  if (wyrm) bars(wyrm);
+  else clear();
   live.world.f.forEach((f, i) => {
     const p = `p${i + 1}`,
       v = f.hp / maxHp(f),
       box = $(`.side.${p} .hp`);
-    const nm = (i && live.guest) || DEX[f.char].stages[f.form + 1].name,
+    const nm = i && wyrm ? title(wyrm) : gnawed((i && live.guest) || DEX[f.char].stages[f.form + 1].name, i ? 0 : (wyrm?.lost ?? 0)),
       ne = $(`.side.${p} .name`);
     if (ne.textContent !== nm) {
       ne.textContent = nm;
@@ -222,9 +228,10 @@ export function drawHud(dt: number) {
     m.classList.toggle('full', full);
     m.classList.toggle('divine', f.form === 2);
     m.classList.toggle('half', !full && f.meter >= SUPER);
-    if (i && live.world.boss) {
+    if (i && wyrm) state(wyrm, m);
+    else if (i && live.world.boss) {
       // His bar is his belly: full to the brim, he has to sit down.
-      const { belly, might, cords, stage } = live.world.boss,
+      const { belly, might, cords, stage } = live.world.boss as Mole,
         soft = open(f);
       m.classList.remove('divine', 'half');
       m.classList.toggle('full', soft);

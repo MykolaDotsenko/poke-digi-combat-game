@@ -5,6 +5,7 @@ import { drake } from '../kin/drake/look';
 import { god } from '../kin/god/look';
 import { lynx } from '../kin/lynx/look';
 import { mole } from '../kin/mole/look';
+import { wyrm } from '../kin/wyrm/look';
 import { wolf } from '../kin/wolf/look';
 import { squirrel } from '../kin/squirrel/look';
 import { bear } from '../kin/bear/look';
@@ -117,6 +118,6 @@ export interface Look {
   regalia(s: Smith): void;
 }
 export const lookOf = aspect<Look>(
-  { lynx, wolf, squirrel, bear, drake, crane, desman, god, mole },
+  { lynx, wolf, squirrel, bear, drake, crane, desman, god, mole, wyrm },
   import.meta.glob('../cast/*/look.ts', { eager: true, import: 'default' }),
 );

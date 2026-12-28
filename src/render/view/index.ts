@@ -1,3 +1,6 @@
+import { border } from '../saga/border';
+import { MORNING } from '../lands/mezha';
+import { maxHp } from '../../sim/fighter';
 import { Report } from './report';
 import * as THREE from 'three/webgpu';
 import type { Fighter, World } from '../../sim/types';
@@ -5,6 +8,7 @@ import { Rig } from '../rig';
 import { Pup } from '../pup';
 import type { Fuss, Habit, Leisure, Whim } from '../habit';
 import type { Who } from '../../audio/voice';
+import { Hydra } from '../hydra';
 import { Brute } from '../brute';
 import { Breather } from '../breather';
 import { BREAK, ENTRY } from '../../sim/constants';
@@ -32,7 +36,8 @@ export class View extends Report {
     const m = this.moment(w);
     this.steps = ticks;
     this.stage.rays.value +=
-      ((w.freeze > 0 ? 1 : m.cinema || m.after || w.doom?.stage === 'play' ? 0 : this.stage.rays.value) - this.stage.rays.value) *
+      ((w.freeze > 0 ? 1 : m.cinema || m.after || w.doom?.stage === 'play' || w.f[1].char === 'nenaid' ? 0 : this.stage.rays.value) -
+        this.stage.rays.value) *
       Math.min(1, dt * 12);
     if (m.holy) this.stage.rays.value *= m.holy < BREAK ? 0.15 : 0.55; // still air first, then the light breaks out
     this.drama +=
@@ -92,8 +97,12 @@ export class View extends Report {
       // In the finale freeze only the attacker keeps moving, into its charge pose.
       const own = w.freeze > 0 && w.freezeBy === i;
       const r = this.rigs[i];
-      if (r instanceof Brute) r.boss = w.boss;
-      else if (!this.opt.film) (r as Rig).lounge(this.idle(w, i), i);
+      if (r instanceof Brute) r.boss = w.boss?.kind === 'mole' ? w.boss : undefined;
+      else if (r instanceof Hydra) {
+        r.boss = w.boss?.kind === 'wyrm' ? w.boss : undefined;
+        r.shots = w.shots;
+        this.shore(w);
+      } else if (!this.opt.film) (r as Rig).lounge(this.idle(w, i), i);
       if (!this.judge.lives(w, i)) {
         this.judge.shape(w, i);
         continue;
@@ -150,6 +159,18 @@ export class View extends Report {
     this.rigs.forEach((r, i) => (this.fx.herds[i] = r instanceof Rig ? r.herd : undefined));
     this.fx.shots(w.shots);
     this.fx.update(w.hitstop > 0 ? dt * 0.35 : dt, time);
+  }
+  /** The arena at the Border follows the serpent: a deeper furrow, no light, and at the end a morning. */
+  private shore(w: World) {
+    const b = w.boss;
+    if (b?.kind !== 'wyrm') return;
+    const f = w.f[1],
+      left = b.stage ? f.hp / maxHp(f) : 1,
+      fed = b.stage === 2 && (f.state === 'ko' || (f.state === 'attack' && f.t >= 60));
+    border.cut = b.stage ? 1 - left * 0.4 : b.heads.filter((h) => h.held).length * 0.18;
+    border.dark = b.dark ? 1 : 0;
+    if (fed && !border.dawn) this.daylight('mezha', MORNING);
+    border.dawn = fed ? 1 : 0;
   }
   /** In the menu the two of them play little scenes; then they are not where the rules left them. */
   private direct(w: World, ticks: number) {
@@ -254,8 +275,11 @@ export class View extends Report {
   private display() {
     const at = this.opt.focus,
       all = [this.cubs[0], this.rigs[0], this.rigs[1], this.crown];
+    // the serpent has no young: what it is without its hunger is its first neck, asleep
+    if (!at && !all[0]) [all[0], all[1]] = [all[1], all[0]] as unknown as typeof all;
     if (at !== this.shown) {
       if (this.shown >= 0 && at) (all[at] as Rig).greet();
+      if (this.rigs[0] instanceof Hydra) this.rigs[0].quiet(!at);
       this.shown = at;
       this.turned = 0;
     }

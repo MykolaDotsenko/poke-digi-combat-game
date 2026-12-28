@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { below, FULL, open, type Deed } from '../src/sim/giant';
+import { below, FULL, open, type Deed, type Mole } from '../src/sim/giant';
 import { createWorld, step } from '../src/sim/world';
 import { CAST, D, GUARD, HEAVY, L, LIGHT, R, SPECIAL, type CharId, type World } from '../src/sim/types';
 import { ARENAS, COMMON } from '../src/lands';
@@ -10,6 +10,7 @@ import { Hunter } from './hunter';
 import { BEASTS } from '../src/cast';
 import { existsSync } from 'node:fs';
 
+const mind = (w: World) => w.boss as Mole;
 const ring = (me: CharId = 'zivra', level: 0 | 1 | 2 = 1, seed = 5, fixed: 0 | 1 | 2 = 0) => {
   const w = createWorld(me, 'nadrohryz', { seed, boss: level, wins: 1, mods: [{}, { fixed }] });
   for (let i = 0; i < 600 && w.phase !== 'fight'; i++) step(w, 0, 0);
@@ -26,8 +27,8 @@ const play = (w: World, n: number, buttons: (i: number) => number = () => 0, unt
   return seen;
 };
 const calm = (w: World) => {
-  w.boss!.wait = 1e6;
-  w.boss!.since = 0;
+  mind(w).wait = 1e6;
+  mind(w).since = 0;
 };
 /** Puts the giant into a move of his, `gap` away from the player. */
 const act = (w: World, move: string, gap = 2300) => {
@@ -47,19 +48,19 @@ describe('The one from under the bottom', () => {
     const scratch = hp - w.f[1].hp;
     expect(scratch).toBeGreaterThan(0);
     expect(scratch).toBeLessThan(15);
-    expect(w.boss!.belly).toBeGreaterThan(0);
-    const before = w.boss!.belly,
+    expect(mind(w).belly).toBeGreaterThan(0);
+    const before = mind(w).belly,
       left = w.f[1].hp;
     w.f[0].x = -2500;
     const seen = play(w, 90, (i) => (i < 2 ? SPECIAL : 0));
     expect(seen).toContain('gulp');
     expect(w.f[1].hp).toBe(left);
-    expect(w.boss!.belly).toBeGreaterThan(before);
+    expect(mind(w).belly).toBeGreaterThan(before);
   });
   it('overeats when fed without a pause, and then every blow counts', () => {
     const w = ring();
     calm(w);
-    w.boss!.belly = FULL - 10;
+    mind(w).belly = FULL - 10;
     Object.assign(w.f[0], { x: -1000 });
     Object.assign(w.f[1], { x: 900 });
     const seen = play(
@@ -76,42 +77,42 @@ describe('The one from under the bottom', () => {
     // and it does not last: a belch, an empty belly
     const after = play(w, 400, () => GUARD);
     expect(after).toContain('belch');
-    expect(w.boss!.belly).toBe(0);
+    expect(mind(w).belly).toBe(0);
   });
   it('digests what he gets in small portions and grows stronger', () => {
     const w = ring();
     calm(w);
-    w.boss!.belly = 900;
+    mind(w).belly = 900;
     const power = w.f[1].mods.power,
       seen = play(w, 900, () => {
         calm(w);
         return 0;
       });
     expect(seen).toContain('grow');
-    expect(w.boss!.belly).toBeLessThan(900);
+    expect(mind(w).belly).toBeLessThan(900);
     expect(w.f[1].mods.power).toBeGreaterThan(power);
   });
   it('is blind: he strikes where he last heard a step', () => {
     const w = ring();
     calm(w);
     play(w, 60, () => L);
-    const heard = w.boss!.heard;
+    const heard = mind(w).heard;
     expect(Math.abs(heard - w.f[0].x)).toBeLessThan(700);
     // moved without a sound, he is looked for in the old place
     w.f[0].x = heard + 3000;
     play(w, 60);
-    expect(w.boss!.heard).toBe(heard);
+    expect(mind(w).heard).toBe(heard);
     act(w, 'sink');
     w.f[0].x = -2600;
-    w.boss!.heard = 1900;
+    mind(w).heard = 1900;
     play(w, 240, undefined, () => w.f[1].move === 'surface');
     expect(w.f[1].move).toBe('surface');
     expect(Math.abs(w.f[1].x - 1900)).toBeLessThan(900);
   });
   it('knocks three times when he hears nobody', () => {
     const w = ring();
-    w.boss!.wait = 0;
-    w.boss!.since = 1000;
+    mind(w).wait = 0;
+    mind(w).since = 1000;
     Object.assign(w.f[0], { x: -3000 });
     Object.assign(w.f[1], { x: 0, facing: -1 });
     expect(play(w, 90).filter((d) => d === 'rap').length).toBe(3);
@@ -174,7 +175,7 @@ describe('The one from under the bottom', () => {
       const w = ring('tykhovii', 2, 77),
         h = new Hunter(14, 9, 3);
       for (let i = 0; i < 2500 && w.phase !== 'end'; i++) step(w, h.think(w), 0);
-      return JSON.stringify([w.f, w.boss, w.tick]);
+      return JSON.stringify([w.f, mind(w), w.tick]);
     };
     expect(end()).toBe(end());
   });
@@ -207,11 +208,11 @@ describe('The one the old wires have caught', () => {
     const meal = [3, 0].map((cords) => {
       const w = wired();
       calm(w);
-      Object.assign(w.boss!, { cords, bare: 1e6 });
+      Object.assign(mind(w), { cords, bare: 1e6 });
       Object.assign(w.f[0], { x: -1000 });
       Object.assign(w.f[1], { x: 900 });
       play(w, 40, (i) => (i < 2 ? HEAVY : 0));
-      return w.boss!.belly;
+      return mind(w).belly;
     });
     expect(meal[0]).toBeGreaterThan(0);
     expect(meal[0]).toBeLessThan(meal[1] * 0.5);
@@ -220,7 +221,7 @@ describe('The one the old wires have caught', () => {
     const lost = (x: number) => {
       const w = wired();
       act(w, 'current');
-      w.boss!.heard = 0;
+      mind(w).heard = 0;
       w.f[1].x = 3400;
       w.f[0].x = x;
       play(w, 30);
@@ -242,7 +243,7 @@ describe('The one the old wires have caught', () => {
       const w = wired();
       act(w, 'current', 1900);
       const seen = play(w, 40, (i) => (i < 2 ? button : 0));
-      expect(w.boss!.cords).toBe(left);
+      expect(mind(w).cords).toBe(left);
       expect(seen.includes('tear')).toBe(left === 2);
     }
   });
@@ -250,16 +251,16 @@ describe('The one the old wires have caught', () => {
     const w = wired();
     act(w, 'rush');
     Object.assign(w.f[0], { x: 3500 });
-    const seen = play(w, 240, undefined, () => w.boss!.cords === 0);
+    const seen = play(w, 240, undefined, () => mind(w).cords === 0);
     expect(seen).toContain('loose');
     play(w, 4);
     expect(open(w.f[1])).toBe(true);
-    w.boss!.wait = 30;
+    mind(w).wait = 30;
     const later = play(
       w,
       2400,
       () => GUARD,
-      () => w.boss!.cords === 3,
+      () => mind(w).cords === 3,
     );
     expect(later).toContain('plug');
   });
@@ -284,7 +285,7 @@ describe('The first one who ever knocked', () => {
     const lost = (moves: boolean) => {
       const w = first();
       act(w, 'quake', 6000);
-      w.boss!.heard = w.f[0].x;
+      mind(w).heard = w.f[0].x;
       play(w, 30);
       if (moves) w.f[0].x += 1500;
       const hp = w.f[0].hp;
@@ -297,7 +298,7 @@ describe('The first one who ever knocked', () => {
   it('gets his own stone on the head when he is lured under it', () => {
     const w = first();
     act(w, 'quake', 2300);
-    w.boss!.heard = w.f[1].x - 1200;
+    mind(w).heard = w.f[1].x - 1200;
     const seen = play(w, 90, undefined, () => open(w.f[1]));
     expect(seen).toContain('bonk');
     expect(open(w.f[1])).toBe(true);
@@ -306,12 +307,12 @@ describe('The first one who ever knocked', () => {
     const w = first();
     act(w, 'gnaw', 5000);
     w.f[1].hp = 300;
-    w.boss!.belly = 0;
+    mind(w).belly = 0;
     expect(play(w, 260)).toContain('sated');
     expect(w.f[1].hp).toBeGreaterThan(300);
     const q = first();
     act(q, 'gnaw', 1900);
-    q.boss!.belly = 520;
+    mind(q).belly = 520;
     const seen = play(
       q,
       260,
@@ -329,7 +330,7 @@ describe('The first one who ever knocked', () => {
       w,
       400,
       (i) => (i < 2 ? HEAVY : 0),
-      () => w.boss!.stage === 3 && w.f[1].state !== 'attack',
+      () => mind(w).stage === 3 && w.f[1].state !== 'attack',
     );
     expect(seen).toContain('shed');
     expect(w.phase).toBe('fight');

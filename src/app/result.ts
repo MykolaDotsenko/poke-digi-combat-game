@@ -5,6 +5,7 @@ import { bust, finish } from './busts';
 import { cfg } from './settings';
 import { grade } from '../journey';
 import { isBoss } from '../sim/types';
+import { tame } from '../sim/giant';
 import { chapter, fight, last, show } from './match';
 import { between, count } from './score';
 import { afterTrial, hear } from './trip';
@@ -24,9 +25,15 @@ function pair(winner: 0 | 1) {
   return `<div class="ground" style="${sight(live.place)}"></div>${f
     .map(({ char, form, mods, rounds }, i) => {
       // the giant falls asleep as the little one who was inside him all the time
-      const stage = isBoss(char) ? (boss?.stage === 3 && !winner ? 0 : 1 + mods.fixed) : form + 1,
+      const stage = isBoss(char)
+          ? tame(live.world)
+            ? 0
+            : boss?.kind === 'wyrm'
+              ? 1 + (boss.stage ? 1 : boss.head)
+              : 1 + mods.fixed
+          : form + 1,
         tint: Tint = i && f[0].char === char ? (cfg.mode === 'duo' ? 'twin' : 'echo') : '',
-        name = i && live.guest ? live.guest : stageName(char, form + 1);
+        name = i && live.guest ? live.guest : boss?.kind === 'wyrm' && i ? (winner ? 'Ненаїд' : 'Наїд') : stageName(char, form + 1);
       return `<figure class="end ${i ? 'r' : 'l'} ${i === winner ? 'won' : 'lost'}" style="--c:${COLOR[char]}">${bust(char, stage, i === winner ? 'proud' : 'weary', tint)}<figcaption><b>${name}</b><i role="img" aria-label="Виграно раундів: ${rounds}">${'<u></u>'.repeat(Math.max(0, rounds))}</i></figcaption></figure>`;
     })
     .join('')}`;

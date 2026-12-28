@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { atan, attribute, cross, float, fract, mix, mx_noise_float, positionGeometry, sin, smoothstep, uniform, vec3 } from 'three/tsl';
 import type { N } from '../skin/parts';
-import type { Boss } from '../../sim/giant';
+import type { Mole } from '../../sim/giant';
 import type { Fighter } from '../../sim/types';
 
 /** What holds the giant from above: wires of the old net, and later the root of the Core itself with three rings around it. */
@@ -152,7 +152,7 @@ export class Tether {
    */
   update(o: {
     f: Fighter;
-    boss?: Boss;
+    boss?: Mole;
     form: number;
     ticks: number;
     time: number;

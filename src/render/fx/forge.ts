@@ -85,6 +85,22 @@ export class Forge extends Thread {
       m.rotation.z = a;
     }
   }
+  /** A straight line of light from one place to another, along the ring. */
+  beamlet(x0: number, x1: number, y: number, c: string, life: number, thick: number) {
+    this.temp(
+      this.disc,
+      hot(c, 1.8),
+      (x0 + x1) / 2,
+      y,
+      0.1,
+      life,
+      (o, u) => {
+        o.scale.set(Math.abs(x1 - x0) / 2, thick * (1 - 0.6 * u), 1);
+        opacity(o).value = 1 - u * u;
+      },
+      'disc',
+    );
+  }
   /** His sign, a spark with eight rays, long and short in turn. */
   spark8(x: number, y: number, r: number, life = 0.4, z = 0.6, turn = 0) {
     for (let i = 0; i < 4; i++) this.ray(x, y, turn + (i * Math.PI) / 4, r * (i % 2 ? 1.3 : 2), life, 0.09 * r + 0.02, z);

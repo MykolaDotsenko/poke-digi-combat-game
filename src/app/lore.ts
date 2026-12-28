@@ -19,17 +19,35 @@ const SHOWS: Record<string, number[][]> = {
   power: [press(SPECIAL), press(D | SPECIAL)],
 };
 /** The giant has no buttons: he is asked for a move by name, a different one in each of his shapes. */
-const DEEDS: Record<string, string[][]> = {
-  blow: [
-    ['bite', 'swipe', 'wave'],
-    ['lash', 'bite'],
-    ['swipe', 'bite', 'wave'],
-  ],
-  power: [
-    ['knock', 'gorge'],
-    ['current', 'plug'],
-    ['quake', 'gnaw'],
-  ],
+const DEEDS: Record<string, Record<string, string[][]>> = {
+  nenaid: {
+    blow: [
+      ['lunge', 'gasp'],
+      ['lick', 'lunge'],
+      ['ray', 'lunge'],
+    ],
+    power: [['gasp'], ['gobs'], ['dusk']],
+  },
+  nadrohryz: {
+    blow: [
+      ['bite', 'swipe', 'wave'],
+      ['lash', 'bite'],
+      ['swipe', 'bite', 'wave'],
+    ],
+    power: [
+      ['knock', 'gorge'],
+      ['current', 'plug'],
+      ['quake', 'gnaw'],
+    ],
+  },
+};
+/** What their pages say otherwise than those of the fighters. */
+const GIANTS: Partial<Record<CharId, { way: string; kinds?: readonly string[] }>> = {
+  nadrohryz: { way: 'Наосліп, на звук. Їсть усе, чим у нього влучать, і боїться лише переїсти' },
+  nenaid: {
+    way: 'Головами по черзі: одна їсть пісні, друга імена, третя світло. Луска відводить удари, а витягнута шия ні',
+    kinds: ['Ситий', 'Їсть пісні', 'Їсть імена', 'Їсть світло'],
+  },
 };
 const turns: Record<string, number> = { blow: 0, power: 0 };
 
@@ -60,8 +78,8 @@ export function beasts(c: CharId) {
   <section class="page" aria-live="polite"><p class="kin" id="kin">${TITLE[c]}</p><h2 id="who"></h2><p class="when" id="when"></p>
   <div class="acts"><button class="btn" data-act="voice">Голос</button><button class="btn" data-act="mood">Настрій</button>${giant ? '' : '<button class="btn" data-act="habit">Звичка</button>'}<button class="btn" data-act="blow">Удар</button><button class="btn" data-act="power">Стихія</button></div>
   <div class="stats">${['Швидкість', 'Сила', 'Міцність'].map((n, i) => `<span>${n}</span><u><i style="width:${b.stats[i] * 10}%"></i></u>`).join('')}</div>
-  <dl><div><dt>Де живе</dt><dd>${d.home}</dd></div><div><dt>Характер</dt><dd>${d.mind}</dd></div><div><dt>Звички</dt><dd>${d.habit}</dd></div>${giant ? '<div><dt>Як б’ється</dt><dd>Наосліп, на звук. Їсть усе, чим у нього влучать, і боїться лише переїсти</dd></div>' : `<div><dt>Як б’ється</dt><dd>${temperOf(c).way}</dd></div><div class="arts"><dt>Супер-удари</dt><dd>${bare(b.great.super)}, ${bare(b.great.comet)}</dd></div>${b.great.epic ? `<div class="arts"><dt>Епічний удар</dt><dd>${bare(b.great.epic)}</dd></div>` : ''}<div class="arts"><dt>Фінал</dt><dd>${bare(b.last)}</dd></div>`}</dl></section>
-  <ol class="line">${d.stages.map((s, i) => `<li><button type="button" data-i="${i}"><small>${KIND[i]}</small><b>${s.name}</b></button></li>`).join('')}</ol><p class="hint">Потягни, щоб повернути</p>`;
+  <dl><div><dt>Де живе</dt><dd>${d.home}</dd></div><div><dt>Характер</dt><dd>${d.mind}</dd></div><div><dt>Звички</dt><dd>${d.habit}</dd></div>${giant ? `<div><dt>Як б’ється</dt><dd>${GIANTS[c]!.way}</dd></div>` : `<div><dt>Як б’ється</dt><dd>${temperOf(c).way}</dd></div><div class="arts"><dt>Супер-удари</dt><dd>${bare(b.great.super)}, ${bare(b.great.comet)}</dd></div>${b.great.epic ? `<div class="arts"><dt>Епічний удар</dt><dd>${bare(b.great.epic)}</dd></div>` : ''}<div class="arts"><dt>Фінал</dt><dd>${bare(b.last)}</dd></div>`}</dl></section>
+  <ol class="line">${d.stages.map((s, i) => `<li><button type="button" data-i="${i}"><small>${(GIANTS[c]?.kinds ?? KIND)[i]}</small><b>${s.name}</b></button></li>`).join('')}</ol><p class="hint">Потягни, щоб повернути</p>`;
   const stages = [...menu.querySelectorAll<HTMLButtonElement>('.line button')],
     acts = [...menu.querySelectorAll<HTMLButtonElement>('.acts button')];
   const idle = () => {
@@ -124,7 +142,7 @@ export function beasts(c: CharId) {
       if (giant) {
         const w = live.world,
           i = opt.focus > 1 ? 1 : 0,
-          list = DEEDS[act][opt.focus - 1];
+          list = DEEDS[c][act][opt.focus - 1];
         if (w.f[i].state === 'idle') start(w, i, list[turns[act]++ % list.length], '');
         return;
       }

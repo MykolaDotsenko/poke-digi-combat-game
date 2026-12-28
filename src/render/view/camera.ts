@@ -1,3 +1,5 @@
+import { tame } from '../../sim/giant';
+import { wyrmOf } from '../../sim/wyrm';
 import { grip } from '../../sim/grip';
 import { moveOf } from '../../sim/fighter';
 import { Troupe } from './troupe';
@@ -100,9 +102,17 @@ export class Camera extends Troupe {
       tz = Math.max(FAR, FAR + (top - 1.6) * 0.5);
     // Classic framing: fighters under half the screen height, camera distance almost constant.
     // Whoever is three metres long needs room behind him, too.
-    const bulk = w.boss && w.boss.stage < 3 ? 1.7 : 0;
+    const snake = wyrmOf(w),
+      bulk = w.boss?.kind === 'mole' && w.boss.stage < 3 ? 1.7 : 0;
     if (bulk) tx += Math.sign(b.x - a.x || 1) * bulk * 0.3;
     tz = Math.max(tz + bulk * 0.5, (gap + 2.9 + bulk) / (0.536 * this.cam.aspect));
+    if (snake) {
+      // The one in the water may be anywhere: the picture stays with the fighter and leaves room for three necks.
+      const near = Math.max(-1, Math.min(1, (b.x - a.x) / 5000));
+      tx = Math.max(-3.4, Math.min(3.4, a.x * MM * 0.62 + near * 1.5));
+      ty = 2.35 + Math.max(0, a.y * MM - 1) * 0.2;
+      tz = Math.max(12.6, 7.4 / (0.536 * this.cam.aspect));
+    }
     let rate = 6,
       turn = this.look.x * 0.018;
     let up = 0.42;
@@ -158,7 +168,7 @@ export class Camera extends Troupe {
         ty = pause.super[0];
         tz *= pause.super[1];
       }
-    } else if (w.phase === 'ko' && w.winner >= 0 && w.phaseT > (w.boss?.stage === 3 && !w.winner ? 110 : 80)) {
+    } else if (w.phase === 'ko' && w.winner >= 0 && w.phaseT > (tame(w) ? 110 : 80)) {
       // First the whole winner, then the face.
       const f = w.f[w.winner],
         near = Math.max(0, Math.min(1, (w.phaseT - 118) / 40)),
@@ -233,12 +243,24 @@ export class Camera extends Troupe {
       tz = ((this.cam.aspect < 1 ? 10 : 5.6) - k * 0.6) * (w.boss && f === b ? 1.5 : 1);
       rate = 11;
       turn = f.facing * (-0.42 + k * 0.3);
-    } else if (w.phase === 'ko' && w.phaseT < (w.boss?.stage === 3 ? 110 : 34) && w.winner >= 0) {
+      if (snake && f === b) {
+        // out of the sea, all three
+        tx = 0;
+        ty = 3 + k * 0.5;
+        tz = (this.cam.aspect < 1 ? 19 : 12.5) + k * 1.4;
+        turn = 0.24 - k * 0.2;
+        up = -0.5;
+      }
+    } else if (w.phase === 'ko' && w.phaseT < (tame(w) ? 110 : 34) && w.winner >= 0) {
       const v = w.f[1 - w.winner];
       tx = v.x * MM;
       ty = 1.4 + v.y * MM * 0.5;
       tz = this.cam.aspect < 1 ? 11 : 6.4;
-      if (w.boss?.stage === 3) {
+      if (snake) {
+        tx = v.x * MM + v.facing * 0.8;
+        ty = 1.3;
+        tz = this.cam.aspect < 1 ? 11 : 7.4;
+      } else if (w.boss?.stage === 3) {
         // down to the one who has fallen asleep
         ty = 0.55;
         tz = this.cam.aspect < 1 ? 7.4 : 4.6;
@@ -275,20 +297,24 @@ export class Camera extends Troupe {
       // One beast at a time, as large as its stage allows.
       const wide = this.cam.aspect > 1;
       tx = 0;
-      ty = [0.62, 1.5, 1.55, 1.75][this.opt.focus];
+      const calm = !this.opt.focus && w.f[0].char === 'nenaid';
+      ty = calm ? 1.2 : [0.62, 1.5, 1.55, 1.75][this.opt.focus];
       tz =
-        (isBoss(w.f[0].char) ? [4.4, 9.2, 9.6, 10.4] : [4.4, 7.9, 8.2, 9.6])[this.opt.focus] *
+        (isBoss(w.f[0].char) ? [4.4, 9.2, 9.6, 10.4] : [4.4, 7.9, 8.2, 9.6])[calm ? 1 : this.opt.focus] *
         (wide ? Math.max(1, 1.62 / this.cam.aspect) : Math.max(1.75, 0.95 / this.cam.aspect));
       rate = 6;
     }
     if (this.opt.menu || this.opt.dex) turn = 0;
-    this.pair =
-      !this.opt.menu && !this.opt.dex && w.boss?.stage === 3 && !w.winner && (w.phase === 'end' || (w.phase === 'ko' && w.phaseT > 110));
+    this.pair = !this.opt.menu && !this.opt.dex && tame(w) && (w.phase === 'end' || (w.phase === 'ko' && w.phaseT > 110));
     if (this.pair) {
       // the fighter and the one asleep beside him, together
       tx = ((w.f[0].x + w.f[1].x) / 2) * MM;
       ty = 1.1;
       tz = this.cam.aspect < 1 ? 9.2 : 9.6;
+      if (snake) {
+        ty = 1.9;
+        tz = this.cam.aspect < 1 ? 13 : 10.6;
+      }
       turn = 0;
       up = 0.4;
       rate = 3;

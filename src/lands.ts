@@ -25,6 +25,7 @@ export const ARENAS = {
   vyrii: { name: 'Вирій', tune: 'vyrii', songs: ['twelve', 'thaw'], echo: 0.18 },
   lukomore: { name: 'Лукомор’я', tune: 'lukomore', songs: ['twelve', 'thaw'], echo: 0.16 },
   heart: { name: 'Осердя', tune: 'heart', songs: ['thunder'], echo: 0.62, deep: 'below' },
+  mezha: { name: 'Межа', tune: 'mezha', songs: ['twelve', 'thunder'], echo: 0.38, deep: 'nenaid' },
   kapyshche: { name: 'Капище', tune: 'kapyshche', songs: ['twelve', 'riders'], echo: 0.2, deep: 'shrine' },
 } as const satisfies Record<string, Arena>;
 export type Place = keyof typeof ARENAS;

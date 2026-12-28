@@ -4,6 +4,7 @@ import { Orb, PALETTE, hot, type Kind } from './pool';
 import * as THREE from 'three/webgpu';
 import { float } from 'three/tsl';
 import { heap } from '../skin/clay';
+import { brine } from './brine';
 import { currentSpot, stoneShot } from './den';
 import { MM } from '../units';
 
@@ -253,6 +254,11 @@ export class Fx extends Blows {
     return o;
   }
   protected makeOrb(s: Shot): Orb {
+    if (s.element === 'void') {
+      const o = brine(s);
+      this.group.add(o.group);
+      return o;
+    }
     if (s.element === 'frost') return this.quillShot(s);
     if (s.element === 'hum') return this.toneShot(s);
     if (s.move === 'thunder') return this.cloudShot(s);
@@ -301,7 +307,7 @@ export class Fx extends Blows {
       o.live?.();
       if (!s.vx) continue;
       if (s.vy) o.group.rotation.z = Math.atan2(-s.vy, Math.abs(s.vx)) * Math.sign(s.vx);
-      if (s.element === 'pack' || s.move === 'flock' || s.move === 'ram') continue;
+      if (s.element === 'pack' || s.move === 'flock' || s.move === 'ram' || s.element === 'void') continue;
       if (s.r > 500 && Math.abs(s.x) % 3 < 2) this.sear((s.x - Math.sign(s.vx) * 200) * MM, Math.sign(s.vx), s.r * MM);
       if (s.element === 'honey') continue;
       this.trail((s.x - Math.sign(s.vx) * s.r) * MM, s.y * MM, s.element);

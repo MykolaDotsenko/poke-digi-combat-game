@@ -8,6 +8,7 @@ import { wolf } from '../kin/wolf/voice';
 import { squirrel } from '../kin/squirrel/voice';
 import { bear } from '../kin/bear/voice';
 import { mole } from '../kin/mole/voice';
+import { wyrm } from '../kin/wyrm/voice';
 import type { Desk, Surface } from './foley';
 import type { CharId, Fighter } from '../sim/types';
 
@@ -42,7 +43,7 @@ export interface Voice {
   dips?: Record<string, readonly [number, number]>;
 }
 const grown = aspect<Voice>(
-  { lynx, wolf, squirrel, bear, drake, crane, desman, god, mole },
+  { lynx, wolf, squirrel, bear, drake, crane, desman, god, mole, wyrm },
   import.meta.glob('../cast/*/voice.ts', { eager: true, import: 'default' }),
 );
 

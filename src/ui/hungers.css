@@ -1,0 +1,54 @@
+/* The serpent's bar: three necks side by side. */
+.hp.three > span {
+  opacity: 0;
+}
+.hp .heads {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.hp.three .name {
+  z-index: 1;
+}
+.hp .heads[hidden] {
+  display: none;
+}
+.hp .heads u {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  text-decoration: none;
+  background: #1a0f1c;
+  box-shadow: inset 0 0 0 2px #6b5a3a;
+  opacity: 0.72;
+}
+.hp .heads u.on {
+  opacity: 1;
+  box-shadow: inset 0 0 0 2px #ffd978;
+}
+.hp .heads i {
+  position: absolute;
+  inset: 2px;
+  transform-origin: left;
+  background: linear-gradient(#9fe6f2, #2f7f96 60%, #1c4f68);
+}
+.hp .heads u:nth-child(2) i {
+  background: linear-gradient(#dccbff, #7a6aa8 60%, #4a3f78);
+}
+.hp .heads u:nth-child(3) i {
+  background: linear-gradient(#ffd98a, #4a56a0 45%, #22286a);
+}
+.hp .heads u.held::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, #ff9a3c 0 7px, #5a2a12 7px 10px, #c4642a 10px 12px, #2a1410 12px 16px);
+  clip-path: inset(38% 4px);
+}
+/* What he has swallowed lies dark under the words. */
+.meter.p2.eaten i {
+  background: linear-gradient(#4a5cae, #26306e);
+}

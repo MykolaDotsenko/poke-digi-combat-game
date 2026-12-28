@@ -4,7 +4,7 @@ import { common, hops, type Manners } from './common';
 import { idol } from './idol';
 import { bear } from './bear';
 
-const MANNERS: Record<Exclude<Kin, 'mole'>, Manners> = {
+const MANNERS: Record<Exclude<Kin, 'mole' | 'wyrm'>, Manners> = {
   // A kitten: springy, all spine, ends every blow a little sideways.
   lynx: {
     size: 1.26,

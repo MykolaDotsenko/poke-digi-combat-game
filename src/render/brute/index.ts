@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { CharId, Fighter } from '../../sim/types';
-import { below, type Boss } from '../../sim/giant';
+import { below, type Mole } from '../../sim/giant';
 import type { Rig } from '../rig';
 import { Hulk } from './hulk';
 import { Tether } from './tether';
@@ -43,7 +43,7 @@ export class Brute implements Actor {
   readonly blow = { zone: 0, hard: false, side: 1, turn: 0, landed: 0 };
   readonly echo = false;
   readonly tiny = null;
-  /** his mind, for the light in the belly and the ears */ boss?: Boss;
+  /** his mind, for the light in the belly and the ears */ boss?: Mole;
   private bodies = new Map<number, Hulk>();
   private body!: Hulk;
   private tether = new Tether();

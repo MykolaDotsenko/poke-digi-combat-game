@@ -2,6 +2,8 @@ import { HEAVY, LIGHT, SPECIAL, SURGE, type CharId, type Entry, type Mods, type 
 import { calm, glide, hazard, type Ground } from './hazard';
 import { mind } from './boss';
 import { boss, strength } from './giant';
+import { nameless, temper, wyrm } from './wyrm';
+import { drift } from './hunger';
 import { ENTRY, FREE, PLAIN, PRESS, ROUND_TICKS, STAGE, WINS } from './constants';
 import { fighter, maxHp, slick } from './fighter';
 import { set } from './state';
@@ -29,8 +31,16 @@ export function createWorld(a: CharId, b: CharId, o: Setup = {}): World {
     p = fighter(a, 0, m(0)),
     q = fighter(b, 1, m(1));
   if (o.hp) p.hp = Math.min(p.hp, o.hp);
-  const giant = o.boss === undefined ? undefined : boss(o.boss, o.seed ?? 1, p.x, q.mods.fixed);
-  if (giant) strength(giant, q);
+  const giant =
+    o.boss === undefined
+      ? undefined
+      : b === 'nenaid'
+        ? wyrm(o.boss, o.seed ?? 1, q.hp, q.mods.fixed ? 1 : 0)
+        : boss(o.boss, o.seed ?? 1, p.x, q.mods.fixed);
+  if (giant?.kind === 'wyrm') {
+    temper(giant, q);
+    Object.assign(q, { x: 6400, y: 4300, form: 0 });
+  } else if (giant) strength(giant, q);
   return {
     tick: 0,
     phase: 'intro',
@@ -73,7 +83,7 @@ export function step(w: World, a: number, b: number): World {
   w.events = [];
   w.tick++;
   w.phaseT++;
-  const input = [a, b] as const;
+  const input = [nameless(w) ? a & ~(SPECIAL | SURGE) : a, b] as const;
 
   if (w.phase === 'intro') {
     // Round one opens with both entrances; any attack button skips them.
@@ -153,7 +163,9 @@ export function step(w: World, a: number, b: number): World {
           ? 0
           : glide(was, f.vx, f.state === 'guard' || f.state === 'crouch' ? 3 : 2);
   }
-  for (const i of [0, 1] as const) advance(w, i);
+  for (const i of [0, 1] as const)
+    if (i && w.boss?.kind === 'wyrm') drift(w.f[1]);
+    else advance(w, i);
   separate(w);
   if (live) {
     attacks(w);

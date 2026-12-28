@@ -9,8 +9,9 @@ export function layer<T extends object>(base: T, own?: object): T {
   for (const [k, v] of Object.entries(own)) out[k] = plain(v) && plain(out[k]) ? { ...out[k], ...v } : v;
   return out as T;
 }
-/** The one from under the bottom is no fighter, so only what shows him, sounds him or lights him knows his kin. */
-type Kins<T> = Record<Exclude<Kin, 'mole'>, T> & { mole?: T };
+/** Giants are no fighters, so only what shows them, sounds them or lights them knows their kin. */
+type Giant = 'mole' | 'wyrm';
+type Kins<T> = Record<Exclude<Kin, Giant>, T> & Partial<Record<Giant, T>>;
 /**
  * One side of a beast (its rules, movement, show, voice, look): what its kin does, with the beast's own file on top.
  * `files` are the modules found in src/cast/<name>/, so a new file is picked up by itself.

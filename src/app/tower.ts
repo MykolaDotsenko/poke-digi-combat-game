@@ -30,7 +30,7 @@ export function tower() {
           const v = wave(from + k, cfg.me, cfg.level);
           return floor(v.foe, `Хвиля ${from + k + 1}`, v.name, v.mods);
         })
-      : chapter().trials.map((r) => floor(foeOf(cfg.me, r), r.title, r.name, r.mods));
+      : chapter().trials.map((r) => floor(foeOf(cfg.me, r), r.title, r.name, r.boss ? undefined : r.mods));
   return `<ol class="tower${endless ? ' endless' : ''}">${all
     .map((f, i) => {
       const at = from + i,

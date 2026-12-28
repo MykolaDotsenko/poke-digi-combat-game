@@ -25,8 +25,7 @@ import { BITTEN, BLAZE, LOOSE, MILD, THUNDER, cloud, doze, heave, snatch, stoke,
 import { set } from './state';
 import { start } from './control';
 import { rulesOf } from './rules';
-import { drink, feed } from './boss';
-import { jar } from './giant';
+import { drink, feed, rebuff, tasted } from './boss';
 import { depth, knotsOf } from './strings';
 
 /** Blows and missiles: who is hit, what it costs, and how it is answered. */
@@ -90,7 +89,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     w.hitstop = Math.max(w.hitstop, isShot ? 8 : 15);
     charge(v, 60);
     if (!isShot) {
-      if (w.boss && by) jar(w, 54);
+      if (w.boss && by) rebuff(w, 54);
       else if (a.y > 0) {
         set(a, 'launched');
         a.vx = 0;
@@ -127,7 +126,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     v.guard = Math.min(GUARD_MAX, v.guard + 25);
     stoke(w, (1 - by) as 0 | 1, 2);
     if (!isShot) {
-      if (w.boss && by) jar(w, m.id === 'rush' ? 90 : 60);
+      if (w.boss && by) rebuff(w, m.id === 'rush' ? 90 : 60);
       else if (a.y > 0) {
         set(a, 'launched');
         a.vx = -dir * 40;
@@ -336,6 +335,7 @@ function strike(w: World, by: 0 | 1, m: Move, baseDamage: number, x: number, y: 
     dir,
     counter,
   });
+  if (w.boss && by) tasted(w, m);
   resound(w, v, by, m, baseDamage, y - v.y);
   praise(w, by, m, x, y, isShot);
 }
@@ -397,9 +397,10 @@ export function attacks(w: World) {
 
 /** Does it reach the opponent? A knock in the floor rings only under the feet, so a jump carries over it. */
 const meets = (s: Shot, v: Fighter) => (s.move === 'thunder' ? Math.abs(v.x - s.x) < s.r + (def(v).width >> 1) : flies(s, v));
+/** what comes from above does not care how high one jumps */ const FALLS = new Set(['quake', 'pound']);
 const flies = (s: Shot, v: Fighter) =>
   waits(s) && s.move !== 'echo' && s.move !== 'nip'
-    ? (v.y < TREAD || s.move === 'quake') && Math.abs(v.x - s.x) < s.r + 40
+    ? (v.y < TREAD || FALLS.has(s.move)) && Math.abs(v.x - s.x) < s.r + 40
     : overlap([s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r], hurtbox(v));
 export function shots(w: World) {
   const keep: Shot[] = [];

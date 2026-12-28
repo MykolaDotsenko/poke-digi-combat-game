@@ -80,6 +80,7 @@ export const PALETTE: Record<Element, { core: string; mid: string; deep: string 
   resin: { core: '#fff3c8', mid: '#ffb02e', deep: '#c4520e' },
   hush: { core: '#fbfaff', mid: '#c3bcff', deep: '#5a4bb8' },
   amber: { core: '#fff4d0', mid: '#ffb43c', deep: '#c0581e' },
+  void: { core: '#f2fbff', mid: '#9fd8e6', deep: '#3a5a94' },
 };
 /** What crumbles off when one of them breaks out of its old shape. */
 export const SOIL: Record<Element, string> = {
@@ -97,6 +98,7 @@ export const SOIL: Record<Element, string> = {
   honey: '#4f3a26',
   hush: '#565a7c',
   amber: '#6b3a20',
+  void: '#3f5a68',
 };
 /** What sinks around it afterwards: often this, seldom that. */
 export const DOWN: Record<Element, readonly [string, string]> = {
@@ -114,6 +116,7 @@ export const DOWN: Record<Element, readonly [string, string]> = {
   honey: ['#ffd978', '#ffd4e2'],
   hush: ['#f4f2ff', '#c8b8ff'],
   amber: ['#9affe0', '#c9b8ff'],
+  void: ['#bfe6ff', '#ffd9a0'],
 };
 
 interface Bit {

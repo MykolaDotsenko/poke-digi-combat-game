@@ -1,4 +1,5 @@
 import type { SagaId } from './sagas';
+import { MEZHA } from './border';
 import { LUKOMORE } from './shore';
 import { _, type Tune } from './tune';
 
@@ -415,6 +416,7 @@ export const TUNES = {
     ],
   },
   lukomore: LUKOMORE,
+  mezha: MEZHA,
   // G minor, a cradle song over war drums: it rocks, and every eighth bar forgets to come home
   kapyshche: {
     bpm: 118,

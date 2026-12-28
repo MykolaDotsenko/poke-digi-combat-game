@@ -1,3 +1,4 @@
+import { lore as hungers } from './hungers';
 import { chapter } from './match';
 import { cfg, save } from './settings';
 import { $, go, live, opt, sound } from './desk';
@@ -63,6 +64,7 @@ const FIRST = [
   'Вихлуна: «Не добивай. Коли світло вийде, там буде хтось зовсім малий».',
 ];
 const lore = () => {
+  if (live.world.boss?.kind === 'wyrm') return hungers(live.trip?.falls ?? 1);
   const all = [LORE, WIRED, FIRST][live.world.f[1].mods.fixed];
   return all[Math.max(0, (live.trip?.falls ?? 1) - 1) % all.length];
 };

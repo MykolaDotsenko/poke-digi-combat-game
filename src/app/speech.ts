@@ -77,6 +77,8 @@ export function quote(by: 0 | 1, name: string): string {
     left = f.hp / maxHp(f),
     text = crow(as(f), as(o), left, left >= 1 && live.world.wins === 1);
   // He has no words, only knocks.
+  if (live.world.boss?.kind === 'wyrm' && by)
+    return `<blockquote class="quote" style="--c:${COLOR[f.char]}"><p>Ще. Ще. Ще.</p><cite>${name}</cite></blockquote>`;
   if (live.world.boss && by)
     return `<blockquote class="quote" style="--c:${COLOR[f.char]}"><p>${f.mods.fixed === 1 ? 'Стук.' : f.mods.fixed ? 'СТУК. СТУК. СТУК.' : 'Стук. Стук. Стук.'}</p><cite>${name}</cite></blockquote>`;
   voice(by, text, 0.35);

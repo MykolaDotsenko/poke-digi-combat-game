@@ -1,4 +1,5 @@
 import type { Element, Fighter, World } from './types';
+import type { Wyrm } from './wyrm';
 import { def } from './fighter';
 import { set } from './state';
 
@@ -11,7 +12,10 @@ import { set } from './state';
  * or all at once when he hits the wall. Grown together with the Core he brings the ceiling down on whatever he hears, his own
  * head included, and drinks from above. What is left at the very end is small, and wants one mouthful more.
  */
-export interface Boss {
+/** Those who are no fighters and have a mind of their own: the one from under the bottom, and the one from the first sea. */
+export type Boss = Mole | Wyrm;
+export interface Mole {
+  kind: 'mole';
   level: 0 | 1 | 2;
   /** 0 the giant, 1 wound in wires, 2 grown together with the Core, 3 what was inside all the time */ stage: 0 | 1 | 2 | 3;
   /** Wires that still hold him; ticks until he reaches for new ones; whether this pull has cost him one already. */
@@ -66,7 +70,28 @@ export type Deed =
   | 'shed'
   | 'tap'
   | 'fed'
-  | 'doze';
+  | 'doze'
+  // the three heads: one looks in, one is put on the chain, a blow slides off the scales, a throat chokes
+  | 'come'
+  | 'bound'
+  | 'scale'
+  | 'choke'
+  // songs are gone, are back; a letter is bitten off, comes back, the whole name is gone; the light goes out, comes back
+  | 'mute'
+  | 'song'
+  | 'nibble'
+  | 'letter'
+  | 'nameless'
+  | 'dusk'
+  | 'dawn'
+  // a shadow on the floor, what falls into it; he runs for the deep, somebody holds his tail; he gives up, and bites off two letters
+  | 'shade'
+  | 'pound'
+  | 'land'
+  | 'flee'
+  | 'held'
+  | 'yield'
+  | 'unname';
 
 /** His teeth reach this far ahead of the middle of his body. */
 export const WALL = 700;
@@ -110,7 +135,8 @@ export const DRAUGHT = 4,
 export const BURST_AT = 84;
 export const PATIENCE = 560;
 
-export const boss = (level: 0 | 1 | 2, seed: number, heard: number, stage: Boss['stage'] = 0): Boss => ({
+export const boss = (level: 0 | 1 | 2, seed: number, heard: number, stage: Mole['stage'] = 0): Mole => ({
+  kind: 'mole',
   level,
   stage,
   cords: stage === 1 ? CORDS : 0,
@@ -130,24 +156,26 @@ export const boss = (level: 0 | 1 | 2, seed: number, heard: number, stage: Boss[
   up: false,
   seed: (Math.abs(Math.trunc(seed)) % 2147483646) + 1,
 });
-export const chance = (b: Boss) => (b.seed = (b.seed * 16807) % 2147483647);
+export const chance = (b: { seed: number }) => (b.seed = (b.seed * 16807) % 2147483647);
 export const tell = (w: World, what: Deed, x: number, y = 0, k = 1) => w.events.push({ type: 'boss', what, x, y, k });
 
 /** His belly is up, his teeth are in the wall, or he reels: now every blow counts. */
 export const open = (f: Fighter) => (f.state === 'attack' && (f.move === 'gorge' || f.move === 'stuck')) || f.state === 'hit';
+/** It has ended without a blow: what was hungry is fed, and sleeps. */
+export const tame = (w: World) => !w.winner && (w.boss?.kind === 'mole' ? w.boss.stage === 3 : w.boss?.stage === 2);
 /** Under the floor nobody is in his way, and nobody can touch him. */
 export const below = (f: Fighter) =>
   f.state === 'attack' &&
   ((f.move === 'sink' && f.t >= def(f).moves.sink.invuln![0]) || (f.move === 'surface' && f.t < def(f).moves.surface.startup));
 
-export function grow(w: World, b: Boss, f: Fighter) {
+export function grow(w: World, b: Mole, f: Fighter) {
   b.gut = 0;
   if (b.might >= MOST) return;
   b.might++;
   strength(b, f);
   tell(w, 'grow', f.x, 900, b.might);
 }
-export const strength = (b: Boss, f: Fighter) => (f.mods.power = POWER[b.level] + FORMS[b.stage] + 10 * b.might);
+export const strength = (b: Mole, f: Fighter) => (f.mods.power = POWER[b.level] + FORMS[b.stage] + 10 * b.might);
 
 /** Lit places and stones announce themselves, and a stone does not ask whose head it is. */
 export function falling(w: World, f: Fighter) {
@@ -181,7 +209,7 @@ export const lay = (w: World, move: 'current' | 'quake', x: number, wait: number
 };
 /** Tears wires off; without the last one he staggers. */
 export function tear(w: World, n: number) {
-  const b = w.boss!,
+  const b = w.boss as Mole,
     f = w.f[1];
   if (!b.cords) return false;
   b.cords = Math.max(0, b.cords - n);

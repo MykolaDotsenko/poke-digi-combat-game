@@ -3,6 +3,7 @@ import { Rig } from '../rig';
 import { Cub } from '../cub';
 import { Pup } from '../pup';
 import { Brute, type Actor } from '../brute';
+import { Hydra } from '../hydra';
 import { CAST, isBoss, type CharId, type Form } from '../../sim/types';
 import { forget } from '../sculpt';
 import type { Mood } from '../face/mood';
@@ -79,7 +80,7 @@ export class Troupe extends Scenery {
     const k = `${c}${alt ? ' alt' : ''}${echo ? ' echo' : ''}${copy}`;
     let r: Promise<Actor> | undefined = this.rested.get(k);
     if (!r) {
-      r = isBoss(c) ? Brute.create(c) : Rig.create(c, alt, echo);
+      r = c === 'nenaid' ? Hydra.create(c) : isBoss(c) ? Brute.create(c) : Rig.create(c, alt, echo);
       r.catch(() => this.rested.delete(k));
     }
     this.rested.delete(k);
@@ -110,7 +111,9 @@ export class Troupe extends Scenery {
       seats = o.seats
         ? [...o.seats]
         : o.dex
-          ? [a]
+          ? a === 'nenaid'
+            ? [] // his full self is one of the three necks
+            : [a]
           : [...new Set([a, b, ...CAST])]
               .filter((c) => !busy.includes(c) && !isBoss(c))
               .slice(0, 3)
@@ -148,7 +151,7 @@ export class Troupe extends Scenery {
       [one, two].forEach((r, i) => {
         const form = o.forms?.[i] ?? 0;
         r.young(form < 0);
-        if (form > 0 && !(r instanceof Brute)) r.show(form as 1 | 2);
+        if (form > 0 && r instanceof Rig) r.show(form as 1 | 2);
         if (!form) return;
         r.greet();
       });

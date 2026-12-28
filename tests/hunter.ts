@@ -1,5 +1,5 @@
 import { D, DASH, GUARD, HEAVY, L, LIGHT, R, SPECIAL, SURGE, U, type World } from '../src/sim/types';
-import { below, open } from '../src/sim/giant';
+import { below, open, type Mole } from '../src/sim/giant';
 
 /** A player who knows how the one from under the bottom fights: hops over what runs along the floor, holds a guard, and eats him out of his patience. */
 export class Hunter {
@@ -37,7 +37,7 @@ export class Hunter {
     const wave = w.shots.find((s) => s.owner === 1 && Math.sign(p.x - s.x) === Math.sign(s.vx) && Math.abs(p.x - s.x) < 1150);
     if (wave && !this.miss && p.y === 0) return U;
     // What was inside: one light touch.
-    if (w.boss!.stage === 3) return dist > 1000 ? to : tap(LIGHT);
+    if ((w.boss as Mole).stage === 3) return dist > 1000 ? to : tap(LIGHT);
     // a lit place, the shadow of a stone: out of it by the shorter way
     const spot = w.shots.find((s) => s.owner === 1 && !s.vx && Math.abs(p.x - s.x) < s.r + 260);
     if (spot && !this.miss && p.y === 0) return (p.x >= spot.x ? R : L) | (spot.wait < 26 ? tap(DASH) : 0);

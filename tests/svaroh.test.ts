@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Ai } from '../src/sim/ai';
 import { CHARS } from '../src/sim/chars';
 import { COOL, HOT, STAGE } from '../src/sim/constants';
-import { D, GUARD, HEAVY, L, LIGHT, SPECIAL, SURGE, type CharId, type World } from '../src/sim/types';
+import { isBoss, D, GUARD, HEAVY, L, LIGHT, SPECIAL, SURGE, type CharId, type World } from '../src/sim/types';
 import { createWorld, step } from '../src/sim/world';
 
 /** The hammer that every blow on his guard makes hotter, and the falcon that comes back. */
@@ -148,7 +148,7 @@ describe('Svaroh', () => {
     expect(wings.length).toBe(2);
   });
   it('is the slowest of all, and the toughest', () => {
-    const others = Object.values(CHARS).filter((c) => c.id !== 'svaroh' && c.id !== 'nadrohryz'),
+    const others = Object.values(CHARS).filter((c) => c.id !== 'svaroh' && !isBoss(c.id)),
       me = CHARS.svaroh;
     expect(me.walk).toBeLessThan(Math.min(...others.map((c) => c.walk)));
     expect(me.hp).toBeGreaterThan(Math.max(...others.map((c) => c.hp)));

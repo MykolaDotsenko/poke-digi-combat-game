@@ -7,8 +7,10 @@ import { inStrip } from '../../sim/hazard';
 import { ASCEND, BOUND, BREAK, DROWSE, LEASH, STAGE } from '../../sim/constants';
 import { MM } from '../units';
 import { weight } from '../../weight';
-import { deeds } from '../../kin/mole/show';
-import type { Brute } from '../brute';
+import { deeds as below } from '../../kin/mole/show';
+import { deeds as abroad } from '../../kin/wyrm/show';
+import { Hydra } from '../hydra';
+import { Brute } from '../brute';
 import { LANDS } from '../lands';
 import { showFor, showOf, type Beat } from '../show';
 import { PALETTE } from '../fx/pool';
@@ -88,9 +90,13 @@ export class Report extends Camera {
     }
     for (const e of w.events) {
       if (e.type === 'boss') {
-        deeds[e.what]?.(this, e.x * MM, e.y * MM, e.k);
-        if (e.what === 'gulp') (this.rigs[1] as Brute).swallow(e.k);
-        if (/rap|sip|sated/.test(e.what)) (this.rigs[1] as Brute).strike(e.what === 'sip' ? 0.3 : e.k);
+        const giant = this.rigs[1];
+        (giant instanceof Hydra ? abroad : below)[e.what]?.(this, e.x * MM, e.y * MM, e.k);
+        if (giant instanceof Hydra && e.what === 'bound') giant.forge(e.k);
+        if (giant instanceof Brute) {
+          if (e.what === 'gulp') giant.swallow(e.k);
+          if (/rap|sip|sated/.test(e.what)) giant.strike(e.what === 'sip' ? 0.3 : e.k);
+        }
       }
       const [at, hard] = weight(w, e);
       if (hard) {

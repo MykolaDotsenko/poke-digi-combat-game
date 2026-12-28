@@ -30,7 +30,7 @@ const HEROES = [
   'medobir',
 ] as const;
 /** Those one meets on the road and cannot be. */
-export const BOSSES = ['nadrohryz'] as const;
+export const BOSSES = ['nadrohryz', 'nenaid'] as const;
 /** Those who fight like anybody else, but only on the other side. */
 export const VILLAINS = ['morana'] as const;
 export type CharId = (typeof HEROES)[number] | (typeof BOSSES)[number] | (typeof VILLAINS)[number];
@@ -38,11 +38,25 @@ export type CharId = (typeof HEROES)[number] | (typeof BOSSES)[number] | (typeof
 export const CAST: readonly CharId[] = HEROES;
 export const isBoss = (c: CharId) => (BOSSES as readonly CharId[]).includes(c);
 /** What a beast is built like: its kin lends it movements, sounds and armour (see src/cast). */
-export type Kin = 'lynx' | 'wolf' | 'squirrel' | 'bear' | 'drake' | 'crane' | 'desman' | 'god' | 'mole';
+export type Kin = 'lynx' | 'wolf' | 'squirrel' | 'bear' | 'drake' | 'crane' | 'desman' | 'god' | 'mole' | 'wyrm';
 export type Form = -1 | 0 | 1 | 2;
 export type Level = 'mid' | 'low' | 'high';
 export type Element =
-  'storm' | 'ember' | 'frost' | 'hum' | 'thunder' | 'root' | 'sun' | 'thread' | 'forge' | 'pack' | 'hush' | 'amber' | 'resin' | 'honey';
+  | 'storm'
+  | 'ember'
+  | 'frost'
+  | 'hum'
+  | 'thunder'
+  | 'root'
+  | 'sun'
+  | 'thread'
+  | 'forge'
+  | 'pack'
+  | 'hush'
+  | 'amber'
+  | 'resin'
+  | 'honey'
+  | 'void';
 
 /** [left, bottom, right, top] in millimetres, relative to the feet, facing right. */
 export type Box = readonly [number, number, number, number];

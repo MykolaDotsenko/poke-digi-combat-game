@@ -91,6 +91,13 @@ export class Score extends Skald {
     if (!this.calm) this.open(340, 0.09, LOUD * 0.45);
   }
 
+  /** Somebody has swallowed the song, or had to give it back: only a murmur is left behind a shut mouth. */
+  swallow(on: boolean) {
+    if (this.calm || this.still) return;
+    if (on) this.open(170, 0.35, LOUD * 0.22);
+    else this.open(18000, 0.12);
+  }
+
   // ---- the score ----
   schedule() {
     if (this.still) return;

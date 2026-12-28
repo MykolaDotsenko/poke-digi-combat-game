@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Ai } from '../src/sim/ai';
 import { CHARS } from '../src/sim/chars';
-import { D, HEAVY, GUARD, L, R, SPECIAL, SURGE, type CharId, type World } from '../src/sim/types';
+import { isBoss, D, HEAVY, GUARD, L, R, SPECIAL, SURGE, type CharId, type World } from '../src/sim/types';
 import { createWorld, step } from '../src/sim/world';
 
 /** The thread that holds, and the flock that nobody turns back. */
@@ -108,7 +108,7 @@ describe('Mokosha', () => {
     expect(count(ev, 'glance')).toBe(0);
   });
   it('is slow to strike at arm’s length, and hard to wear down', () => {
-    const all = Object.values(CHARS).filter((c) => c.id !== 'mokosha' && c.id !== 'nadrohryz'),
+    const all = Object.values(CHARS).filter((c) => c.id !== 'mokosha' && !isBoss(c.id)),
       mean = (f: (c: (typeof all)[number]) => number) => all.reduce((n, c) => n + f(c), 0) / all.length,
       me = CHARS.mokosha;
     expect(me.moves.light.startup).toBeGreaterThanOrEqual(mean((c) => c.moves.light.startup));

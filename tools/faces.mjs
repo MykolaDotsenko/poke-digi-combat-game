@@ -84,6 +84,13 @@ const CAMERA = {
     [0.2, 0.2, 5.6, 0.62, 0.3],
     [0.15, 0.45, 6.2, 0.62, 0.3],
   ],
+  // One serpent, four pictures: at peace, and each of the three heads.
+  nenaid: [
+    [0.35, -0.55, 6.6, 0.42, 0.6],
+    [0.35, -0.5, 6.9, 0.5, 0.35],
+    [0.35, -0.5, 6.9, 0.5, 0.35],
+    [0.35, -0.5, 6.9, 0.5, 0.35],
+  ],
   morana: [
     [0.02, 0.5, 2.2, 0.6, 0.12],
     [0.04, 1.9, 2.9, 0.5, 0],
@@ -115,11 +122,15 @@ const MUZZLE = {
   svaroh: 0.06,
   morana: 0.06,
   nadrohryz: 0.3,
+  nenaid: 0.1,
 };
 /** Hands that would hide the chin: which bones are turned away, and how far. */
 const LOWER = { mokosha: [['armL', 0.55]] };
 /** Those who are met only in a chapter of the tale, and how many times larger their heads are. */
-const GIANTS = { nadrohryz: { chapter: 'below', head: [0.72, 2.25, 2.25, 2.3] } };
+const GIANTS = {
+  nadrohryz: { chapter: 'below', head: [0.72, 2.25, 2.25, 2.3] },
+  nenaid: { chapter: 'nenaid', head: [3.7, 3.7, 3.7, 3.7], necks: true },
+};
 /** Those of ordinary size who are met only in a chapter: which one, and at which trial they stand on the far side. */
 const GUESTS = { morana: { chapter: 'shrine', at: 1 } };
 /** `node tools/faces.mjs perun http://localhost:4173/ busts` draws only the large portraits of the pages around a fight, src/assets/busts/<beast>-<stage>.webp: before it, after a victory, after a defeat. */
@@ -160,7 +171,7 @@ await page.addInitScript((m) => localStorage.setItem('riftfang', JSON.stringify(
         mode: 'road',
         me: 'zivra',
         chapter: { zivra: giant.chapter },
-        done: ['zivra', 'kordrak', 'tykhovii', 'vykhluna'].map((c) => `${c}/road`),
+        done: ['zivra', 'kordrak', 'tykhovii', 'vykhluna'].map((c) => `${c}/road`).concat('zivra/wheel'),
       }
     : {}),
 });
@@ -195,7 +206,7 @@ await page.evaluate(() =>
     (w) => w.phase === 'fight',
   ),
 );
-if (giant) await page.evaluate(() => globalThis.riftfang.view.rigs[1].wear([0, -1, 1, 2]));
+if (giant && !giant.necks) await page.evaluate(() => globalThis.riftfang.view.rigs[1].wear([0, -1, 1, 2]));
 for (let i = 0; i < 4; i++) {
   const all = await page.evaluate(
     async ([i, cam, beast, moods, muzzle, big, lower, side, W, H, whole]) => {
@@ -208,7 +219,7 @@ for (let i = 0; i < 4; i++) {
       if (big)
         R.set((w) => {
           Object.assign(w.f[1], { x: -1500, facing: 1, state: 'idle', t: 0 });
-          Object.assign(w.boss, { wait: 9999, belly: 420 });
+          Object.assign(w.boss, { wait: 9999, ...(w.boss.belly === undefined ? {} : { belly: 420 }) });
           w.f[0].x = 2600;
         });
       else R.set((w) => Object.assign(w.f[side], { form: Math.max(0, i - 1), surge: i > 1 ? 1800 : 0, hp: 900 }));
@@ -225,7 +236,25 @@ for (let i = 0; i < 4; i++) {
       R.run([[0, !big && i > 1 ? 140 : 20]]);
       R.draw();
       // its young one sits among the spectators
-      const who = big ? v.rigs[1].body : i ? v.rigs[side] : v.cubs.find((c) => c.char === beast),
+      // a neck has no body: what is asked of one is done by the neck itself
+      const neck = big && v.rigs[1].necks?.[Math.max(0, i - 1)],
+        eyes = i ? 1 : 0.35,
+        long = neck && {
+          face: { play() {}, set: { value: { x: 0 } }, gape: 0 },
+          bones: { get: () => ({ b: { getWorldPosition: (o) => o.copy(neck.brow) } }) },
+          aim: (_, z) => {
+            neck.at.jaw = z ? 6 - z * 1.5 : 7;
+            neck.at.pitch = i ? z * -0.4 - 4 : -9;
+            neck.pose(0.4, 0, eyes);
+          },
+        };
+      if (neck) {
+        for (const n of v.rigs[1].necks) n.group.visible = n === neck;
+        for (const c of v.rigs[1].chains) c.group.visible = false;
+        Object.assign(neck.at, { x: 0, y: 2, z: 0, way: 1, rx: -1.2, rz: -5, pitch: i ? -4 : -9, yaw: 30, roll: i ? -4 : 4 });
+        neck.pose(0.4, 0, eyes);
+      }
+      const who = neck ? long : big ? v.rigs[1].body : i ? v.rigs[side] : v.cubs.find((c) => c.char === beast),
         g = big ? v.rigs[1].group : who.group;
       for (const o of s.children) if (o !== g && !o.isLight) o.visible = false;
       if (!i && !big) g.rotation.y = -0.35;
@@ -268,12 +297,14 @@ for (let i = 0; i < 4; i++) {
           const at = who.bones.get('head').b.getWorldPosition(v.look.clone()),
             small = big || (i ? 1 : 0.95);
           at.x += muzzle * small;
-          at.y += big ? 0 : i ? 0.12 : 0.13;
+          at.y += neck ? -0.75 : big ? 0 : i ? 0.12 : 0.13;
           v.cam.fov = 30;
           v.cam.position.set(at.x + 1.62 * small * Math.sin(0.6), at.y + 0.06, at.z + 1.62 * small * Math.cos(0.6));
           v.cam.lookAt(at);
           v.cam.updateProjectionMatrix();
         }
+        // bones reach the graphics card once a frame
+        if (neck) await wait(80);
         const dark = on('#000000'),
           light = on('#ffffff'),
           full = light.reduce((m, l, q) => (q % 4 ? m : Math.max(m, l - dark[q])), 1), // bare ground, wherever it shows

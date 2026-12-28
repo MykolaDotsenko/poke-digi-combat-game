@@ -20,6 +20,35 @@ export const TONES: Readonly<Record<Locale, Tone>> = {
     step: () => {},
     struck: () => {},
   },
+  /** A flat stone in the first sea: water laps at it from all sides, old iron moves, and far away something breathes. */
+  mezha: {
+    bed: (b) => {
+      b.wind({ kind: 'lowpass', f: 210, vol: 0.32, gust: 0.75, slow: 7 });
+      b.wind({ f: 560, q: 4, vol: 0.22, sway: 0.4, gust: 0.95, slow: 10, pan: -0.4 });
+      b.wind({ kind: 'highpass', f: 5000, vol: 0.05, gust: 0.9, slow: 5, pan: 0.3 });
+      b.hum({ f: 69.3, vol: 0.04, beat: 0.2, slow: 15 });
+    },
+    life: [
+      [2.6, (d) => d.air('hiss', 'lowpass', [any(500, 900), 200], 0, any(0.8, 1.6), any(0.16, 0.3), 0.7, 0.7)],
+      [
+        6,
+        (d) => {
+          const f = any(500, 700);
+          for (let i = 0; i < 3; i++) d.tone('triangle', f * (1 + i * 0.13), f, i * 0.09, 0.16, 0.04, 0.003);
+        },
+      ],
+      [11, (d) => d.tone('sine', any(60, 74), any(48, 56), 0, any(1.6, 2.6), 0.1, 0.9)],
+    ],
+    step: (d, k) => {
+      d.air('stone', 'bandpass', [1700, 800], 0, 0.08, 0.28 * k, 0.9, 0.05);
+      d.air('hiss', 'highpass', [2600, 1500], 0, 0.1, 0.16 * k, 0.8, 0.1);
+    },
+    struck: (d, k) => {
+      d.tone('sine', 72, 34, 0.02, 0.9, 0.45 * k, 0.02);
+      d.air('hiss', 'lowpass', [1800, 300], 0.05, 0.9 * k, 0.5 * k, 0.7, 0.2);
+      d.tone('triangle', 277.2, 274, 0.05, 1, 0.05 * k, 0.01);
+    },
+  },
   /** High above the clouds: wind between pillars, two bowls of fire, cloth. */
   temple: {
     bed: (b) => {
