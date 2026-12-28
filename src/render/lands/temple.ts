@@ -181,14 +181,14 @@ const grow: Land['grow'] = async (k) => {
       gold: N = smoothstep(0.08, 0.22, c.r.sub(c.b.mul(1.6)))
         .mul(smoothstep(0.62, 0.42, r.z))
         .mul(hot.oneMinus());
-    // moss creeps in from the edge, and lichen sits where nobody treads
+    // moss creeps in from the edge
     const slow: N = mx_noise_float(vec3(p.x.mul(0.42), 5, p.z.mul(0.55)))
         .mul(0.5)
         .add(0.5),
       old: N = smoothstep(0.66, 1.02, slow.add(smoothstep(5.2, 9.2, length(p.xz)).mul(0.5)))
         .mul(hot.max(gold).oneMinus())
         .mul(dry),
-      grown = overgrown(c.mul(k.z.mul(0.7).add(0.62)).mul(1.12), p, vec3(0, 1, 0), old, slow, MOSS, OCHRE);
+      grown = overgrown(c.mul(k.z.mul(0.7).add(0.62)).mul(1.12), p, vec3(0, 1, 0), old, slow, MOSS, {});
     fm.colorNode = grown.paint;
     fm.roughnessNode = r.z.mul(k.z.mul(-0.16).add(1.06)).add(grown.rough).clamp(0.07, 1);
     fm.metalnessNode = gold.mul(0.9);
@@ -357,7 +357,7 @@ export const temple: Land = {
     glare: [5, 7, 0.8, '#ffb070'],
     mist: ['#c9809a', 0.5],
     tone: { dark: '#ece6ff', light: '#fff4e4', punch: 1.06, rich: 1.05 },
-    cast: { kind: 'clouds', power: 0.75, size: 13, tint: '#ffd2a0', shade: '#8a5ad0' },
+    cast: { kind: 'clouds', power: 0.5, size: 13, tint: '#ffd2a0', shade: '#8a5ad0' },
   },
   ground: { dust: '#8d7a80', crumbs: ['#6b5c68', '#443a48'] },
   wound: { dark: '#150d12', glow: '#ff7a34', shine: 0.7, cool: 1.4, heal: 14 },
