@@ -95,6 +95,8 @@ export interface Look {
   };
   /** What grows on the painted sculpt. Feathered bodies are real blades and need no choice; `velvet` bodies carry their colour in every point. */
   coat: 'fur' | 'scale' | 'velvet' | 'mane' | 'robe' | 'clay';
+  /** How thick its shadow is in the light of a flash; 1 without it. */
+  stout?: number;
   /** For `mane`: the sign on the arm, where the head begins (metres), the metal of its blades, and what the coat turns into at the divine stage. */
   pelt?: Pelt;
   /** Body of an echo from the Rift: its darks, its lights, and the light at its edge. */

@@ -5,7 +5,7 @@ import { EPIC } from '../../sim/constants';
 import { moveOf } from '../../sim/fighter';
 import type { Desk } from '../desk';
 import type { Actor } from '../brute';
-import { PALETTE } from '../fx/pool';
+import { PALETTE, lightOf } from '../fx/pool';
 import { gleams } from '../gleam';
 import { MM } from '../units';
 import { EPICS } from './book';
@@ -38,7 +38,7 @@ class Held {
   constructor(readonly char: CharId) {
     const p = PALETTE[CHARS[char].element];
     this.kit = new Kit(p);
-    this.hue = new THREE.Color(p.mid).lerp(new THREE.Color(p.deep), 0.35);
+    this.hue = lightOf(p);
     this.act = EPICS[char]!.make(this.kit);
     this.kit.root.add(this.act.group);
     this.kit.root.visible = false;

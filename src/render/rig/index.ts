@@ -1,5 +1,6 @@
 import { cover } from '../skin/matter';
 import type { Sole } from '../soles';
+import type { Limb } from '../shades';
 import { Ground } from './ground';
 import * as THREE from 'three/webgpu';
 import type { CharId, Fighter } from '../../sim/types';
@@ -203,6 +204,39 @@ export class Rig extends Ground {
     const hips = this.bones.get('hips')!.b.getWorldPosition(this.tmp);
     say({ x: hips.x, z: hips.z, high: (hips.y - this.restFoot) * 0.3, wide: 0.95, dark: 0.75 });
   }
+  /** The body as a few thick lines between its bones, for the shadows of a flash. `fine` = arms and tail are told, too. */
+  limbs(say: Limb, fine: boolean) {
+    // three places are enough: every line is told before the next one is measured
+    const at = (n: string, i: number) => this.bones.get(n)!.b.getWorldPosition(this.spots[i]),
+      [A, B] = this.spots,
+      own = this.group.scale.x * (this.look.stout ?? 1),
+      { x, z } = this.group.position;
+    if (this.small) {
+      const { x } = this.pup!.group.position;
+      return say(A.set(x, 0.3, z), 0.3, B.set(x, 0.78, z), 0.26);
+    }
+    // turned into an animal: longer than high
+    if (this.guise?.on) {
+      const y = this.guise.group.position.y;
+      return say(A.set(x - 0.6, y + 0.8, z), 0.42, B.set(x + 0.6, y + 1, z), 0.4);
+    }
+    const chest = at('chest', 0),
+      head = at('head', 1);
+    say(at('hips', 2), 0.2 * own, chest, 0.24 * own);
+    say(chest, 0.15 * own, head.setY(head.y + 0.1), 0.17 * own);
+    for (const s of ['L', 'R']) {
+      say(at('leg' + s, 0), 0.14 * own, at('shin' + s, 1), 0.1 * own);
+      say(B, 0.1 * own, at('foot' + s, 2), 0.075 * own);
+      if (!fine) continue;
+      say(at('arm' + s, 0), 0.09 * own, at('fore' + s, 1), 0.075 * own);
+      say(B, 0.075 * own, at('hand' + s, 2), 0.085 * own);
+    }
+    if (fine && this.bones.has('tail3')) {
+      say(at('tail1', 0), 0.13 * own, at('tail2', 1), 0.1 * own);
+      say(B, 0.1 * own, at('tail3', 2), 0.06 * own);
+    }
+  }
+  private spots = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
   /** Nothing but the body itself: light and wings do not turn to stone. */
   bare() {
     this.halo.group.visible = this.wings.group.visible = false;

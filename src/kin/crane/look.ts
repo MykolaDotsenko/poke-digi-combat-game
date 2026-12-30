@@ -152,6 +152,7 @@ export const crane: Look = {
       { limb: 'armF', to: 'armN', when: [-2, 4, 40, 43.5], gap: 0.08 },
     ],
   },
+  stout: 0.75,
   coat: 'scale',
   echo: { dark: [0.03, 0.025, 0.09], pale: [0.36, 0.46, 0.8], glow: [0.35, 0.55, 1], rim: 0.8 },
   gold: { deep: [0.56, 0.24, 0.16], bright: [1, 0.7, 0.52], engraving: 'wave' },

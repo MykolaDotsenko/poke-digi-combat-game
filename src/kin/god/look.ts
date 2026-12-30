@@ -119,6 +119,7 @@ export const god: Look = {
       { limb: 'armF', to: 'hips', when: [2, 9, 27, 31] },
     ],
   },
+  stout: 1.1,
   coat: 'robe',
   echo: { dark: [0.03, 0.03, 0.06], pale: [0.34, 0.36, 0.5], glow: [1, 0.86, 0.4], rim: 0.9 },
   gold: { deep: [0.62, 0.32, 0.06], bright: [1, 0.82, 0.36], engraving: 'wave' },

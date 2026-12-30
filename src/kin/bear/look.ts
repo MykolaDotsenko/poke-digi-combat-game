@@ -184,6 +184,7 @@ export const bear: Look = {
       { limb: 'armF', to: 'chest', when: [4, 11, 38, 44], gap: 0.06 },
     ],
   },
+  stout: 1.4,
   coat: 'mane',
   // By day chestnut and wax; at the divine stage the first warm morning, white with blossom.
   pelt: {

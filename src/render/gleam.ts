@@ -1,10 +1,15 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, cameraViewMatrix, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
+import { Fn, If, cameraViewMatrix, float, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
+
+import { shades } from './shades';
 
 /* Light that blows and missiles throw around them. A lamp of three.js would be a part of every program on the set, so each new
    one could stop the picture for a moment, and the floor would not hear of it. These are only numbers: a few places in the air,
    read by the skins (skin/parts.ts) and, for floor, stones and grass, by the lens (view/lens.ts). */
 type N = any;
+/** For its shadows the light steps back and up by so many metres: from too near a body throws a blot, not a figure. */
+const BEHIND = 2.2,
+  ABOVE = 0.95;
 /** How many of them are seen at once; the weakest give way. */
 export const SLOTS = 4;
 
@@ -129,3 +134,25 @@ export const onBody = (p: N, n: N): N =>
   })();
 /** On everything else, once the picture is there: `n` = normal in the world. Light that comes flat along the floor still counts a little. */
 export const onGround = (p: N, n: N): N => sum(p, (way) => n.dot(way).mul(0.75).add(0.25).max(0));
+/**
+ * Long shadows of the `casts` strongest lights, 0..1. They are thrown as if the light stood a step behind the two: then they run
+ * towards the audience and to the sides, where one can see them, and they reach farther than the light itself, as in a drawing.
+ */
+export const hidden = (p: N, casts: number): N => {
+  const all: N = float(0).toVar();
+  gleams.at.slice(0, casts).forEach((at, i) => {
+    const { x, y, z } = gleams.hue[i],
+      from: N = vec3(at.x, at.y.max(0.6).add(ABOVE), at.z.sub(BEHIND)),
+      strong: N = x
+        .max(y)
+        .max(z)
+        .mul(1.15)
+        .min(1)
+        .mul(smoothstep(at.w.mul(1.9).add(1.6), at.w.mul(0.6).add(1.4), from.sub(p).length()))
+        .toVar();
+    If(strong.greaterThan(0.03), () => {
+      all.assign(all.max(shades.dark(from, p).mul(strong)));
+    });
+  });
+  return all;
+};

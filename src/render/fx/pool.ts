@@ -83,6 +83,15 @@ export const PALETTE: Record<Element, { core: string; mid: string; deep: string 
   amber: { core: '#fff4d0', mid: '#ffb43c', deep: '#c0581e' },
   void: { core: '#f2fbff', mid: '#9fd8e6', deep: '#3a5a94' },
 };
+/** The light an element throws on others: fuller in colour than its flash, which is nearly white. Where its dark tone is of another colour, the two are not mixed: orange and blue only make pink. */
+export function lightOf({ mid, deep }: { mid: string; deep: string }) {
+  const c = new THREE.Color(mid),
+    d = new THREE.Color(deep),
+    a = c.getHSL({ h: 0, s: 0, l: 0 }),
+    b = d.getHSL({ h: 0, s: 0, l: 0 }),
+    off = Math.abs(a.h - b.h);
+  return Math.min(off, 1 - off) < 0.13 ? c.lerp(d, 0.38) : c.setHSL(a.h, Math.min(1, a.s * 1.15 + 0.05), a.l * 0.86);
+}
 /** What crumbles off when one of them breaks out of its old shape. */
 export const SOIL: Record<Element, string> = {
   storm: '#59466f',

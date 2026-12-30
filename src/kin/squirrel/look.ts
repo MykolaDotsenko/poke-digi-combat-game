@@ -156,6 +156,7 @@ export const squirrel: Look = {
       { limb: 'armF', to: 'head', when: [12, 18, 28, 32] },
     ],
   },
+  stout: 0.85,
   coat: 'mane',
   // By day coal; at the divine stage amber in the dark, with the light of the first morning running through it.
   pelt: {

@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { Gleams, SLOTS, fade } from '../src/render/gleam';
+import { PALETTE, lightOf } from '../src/render/fx/pool';
 
 const strength = (g: Gleams, i: number) => Math.max(...(g.hue[i].value as THREE.Vector3).toArray());
 const lit = (g: Gleams) => g.hue.filter((_, i) => strength(g, i) > 0).length;
@@ -75,5 +76,15 @@ describe('light of blows', () => {
   it('no effect carries a lamp of its own', () => {
     for (const f of readdirSync('src/render/fx'))
       expect(readFileSync(`src/render/fx/${f}`, 'utf8'), f).not.toMatch(/new THREE\.(Point|Spot)Light/);
+  });
+});
+
+describe('colour of the light on others', () => {
+  it('is that of the element: no pink from orange and blue', () => {
+    for (const [name, p] of Object.entries(PALETTE)) {
+      const hue = (c: THREE.Color) => c.getHSL({ h: 0, s: 0, l: 0 }).h,
+        off = Math.abs(hue(lightOf(p)) - hue(new THREE.Color(p.mid)));
+      expect(Math.min(off, 1 - off), name).toBeLessThan(0.09);
+    }
   });
 });

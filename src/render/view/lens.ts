@@ -1,4 +1,4 @@
-import { gleams, onGround } from '../gleam';
+import { gleams, hidden, onGround } from '../gleam';
 import * as THREE from 'three/webgpu';
 import { fxaa } from 'three/examples/jsm/tsl/display/FXAANode.js';
 import {
@@ -337,7 +337,7 @@ export class Lens {
       const at: N = uv().toVar(),
         here: N = away(at).toVar(),
         picture: N = plain.toVar();
-      this.flare(picture, place(at).toVar(), vec3(0, 1, 0));
+      this.flare(picture, place(at).toVar(), vec3(0, 1, 0), 1);
       picture.assign(through(picture, here, this.focus.add(1.6), this.mist, this.fog));
       return picture.add(shafts(at).mul(smoothstep(this.focus.sub(1), this.focus.add(9), here).mul(0.5).add(0.06)));
     })();
@@ -391,7 +391,7 @@ export class Lens {
     picture.assign(through(picture, here, this.focus.add(1.6), this.mist, this.fog));
   }
   /** Light of a blow on the floor and on what stands behind the ring; the fighters take theirs in their own skins. */
-  private flare(picture: N, p: N, n: N) {
+  private flare(picture: N, p: N, n: N, casts = 2) {
     If(gleams.any.greaterThan(0), () => {
       const set: N = smoothstep(0.16, 0.05, p.y).max(smoothstep(-1.3, -1.9, p.z)),
         up: N = mix(n, vec3(0, 1, 0), smoothstep(0.2, 0.05, p.y));
@@ -403,7 +403,14 @@ export class Lens {
         much: N = light.x.max(light.y).max(light.z).toVar();
       // Orange on teal is only grey. As in a drawing, the floor takes over the colour of the blow before it grows brighter.
       picture.assign(mix(picture, light.div(much.max(0.001)).mul(lum.mul(1.35).add(0.03)), much.mul(1.5).min(0.72)));
-      picture.addAssign(light.mul(taken).mul(0.8));
+      const under: N = smoothstep(0.16, 0.05, p.y).toVar(),
+        dark: N = float(0).toVar();
+      If(under.greaterThan(0.01), () => {
+        dark.assign(hidden(p, casts).mul(under));
+      });
+      // some of its colour is left even in the shadow, otherwise two bodies close together would put the floor out
+      picture.mulAssign(mix(vec3(1, 1, 1), vec3(0.2, 0.17, 0.3), dark));
+      picture.addAssign(light.mul(taken).mul(dark.mul(-0.62).add(1)).mul(0.9));
     });
   }
   /** Violet shadows, amber highlights, dark edges, a little grain against banding. */

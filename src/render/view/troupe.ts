@@ -1,3 +1,5 @@
+import { gleams } from '../gleam';
+import { shades } from '../shades';
 import { fine } from '../crust';
 import * as THREE from 'three/webgpu';
 import { Scenery } from './scenery';
@@ -195,6 +197,11 @@ export class Troupe extends Scenery {
     spare(this.young, 6, this.cubs);
   }
   private sole = new THREE.Vector3();
+  private outline(r: Actor) {
+    if (r instanceof Rig) return r.limbs(shades.add, this.level < 3);
+    const { x, y, z } = r.group.getWorldPosition(this.sole);
+    shades.add({ x, y: y + 0.4, z }, 0.6, { x, y: y + 1.5, z }, 0.5);
+  }
   /** Finds out where everybody touches the ground, whatever moved them there. */
   protected paint() {
     const { soles, sole } = this;
@@ -208,6 +215,9 @@ export class Troupe extends Scenery {
         soles.add({ x: sole.x, z: sole.z, high: 0, wide: 1.5, dark: 0.6 });
       }
     }
+    shades.begin();
+    if (gleams.any.value) for (const r of this.rigs) if (r.group.visible && r.group.parent) this.outline(r);
+    shades.end();
     for (const { group } of this.cubs)
       if (group.visible) soles.add({ x: group.position.x, z: group.position.z, high: group.position.y, wide: 0.44, dark: 0.7 });
     soles.end();

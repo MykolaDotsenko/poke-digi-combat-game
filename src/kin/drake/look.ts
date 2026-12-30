@@ -203,6 +203,7 @@ export const drake: Look = {
       { limb: 'armF', to: 'hips', when: [-2, 5, 42, 45.5] },
     ],
   },
+  stout: 1.15,
   coat: 'scale',
   echo: { dark: [0.022, 0.016, 0.02], pale: [0.4, 0.31, 0.29], glow: [1, 0.22, 0.16], rim: 1.1 },
   gold: { deep: [0.5, 0.19, 0.03], bright: [1, 0.66, 0.22], engraving: 'net' },
