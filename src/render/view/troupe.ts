@@ -43,7 +43,7 @@ export class Troupe extends Scenery {
   }
   private focusLens() {
     if (this.level < 0) this.lens.use('peak', this.spare());
-    else this.lens.use((['whole', 'rich', 'plain', 'bare', 'bare'] as const)[this.level], [1, 0.8, 0.66, 0.53, 0.82][this.level]);
+    else this.lens.use((['whole', 'rich', 'plain', 'fair', 'bare'] as const)[this.level], [1, 0.8, 0.66, 0.53, 0.82][this.level]);
   }
   protected dex = false;
   /** stage of growth the bestiary shows now */

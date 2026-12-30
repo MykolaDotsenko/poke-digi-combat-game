@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mix, vec3 } from 'three/tsl';
-import { dice, type Air, type Land, type N } from './kit';
+import { dice, type Air, type Land, type N, verge } from './kit';
 import { forestAir as clime } from '../quest/climes/forest';
 import { heavens } from '../quest/heavens';
 import { Terrain, spot } from '../quest/terrain';
@@ -52,6 +52,7 @@ const grow: Land['grow'] = async (k) => {
     o.castShadow = z > -9;
     o.receiveShadow = true;
     near.add(o);
+    return o;
   };
   put('idol', -4.9, -3.5, -1.05, 1.15);
   put('oak', 6.8, -8.4, 1.1, 0.95, 0.2);
@@ -84,6 +85,12 @@ const grow: Land['grow'] = async (k) => {
     ['fern', 5.2, -5.8, 1.3],
   ] as const)
     put(n, x, z, rnd() * 6, s, 0.03);
+  verge(k, put, rnd, [
+    ['fern', 0.85, 5],
+    ['shrooms', 0.8, 2],
+    ['agaric', 0.75, 1],
+    ['cone', 0.24, 1],
+  ]);
   return all[1];
 };
 

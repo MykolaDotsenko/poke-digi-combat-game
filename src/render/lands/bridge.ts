@@ -20,7 +20,7 @@ import { span } from '../quest/span';
 import { PLANTS, mood, parts, stuff } from '../quest/stuff';
 import { dice, type Air, type Land, type N } from './kit';
 import { fine } from '../crust';
-import { berried } from '../growth';
+import { berries } from '../growth';
 import { ripple } from '../quake';
 
 /**
@@ -85,7 +85,8 @@ const grow: Land['grow'] = async (k) => {
     alive = stuff(k.t, quiet, undefined, undefined, { blows: k.blows }),
     flood = river(k.t, clime, 0.7),
     rnd = dice(43);
-  things.set('bloom', berried(things.get('bloom')!, rnd, 26));
+  things.set('bunches', berries(things.get('bloom')!, rnd, 26));
+  things.set('few', berries(things.get('bloom')!, rnd, 11));
   let skin!: N;
   const wood = stuff(k.t, hot, float(0) as N, (_q, paint) => (skin = burnt(paint)).xyz),
     w: N = positionWorld,
@@ -104,18 +105,18 @@ const grow: Land['grow'] = async (k) => {
       things,
       wood,
       [
-        [-28, 0, 0, 0],
-        [0, 0, 28, 0],
+        [-20, 0, 0, 0],
+        [0, 0, 20, 0],
       ],
       [[-11.6, -9.2]],
     ),
   );
   // the bridge is two decks wide here: the little ones watch from behind the rail
-  const rear = span(things, wood, [[-28, -0.02, 28, -0.02]], [[-40, 40]]);
+  const rear = span(things, wood, [[-20, -0.02, 20, -0.02]], [[-40, 40]]);
   rear.position.z = -4;
   near.add(rear);
-  const put = (name: string, x: number, y: number, z: number, turn: number, size: number, own = mat) => {
-      const o = new THREE.Mesh(things.get(name)!, PLANTS.test(name) ? alive : own);
+  const put = (name: string, x: number, y: number, z: number, turn: number, size: number, own = PLANTS.test(name) ? alive : mat) => {
+      const o = new THREE.Mesh(things.get(name)!, own);
       o.position.set(x, y, z);
       o.rotation.y = turn;
       o.scale.setScalar(size);
@@ -125,11 +126,9 @@ const grow: Land['grow'] = async (k) => {
       return o;
     },
     // what a plain picture does without
-    extra: THREE.Object3D[] = [],
-    shady: THREE.Object3D[] = [];
+    extra: THREE.Object3D[] = [];
   k.lush.push((n) => {
     for (const o of extra) o.visible = n > 0.6;
-    for (const o of shady) o.castShadow = n > 0.6;
   });
   // a carved gate on the left, islands of basalt with viburnum on them behind the rail
   put('tower', -10.4, -0.05, -0.2, 0.72, 1, stuff(k.t, hot));
@@ -144,16 +143,20 @@ const grow: Land['grow'] = async (k) => {
     put('basalt', x + 1.5 * s, LEVEL - 0.9, z - 0.6, x + 2, s * 0.8);
     put('kalyna', x - 0.2, LEVEL + s * 1.15, z + 0.4, x, 1.1);
   }
-  // viburnum does not burn: it stands on columns of its own, as high as the planks
-  for (const [x, z, size, main] of [
-    [-7.4, -7.9, 1.5, 1],
-    [-2.7, -8.6, 1.25, 0],
-    [3.4, -8.2, 1.4, 1],
-    [8.6, -7.8, 1.6, 1],
+  // viburnum does not burn: it stands on columns of its own, as high as the planks; every bush has seen other years
+  for (const [x, z, high, wide, fruit, main] of [
+    [-7.6, -7.9, 1.62, 1.45, 'bunches', 1],
+    [-5.4, -9.6, 0.95, 1.1, 'few', 0],
+    [-2.5, -8.7, 1.12, 1.35, 'few', 0],
+    [3.3, -8.3, 1.5, 1.25, 'bunches', 1],
+    [6.1, -9.4, 0.85, 1, '', 0],
+    [8.8, -7.7, 1.75, 1.7, 'bunches', 1],
   ] as const) {
-    const own = [put('raft', x, -0.35, z, x, 1.05), put('bloom', x, -0.42, z, x * 2, size)];
+    const turn = x * 2.3,
+      own = [put('raft', x, -0.35, z, x, 1.05), put('bloom', x, -0.42, z, turn, 1)];
+    if (fruit) own.push(put(fruit, x, -0.42, z, turn, 1, alive));
+    for (const o of own.slice(1)) o.scale.set(wide, high, wide);
     extra.push(put('basalt', x + 1.1, -2.6, z - 0.7, x * 2, 1.1), ...(main ? [] : own));
-    shady.push(...own);
   }
   // coals that fell out of the beams
   for (let i = 0; i < 16; i++)

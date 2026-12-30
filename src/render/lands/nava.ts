@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mix, vec3 } from 'three/tsl';
-import { dice, type Air, type Land, type N } from './kit';
+import { dice, type Air, type Land, type N, verge } from './kit';
 import { navaAir as clime } from '../quest/climes/nava';
 import { heavens } from '../quest/heavens';
 import { Terrain, spot } from '../quest/terrain';
@@ -103,6 +103,12 @@ const grow: Land['grow'] = async (k) => {
     const o = put('lamp', x, z, 0, 0.9, 0, warm);
     if (o) o.position.y = y;
   }
+  verge(k, put, rnd, [
+    ['caps', 0.5, 4],
+    ['bells', 0.36, 4],
+    ['curl', 0.27, 2],
+    ['stones', 0.5, 1],
+  ]);
   return all[1];
 };
 

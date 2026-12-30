@@ -47,8 +47,8 @@ export interface Smear {
   /** thickness of the limb, in shares of the height */ wide: number;
 }
 
-/** How much is done to a picture: everything and larger than the screen, everything at full size, everything on a smaller one, no shadows of contact, beams and mist, or colour alone. */
-export type Finish = 'peak' | 'whole' | 'rich' | 'plain' | 'bare';
+/** How much is done to a picture: everything and larger than the screen, everything at full size, everything on a smaller one, no shadows of contact, beams and mist, only air and beams, or colour alone. */
+export type Finish = 'peak' | 'whole' | 'rich' | 'plain' | 'fair' | 'bare';
 
 /**
  * What a camera adds to a drawn picture: darkness where things touch, softness far behind the fighters, limbs smeared
@@ -331,6 +331,14 @@ export class Lens {
         this.play(picture, place(at).toVar(), away(at).toVar());
         return picture;
       })();
+    /** For telephones: distance and beams cost one look at the depth and four at a very small picture, and they give the most. */
+    const airy: N = Fn(() => {
+      const at: N = uv().toVar(),
+        here: N = away(at).toVar(),
+        picture: N = plain.toVar();
+      picture.assign(through(picture, here, this.focus.add(1.6), this.mist, this.fog));
+      return picture.add(shafts(at).mul(smoothstep(this.focus.sub(1), this.focus.add(9), here).mul(0.5).add(0.06)));
+    })();
     // The contour is drawn on finished pixels, so the picture is smoothed once more as the eye will see it. Smoothing costs
     // sharpness, therefore the last step gives it back; a picture smaller than the screen is enlarged along its own edges.
     const still = (picture: N): N => {
@@ -365,6 +373,7 @@ export class Lens {
       whole: sharpen(best, 0.35),
       rich: fsr1(best, 0.2),
       plain: fsr1(good, 0.2),
+      fair: fsr1(seen(airy), 0.35),
       bare: fsr1(seen(plain), 0.35),
     };
     this.use('whole', 1);

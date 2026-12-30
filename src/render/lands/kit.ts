@@ -153,3 +153,42 @@ export function prism(r: number, h: number, tip: number, top = 1) {
   g.computeVertexNormals();
   return g;
 }
+
+/** Low things between the camera and the ring: they slide past quickest and give the picture its depth, but never reach the feet of the fighters. */
+export function verge(
+  k: Kit,
+  put: (name: string, x: number, z: number, turn: number, size: number) => THREE.Mesh | void,
+  rnd: () => number,
+  /** what grows here, how large, and how often */ kinds: readonly (readonly [name: string, size: number, often: number])[],
+  n = 30,
+) {
+  const all = kinds.reduce((sum, [, , often]) => sum + often, 0),
+    beds = new Map<string, THREE.Mesh[]>();
+  for (let i = 0; i < n; i++) {
+    // on both sides, and the fewest of them in the middle
+    const side = i % 2 ? 1 : -1,
+      home = 1.7 + ((i * 0.618) % 1) * 6.6,
+      x = side * (home + (rnd() - 0.5) * 1.1),
+      z = 2.9 + rnd() * 1.3 + (home < 3 ? 0.5 : 0);
+    let pick = rnd() * all,
+      at = 0;
+    while (at < kinds.length - 1 && (pick -= kinds[at][2]) > 0) at++;
+    const [name, size] = kinds[at],
+      o = put(name, x, z, rnd() * 6.283, size * (0.75 + rnd() * 0.5));
+    if (o) beds.set(name, [...(beds.get(name) ?? []), o]);
+  }
+  // each kind is drawn at once
+  for (const list of beds.values()) {
+    const [{ geometry, material, parent }] = list,
+      bed = new THREE.InstancedMesh(geometry, material, list.length);
+    list.forEach((o, i) => {
+      o.updateMatrix();
+      bed.setMatrixAt(i, o.matrix);
+      o.removeFromParent();
+    });
+    bed.receiveShadow = true;
+    bed.computeBoundingSphere();
+    k.lush.push((share) => (bed.count = Math.ceil(list.length * share)));
+    parent!.add(bed);
+  }
+}

@@ -69,13 +69,13 @@ export function sheaves(k: Kit, height: (x: number, z: number) => number, rnd: (
     q: N = positionLocal,
     y: N = attribute('position', 'vec3').y;
   m.positionNode = q.add(vec3(sin(k.t.mul(1.6).add(q.x.mul(2))).mul(0.03), 0, 0).mul(smoothstep(0.8, 1.4, y)));
-  const straw: N = mix(vec3(0.3, 0.17, 0.045), vec3(0.95, 0.68, 0.24), smoothstep(-0.1, 1, at.x.add(at.y.sub(0.5).mul(0.5))));
+  const straw: N = mix(vec3(0.42, 0.25, 0.07), vec3(1.05, 0.78, 0.3), smoothstep(-0.2, 0.8, at.x.add(at.y.sub(0.5).mul(0.5))));
   m.colorNode = mix(straw.mul(mx_noise_float(q.mul(4)).mul(0.2).add(1)), vec3(0.62, 0.045, 0.04), at.z);
   // the low sun shines through the straws
   m.emissiveNode = straw
     .mul(at.z.oneMinus())
     .mul(smoothstep(0.2, 1.4, y))
-    .mul(0.22);
+    .mul(0.4);
   m.envMapIntensity = 0.4;
   const spots: [number, number, number][] = STOOKS.flatMap(([x, z, s]) =>
       [0, 1, 2].map((i): [number, number, number] => {

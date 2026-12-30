@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mix, vec3 } from 'three/tsl';
-import { dice, type Air, type Land, type N } from './kit';
+import { dice, type Air, type Land, type N, verge } from './kit';
 import { vyriiAir as clime } from '../quest/climes/vyrii';
 import { heavens } from '../quest/heavens';
 import { Terrain, spot } from '../quest/terrain';
@@ -123,6 +123,11 @@ const grow: Land['grow'] = async (k) => {
     lit.glow.value = 1 + 0.12 * Math.sin(time * 1.4);
     birds.wheel(time, 1, 6.6, -13, 13, 1);
   });
+  verge(k, put, rnd, [
+    ['fern', 0.46, 5],
+    ['bush', 0.27, 2],
+    ['sprout', 0.4, 2],
+  ]);
   return all[1];
 };
 

@@ -256,18 +256,25 @@ export class Crown extends Country {
     }
     // a sea of clouds washes round every bough
     const sea = billow(this.lent.t),
-      heap = new THREE.InstancedMesh(this.things.get('cloud')!, sea.m, Math.ceil((to - from) / 2.6)),
+      all = Math.ceil((to - from) / 2.6),
+      row = 14,
       o = new THREE.Object3D();
-    for (let i = 0; i < heap.count; i++) {
+    // cut into short rows, so that only those on the screen are drawn
+    let heap!: THREE.InstancedMesh;
+    for (let i = 0; i < all; i++) {
+      if (i % row === 0) heap = new THREE.InstancedMesh(this.things.get('cloud')!, sea.m, Math.min(row, all - i));
       const z = -6 - rnd() * 15;
       o.position.set(from + i * 2.6 + rnd() * 3, -5.6 + rnd() * 2 + z * 0.06, z);
       o.rotation.set(0, rnd() * 6.3, 0);
       o.scale.set(2.6 + rnd() * 2.4, 2.4 + rnd() * 1.6, 2.4 + rnd() * 1.6);
       o.updateMatrix();
-      heap.setMatrixAt(i, o.matrix);
+      heap.setMatrixAt(i % row, o.matrix);
+      if (i % row === heap.count - 1) {
+        heap.computeBoundingSphere();
+        heap.boundingSphere!.radius += 1;
+        this.group.add(heap);
+      }
     }
-    heap.frustumCulled = false;
-    this.group.add(heap);
     this.floor = cloudland(this.lent.t, vyriiAir);
     this.group.add(this.floor);
     // between the leaves the light falls in shafts, and it only does so in the garden

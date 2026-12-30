@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { loose } from '../light';
 import type { Foe } from '../../quest';
 import { FLOOD, GATHER } from '../../quest/shadow';
 import { umbral, type Dials, type Wolves } from './gloom';
@@ -170,7 +171,7 @@ abstract class Night extends Puppet {
     super(p, paint, '#7a5aff');
     const m = umbral(t, seed);
     this.ink = m.userData;
-    this.skin = new THREE.Mesh(herd.run, m);
+    this.skin = loose(new THREE.Mesh(herd.run, m));
     this.skin.castShadow = true;
     this.skin.frustumCulled = false;
     this.body.add(this.skin);

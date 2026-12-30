@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { dice, type Air, type Land, type N } from './kit';
+import { dice, type Air, type Land, type N, verge } from './kit';
 import { mix, vec3 } from 'three/tsl';
 import { strandAir as clime } from '../quest/climes/lukomore';
 import { sheet } from '../quest/brine';
@@ -111,6 +111,13 @@ const grow: Land['grow'] = async (k) => {
     lit.glow.value = 0.9 + 0.12 * Math.sin(time * 1.4);
     lamp.glow.value = 1.5 + 0.4 * Math.sin(time * 1.1);
   });
+  verge(k, put, rnd, [
+    ['reed', 0.8, 3],
+    ['coral', 0.32, 2],
+    ['boulder', 0.42, 2],
+    ['trinket', 0.8, 2],
+    ['shell', 0.17, 2],
+  ]);
   return all[1];
 };
 

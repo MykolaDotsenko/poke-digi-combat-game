@@ -3,11 +3,9 @@ import {
   attribute,
   cameraPosition,
   float,
-  instanceIndex,
   mix,
   mx_noise_float,
   normalWorld,
-  positionLocal,
   positionWorld,
   sin,
   smoothstep,
@@ -17,7 +15,7 @@ import {
 import type { Foe, Quest } from '../../quest';
 import { CRUMBLE, MEND, firm } from '../../quest/land';
 import type { Gate, Level, Plank } from '../../quest/types';
-import { lighter, type Detail } from '../light';
+import { lighter, slim, type Detail, type Slim } from '../light';
 import { MM } from '../units';
 import type { Climate } from './climate';
 import { Grass, type Breath } from './grass';
@@ -72,8 +70,10 @@ export abstract class Country {
     this.bridges();
     this.treasure();
     this.dress();
+    this.thin = slim(this.group);
     return this;
   }
+  private thin?: Slim;
   /** Who lives here. */
   protected abstract people(): Company;
   /** Whatever only this country has. */
@@ -208,17 +208,14 @@ export abstract class Country {
     const { grains, feathers } = this.level,
       m = new THREE.MeshStandardNodeMaterial({ roughness: 0.4 }),
       t: N = this.lent.t,
-      id: N = float(instanceIndex),
-      bob: N = sin(t.mul(2.4).add(id.mul(0.9))).mul(0.07),
       tint: N = attribute('color', 'vec3');
-    m.positionNode = (positionLocal as N).add(vec3(0, bob, 0));
     m.colorNode = tint;
     m.emissiveNode = tint.mul(
-      sin(t.mul(3).sub(id.mul(0.7)))
+      sin(t.mul(3).sub((positionWorld as N).x.mul(0.6)))
         .mul(0.3)
         .add(0.75),
     );
-    this.grains = new THREE.InstancedMesh(this.things.get('grain')!, m, grains.length);
+    this.grains = new THREE.InstancedMesh(lighter(this.things.get('grain')!, 1), m, grains.length);
     this.grains.frustumCulled = false;
     this.grains.castShadow = true;
     this.group.add(this.grains);
@@ -239,6 +236,7 @@ export abstract class Country {
   }
   lush(k: number) {
     this.grass.lush(k);
+    this.thin?.set(k);
   }
   /** Somebody has been struck. */
   struck(id: number) {
@@ -300,14 +298,17 @@ export abstract class Country {
       } else if (p.shape === 'moon') o.visible = firm(q, p, s) || this.echo.value > 0.02;
       else if (p.shape === 'stone') o.position.y = p.y * MM + 0.0;
     });
+    // only those on the screen are sent to be drawn
+    let n = 0;
     level.grains.forEach((g, i) => {
-      const dx = g.x * MM - x;
-      this.o.position.set(g.x * MM, g.y * MM, 0);
+      if (q.grains.has(i) || Math.abs(g.x * MM - x) > 22) return;
+      this.o.position.set(g.x * MM, g.y * MM + 0.07 * Math.sin(time * 2.4 + i * 0.9), 0);
       this.o.rotation.set(0, time * 1.8 + i * 0.6, 0.22);
-      this.o.scale.setScalar(q.grains.has(i) || Math.abs(dx) > 22 ? 0 : 1.9);
+      this.o.scale.setScalar(1.9);
       this.o.updateMatrix();
-      this.grains.setMatrixAt(i, this.o.matrix);
+      this.grains.setMatrixAt(n++, this.o.matrix);
     });
+    this.grains.count = n;
     this.grains.instanceMatrix.needsUpdate = true;
     this.quills.forEach(({ o, hidden }, i) => {
       o.visible = !q.feathers.has(i) && (!hidden || this.echo.value > 0.05);
@@ -326,5 +327,6 @@ export abstract class Country {
   dispose() {
     this.group.removeFromParent();
     release(this.group);
+    this.thin?.free();
   }
 }

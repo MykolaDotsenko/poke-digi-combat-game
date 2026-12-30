@@ -202,8 +202,8 @@ export function flowers(k: Kit, kind: Bloom, seats: Seat[]) {
   return mesh;
 }
 
-/** Bunches of berries hung into a bush whose leaves are `leaves`: they become a part of it, so they sway with it. Made for the paint of quest/stuff.ts. */
-export function berried(leaves: THREE.BufferGeometry, rnd: () => number, bunches: number, tint = '#d8101c') {
+/** Bunches of berries hung into a bush whose leaves are `leaves`: a thing of its own that stands where the bush stands, so they sway together. Made for the paint of quest/stuff.ts. */
+export function berries(leaves: THREE.BufferGeometry, rnd: () => number, bunches: number, tint = '#d8101c') {
   const own = leaves.index ? leaves.toNonIndexed() : leaves.clone();
   own.computeBoundingBox();
   const seats = ledges([new THREE.Mesh(own)], rnd, bunches * 3, [0.034, 0.046], 0.3)
@@ -223,28 +223,15 @@ export function berried(leaves: THREE.BufferGeometry, rnd: () => number, bunches
       g.normalizeNormals();
       g.translate(at.x + Math.cos(a) * r, at.y + 0.015 - u * 0.13, at.z + Math.sin(a) * r);
       const n = g.attributes.position.count,
-        paint = own.attributes.color,
         tone = 0.75 + 0.4 * rnd(),
-        col = new Float32Array(n * paint.itemSize).fill(1);
-      for (let j = 0; j < n; j++) col.set([c.r * tone, c.g * tone, c.b * tone], j * paint.itemSize);
-      g.setAttribute('color', new THREE.BufferAttribute(col, paint.itemSize));
+        col = new Float32Array(n * 3);
+      for (let j = 0; j < n; j++) col.set([c.r * tone, c.g * tone, c.b * tone], j * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       // polished, and fastened: see the kinds in quest/stuff.ts
       g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
       list.push(g);
     }
-  const keep = ['position', 'normal', 'color', 'uv'];
-  for (const k of Object.keys(own.attributes)) if (!keep.includes(k)) own.deleteAttribute(k);
-  own.setAttribute('position', plain(own.attributes.position));
-  own.setAttribute('normal', plain(own.attributes.normal));
-  own.setAttribute('uv', plain(own.attributes.uv));
-  own.setAttribute('color', plain(own.attributes.color));
-  return mergeGeometries([own, ...list]);
-}
-/** The same numbers without packing, so that they can be joined to others. */
-function plain(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) {
-  const out = new Float32Array(a.count * a.itemSize);
-  for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) out[i * a.itemSize + j] = a.getComponent(i, j);
-  return new THREE.BufferAttribute(out, a.itemSize);
+  return mergeGeometries(list);
 }
 
 /** How deep the hollows of the ground are at a place given in metres. */

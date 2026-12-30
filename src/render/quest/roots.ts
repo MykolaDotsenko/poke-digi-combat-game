@@ -7,7 +7,7 @@ import { FLOOD, GATHER } from '../../quest/shadow';
 import type { Gate, Level, Plank } from '../../quest/types';
 import { houndMat } from '../herd';
 import { dice } from '../lands/kit';
-import type { Detail } from '../light';
+import { loose, type Detail } from '../light';
 import { MM } from '../units';
 import { navaAir } from './climes/nava';
 import { Country, type Lent } from './country';
@@ -137,7 +137,7 @@ export class Roots extends Country {
     }
     PACK.forEach((_, i) => {
       const m = houndMat(i * 1.9),
-        o = new THREE.Mesh(this.herd.run, m);
+        o = loose(new THREE.Mesh(this.herd.run, m));
       o.visible = false;
       o.frustumCulled = false;
       group.add(o);

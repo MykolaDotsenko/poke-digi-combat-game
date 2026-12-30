@@ -140,7 +140,7 @@ export const reveal = (l: THREE.DirectionalLight) => {
   l.shadow.camera.layers.enable(SHADE);
 };
 
-/** Marks what moves by itself, so that it is left out of the welding below. */
+/** Marks what moves by itself or changes its shape, so that it is left out of the welding and the thinning below. */
 export const loose = <T extends THREE.Object3D>(o: T): T => {
   o.userData.loose = true;
   return o;
@@ -245,4 +245,67 @@ export function weld(root: THREE.Group) {
     root.add(w);
   }
   for (const list of sets.values()) for (const m of list) m.removeFromParent();
+}
+
+/** What `slim` gives back: a way to choose how much is drawn, and the lists it made. */
+export interface Slim {
+  /** `share` = how rich the picture is, 0..1; the same number that thins out the grass. */ set(share: number): void;
+  free(): void;
+}
+/** Triangles that nobody would miss: `d` for something `far` metres behind the ring and `wide` metres large. */
+export const detailAt = (share: number, far: number, wide: number): Detail => {
+  const small = wide < 0.6 ? 1 : 0,
+    away = far > 24 ? 2 : far > 9 ? 1 : 0,
+    plain = share > 0.6 ? 0 : share > 0.4 ? 1 : 2;
+  return Math.min(2, Math.max(plain, away, plain && small + plain)) as Detail;
+};
+/**
+ * Everything of an arena that stands by itself, because it sways or glows on its own, takes a list of triangles that suits its distance
+ * and the device. Its shadow always comes from the shortest one: a twin that only the lamp sees.
+ */
+export function slim(root: THREE.Group): Slim {
+  root.updateMatrixWorld(true);
+  const all: { m: THREE.Mesh; g: THREE.BufferGeometry[]; far: number; wide: number }[] = [],
+    made = new Set<THREE.BufferGeometry>(),
+    kept = new Map<THREE.BufferGeometry, THREE.BufferGeometry[]>(),
+    at = new THREE.Vector3(),
+    found: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && !m.userData.loose && (m.geometry.userData as Lists).lists?.length) found.push(m);
+  });
+  for (const m of found) {
+    let g = kept.get(m.geometry);
+    if (!g) {
+      kept.set(m.geometry, (g = [m.geometry, lighter(m.geometry, 1), lighter(m.geometry, 2)]));
+      for (const q of g) made.add(q);
+    }
+    const many = m as THREE.InstancedMesh;
+    m.geometry.boundingSphere ?? m.geometry.computeBoundingSphere();
+    const wide = m.geometry.boundingSphere!.radius * m.matrixWorld.getMaxScaleOnAxis();
+    // a row of many things is as near as its middle
+    if (many.isInstancedMesh)
+      at.copy((many.boundingSphere ?? (many.computeBoundingSphere(), many.boundingSphere!)).center).applyMatrix4(m.matrixWorld);
+    else at.setFromMatrixPosition(m.matrixWorld);
+    all.push({ m, g, far: -at.z, wide });
+    if (!m.castShadow || g[2] === g[0]) continue;
+    m.castShadow = false;
+    const twin = many.isInstancedMesh ? new THREE.InstancedMesh(g[2], m.material, many.count) : new THREE.Mesh(g[2], m.material);
+    if (many.isInstancedMesh) {
+      (twin as THREE.InstancedMesh).instanceMatrix = many.instanceMatrix;
+      (twin as THREE.InstancedMesh).boundingSphere = many.boundingSphere;
+    }
+    twin.castShadow = true;
+    twin.frustumCulled = m.frustumCulled;
+    twin.layers.set(SHADE);
+    m.add(twin);
+  }
+  return {
+    set(share) {
+      for (const { m, g, far, wide } of all) m.geometry = g[detailAt(share, far, wide)];
+    },
+    free() {
+      for (const g of made) g.dispose();
+    },
+  };
 }

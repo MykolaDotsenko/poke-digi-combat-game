@@ -22,7 +22,7 @@ import { fetched } from '../depot';
 import type { Locale } from '../lands';
 import { LANDS } from './lands';
 import { toView, type N } from './lands/kit';
-import { weld, weldable } from './light';
+import { slim, weld, weldable, type Slim } from './light';
 import { Cracks, Quake } from './quake';
 import { lay } from './strokes';
 import { overgrown, sow, type Coat } from './crust';
@@ -44,6 +44,7 @@ interface Grown {
   live: ((time: number, x: number, orbit: number) => void)[];
   struck: ((x: number, power: number) => void)[];
   lush: ((share: number) => void)[];
+  thin: Slim;
   back: THREE.Texture;
 }
 /** Arenas kept in memory at once. The one seen longest ago makes room for a new one. */
@@ -254,6 +255,8 @@ export class Stage {
       sign: (...a) => this.onsign(...a),
     });
     weld(g);
+    const thin = slim(g);
+    lush.push((n) => thin.set(n));
     // Stone answers only to the key light and the lamps of its own place; the rim lights belong to the fighters.
     const set = lights([...this.keys, ...lamps]);
     g.traverse((o) => {
@@ -262,7 +265,7 @@ export class Stage {
     });
     for (const f of lush) f(this.share);
     this.group.add(g);
-    return { group: g, lamps, far, live, struck, lush, back };
+    return { group: g, lamps, far, live, struck, lush, back, thin };
   }
   private sweep() {
     for (const p of [...this.grown.keys()]) {
@@ -275,6 +278,7 @@ export class Stage {
           const shared = new Set([...this.parts.values()].map((m) => m.geometry));
           o.group.removeFromParent();
           o.back.dispose();
+          o.thin.free();
           this.onfree(p);
           o.group.traverse((x) => {
             const m = x as THREE.InstancedMesh;
