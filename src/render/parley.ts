@@ -4,24 +4,26 @@ import { footed } from './moves';
 import { mannerOf, type Speaks } from './manner';
 import { EASE } from './poses';
 
-/** One hand, a little, as everybody does it. */
+/** One hand, a little, as everybody does it: the far one (4 to 6), because the near one (7 to 9) holds the weapon. */
 const PLAIN: Speaks = {
   beat: [
-    [7, 14],
-    [8, 26],
+    [4, 14],
+    [5, 26],
   ],
 };
 
 /** Words need a face. While somebody speaks before a fight, his guard waits. */
 export class Parley {
   on = false;
+  /** degrees the head turns away from the other one, to those who watch */ aside = 0;
+  private turned = 0;
   /** how much of the body belongs to the words, 0..1 */ k = 0;
   private since = 0;
   private stress = 0;
   private late = 0;
   rest() {
     this.on = false;
-    this.k = this.since = this.stress = this.late = 0;
+    this.k = this.since = this.stress = this.late = this.aside = this.turned = 0;
   }
   /** `open` = how wide the lips are now. */
   tick(ticks: number, f: Fighter, open: number) {
@@ -29,6 +31,7 @@ export class Parley {
     const from = mannerOf(f.char).speaks?.after ?? 15,
       goal = this.on && this.since > from ? 1 : 0;
     this.k = clamp(this.k + (goal ? 0.075 : -0.075) * ticks);
+    this.turned += (this.aside - this.turned) * (1 - 0.93 ** ticks);
     // letters are too quick for an arm: it follows the words, and the hand comes after the arm
     this.stress += (Math.min(1, open * 1.7) - this.stress) * (1 - 0.88 ** ticks);
     this.late += (this.stress - this.late) * (1 - 0.8 ** ticks);
@@ -49,7 +52,7 @@ export class Parley {
     });
     bend(out, 2, 2.5 * this.late);
     bend(out, 3, head[0] + nod * this.stress, head[2] + 2 * sway);
-    twist(out, 3, head[1] + 3 * Math.sin(time * 0.8));
+    twist(out, 3, head[1] + this.turned + 3 * Math.sin(time * 0.8));
     footed([feet[0], feet[1], 0], out);
     out.look = 0.45;
     under.copy(aim);

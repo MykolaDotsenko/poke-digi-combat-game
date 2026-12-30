@@ -582,7 +582,7 @@ legend {
   pointer-events: none;
 }
 #speech[hidden],
-#game:not([data-playing]) #speech {
+#game:not([data-playing], [data-boast]) #speech {
   display: none;
 }
 #speech.r {

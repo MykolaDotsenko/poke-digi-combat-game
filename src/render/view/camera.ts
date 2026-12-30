@@ -20,6 +20,7 @@ export interface Instant {
   /** tick of the ascension, 0 = none */ holy: number;
 }
 /** Where the camera looks, from how far, turned and raised by how much, and how quickly it gets there. */
+import { closeup } from '../triumph';
 interface Aim {
   x: number;
   y: number;
@@ -332,6 +333,19 @@ export class Camera extends Troupe {
       up = 0.4;
       rate = 3;
     }
+    const { boast } = this;
+    if (boast) {
+      const f = w.f[boast.who];
+      this.pair = false;
+      return closeup(
+        boast.k,
+        f.facing,
+        f.x * MM,
+        this.rigs[boast.who].mouth,
+        f.form < 0 ? 0.6 : f.form === 2 ? 1.15 : 1,
+        this.cam.aspect < 1,
+      );
+    }
     return { x: tx, y: ty, z: tz, turn, up, rate };
   }
   /** somebody fell asleep at the feet of the winner: the words must not cover him */ private pair = false;
@@ -339,6 +353,10 @@ export class Camera extends Troupe {
   /** how far a menu has pushed the picture up, in heights of the screen */ private lifted = 0;
   /** Somebody is being judged: where the camera stands meanwhile. */
   protected judged(_w: World): Aim | null {
+    return null;
+  }
+  /** The winner has the word: who, and how much of his time has gone, 0..1. */
+  protected get boast(): { who: 0 | 1; k: number } | null {
     return null;
   }
   /** The match is over and the two have something to settle: where that is, m. */

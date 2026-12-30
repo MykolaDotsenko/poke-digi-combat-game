@@ -256,7 +256,7 @@ export class Poser extends Wardrobe {
       if (n === 'head') {
         // Eyes stay on the opponent while the body twists under them.
         const upright = Math.max(0, Math.min(1, (this.tmp.set(0, 1, 0).applyQuaternion(G).y - 0.45) * 3)),
-          gaze = aim.captured && !aim.free && f.state !== 'win' ? 0.72 * upright * aim.look * (f.state === 'taunt' ? this.parley.k : 1) : 0;
+          gaze = aim.captured && !aim.free ? 0.72 * upright * aim.look * (f.state === 'taunt' || f.state === 'win' ? this.parley.k : 1) : 0;
         if (gaze) D.slerp(this.sq.copy(G).invert(), gaze);
         D.multiply(this.turn(0, 0, this.jerk * 1.3 - breath * 0.02));
         if (make.plumed) {

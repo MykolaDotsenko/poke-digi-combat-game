@@ -18,7 +18,13 @@ import { arrow, nearest } from './steer';
 /** The page after a match. */
 
 /** First the two of them, then the numbers. */
-export const over = () => part(results);
+export const over = () => part(results, !go.duel && !live.guest && live.world.winner >= 0 && !after().length);
+/** What the road has to say after this fight. */
+function after() {
+  const { f } = live.world,
+    r = live.trip?.kind === 'road' && f[0].rounds >= f[1].rounds ? chapter().trials[live.trip.at] : undefined;
+  return [...(r?.after ?? []), ...(r && last() ? (chapter().farewell ?? []) : [])];
+}
 /** Both of them at the edges of the page: whoever has won is proud and stands in front, the other one has had enough. */
 function pair(winner: 0 | 1) {
   const { f, boss } = live.world;
@@ -60,8 +66,7 @@ function results() {
   menu.className = 'panel over';
   if (live.trip) {
     // What is said after a victory comes before the gifts; the last trial ends with a farewell.
-    const r = live.trip.kind === 'road' && !i ? chapter().trials[live.trip.at] : undefined,
-      words = [...(r?.after ?? []), ...(r && last() ? (chapter().farewell ?? []) : [])],
+    const words = after(),
       two = pair(i);
     return void hear(words, () => {
       menu.className = 'panel over verdict';

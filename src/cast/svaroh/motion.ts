@@ -150,12 +150,14 @@ export default {
   // The hammer rests, the tongs beat time.
   speaks: {
     hold: [
-      [7, 4, 4],
-      [8, 6],
+      [4, 4, 4],
+      [5, 6],
+      [7, -6, 4],
+      [8, -8],
     ],
     beat: [
-      [7, 7],
-      [8, 20],
+      [4, 7],
+      [5, 20],
     ],
     head: [4, 5, 3],
     nod: 7,

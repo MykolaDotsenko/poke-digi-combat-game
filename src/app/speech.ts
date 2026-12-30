@@ -8,7 +8,7 @@ import { COLOR, stageName } from './words';
 import { LIGHT, type Entry } from '../sim/types';
 import { ENTRY } from '../sim/constants';
 import { maxHp } from '../sim/fighter';
-import type { CharId } from '../sim/types';
+import type { CharId, World } from '../sim/types';
 
 /** Beasts talking inside the fight itself: a line under the speaker, its mouth, its voice. */
 
@@ -100,19 +100,36 @@ function utter(by: 0 | 1, text: string, wait = 0.3, ticks = spell(text)) {
   box.hidden = false;
   voice(by, p, wait);
 }
+/** The words of the winner, drawn once for a match: first he says them, then they stand on the page. */
+let vaunt: { w: World; text: string; said: boolean } | undefined;
+function winning(by: 0 | 1) {
+  const w = live.world;
+  if (vaunt?.w === w) return vaunt;
+  const f = w.f[by],
+    o = w.f[1 - by],
+    as = (x: typeof f): { c: CharId; stage: number } => ({ c: x.char, stage: x.form + 1 }),
+    left = f.hp / maxHp(f);
+  return (vaunt = { w, text: crow(as(f), as(o), left, left >= 1 && w.wins === 1), said: false });
+}
+/** The winner says it himself, face to face with the one who watches. Answers with its length in ticks; 0 = he has no words, or no face. */
+export function boast(by: 0 | 1) {
+  const words = winning(by),
+    ticks = spell(words.text) + 40;
+  if ((live.world.boss && by) || !view.acclaim(live.world, ticks)) return 0;
+  words.said = true;
+  utter(by, words.text, 0.5, ticks - 24);
+  return ticks;
+}
 /** What the winner has to say, as a piece of the page after the match. */
 export function quote(by: 0 | 1, name: string): string {
   const f = live.world.f[by],
-    o = live.world.f[1 - by],
-    as = (x: typeof f): { c: CharId; stage: number } => ({ c: x.char, stage: x.form + 1 }),
-    left = f.hp / maxHp(f),
-    text = crow(as(f), as(o), left, left >= 1 && live.world.wins === 1);
+    { text, said } = winning(by);
   // He has no words, only knocks.
   if (live.world.boss?.kind === 'wyrm' && by)
     return `<blockquote class="quote" style="--c:${COLOR[f.char]}"><p>Ще. Ще. Ще.</p><cite>${name}</cite></blockquote>`;
   if (live.world.boss && by)
     return `<blockquote class="quote" style="--c:${COLOR[f.char]}"><p>${f.mods.fixed === 1 ? 'Стук.' : f.mods.fixed ? 'СТУК. СТУК. СТУК.' : 'Стук. Стук. Стук.'}</p><cite>${name}</cite></blockquote>`;
-  voice(by, plan(text), 0.35);
+  if (!said) voice(by, plan(text), 0.35);
   return `<blockquote class="quote" style="--c:${COLOR[f.char]}"><p>${text}</p><cite>${name}</cite></blockquote>`;
 }
 /** A tap on the picture hurries the entrance on, like any button of attack. */

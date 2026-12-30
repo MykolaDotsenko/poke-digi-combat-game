@@ -144,14 +144,14 @@ export default {
   // One hand on the staff, the other one counts what he is not going to explain.
   speaks: {
     hold: [
-      [4, -8, 12],
-      [7, 12, 8],
-      [8, 60],
+      [4, 12, 8],
+      [5, 50],
+      [7, -8, 12],
     ],
     beat: [
-      [7, 8],
-      [8, 26],
-      [9, -22],
+      [4, 8],
+      [5, 26],
+      [6, -22],
     ],
     head: [3, 6, 6],
     nod: 4,

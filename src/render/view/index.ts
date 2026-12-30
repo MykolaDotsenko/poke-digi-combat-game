@@ -21,6 +21,7 @@ import { PALETTE } from '../fx/pool';
 import { CHARS } from '../../sim/chars';
 import { MM } from '../units';
 import { Coda } from '../coda';
+import { Triumph } from '../triumph';
 import { Judge } from '../doom';
 import { Duo, type Player } from '../duet';
 import { FACE, calmOf } from '../epic';
@@ -88,6 +89,8 @@ export class View extends Report {
   }
   /** Moves both fighters, whatever flies between them, and all effects. */
   protected figures(w: World, { cinema, hold, holy }: Instant, ticks: number, dt: number, time: number) {
+    this.triumph.tick(w, ticks);
+    if (ticks) this.glory(w);
     if (this.breather.direct(w, this.rigs.map((r) => (r instanceof Rig ? r : null)) as [Rig | null, Rig | null])) this.jump = true;
     const cast = (this.cast = this.direct(w, ticks)),
       b = w.f[1], // Poses keep snapping to the contact frame during hitstop; that is what sells the blow.
@@ -105,7 +108,12 @@ export class View extends Report {
         this.shore(w);
       } else if (!this.opt.film) {
         (r as Rig).lounge(this.idle(w, i), i);
-        (r as Rig).parley.on = this.speaks(w, i);
+        const { parley, face } = r as Rig,
+          { boast } = this;
+        parley.on = this.speaks(w, i);
+        parley.aside = boast?.who === i ? 15 : 0;
+        // open eyes while he speaks; the proud wink comes after the last word
+        if (boast) face.meets = boast.who === i && boast.k < 0.84 ? 'keen' : null;
       }
       if (!this.judge.lives(w, i)) {
         this.judge.shape(w, i);
@@ -200,6 +208,25 @@ export class View extends Report {
   protected judged(w: World) {
     return this.judge.film(w, this.cam.aspect);
   }
+  private readonly triumph = new Triumph();
+  protected get boast() {
+    return this.triumph.now;
+  }
+  /** The match is over and the winner has something to say for so many ticks; 0 = he has finished. Answers whether there is a face to say it. */
+  acclaim(w: World, ticks: number) {
+    this.triumph.over();
+    for (const r of this.rigs) if (r instanceof Rig) r.face.meets = null;
+    if (!ticks || w.winner < 0 || !(this.rigs[w.winner] instanceof Rig)) return false;
+    this.triumph.begin(w, ticks);
+    return true;
+  }
+  /** Sparks of his element rise round him with the first words. */
+  private glory(w: World) {
+    const { at } = this.triumph;
+    if (at < 0 || at > 46 || at % 3) return;
+    const f = w.f[w.winner];
+    this.fx.aura(f.x * MM, f.y * MM, f.form < 0 ? 1.1 : f.form === 2 ? 2.6 : 2, CHARS[f.char].element, false);
+  }
   private readonly coda = new Coda();
   /** The match is over: plays what happens between the two, if they have something to play, and answers with its length in ticks. */
   epilogue(w: World) {
@@ -230,6 +257,7 @@ export class View extends Report {
   }
   /** Its entrance, and it has something to say. */
   private speaks(w: World, i: 0 | 1) {
+    if (this.boast) return this.boast.who === i;
     const { first, t } = w.entry ?? ENTRY,
       from = i === first ? 0 : t[0];
     return (

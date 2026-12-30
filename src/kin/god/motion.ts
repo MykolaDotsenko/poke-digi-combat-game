@@ -313,13 +313,13 @@ export const god: Manner = {
   // The axe hangs at his side; an open palm lays the words down before the other one.
   speaks: {
     hold: [
-      [7, 16, 6],
-      [8, 52],
+      [4, 16, 6],
+      [5, 46],
     ],
     beat: [
-      [7, 12, 4],
-      [8, 24],
-      [9, -16],
+      [4, 12, 4],
+      [5, 24],
+      [6, -16],
     ],
     head: [2, 4, 0],
     nod: 6,

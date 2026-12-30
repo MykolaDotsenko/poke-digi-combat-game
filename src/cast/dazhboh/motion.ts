@@ -180,15 +180,15 @@ export default {
   // Everything he says is good news for somebody: chin up, the arm goes out to all of them.
   speaks: {
     hold: [
-      [4, -30, 30],
-      [5, -22],
-      [7, 8, 14],
-      [8, 8],
+      [4, 6, 12],
+      [5, 4],
+      [7, -18, 22],
+      [8, -14],
     ],
     beat: [
-      [7, 12, 16],
-      [8, 12],
-      [9, -14],
+      [4, 12, 16],
+      [5, 12],
+      [6, -14],
     ],
     head: [-4, 8, 4],
     nod: 7,
