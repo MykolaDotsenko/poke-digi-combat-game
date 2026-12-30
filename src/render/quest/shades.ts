@@ -298,6 +298,11 @@ export class Shade extends Night {
       gone = 0.1 * rest;
       grown -= (grown - 0.5) * rest;
     }
+    // it speaks with the jaws of whoever it has borrowed them from
+    if (row === 'call' ? hold === 2 : row === 'run' && s === 'drift' && !moves && this.lips.open > 0.05) {
+      row = 'call';
+      hold = 2 - 0.6 * this.lips.open;
+    } else if (done) hold = 1 - 0.45 * this.lips.open;
     if (row !== this.row) {
       // the rows meet where the wolf only stands: first back to that moment, then over
       const stand = this.row === 'end' ? 0 : 2;
@@ -309,7 +314,7 @@ export class Shade extends Night {
         this.hold = row === 'end' ? 0 : 2;
       }
     } else if (hold < 0 || this.hold < 0) this.hold = hold;
-    else this.hold = near(this.hold, hold, s === 'strike' ? 20 : 8, dt);
+    else this.hold = near(this.hold, hold, s === 'strike' || this.lips.open ? 20 : 8, dt);
     this.size = near(this.size, grown, done ? 5 : 1.6, dt);
     this.flat = near(this.flat, flat, 12, dt);
     this.pitch = near(this.pitch, pitch, 11, dt);
@@ -321,7 +326,7 @@ export class Shade extends Night {
     this.body.position.set(shake * size * Math.sin(t * 2.3), Math.max(0, this.pitch) * 0.2 + shake * Math.sin(t * 1.7), 0);
     ink.firm.value = near(ink.firm.value, choke ? 1 : done ? 0.35 : this.light.lit * 0.75, 7, dt);
     ink.gone.value = gone + 0.015 * Math.sin(time * 1.3);
-    ink.fed.value = this.fed;
+    ink.fed.value = this.fed + 0.3 * this.lips.open;
     this.flash(dt);
     this.body.localToWorld(this.mouth.set(0.86, s === 'inhale' || s === 'blaze' ? 0.72 : 0.95, 0));
   }

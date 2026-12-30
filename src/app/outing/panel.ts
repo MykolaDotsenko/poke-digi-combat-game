@@ -11,6 +11,7 @@ import { COLOR, NAME } from '../words';
 import { feel } from '../../render/face/mood';
 import { BEASTS } from '../../cast';
 import { TONGUE } from '../../tale/quest/tell';
+import { aloud, decree, hush, recount } from '../speech';
 import { RULERS } from './she';
 
 /** What one reads while walking: strength, finds, the scent, the one who rules the field, and words on the way. */
@@ -18,6 +19,7 @@ import { RULERS } from './she';
 const box = $('#trek');
 const KEYS = { jump: U, light: LIGHT, heavy: HEAVY, special: SPECIAL, guard: GUARD, dash: DASH, surge: SURGE } as const;
 let she = RULERS.lady,
+  lord: Script['level']['boss'] = 'lady',
   lag = 1,
   hers = 1,
   now = '',
@@ -26,7 +28,7 @@ let she = RULERS.lady,
 
 export function raise(s: Script, me: HeroId) {
   hero = me;
-  she = RULERS[s.level.boss];
+  she = RULERS[(lord = s.level.boss)];
   lag = hers = 1;
   now = '';
   box.hidden = false;
@@ -59,6 +61,17 @@ export function arrive(name: string, sub = '') {
   }
   again(p, 'on');
 }
+/** Says it in the voice it belongs to; answers how long that takes. Hints about buttons are only read. */
+function utter({ who, text, hint, stone, head }: Aside) {
+  if (hint) {
+    hush();
+    return 0;
+  }
+  if (!who) return recount(text, stone ? 'stone' : 'teller');
+  if (who === 'she') return decree(lord, text, head);
+  const c = who === 'me' ? hero : who;
+  return aloud(c, text, c === hero);
+}
 /** Words that do not stop him. */
 export function mutter(a: Aside, seconds = 5.5) {
   const e = $('.aside', box),
@@ -82,12 +95,14 @@ export function mutter(a: Aside, seconds = 5.5) {
   });
   e.append(p);
   again(e, 'on');
-  till = performance.now() + seconds * 1000;
+  // nobody loses the words in the middle of the line
+  till = performance.now() + Math.max(seconds, utter(a) + 0.7) * 1000;
 }
 export function riddle(ask: string | null, answers?: readonly string[]) {
   $('.riddle', box).hidden = $('.answers', box).hidden = !ask;
   if (!ask || !answers) return;
   $('.riddle p', box).textContent = ask;
+  decree(lord, ask);
   box.querySelectorAll('.answers b').forEach((b, i) => (b.textContent = answers[i]));
 }
 export const veil = (on: boolean) => $('.veil', box)?.classList.toggle('on', on);

@@ -4,6 +4,8 @@ import type { Fighter, World } from '../../sim/types';
 import { mannerOf } from '../manner';
 import { Rig } from '../rig';
 import { country as build } from '../quest';
+import type { Phrase } from '../../utter';
+import type { Country } from '../quest/country';
 import { LANDS } from '../lands';
 import { MM } from '../units';
 import type { Ground } from '../fx/soil';
@@ -14,6 +16,12 @@ const SNOW: Ground = { dust: '#dce4fa', crumbs: ['#c9d6f4', '#8d97b8'] },
   CHAFF: Ground = { dust: '#d8b26a', crumbs: ['#c9962e', '#8a5f24'] };
 /** The picture of the adventure: the same stage, but it goes with the one who walks. */
 export class Trek extends Wayside {
+  /** Whoever rules here speaks; `turns` = which head, and from when on. `null` = he is quiet. */
+  decree(p: Phrase | null, turns: Country['turns'] = [], wait = 0, clock?: () => number | undefined) {
+    if (!this.country) return;
+    this.country.turns = turns;
+    this.country.speech.say(p, wait, clock);
+  }
   private stride = 0;
   private lead = 0;
   /** height of the ground the camera believes in, metres from the zero of the level */ private base = 0;
@@ -162,6 +170,7 @@ export class Trek extends Wayside {
     if (this.rigs[1]) this.rigs[1].group.visible = false;
     this.wind(q, dt);
     this.clear(Math.max(0, this.pos.z - 13.8));
+    country.speech.tick(ticks || dt * 60);
     country.update(q, time, dt, this.look.x, this.pos.z * 0.536 * this.cam.aspect);
     super.frame(q.w, ticks, dt, time, draw);
   }

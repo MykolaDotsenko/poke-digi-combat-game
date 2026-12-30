@@ -5,7 +5,7 @@ import { chapterOf, chaptersOf, mark, open, read, type Talk } from '../tale';
 import { begin, chapter, fight, last, plan, show, wander } from './match';
 import { COLOR, KIND, NAME, WHOM } from './words';
 import { talk } from '../ui/talk';
-import { aloud, hush as quiet } from './speech';
+import { aloud, hush as quiet, recount } from './speech';
 import { advice } from './parts';
 import { climb, tower } from './tower';
 import { carve } from './busts';
@@ -48,7 +48,7 @@ export async function hear(lines: Talk | undefined, then: () => void) {
         name: NAME,
         color: COLOR,
         face,
-        voice: (c, text) => (c ? aloud(c, text, false) : quiet()),
+        voice: (c, text) => void (c ? aloud(c, text, false) : text ? recount(text) : quiet()),
       },
       () => sound.ui(),
     )) &&

@@ -30,11 +30,12 @@ export const steps = (at: number) =>
         `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><span class="sr">${x.title}</span></li>`,
     )
     .join('')}</ol>`;
-export const soundLabel = () => (cfg.music && cfg.sfx ? 'Звук: увесь' : cfg.sfx ? 'Звук: без музики' : 'Звук: вимкнено');
+export const soundLabel = () => `Звук: ${!cfg.sfx ? 'вимкнено' : !cfg.music ? 'без музики' : cfg.teller ? 'увесь' : 'без оповідача'}`;
 export function toggleSound(e: Event) {
-  if (cfg.music && cfg.sfx) cfg.music = false;
+  if (cfg.music && cfg.sfx && cfg.teller) cfg.teller = false;
+  else if (cfg.music && cfg.sfx) cfg.music = !(cfg.teller = true);
   else if (cfg.sfx) cfg.sfx = false;
-  else cfg.music = cfg.sfx = true;
+  else cfg.music = cfg.sfx = cfg.teller = true;
   Object.assign(sound, { musicOn: cfg.music, sfxOn: cfg.sfx });
   sound.unlock();
   sound.apply();

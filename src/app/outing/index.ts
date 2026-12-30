@@ -14,7 +14,7 @@ import { borrow, cfg, giveBack, save } from '../settings';
 import { COLOR, NAME } from '../words';
 import { face } from '../faces';
 import { say } from '../calls';
-import { aloud, hush as quiet } from '../speech';
+import { aloud, decree, hush as quiet, recount } from '../speech';
 import { arrive, lower, mutter, raise, refresh, riddle, veil } from './panel';
 import { bow, dusk, flee, gloom, master, night, swell, reign, worm } from './rulers';
 import { RULERS } from './she';
@@ -144,6 +144,7 @@ export async function leave(home: () => Promise<void> | void = go.doors) {
   go.quest = null;
   go.duel = null;
   lower();
+  quiet();
   delete game.dataset.quest;
   delete game.dataset.done;
   input.open = false;
@@ -155,6 +156,8 @@ export async function leave(home: () => Promise<void> | void = go.doors) {
   await home();
 }
 
+/** Which head of the one who rules here is awake. */
+const crest = (at: Quest) => at.foes.find((e) => e.kind === at.level.boss)?.head ?? 0;
 /** Words that stop everything: the menu lends its place to them. */
 async function speak(lines: Words, near?: typeof view.close) {
   const mine = q,
@@ -176,8 +179,15 @@ async function speak(lines: Words, near?: typeof view.close) {
       guest: she.name,
       name: NAME,
       color: { ...COLOR, [other]: she.color },
-      // whoever rules here is no beast of the ring, and nobody knows that voice
-      voice: (c, text) => (c && c !== other ? aloud(c, text, c === hero) : quiet()),
+      // whoever rules here is no beast of the ring, and has a voice like nobody else
+      voice: (c, text) =>
+        void (c === other
+          ? decree(script.level.boss, text, crest(mine!))
+          : c
+            ? aloud(c, text, c === hero)
+            : text
+              ? recount(text)
+              : quiet()),
       face: (c, stage, tint) => (c === other ? she.face() : face(c, stage, tint)),
     },
     () => sound.ui(),
@@ -408,7 +418,7 @@ function react(here: Quest) {
       mutter({ text: script.feathers[here.level.feathers.findIndex((f) => f.x === e.x)] }, 7);
       store();
     } else if (e.type === 'baba') {
-      mutter({ who: '', text: script.babas[here.baba] });
+      mutter({ who: '', text: script.babas[here.baba], stone: true });
       store();
     } else if (e.type === 'howl') sound.way('howled');
     else if (e.type === 'hail' || e.type === 'stair') sound.way(`${e.type} ${hero}`, e.x);
@@ -431,8 +441,8 @@ function react(here: Quest) {
       const r = script.riddles[e.n];
       if (e.what === 'rise') say(script.boss, true);
       else if (e.what === 'ask') {
-        riddle(r.ask, r.answers);
         mutter({ text: 'Вдар по снопу з правильною відповіддю', hint: true }, 5);
+        riddle(r.ask, r.answers);
       } else if (e.what === 'right' || e.what === 'wrong') {
         riddle(null);
         mutter({ who: 'she', text: e.what === 'right' ? script.right : script.wrong }, 3.5);

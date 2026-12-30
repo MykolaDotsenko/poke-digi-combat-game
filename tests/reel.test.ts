@@ -67,7 +67,7 @@ describe('the opening', () => {
     expect(glide(s, 0, 1.78).z).toBeCloseTo(s.from.z);
     expect(glide(s, 2, 1.78).y).toBeCloseTo(s.to.y);
     expect(glide(s, 0, 0.46).z).toBeGreaterThan(s.from.z * 1.2);
-    expect(line(s, 0)).toBe('');
-    expect(line(s, 3)).toMatch(/грому/);
+    expect(line(s, 0)).toBeUndefined();
+    expect(line(s, 3)?.[2]).toMatch(/грому/);
   });
 });

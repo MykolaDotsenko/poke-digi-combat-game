@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Foe, FoeKind } from '../../quest';
+import type { Lips } from '../../utter';
 import { MM } from '../units';
 import { mood, type Mood, type Parts } from './stuff';
 
@@ -18,6 +19,8 @@ export abstract class Puppet {
   readonly body = new THREE.Group();
   readonly k: Mood;
   protected readonly mat: THREE.Material;
+  /** what its own words make of it */ readonly lips: Lips = { open: 0, round: 0, weight: 0 };
+  /** which of its heads speaks; -1 = none */ tongue = -1;
   /** whom it plays now */ id = -1;
   protected turn = 0;
   constructor(

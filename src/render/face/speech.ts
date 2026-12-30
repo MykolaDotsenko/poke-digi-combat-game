@@ -24,6 +24,9 @@ class Track<T> {
   step(ticks: number) {
     return (this.t = this.clock?.() ?? this.t + ticks / 60);
   }
+  get at() {
+    return this.t;
+  }
   get over() {
     return this.t > this.end;
   }
@@ -45,6 +48,10 @@ export class Speech {
   /** it has something to say, or has just said it */ told = false;
   private line?: Track<Phrase>;
   private cries: Track<Cry>[] = [];
+  /** seconds since the first letter; below nought = not yet */
+  get at() {
+    return this.line?.at ?? -1;
+  }
   get talks() {
     return !!this.line;
   }

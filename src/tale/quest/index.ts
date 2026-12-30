@@ -12,6 +12,8 @@ export interface Aside {
   who?: Voice;
   text: string;
   /** a hint about the buttons rather than a word */ hint?: boolean;
+  /** one of the stone women remembers it */ stone?: boolean;
+  /** which head of the serpent says it */ head?: number;
 }
 export interface Riddle {
   ask: string;

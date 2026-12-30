@@ -14,6 +14,8 @@ import { REEL } from '../tale/reel';
 import { SAGA } from '../tale/saga';
 import { knock, setDials, tickDials, turnDial, blow } from '../render/saga/dials';
 import { reveal, summon } from '../render/saga';
+import { tempo } from '../telling';
+import { hush, recount } from './speech';
 import { due, glide, line, type Change, type Order, type Shot, type Who } from '../tale/shot';
 import '../ui/film.css';
 
@@ -32,6 +34,7 @@ let reel: {
   /** the last picture stays when it is over */ stays: boolean;
   i: number;
   /** seconds of this shot */ t: number;
+  /** 1 = as it is written; less, if the teller needs more time for his lines */ rate: number;
   /** the curtain is down, time stands */ dark: boolean;
   mine: () => boolean;
   /** what to do afterwards; `cut` = somebody had had enough */ then: (cut: boolean) => void;
@@ -88,6 +91,7 @@ async function cut(i: number) {
   box.classList.add('dark');
   box.classList.remove('low', 'named');
   say('');
+  hush();
   plate.classList.remove('on');
   await wait(live.awake ? 330 : 0);
   const files = s.cast && prepare(s);
@@ -129,6 +133,7 @@ async function cut(i: number) {
   }
   r.i = i;
   r.t = 0;
+  r.rate = cfg.teller && cfg.sfx ? tempo(s.lines) : 1;
   r.goal = [];
   r.where = alone(s) && !s.cast![2] ? s.at![0] * MM : 0;
   live.acc = 0;
@@ -156,15 +161,17 @@ async function cut(i: number) {
 export function aim() {
   if (!reel) return;
   const s = reel.shots[reel.i],
-    at = opt.shake ? (reel.t + live.acc / 60) / s.long : 0.72,
+    at = opt.shake ? (reel.t + (live.acc / 60) * reel.rate) / s.long : 0.72,
     p = glide(s, at, innerWidth / innerHeight);
   opt.film = { ...p, x: p.x + reel.where };
 }
-function say(text: string) {
+function say(text: string, sec = 0) {
   if (words.dataset.now === text) return;
   words.dataset.now = text;
   words.classList.toggle('on', !!text);
-  if (text) words.textContent = text;
+  if (!text) return;
+  words.textContent = text;
+  recount(text, 'teller', sec - 0.1, 0.05);
 }
 function white() {
   box.classList.remove('burst');
@@ -222,14 +229,16 @@ export function roll(): boolean {
   if (reel.dark) return true;
   const s = reel.shots[reel.i],
     was = reel.t,
-    now = (reel.t += 1 / 60);
-  say(line(s, now));
+    now = (reel.t += reel.rate / 60),
+    read = line(s, now);
+  say(read?.[2] ?? '', read && (read[1] - read[0]) / reel.rate);
   if (s.named !== undefined && was <= s.named && now > s.named) {
     const c = s.cast![0];
     plate.style.setProperty('--c', COLOR[c]);
     plate.innerHTML = `${EMBLEM[c]}<b>${NAME[c]}</b><span>${s.note ?? TITLE[c]}</span>`;
     plate.classList.add('on');
-    sound.hail('grown', NAME[c], { good: true });
+    // two do not speak at once: a name the teller is about to say is only shown
+    if (!cfg.teller || !line(s, now + 0.8)) sound.hail('grown', NAME[c], { good: true });
   }
   tickDials();
   if (s.cast) {
@@ -304,7 +313,7 @@ export function play(shots: readonly Shot[], stays: boolean, then: (cut: boolean
   if (!stays) live.trip = null;
   opt.dex = null;
   left = null;
-  reel = { shots, stays, i: 0, t: 0, dark: true, mine: claim(), then, goal: [], where: 0, born: performance.now() };
+  reel = { shots, stays, i: 0, t: 0, rate: 1, dark: true, mine: claim(), then, goal: [], where: 0, born: performance.now() };
   box.hidden = false;
   box.className = 'dark';
   $('#game').dataset.film = '1';
@@ -331,6 +340,7 @@ function finish(lost = false, short = false) {
   live.loading = false;
   delete $('#game').dataset.film;
   view.mood(null);
+  hush();
   sound.hush();
   box.classList.add('dark');
   setTimeout(() => {

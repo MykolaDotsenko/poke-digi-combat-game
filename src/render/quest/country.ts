@@ -1,3 +1,4 @@
+import { Speech } from '../face/speech';
 import * as THREE from 'three/webgpu';
 import {
   attribute,
@@ -37,6 +38,9 @@ export abstract class Country {
   /** the line he walks on, bridges and all */ protected readonly way: Line;
   /** which of its ends the story has had; '' = none yet, or there is only one */ end = '';
   protected grass: Grass;
+  /** what the one who rules here is saying, and which of his heads says which part of it */
+  readonly speech = new Speech();
+  turns: readonly { at: number; head: number }[] = [];
   protected folk: Company = {};
   private babas: Mood[] = [];
   protected gates: { m: Mood; o: THREE.Group; sign: string }[] = [];
@@ -254,7 +258,12 @@ export abstract class Country {
     }
     for (const e of seen) {
       const p = this.folk[e.kind]!.find((o) => o.id === e.id) ?? free[e.kind]!.pop();
-      p?.show(e as Foe, time, dt);
+      if (!p) continue;
+      if (e.kind === level.boss) {
+        Object.assign(p.lips, this.speech.lips);
+        p.tongue = this.turns.filter((t) => t.at <= this.speech.at + 0.05).at(-1)?.head ?? -1;
+      }
+      p.show(e as Foe, time, dt);
     }
   }
   /** What barred the way falls into dust. */

@@ -25,7 +25,7 @@ describe('the legend of the Oak', () => {
         end = b;
       }
       for (const [t] of s.cues) expect(t).toBeLessThan(s.long);
-      expect(line(s, s.lines[0][0] + 0.1)).toBe(s.lines[0][2]);
+      expect(line(s, s.lines[0][0] + 0.1)?.[2]).toBe(s.lines[0][2]);
     }
   });
   it('knocks three times before anything exists, and names nobody who should stay unnamed', () => {

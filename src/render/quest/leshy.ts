@@ -105,8 +105,10 @@ export class Leshy extends Puppet {
     this.head.rotation.set(
       0.04 * Math.sin(time * 0.8),
       -now.yaw * 0.5 + 0.06 * Math.sin(time * 0.6),
-      now.nod - now.lean * 0.6 + 0.02 * breath,
+      now.nod - now.lean * 0.6 + 0.02 * breath + 0.12 * this.lips.open - 0.07 * this.lips.weight,
     );
+    // the beard goes down with the jaw
+    this.head.scale.set(1 - 0.03 * this.lips.open, 1 + 0.07 * this.lips.open, 1);
     for (const { s: side, o } of this.legs) {
       const lift = side > 0 ? now.foot : 0;
       o.position.y = 1 - now.low * 0.8 + lift * 0.42 + (s === 'stride' ? 0.14 * Math.max(0, Math.sin(walk + (side > 0 ? 0 : Math.PI))) : 0);
@@ -127,7 +129,7 @@ export class Leshy extends Puppet {
       s === 'grow' || s === 'wake' ? 0.12 : 0,
       0.03 * breath,
     );
-    this.k.glow.value = now.glow;
+    this.k.glow.value = now.glow + 0.9 * this.lips.open;
     this.staff.localToWorld(this.tip.set(0, 1.45, 0));
   }
 }

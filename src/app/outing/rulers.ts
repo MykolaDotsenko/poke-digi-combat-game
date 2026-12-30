@@ -43,7 +43,7 @@ export function worm(e: Extract<QuestEvent, { type: 'serpent' }>) {
     warned = true;
     mutter({ text: `Вдихає! На сковороди, або {special} ${call}, і він удавиться`, hint: true }, 3.4);
   } else if (e.what === 'choke') mutter({ who: 'she', text: 'Кха! Кха-кха! Стукніть хтось по спині!' }, 3);
-  else if (e.what === 'head') mutter({ who: 'she', text: HEADS[e.n] }, 3.5);
+  else if (e.what === 'head') mutter({ who: 'she', text: HEADS[e.n], head: e.n }, 3.5);
   else if (e.what === 'kneel') bow();
 }
 /** The one who has no face of its own, and those who answer. */

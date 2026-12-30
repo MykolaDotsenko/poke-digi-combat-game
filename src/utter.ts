@@ -31,8 +31,8 @@ const VOWEL = 0.092,
   LAST = 0.17,
   /** nobody can talk faster than this, whatever little time there is */ RUSH = 0.6;
 
-/** `within` = seconds there are for it; a long line is spoken faster. */
-export function utter(text: string, within = Infinity): Phrase {
+/** `within` = seconds there are for it; a long line is spoken faster. `pace` = how much slower than others this one likes to speak. */
+export function utter(text: string, within = Infinity, pace = 1): Phrase {
   const sounds: Syllable[] = [],
     words: number[] = [];
   let t = 0;
@@ -53,7 +53,7 @@ export function utter(text: string, within = Infinity): Phrase {
   }
   const last = sounds.at(-1),
     end = last ? last.t + last.dur + 0.06 : 0,
-    k = Math.max(RUSH, Math.min(1, within / (end || 1)));
+    k = Math.max(RUSH, Math.min(pace, within / (end || 1)));
   for (const s of sounds) {
     s.t *= k;
     s.dur *= k;

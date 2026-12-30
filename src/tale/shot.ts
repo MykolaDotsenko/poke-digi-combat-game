@@ -98,4 +98,4 @@ export function glide(s: Shot, k: number, aspect: number): Pose {
 }
 /** Lines and cues of a shot that fall into the time between two moments. */
 export const due = (s: Shot, was: number, now: number) => s.cues.filter(([t]) => t > was && t <= now);
-export const line = (s: Shot, t: number) => s.lines.find(([a, b]) => t >= a && t < b)?.[2] ?? '';
+export const line = (s: Shot, t: number) => s.lines.find(([a, b]) => t >= a && t < b);

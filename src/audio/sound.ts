@@ -2,6 +2,7 @@ import { tame } from '../sim/giant';
 import { BOSSES, type CharId } from '../sim/types';
 import { Throat, type Clock } from './throat';
 import { talk } from './talk';
+import { tongue, type TongueId } from './tongues';
 import { CHARS, CUBS } from '../sim/chars';
 import type { Phrase } from '../utter';
 import type { GameEvent, World } from '../sim/types';
@@ -179,21 +180,47 @@ export class Sound extends Throat {
   private word?: GainNode;
   /** Says a line in the voice of a beast, letter by letter as `p` has it, after `wait` seconds. Answers how far it has got. */
   murmur(c: CharId, stage: number, p: Phrase, wait = 0): Clock | undefined {
-    this.mum();
-    if (!this.ctx) return;
+    const g = this.floorTo();
+    if (!g || !this.ctx) return;
     const who = stage ? c : (`${c} cub` as const),
       { throat } = voiceOf(who),
-      g = (this.word = this.ctx.createGain()),
       t = this.ctx.currentTime + wait;
-    g.connect(this.sfx);
     const base = throat.pitch * ((stage ? CHARS : CUBS)[c].throat ?? 1) * [1.7, 1, 0.9, 0.8][stage];
     talk(this.ctx, this.noise, throat, base, p, t, 0.3, g);
     return this.since(t);
   }
+  /** Somebody who is nobody's beast speaks: the teller, a stone, a ruler. Several may share a line, each from his own second on. */
+  recount(parts: readonly { by: TongueId; p: Phrase; at: number }[], wait = 0): Clock | undefined {
+    const g = this.floorTo();
+    if (!g || !this.ctx) return;
+    const t = this.ctx.currentTime + wait,
+      back = this.ctx.createGain();
+    back.gain.value = tongue(parts[0].by).hall;
+    g.connect(back).connect(this.verb);
+    for (const { by, p, at } of parts) {
+      const v = tongue(by);
+      talk(this.ctx, this.noise, v, v.base, p, t + at, v.vol, g);
+    }
+    // the music lets the one who tells be heard, and comes back with the last word
+    const { p, at } = parts.at(-1)!;
+    this.dip(0.42, wait + at + p.dur);
+    this.leans = true;
+    return this.since(t);
+  }
+  /** the music stands back for somebody's words */ private leans = false;
+  private floorTo() {
+    this.mum();
+    if (!this.ctx) return;
+    this.word = this.ctx.createGain();
+    this.word.connect(this.sfx);
+    return this.word;
+  }
   /** Stops talking in the middle of the word. */
   mum() {
     if (this.word) this.word.gain.setTargetAtTime(0, this.ctx!.currentTime, 0.02);
+    if (this.leans) this.dip(0, 0);
     this.word = undefined;
+    this.leans = false;
   }
 
   /** What one hears of its habits: aloud in the bestiary, under the music elsewhere. */

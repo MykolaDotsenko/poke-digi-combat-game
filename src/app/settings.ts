@@ -25,6 +25,7 @@ const FRESH = {
     'mix' | 'own' | SagaId,
   /** which of its songs an arena plays next */ turn: 0,
   sfx: true,
+  /** the teller reads aloud */ teller: true,
   shake: !matchMedia('(prefers-reduced-motion:reduce)').matches,
   keys: null as Keys | null,
   hazards: true,

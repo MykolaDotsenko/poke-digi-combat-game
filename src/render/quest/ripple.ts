@@ -206,8 +206,10 @@ export class Ripple extends Puppet {
     this.skirt.rotation.y = -time * (1.1 + 4 * pit);
     this.skirt.scale.set(1 + 0.04 * Math.sin(time * 3), 1 + 0.05 * Math.sin(time * 2.3), 1 + 0.04 * Math.cos(time * 3));
     this.chest.rotation.z = this.lean;
-    this.head.rotation.set(0, 0.1 * Math.sin(time * 0.7), this.nod);
-    this.beard.rotation.z = -0.5 * this.nod - 0.6 * this.lean;
+    const { open, weight } = this.lips;
+    this.head.rotation.set(0, 0.1 * Math.sin(time * 0.7), this.nod + 0.08 * weight - 0.05 * open);
+    this.beard.rotation.z = -0.5 * this.nod - 0.6 * this.lean + 0.16 * open;
+    this.beard.scale.y = 1 + 0.12 * open;
     this.k.blow.value.set(-0.14 - clamp(Math.abs(e.vx) / 80) * 0.3 * Math.sign(e.vx * e.face || 1), 0, 0.12 * Math.sin(time * 1.4));
     const pose = [right, left];
     this.holds.forEach((h, i) => this.hold(h, pose[i], i ? 0.12 * Math.sin(time * 1.7 + 1) : swing, i ? 0 : far, low, S, soon, dt, done));

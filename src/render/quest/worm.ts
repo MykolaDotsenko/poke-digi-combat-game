@@ -139,7 +139,9 @@ export class Worm extends Puppet {
         h.now.pitch,
         'YXZ',
       );
-      h.jaw.rotation.z = -h.now.jaw;
+      // everybody speaks with a mouth of his own, those behind the rail too
+      if (i === this.tongue) h.skull.rotation.z += 0.1 * this.lips.weight;
+      h.jaw.rotation.z = -Math.max(h.now.jaw, i === this.tongue ? 0.75 * this.lips.open : 0);
       this.neck(h, x, y, z, this.root + (mine ? 0 : slot * 2.6), time, i);
       if (mine) h.skull.localToWorld(this.mouth.set(0.85, -0.05, 0));
     });

@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { PaintedMouth } from './lips';
 import type { Foe } from '../../quest';
 import type { Parts } from './stuff';
 import { Puppet, clamp, ease, near, type Paint } from './puppets';
@@ -35,6 +36,7 @@ const POSES: Record<string, Pose> = {
 
 export class Lady extends Puppet {
   private head = this.part('lady_head', [0, 1.775, 0]);
+  private mouth = new PaintedMouth(this.head, { at: [0.1822, 0.1295], wide: 0.0283, chin: 0.073, drop: 0.026 });
   private sun = this.part('lady_sun', [-0.2, 1.86, 0]);
   private arms = [-1, 1].map((s) => {
     const shoulder = new THREE.Group(),
@@ -81,17 +83,22 @@ export class Lady extends Puppet {
     this.low = near(this.low, e.state === 'kneel' ? 1 : 0, 2.6, dt);
     this.body.rotation.set(0, this.spin, now.lean + 0.014 * breath);
     this.body.position.y = 0.17 + 0.03 * breath - this.low * 0.62;
-    this.head.rotation.set(0.03 * Math.sin(time * 0.9), 0.05 * Math.sin(time * 0.7), now.nod - now.lean * 0.7 + 0.02 * breath);
+    this.head.rotation.set(
+      0.03 * Math.sin(time * 0.9),
+      0.05 * Math.sin(time * 0.7),
+      now.nod - now.lean * 0.7 + 0.02 * breath - 0.09 * this.lips.weight + 0.05 * this.lips.open,
+    );
     this.sun.position.set(-0.2 - Math.sin(now.lean) * 0.2, 1.86, 0);
     this.sun.rotation.x = time * 0.5;
-    this.sun.scale.setScalar(now.wide * (1 + 0.03 * Math.sin(time * 6)));
+    this.sun.scale.setScalar(now.wide * (1 + 0.03 * Math.sin(time * 6) + 0.12 * this.lips.open));
     for (const { s, shoulder, elbow } of this.arms) {
       const [swing, out, bend] = s > 0 ? now.sickle : now.hand;
       shoulder.rotation.set(-s * out, 0, swing + 0.03 * breath, 'ZXY');
       elbow.rotation.z = bend + 0.02 * Math.sin(time * 1.3 + s);
     }
     this.sickle.rotation.set(0, 0, now.sickle[3]);
-    this.k.glow.value = now.sun;
+    this.mouth.shape(this.lips);
+    this.k.glow.value = now.sun * (1 + 0.55 * this.lips.open);
     // loose cloth stays behind
     const v = this.was,
       face = e.face;

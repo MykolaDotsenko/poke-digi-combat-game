@@ -217,7 +217,7 @@ export class Nobody extends Puppet {
     // a little towards whoever looks, or nobody would ever see the two lights and the stars
     this.body.rotation.y = -0.62 * (1 - 0.8 * clamp((this.arms[0].at.x - 0.8) / 2)) * Math.cos(this.group.rotation.y);
     this.man.scale.set(SIZE * (0.45 + 0.55 * f), SIZE * Math.max(0.05, f), SIZE * (0.45 + 0.55 * f));
-    this.hood.rotation.z = this.bow;
+    this.hood.rotation.z = this.bow - 0.1 * this.lips.open + 0.06 * this.lips.weight;
     const wrist: readonly [number, number, number] = [0, 0, turn];
     this.from.set(0.04, 1.86, 0.2);
     this.arms[0].reach(this.from, right, soon, dt, wrist, 1.15);
@@ -280,7 +280,7 @@ export class Nobody extends Puppet {
       near(this.face.position.z || fz, fz, soon, dt),
     );
     this.face.scale.setScalar(size);
-    this.face.rotation.set(0, -Math.PI / 2 + clamp((x - this.face.position.x) * 0.05, -0.2, 0.2), nod, 'YXZ');
+    this.face.rotation.set(0, -Math.PI / 2 + clamp((x - this.face.position.x) * 0.05, -0.2, 0.2), nod - 0.05 * this.lips.open, 'YXZ');
     this.from.set(cx, shoulders - 0.4, -8.4);
     const d = this.face.position.clone().sub(this.from),
       long = Math.max(0.3, d.length());

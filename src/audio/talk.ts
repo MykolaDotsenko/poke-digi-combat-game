@@ -1,6 +1,20 @@
 import { CONSONANTS, VOWELS } from './chant';
 import type { Phrase } from '../utter';
-import type { Voice } from './voice';
+
+type Wave = readonly [times: number, type: OscillatorType, vol: number];
+/** What makes one throat unlike another. Whatever is not said is as with others of its `kind`. */
+export interface Timbre {
+  /** human: a bare voice without a growl in it */ kind: 'growl' | 'call' | 'human';
+  breath: number;
+  waves?: readonly Wave[];
+  /** how fast and how deep it rattles */ rough?: readonly [hertz: number, depth: number];
+  /** how fast and how far it wavers */ sway?: readonly [hertz: number, cents: number];
+  /** a small head rings higher than a big one; 1 = a grown man */ size?: number;
+  chest?: number;
+  /** how much the melody of the line rises and falls */ tune?: number;
+}
+const CALL: readonly Wave[] = [[1, 'sawtooth', 0.55], [1.006, 'square', 0.22], [2.003, 'sawtooth', 0.2]], // prettier-ignore
+  GROWL: readonly Wave[] = [[1, 'sawtooth', 0.7], [1.011, 'sawtooth', 0.55], [0.502, 'sawtooth', 0.45]]; // prettier-ignore
 
 /**
  * A beast that talks: the throat it roars with, held in check, behind a mouth that shapes vowels and shuts on an “m”.
@@ -9,7 +23,7 @@ import type { Voice } from './voice';
 export function talk(
   c: BaseAudioContext,
   noise: AudioBuffer,
-  { kind, breath }: Voice['throat'],
+  { kind, breath, waves, rough: rattle, sway, size, chest: deep = 0.3, tune = 1 }: Timbre,
   /** hertz */ base: number,
   { sounds, dur, asks }: Phrase,
   t0: number,
@@ -21,8 +35,10 @@ export function talk(
   if (kind === 'growl') vol *= Math.max(1, Math.min(1.8, (176 / base) ** 0.7));
   const end = t0 + dur + 0.08,
     call = kind === 'call',
-    // a small head rings higher than a big one
-    size = Math.max(0.84, Math.min(1.42, (base / 105) ** 0.24)),
+    head = size ?? Math.max(0.84, Math.min(1.42, (base / 105) ** 0.24)),
+    [beat, depthOf] = rattle ?? (call ? [25, 0.2] : [31, 0.26]),
+    wavers = sway && c.createOscillator(),
+    bent = sway && c.createGain(),
     src = c.createGain(),
     rough = c.createGain(),
     lfo = c.createOscillator(),
@@ -34,28 +50,29 @@ export function talk(
   for (const s of vowels) {
     const last = s === vowels.at(-1),
       k = (1.09 - 0.2 * (s.t / dur)) * (s.loud > 0.9 ? 1.07 : 0.98);
-    pitch.push([s.t, k * (last && asks ? 1.08 : 1)], [s.t + s.dur, k * (last ? (asks ? 1.38 : 0.86) : 0.985)]);
+    pitch.push([s.t, (k * (last && asks ? 1.08 : 1)) ** tune], [s.t + s.dur, (k * (last ? (asks ? 1.38 : 0.86) : 0.985)) ** tune]);
   }
-  lfo.type = call ? 'triangle' : 'sawtooth';
-  lfo.frequency.value = call ? 25 : 31;
-  depth.gain.value = call ? 0.2 : 0.26;
+  lfo.type = kind === 'growl' ? 'sawtooth' : 'triangle';
+  lfo.frequency.value = beat;
+  depth.gain.value = depthOf;
+  if (sway) {
+    wavers!.frequency.value = sway[0];
+    bent!.gain.value = sway[1];
+    wavers!.connect(bent!);
+    wavers!.start(t0);
+    wavers!.stop(end);
+  }
   rough.gain.value = 0.74;
   lfo.connect(depth).connect(rough.gain);
   src.connect(rough).connect(voice);
-  for (const [k, type, g] of call
-    ? ([[1, 'sawtooth', 0.55], [1.006, 'square', 0.22], [2.003, 'sawtooth', 0.2]] as const) // prettier-ignore
-    : ([
-        [1, 'sawtooth', 0.7],
-        [1.011, 'sawtooth', 0.55],
-        [0.502, 'sawtooth', 0.45],
-      ] as const)) {
-    // prettier-ignore
+  for (const [k, type, g] of waves ?? (call ? CALL : GROWL)) {
     const o = c.createOscillator(),
       v = c.createGain();
     o.type = type;
     v.gain.value = g;
     o.frequency.setValueAtTime(base * k * (pitch[0]?.[1] ?? 1), t0);
     for (const [t, n] of pitch) o.frequency.linearRampToValueAtTime(base * k * n, t0 + t);
+    bent?.connect(o.detune);
     o.connect(v).connect(src);
     o.start(t0);
     o.stop(end);
@@ -89,7 +106,7 @@ export function talk(
     // prettier-ignore
     const f = c.createBiquadFilter(),
       v = c.createGain(),
-      hz = (s: string) => (VOWELS[s] ?? CONSONANTS[s].f)[n] * size;
+      hz = (s: string) => (VOWELS[s] ?? CONSONANTS[s].f)[n] * head;
     f.type = 'bandpass';
     f.Q.value = q;
     f.frequency.setValueAtTime(hz(sounds[0].c), t0);
@@ -105,7 +122,7 @@ export function talk(
     chest = c.createGain();
   low.type = 'lowpass';
   low.frequency.value = Math.max(170, base * 1.6);
-  chest.gain.value = 0.3 * vol;
+  chest.gain.value = deep * vol;
   voice.connect(low).connect(chest).connect(to);
 
   // breath between the teeth and at the lips: one stream that is shaped anew for every letter

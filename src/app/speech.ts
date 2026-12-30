@@ -1,6 +1,9 @@
 import { $, game, input, live, sound, view } from './desk';
 import { crow, mutter, spell, type Script } from '../banter';
 import { utter as plan, type Phrase } from '../utter';
+import { ruling, telling } from '../telling';
+import { cfg } from './settings';
+import type { BossKind } from '../quest/types';
 import { COLOR, stageName } from './words';
 import { LIGHT, type Entry } from '../sim/types';
 import { ENTRY } from '../sim/constants';
@@ -50,6 +53,26 @@ export function aloud(c: CharId, text: string, seen: boolean) {
   const p = plan(text),
     clock = sound.murmur(c, 1, p, 0.08);
   view.speak(0, seen ? p : null, 0.08, clock);
+  view.decree(null);
+  return 0.08 + p.dur;
+}
+/** The teller reads something, or one of the stones does. Answers how many seconds it takes; 0 = nobody wants to hear him. */
+export function recount(text: string, by: 'teller' | 'stone' = 'teller', within?: number, wait = 0.08) {
+  view.speak(0, null);
+  if (!cfg.teller) {
+    sound.mum();
+    return 0;
+  }
+  const { parts, p } = telling(text, by, within);
+  sound.recount(parts, wait);
+  return wait + p.dur;
+}
+/** Whoever rules the country speaks, and moves with his words; `on` = which head of the serpent is awake. */
+export function decree(boss: BossKind, text: string, on?: number) {
+  const { parts, p } = ruling(boss, text, on);
+  view.speak(0, null);
+  view.decree(p, parts, 0.08, sound.recount(parts, 0.08));
+  return 0.08 + p.dur;
 }
 /** The entrance of one of the two; `false` = nothing to say, the old vow will do. */
 export function speak(by: 0 | 1): boolean {
