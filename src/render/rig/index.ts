@@ -204,6 +204,17 @@ export class Rig extends Ground {
     const hips = this.bones.get('hips')!.b.getWorldPosition(this.tmp);
     say({ x: hips.x, z: hips.z, high: (hips.y - this.restFoot) * 0.3, wide: 0.95, dark: 0.75 });
   }
+  /** Where the face is and how large, for the light of a flash; nothing for one who is an animal at this moment. */
+  visage(out: THREE.Vector4) {
+    const at = this.spots[0];
+    if (this.guise?.on || !this.group.visible) return out.set(0, -9, 0, 0.01);
+    if (this.small) {
+      const { x, z } = this.pup!.group.position;
+      return out.set(x, 0.72, z, 0.5);
+    }
+    this.bones.get('head')!.b.getWorldPosition(at);
+    return out.set(at.x, at.y + 0.12, at.z, 0.52 * this.group.scale.x);
+  }
   /** The body as a few thick lines between its bones, for the shadows of a flash. `fine` = arms and tail are told, too. */
   limbs(say: Limb, fine: boolean) {
     // three places are enough: every line is told before the next one is measured

@@ -113,6 +113,22 @@ export const poses: Record<string, Pose> = {
   sweep: mix(god.sweep, { armN: [44, 10], foreN: [4], handN: [-62], armF: [-20, 50] }),
   airLight: mix(god.airLight, { handN: [-76] }),
   airHeavy: mix(god.airHeavy, { handN: [-74] }),
+  // He calls the forest: the staff stands beside him, the other hand is open, and nothing hides his face.
+  callW: mix(crouch, {
+    hips: [2, 0, 16],
+    spine: [2],
+    chest: [-2, 0, 14],
+    head: [-4, 0, -6],
+    armN: [64, 62],
+    foreN: [62],
+    handN: [-34],
+    armF: [58, 48],
+    foreF: [34],
+    legN: [-8, 16],
+    shinN: [-34],
+    legF: [40, 12],
+    shinF: [-44],
+  }),
   // The staff is driven into the floor, and somewhere else the floor answers.
   shotW: mix(crouch, {
     hips: [6, 0, 22],

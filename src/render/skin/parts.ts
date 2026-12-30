@@ -25,7 +25,7 @@ import {
 import type { Look, RGB } from '../look';
 import type { Lids } from './lids';
 import { AMBIENT } from './ambience';
-import { onBody } from '../gleam';
+import { onBody, onFace, reached } from '../gleam';
 
 /* TSL node types are loose, so the shader code below works on `any`. */
 export type N = any;
@@ -145,15 +145,21 @@ export function drawn(m: THREE.MeshStandardNodeMaterial, paint: N, real: N = flo
       .add(paint.add(0.07).mul(AMBIENT.back).mul(back).mul(0.55))
       .toVar(),
     // For a moment every blow is a lamp of its own; its colour shows even on a coat that has little of it.
-    all: N = base
-      .add(
-        mix(paint, vec3(1, 1, 1).mul(paint.dot(W)), 0.38)
-          .add(0.1)
-          .div(paint.dot(W).add(0.36))
-          .mul(onBody(positionWorld, n))
-          .mul(1.4),
-      )
-      .toVar(),
+    lamp: N = onBody(positionWorld, n).toVar(),
+    grey: N = paint.dot(W),
+    near: N = onFace(positionWorld).toVar(),
+    // On a face the light keeps to the drawing: what is dark there stays dark.
+    taken: N = mix(
+      mix(paint, vec3(1, 1, 1).mul(grey), 0.38)
+        .add(0.1)
+        .div(grey.add(0.36))
+        .mul(1.4),
+      paint.mul(0.4),
+      near,
+    ),
+    // and the side turned away from it falls into shade, so that nose, cheek and brow keep their shape
+    dim: N = mix(float(1), smoothstep(0, 0.55, lamp.dot(W)).mul(0.42).add(0.6), near.mul(reached(positionWorld))),
+    all: N = base.mul(dim).add(taken.mul(lamp)).toVar(),
     top = (c: N): N => c.r.max(c.g).max(c.b);
   // Too bright a red would only gain green and blue and turn to salmon: the whole grows darker, the hue stays.
   m.outputNode = vec4(

@@ -1,4 +1,4 @@
-import { gleams } from '../gleam';
+import { gleams, heads } from '../gleam';
 import { shades } from '../shades';
 import { fine } from '../crust';
 import * as THREE from 'three/webgpu';
@@ -210,6 +210,7 @@ export class Troupe extends Scenery {
         soles.add({ x: sole.x, z: sole.z, high: 0, wide: 1.5, dark: 0.6 });
       }
     }
+    if (gleams.any.value) [...this.rigs, this.crown].forEach((r, i) => r instanceof Rig && i < heads.length && r.visage(heads[i].value));
     shades.begin();
     if (gleams.any.value) for (const r of this.rigs) if (r.group.visible && r.group.parent) r.limbs(shades.add, this.level < 3);
     if (gleams.any.value && this.crown?.group.visible && this.crown.group.parent) this.crown.limbs(shades.add, false);

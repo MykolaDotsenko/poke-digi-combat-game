@@ -133,6 +133,17 @@ export const onBody = (p: N, n: N): N =>
     });
     return all;
   })();
+/** Heads of those in the ring: place and size. Near them a flash only tints, so that eyes and brows can be read at the brightest of a blow. */
+export const heads: N[] = [0, 1, 2].map(() => uniform(new THREE.Vector4(0, -9, 0, 0.01)));
+/** How much of the strongest light comes as far as this at all, whichever way one looks, 0..1. */
+export const reached = (p: N): N => {
+  const { x, y, z } = gleams.hue[0],
+    left: N = p.sub(gleams.at[0].xyz).length().div(gleams.at[0].w).oneMinus().max(0);
+  return x.max(y).max(z).mul(left).mul(gleams.any).mul(1.4).min(1);
+};
+/** 1 on a face, 0 away from it. */
+export const onFace = (p: N): N =>
+  heads.map((h): N => smoothstep(h.w, h.w.mul(0.62), p.sub(h.xyz).length())).reduce((a: N, b: N): N => a.max(b));
 /** On everything else, once the picture is there: `n` = normal in the world. Light that comes flat along the floor still counts a little. */
 export const onGround = (p: N, n: N): N => sum(p, (way) => n.dot(way).mul(0.75).add(0.25).max(0));
 /**

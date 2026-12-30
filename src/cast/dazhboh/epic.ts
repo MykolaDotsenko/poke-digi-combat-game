@@ -56,7 +56,7 @@ export default {
       tick({ n, end, k, fx, x, d, calm, hand }) {
         if (calm > 0 && calm < 1) {
           fx.glints(x + (Math.random() - 0.5) * 6, 1 + Math.random() * 3, 2, 2);
-          if (Math.round(calm * 78) % 26 === 6) fx.dawn(x + d * hand.x, hand.y + 0.6, 2.2 + calm * 2, 0.7, -0.5);
+          if (Math.round(calm * 78) % 26 === 6) fx.dawn(x + d * (hand.x + 0.2), hand.y + 1, 1.9 + calm * 1.5, 0.7, -1.9);
         }
         if (n < 0 || n > end + 6) return;
         const at = x + d * (0.2 + 0.128 * n);

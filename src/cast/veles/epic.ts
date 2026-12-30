@@ -12,7 +12,7 @@ const BEAM: P[] = [[0.5, -0.6], [1.35, 0.5], [1.95, 1.7], [1.8, 3], [1.25, 4.2],
     { at: [[1.35, 3.9], [0.8, 4.3, 0.1], [0.45, 4.85, 0.1]], late: 3.4, r: 0.1 }, // prettier-ignore
   ];
 export default {
-  body: { gather: 'trickW', wind: 'crownW', blows: ['crown'], hold: true },
+  body: { gather: 'callW', wind: 'crownW', blows: ['crown'], hold: true },
   view: { y: 2.8, z: 14.6 },
   make(kit) {
     const group = new THREE.Group(),

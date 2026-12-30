@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { Gleams, SLOTS, fade } from '../src/render/gleam';
+import { Gleams, SLOTS, fade, heads } from '../src/render/gleam';
 import { PALETTE, lightOf } from '../src/render/fx/pool';
 
 const strength = (g: Gleams, i: number) => Math.max(...(g.hue[i].value as THREE.Vector3).toArray());
@@ -85,6 +85,16 @@ describe('colour of the light on others', () => {
       const hue = (c: THREE.Color) => c.getHSL({ h: 0, s: 0, l: 0 }).h,
         off = Math.abs(hue(lightOf(p)) - hue(new THREE.Color(p.mid)));
       expect(Math.min(off, 1 - off), name).toBeLessThan(0.09);
+    }
+  });
+});
+
+describe('faces in the light of a flash', () => {
+  it('there is a place for both fighters and the third, and nobody is there at first', () => {
+    expect(heads).toHaveLength(3);
+    for (const h of heads) {
+      expect(h.value.w).toBeLessThan(0.02);
+      expect(h.value.y).toBeLessThan(0);
     }
   });
 });
