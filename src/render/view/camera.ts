@@ -21,7 +21,7 @@ export interface Instant {
 }
 /** Where the camera looks, from how far, turned and raised by how much, and how quickly it gets there. */
 import { closeup } from '../triumph';
-interface Aim {
+export interface Aim {
   x: number;
   y: number;
   z: number;

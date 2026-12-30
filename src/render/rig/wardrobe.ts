@@ -25,7 +25,8 @@ import { CAST } from '../../sim/types';
 
 /** Ticks until the old body has turned to light, and until the new one has fully formed. */
 export const MELT = 20,
-  FORM = 52;
+  FORM = 52,
+  /** in the ascension */ MOLT = 38;
 
 interface Body {
   model: THREE.Group;
@@ -284,6 +285,13 @@ export class Wardrobe extends Skeleton {
     return body;
   }
   protected slow = false;
+  /** Steps into the ascension in the middle of it, in the shape it ends with; no flash is needed then. */
+  protected bloom(rite: number) {
+    this.slow = true;
+    this.broke = false;
+    this.morph = rite;
+    return 0;
+  }
   protected broke = false;
   /** The body melts into light from the ground up, and the next one is built the same way. */
   protected evolve(form: number, ticks: number, rite: number) {
@@ -295,7 +303,7 @@ export class Wardrobe extends Skeleton {
     }
     if (this.morph < 0) return;
     this.morph = this.slow ? rite || ASCEND : this.morph + ticks;
-    if (this.morph >= (this.slow ? 38 : MELT) && this.worn !== this.goal) this.wear(this.goal);
+    if (this.morph >= (this.slow ? MOLT : MELT) && this.worn !== this.goal) this.wear(this.goal);
     const up = (a: number, b: number) => {
       const t = Math.max(0, Math.min(1, (this.morph - a) / (b - a)));
       return t * 3.4;

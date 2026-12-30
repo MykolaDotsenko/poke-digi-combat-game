@@ -1,4 +1,4 @@
-import { create, resume, rival, save as keep, settle, step, type HeroId, type Quest } from '../../quest';
+import { create, resume, rival, save as keep, settle, stageOf, step, type HeroId, type Quest } from '../../quest';
 import { MM } from '../../render/units';
 import { season } from '../../render/quest/season';
 import { SCRIPTS, script as told } from '../../tale/quest/book';
@@ -15,6 +15,7 @@ import { COLOR, NAME } from '../words';
 import { face } from '../faces';
 import { say } from '../calls';
 import { aloud, decree, hush as quiet, recount } from '../speech';
+import { calm, grow, open } from './ascent';
 import { arrive, lower, mutter, raise, refresh, riddle, veil } from './panel';
 import { bow, dusk, flee, gloom, master, night, swell, reign, worm } from './rulers';
 import { RULERS } from './she';
@@ -50,7 +51,7 @@ async function enter(at: Quest) {
     { place } = at.level;
   live.loading = true;
   const [set] = await Promise.all([
-    view.fighters(hero, hero, { alt: false, echo: false, dex: false, full: true, forms: [0, 0], seats: [] }),
+    view.fighters(hero, hero, { alt: false, echo: false, dex: false, full: true, forms: [at.w.f[0].form, 0], seats: [] }),
     view.fetch(place),
   ]);
   if (!mine() || !(await view.go(place)) || !mine()) return false;
@@ -144,6 +145,7 @@ export async function leave(home: () => Promise<void> | void = go.doors) {
   go.quest = null;
   go.duel = null;
   lower();
+  calm();
   quiet();
   delete game.dataset.quest;
   delete game.dataset.done;
@@ -184,11 +186,11 @@ async function speak(lines: Words, near?: typeof view.close) {
         void (c === other
           ? decree(script.level.boss, text, crest(mine!))
           : c
-            ? aloud(c, text, c === hero)
+            ? aloud(c, text, c === hero, c === hero ? stageOf(mine!) : 1)
             : text
               ? recount(text)
               : quiet()),
-      face: (c, stage, tint) => (c === other ? she.face() : face(c, stage, tint)),
+      face: (c, stage, tint) => (c === other ? she.face() : face(c, c === hero ? stageOf(mine!) : stage, tint)),
     },
     () => sound.ui(),
   );
@@ -208,6 +210,8 @@ async function duel(id: string) {
   const here = q!;
   if (!(await speak(script.talks[id]))) return;
   store();
+  // whoever bars the way is as far grown as he is
+  cfg.stage = { me: stageOf(here), foe: stageOf(here) };
   go.duel = (won) => void back(here, won);
   delete game.dataset.quest;
   delete game.dataset.done;
@@ -247,6 +251,7 @@ async function finale() {
   const here = q!;
   store();
   riddle(null);
+  calm();
   const her = here.foes.find((e) => e.kind === here.level.boss)!,
     x = ((her.x + here.w.f[0].x) / 2) * MM;
   if (!(await speak(script.peace, round(here, x)))) return;
@@ -377,13 +382,16 @@ function react(here: Quest) {
   sound.ear = f.x;
   sound.events(here.w);
   for (const e of here.w.events) {
-    if (e.type === 'surge' && f.form > 0) sound.hail('grown', NAME[f.char], { good: true });
-    else if (e.type === 'super') say(BEASTS[hero].great.super);
+    if (e.type === 'super') say((f.form < 0 ? BEASTS[hero].cub : BEASTS[hero]).great.super);
     else if (e.type === 'parry') input.buzz(30, 0.5);
   }
   if (runT && !--runT) run = 0;
+  open(here);
   for (const e of here.events) {
-    if (e.type === 'warn' || e.type === 'deed' || e.type === 'hurt') sound.way(`${e.type} ${e.kind}`, e.x);
+    if (e.type === 'growth') {
+      grow(e, hero);
+      if (e.what === 'done') store();
+    } else if (e.type === 'warn' || e.type === 'deed' || e.type === 'hurt') sound.way(`${e.type} ${e.kind}`, e.x);
     else if (e.type === 'fell') sound.way(e.kind === 'cinder' ? 'boom' : 'fell', e.x);
     else if (e.type === 'clank') sound.way('clank', e.x);
     else if (e.type === 'answer' || e.type === 'right' || e.type === 'wrong' || e.type === 'tinder') sound.way(e.type, e.x, e.n);

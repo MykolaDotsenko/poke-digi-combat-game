@@ -27,6 +27,23 @@ export const WAY: Record<string, Play> = {
     [196, 293.7, 392].forEach((h, i) => chime(d, h, 0.06 + i * 0.12, 0.16, 1.5));
     d.air('stone', 'lowpass', [900, 200], 0, 0.5, 0.25);
   },
+  'growth crowd': (d) => {
+    d.air('stone', 'lowpass', [500, 120], 0, 1.1, 0.5);
+    [73.4, 77.8, 69.3].forEach((h, i) => d.tone('sawtooth', h, h * 0.96, i * 0.16, 0.9, 0.09, 0.1));
+  },
+  // light runs together: a chord that climbs, and a heart under it that beats faster and faster
+  'growth call': (d) => {
+    [73.4, 110, 146.8, 220].forEach((h, i) => d.tone(i > 1 ? 'triangle' : 'sawtooth', h, h * 2, 0.1 * i, 2.5 - 0.1 * i, 0.07, 1.1));
+    d.air('hiss', 'bandpass', [260, 6400], 0.2, 2.3, 0.2, 1.4, 0.8);
+    for (let t = 30; t < 150; t += t < 60 ? 30 : t < 105 ? 15 : 8) d.tone('sine', 92, 44, t / 60, 0.3, 0.2 + t / 500, 0.004);
+  },
+  'growth stand': (d) => [293.7, 440, 587.3, 880].forEach((h, i) => chime(d, h, i * 0.11, 0.15, 2)),
+  'growth done': (d) => {
+    d.tone('sine', 130, 28, 0, 1.7, 0.7, 0.004);
+    d.air('hiss', 'lowpass', [5200, 120], 0, 1.5, 0.5);
+    d.air('stone', 'lowpass', [1200, 90], 0.05, 1.2, 0.5);
+    [293.7, 370, 440, 587.3].forEach((h, i) => chime(d, h, 0.04 * i, 0.14, 1.8));
+  },
   spark: (d) => {
     d.air('spark', 'highpass', [2600, 1800], 0, 0.5, 0.2);
     d.tone('sawtooth', 100, 98, 0, 0.7, 0.04);

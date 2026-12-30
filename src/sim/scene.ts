@@ -14,7 +14,7 @@ import { DANGER, brew, inStrip } from './hazard';
 /** How far the ascension has come: 0 = none is under way. */
 export const rite = (w: World) => {
   const f = w.f[w.freezeBy];
-  return w.freeze > 0 && f.state === 'surging' && f.form === 2 ? Math.max(1, ASCEND - w.freeze + 1) : 0;
+  return w.freeze > 0 && f.state === 'surging' && (f.form === 2 || w.grand) ? Math.max(1, ASCEND - w.freeze + 1) : 0;
 };
 
 /** One tick of a finale that has landed. The last blow hands both fighters back to the ordinary rules. */

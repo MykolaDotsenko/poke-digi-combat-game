@@ -275,8 +275,15 @@ export interface Region {
     | 'isle'
     | 'ridge';
 }
+/** The shapes of a hero: cub, fighter, nanotech, divine. */
+export type Stage = 0 | 1 | 2 | 3;
+/** When it becomes too much for the shape he has: a crowd falls upon him at `x`, or whoever rules here has only `left` per cent of his strength. */
+export type Growth = { x: number; crowd: readonly (readonly [kind: FoeKind, dx: number, up: number])[] } | { left: number };
 export interface Level {
   id: string;
+  /** the shape a hero comes here in, and the moment in which he takes the next one */ stage: Stage;
+  growth?: Growth;
+  /** how much more those who live here can bear, and how much harder they strike, per cent */ tough?: number;
   /** the painted country it lies in, one of the arenas */ place: Place;
   /** who is met at the end; the trigger of that meeting has the same name */ boss: BossKind;
   /** the ground: corners from left to right. Two with the same x are a wall; below `ABYSS` there is no bottom */ land: readonly (readonly [
@@ -371,7 +378,9 @@ export type QuestEvent =
   | { type: 'chase'; what: 'start' | 'bite' | 'over'; x: number; y: number }
   | { type: 'astray'; x: number; y: number; by: number }
   | { type: 'tread'; x: number; y: number }
-  | { type: 'fallen' | 'back' | 'done' };
+  | { type: 'fallen' | 'back' | 'done' }
+  /** too many for him; the light gathers; the new shape stands there; its light goes over the country */
+  | { type: 'growth'; what: 'crowd' | 'call' | 'stand' | 'done'; to: Stage; x: number; y: number };
 
 /** A whirl of hot dust, a ridge that runs through the ground, a ball of light, something heavy from above, a lump of pitch, a place that burns, a feather of ash, a handful of the sea, a wave as high as a house. */
 export interface Hazard {
@@ -417,11 +426,12 @@ export interface Quest {
   /** grains lost for good are paid back from here */ purse: number;
   /** signs given and triggers done */ done: Set<string>;
   baba: number;
+  /** ticks since the crowd has come that he cannot cope with, 0 = it has not */ crowd: number;
   /** what the stones have been told so far, and when they answer */ choir: { n: number; heard: number[]; t: number };
   noonT: number;
   shaded: boolean;
   region: number;
-  phase: 'play' | 'talk' | 'duel' | 'dead' | 'done';
+  phase: 'play' | 'talk' | 'duel' | 'dead' | 'done' | 'grow';
   phaseT: number;
   riddle: Riddle | null;
   /** three heaps of moss, and he is under one of them */ hiding: { x: readonly [number, number, number]; right: number; t: number } | null;

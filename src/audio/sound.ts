@@ -405,7 +405,7 @@ export class Sound extends Throat {
         this.shout(whoIs(w.f[e.by]), this.words ? 0.4 : 1.15, this.words ? 0.6 : 0.95);
         break;
       case 'surge':
-        if (w.f[e.by].form === 2) {
+        if (w.f[e.by].form === 2 || w.grand) {
           this.body(whoIs(w.f[e.by]), 'ascend', w.f[e.by].x);
           this.dip(0.7, 1.5);
           break;

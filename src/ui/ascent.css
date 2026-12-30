@@ -1,0 +1,111 @@
+/* A new shape on the way: two dark bands, everything else steps aside, and the new name stands in light. */
+#trek::before,
+#trek::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 11vh;
+  background: #050309;
+  transition: transform 0.55s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+#trek::before {
+  top: 0;
+  transform: translateY(-102%);
+}
+#trek::after {
+  bottom: 0;
+  transform: translateY(102%);
+}
+#trek[data-phase='grow']::before,
+#trek[data-phase='grow']::after {
+  transform: none;
+}
+#trek > :is(.who, .finds, .scent, .ruler, .place) {
+  transition: opacity 0.3s;
+}
+#trek[data-phase='grow'] > :is(.who, .finds, .scent, .ruler, .place),
+#game:has(#trek[data-phase='grow']) :is(#pad, #stick, #pause) {
+  opacity: 0;
+  animation: none;
+  pointer-events: none;
+}
+#trek[data-phase='grow'] > .place {
+  visibility: hidden;
+}
+#trek[data-phase='grow'] .aside {
+  z-index: 2;
+  top: auto;
+  bottom: 13vh;
+}
+#trek .ascent {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  overflow: hidden;
+  --c: #ffd98a;
+}
+#trek .ascent.on {
+  visibility: visible;
+}
+#trek .ascent p {
+  position: absolute;
+  left: max(5vw, env(safe-area-inset-left));
+  top: 15vh;
+  margin: 0;
+  max-width: 90vw;
+  display: grid;
+  gap: 0.1em;
+  text-shadow: 0 2px 14px #050309;
+}
+#trek .ascent small,
+#trek .ascent span {
+  font: 400 clamp(15px, 2vw, 26px) / 1.2 var(--display);
+  color: var(--bone);
+  animation: ascent-in 0.5s 0.35s both;
+}
+#trek .ascent small {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--c);
+}
+#trek .ascent b {
+  font: 400 clamp(36px, 6.6vw, 100px) / 0.98 var(--display);
+  background: linear-gradient(#fff 24%, var(--c) 62%, #fff 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 3px 0 #0c0912) drop-shadow(0 0 22px var(--c));
+  animation: ascent-name 0.7s cubic-bezier(0.15, 0.9, 0.2, 1) both;
+}
+#trek .ascent.wide b {
+  font-size: clamp(30px, 4.4vw, 68px);
+}
+@keyframes ascent-name {
+  from {
+    opacity: 0;
+    transform: scale(1.5);
+    transform-origin: 0 50%;
+    letter-spacing: 0.22em;
+  }
+}
+@keyframes ascent-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #trek .ascent p {
+    left: 0;
+    right: 0;
+    justify-items: center;
+    text-align: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #trek .ascent * {
+    animation: none;
+  }
+}

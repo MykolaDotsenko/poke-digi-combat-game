@@ -115,7 +115,7 @@ export function harm(q: Quest, given: Harm): 'miss' | 'block' | 'parry' | 'hit' 
   const { w } = q,
     f = w.f[0],
     g = GIFTS[q.hero],
-    h = { ...given, damage: Math.trunc((given.damage * (given.burn ? g.heat : g.hurt)) / 100) };
+    h = { ...given, damage: Math.trunc((given.damage * (given.burn ? g.heat : g.hurt) * (q.level.tough ?? 100)) / 1e4) };
   if (q.phase !== 'play' || f.state === 'ko' || f.hp <= 0) return 'miss';
   if (h.burn && !h.damage) return 'miss';
   if (g.slip && f.state === 'dash') return 'miss';
@@ -147,7 +147,8 @@ export function harm(q: Quest, given: Harm): 'miss' | 'block' | 'parry' | 'hit' 
     w.hitstop = 5;
     return 'block';
   }
-  f.hp = Math.max(0, f.hp - h.damage);
+  // the crowd may bring him to his knees, not farther: something in him answers first
+  f.hp = Math.max(q.crowd ? 1 : 0, f.hp - h.damage);
   f.meter = Math.min(METER, f.meter + (h.damage >> 1));
   if (h.burn && f.hp > 0) {
     q.events.push({ type: 'sweat', x: f.x, y: q.floor + f.y + 1500 });

@@ -1,5 +1,5 @@
 /* Who goes on a mission: a wall of portraits and, beside it, the one who is looked at. */
-.panel.heroes {
+.panel.gates.heroes {
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 .heroes header {
@@ -28,7 +28,7 @@
 }
 .lineup {
   display: grid;
-  grid-template: repeat(3, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr));
+  grid-template: repeat(3, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr));
   gap: clamp(5px, 0.7vw, 10px);
   min-height: 0;
 }
@@ -76,6 +76,9 @@
 .hero > .half {
   font-size: 13px;
   color: #ff9a4a;
+}
+.hero.any {
+  grid-column: span 3;
 }
 .hero.any span {
   align-self: center;
@@ -193,10 +196,13 @@
     align-items: baseline;
   }
   .party {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
   }
   .lineup {
-    grid-template: repeat(2, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr));
+    grid-template: repeat(2, minmax(0, 1fr)) / repeat(7, minmax(0, 1fr));
+  }
+  .hero.any {
+    grid-column: span 2;
   }
   .hero .face,
   #who .face {
@@ -225,5 +231,62 @@
   }
   #who .gear {
     grid-column: 1 / 3;
+  }
+}
+/* The shape he sets out in, and the one he takes on the way. */
+#who .portrait {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+#who figure {
+  position: relative;
+  flex: 0 1 auto;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  display: grid;
+  place-items: end center;
+}
+#who figcaption {
+  position: absolute;
+  bottom: 0;
+  padding: 2px 8px;
+  font: 400 clamp(13px, 1.2vw, 18px) / 1.1 var(--display);
+  color: #fff3dc;
+  text-align: center;
+  background: #120d18d9;
+}
+#who .portrait > i {
+  align-self: center;
+  font: 400 clamp(20px, 2.4vw, 36px) / 1 var(--display);
+  color: #ffd884;
+}
+@media (max-aspect-ratio: 4/5), (max-height: 460px) {
+  #who .portrait {
+    flex-direction: column;
+    align-self: stretch;
+    gap: 2px;
+  }
+  #who figure {
+    flex: 1 1 0;
+    width: 100%;
+  }
+  #who .portrait .face {
+    width: auto;
+    height: 100%;
+    max-width: none;
+  }
+  #who .portrait > i {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  .lineup {
+    grid-template: repeat(3, minmax(0, 1fr)) minmax(0, 0.7fr) / repeat(4, minmax(0, 1fr));
+  }
+  .hero.any {
+    grid-column: span 4;
   }
 }

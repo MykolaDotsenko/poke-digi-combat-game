@@ -1,4 +1,4 @@
-import { AIM, FREE, METER, SUPER } from '../sim/constants';
+import { AIM, FREE, SUPER } from '../sim/constants';
 import { advance } from '../sim/advance';
 import { control, start } from '../sim/control';
 import { def, moveOf, stageOf } from '../sim/fighter';
@@ -39,10 +39,9 @@ function wish(q: Quest, input: number) {
   if (input & GUARD) v &= ~LIGHT; // there is nobody to throw
   if (now & SURGE) {
     v &= ~(L | R); // running does not change what the button means
-    // the great one of the ring needs a ring; here a full measure makes him grow and half of it calls the pack
-    if (f.surge > 0) v = f.meter >= SUPER ? v | D : v & ~SURGE;
-    else if (f.meter < SUPER) v &= ~SURGE;
-  } else if (f.surge > 0 && f.meter < METER) v &= ~SURGE;
+    // the great one of the ring needs a ring, and he grows when his time has come: here the button is the super strike
+    v = f.meter >= SUPER ? v | D : v & ~SURGE;
+  } else v &= ~SURGE;
   if (q.leap > 0 && FREE.has(f.state) && !(input & D && q.on >= 0)) v |= U;
   return v;
 }
@@ -67,7 +66,7 @@ export function steer(q: Quest, input: number) {
   else if (now & SPECIAL && FREE.has(f.state) && f.y === 0 && !(v & AIM)) {
     f.prev = v;
     f.buf = SPECIAL;
-    if (g.call === 'trick') start(w, 0, 'trick', '');
+    if (g.call === 'trick' && f.form >= 0) start(w, 0, 'trick', '');
     else set(f, 'taunt');
   } else if (now & SPECIAL && FREE.has(f.state) && f.y === 0 && v & GUARD && !(v & D)) {
     f.prev = v;

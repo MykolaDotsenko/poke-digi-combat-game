@@ -68,6 +68,17 @@ const LAND: readonly (readonly [number, number])[] = [
 
 export const meadows: Level = {
   id: 'meadows',
+  stage: 0,
+  growth: {
+    x: mm(241),
+    crowd: [
+      ['straw', mm(4.6), 0],
+      ['straw', mm(-4.4), 0],
+      ['magpie', mm(6), mm(4)],
+      ['magpie', mm(-6.4), mm(4.2)],
+      ['straw', mm(8.4), 0],
+    ],
+  },
   place: 'steppe',
   boss: 'lady',
   loops: [],

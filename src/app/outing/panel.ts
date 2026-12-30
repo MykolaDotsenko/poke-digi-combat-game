@@ -12,6 +12,7 @@ import { feel } from '../../render/face/mood';
 import { BEASTS } from '../../cast';
 import { TONGUE } from '../../tale/quest/tell';
 import { aloud, decree, hush, recount } from '../speech';
+export { hush };
 import { RULERS } from './she';
 
 /** What one reads while walking: strength, finds, the scent, the one who rules the field, and words on the way. */
@@ -24,6 +25,7 @@ let she = RULERS.lady,
   hers = 1,
   now = '',
   hero: HeroId = 'siroman',
+  /** the shape he has now */ stage = 1,
   till = 0;
 
 export function raise(s: Script, me: HeroId) {
@@ -40,7 +42,7 @@ export function raise(s: Script, me: HeroId) {
   <div class="aside" aria-live="polite" hidden></div>
   <div class="riddle" hidden><p></p></div>
   <div class="answers" hidden><b></b><b></b><b></b></div>
-  <div class="veil"></div>`;
+  <div class="ascent" role="status"></div><div class="veil"></div>`;
   $('.who', box).style.setProperty('--c', COLOR[me]);
 }
 export const lower = () => {
@@ -70,7 +72,7 @@ function utter({ who, text, hint, stone, head }: Aside) {
   if (!who) return recount(text, stone ? 'stone' : 'teller');
   if (who === 'she') return decree(lord, text, head);
   const c = who === 'me' ? hero : who;
-  return aloud(c, text, c === hero);
+  return aloud(c, text, c === hero, c === hero ? stage : 1);
 }
 /** Words that do not stop him. */
 export function mutter(a: Aside, seconds = 5.5) {
@@ -114,25 +116,18 @@ export function refresh(q: Quest, dt: number) {
   const f = q.w.f[0],
     v = f.hp / maxHp(f),
     who = $('.who', box);
+  stage = f.form + 1;
   lag = Math.max(v, lag - Math.max(0, lag - v) * Math.min(1, dt * 4));
   $('.hp .now', who).style.transform = `scaleX(${v})`;
   $('.hp .lag', who).style.transform = `scaleX(${lag})`;
   who.classList.toggle('low', v < 0.28);
-  const power = $('.power', who),
-    grown = f.form > 0;
-  $('i', power).style.transform = `scaleX(${grown ? Math.max(0, Math.min(1, f.surge / 600)) : f.meter / METER})`;
-  who.classList.toggle('full', grown || f.meter >= METER);
+  $('.power i', who).style.transform = `scaleX(${f.meter / METER})`;
+  who.classList.toggle('full', f.meter >= SUPER);
   text(
     $('b', who),
-    grown
-      ? ''
-      : f.meter >= METER
-        ? `Еволюція: ${input.name(SURGE)}`
-        : f.meter >= SUPER
-          ? `${BEASTS[hero].great.super.replace('!', '')}: ${input.name(SURGE)}`
-          : '',
+    f.meter >= SUPER ? `${(f.form < 0 ? BEASTS[hero].cub : BEASTS[hero]).great.super.replace('!', '')}: ${input.name(SURGE)}` : '',
   );
-  $('#pad [data-b=surge]').classList.toggle('ready', f.meter >= SUPER || grown);
+  $('#pad [data-b=surge]').classList.toggle('ready', f.meter >= SUPER);
   const mood = feel(f, {}),
     heat =
       mood === 'pain' || mood === 'dread' || mood === 'out'

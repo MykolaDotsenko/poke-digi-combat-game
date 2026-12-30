@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { create, resume, settle, step } from '../src/quest';
+import { GROWN, create, resume, settle, step } from '../src/quest';
 import { SOFT, TINDER, blowing } from '../src/quest/sky';
 import { firm, ground, top } from '../src/quest/land';
 import { vyrii } from '../src/quest/levels/vyrii';
@@ -13,6 +13,7 @@ const alone = (x: number, ...kinds: string[]) => {
   const k = create(vyrii),
     f = k.w.f[0];
   for (const t of vyrii.triggers) k.done.add(t.id);
+  k.done.add(GROWN);
   k.foes = kinds.map((n) => k.foes.find((e) => e.kind === n)!);
   f.x = k.firm = x;
   k.floor = ground(vyrii, x);

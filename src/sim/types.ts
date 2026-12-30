@@ -391,6 +391,7 @@ export interface World {
   /** Ticks left of the cinematic freeze; `freezeBy` is the attacker. */
   freeze: number;
   freezeBy: number;
+  /** a shape taken for good, out on the adventure: every one of them has the long ascension */ grand?: boolean;
   /** A finale or a throw that landed: whether its scene plays, which of the two, ticks since the touch, who plays it, which way and from how far. */
   sceneOn: boolean;
   sceneMove: 'finale' | 'throw';

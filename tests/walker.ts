@@ -221,7 +221,8 @@ export function walker() {
         hold = 22;
         return U;
       }
-      if (d < SIZE[foe.kind][0] + 1300) return ahead ? press(foe.kind === 'mound' || tap % 60 < 20 ? HEAVY : LIGHT, 8) : go(foe.x);
+      if (d < SIZE[foe.kind][0] + 1300)
+        return ahead ? press(foe.kind === 'mound' || tap % 60 < 20 ? HEAVY : LIGHT, 8) : go(foe.x) || (foe.x > f.x ? R : L);
       if (foe.kind === 'roller' && d < 2400) return press(LIGHT, 7);
     }
     // ---- trees that do not like to be looked at ----

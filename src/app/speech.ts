@@ -49,9 +49,9 @@ const voice = (by: number, p: Phrase, wait: number) => {
 };
 sound.onCry = (by, cry) => view.cry(by, cry);
 /** The one who walks through the adventure speaks for himself; whoever else has a throat of the ring is only heard. */
-export function aloud(c: CharId, text: string, seen: boolean) {
+export function aloud(c: CharId, text: string, seen: boolean, stage = 1) {
   const p = plan(text),
-    clock = sound.murmur(c, 1, p, 0.08);
+    clock = sound.murmur(c, stage, p, 0.08);
   view.speak(0, seen ? p : null, 0.08, clock);
   view.decree(null);
   return 0.08 + p.dur;

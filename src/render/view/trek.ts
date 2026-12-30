@@ -10,12 +10,12 @@ import { LANDS } from '../lands';
 import { MM } from '../units';
 import type { Ground } from '../fx/soil';
 import type { Instant } from './camera';
-import { Wayside } from './wayside';
+import { Bloom } from './bloom';
 
 const SNOW: Ground = { dust: '#dce4fa', crumbs: ['#c9d6f4', '#8d97b8'] },
   CHAFF: Ground = { dust: '#d8b26a', crumbs: ['#c9962e', '#8a5f24'] };
 /** The picture of the adventure: the same stage, but it goes with the one who walks. */
-export class Trek extends Wayside {
+export class Trek extends Bloom {
   /** Whoever rules here speaks; `turns` = which head, and from when on. `null` = he is quiet. */
   decree(p: Phrase | null, turns: Country['turns'] = [], wait = 0, clock?: () => number | undefined) {
     if (!this.country) return;
@@ -137,7 +137,7 @@ export class Trek extends Wayside {
       this.fx.ground = place === 'steppe' && w.first > 0.5 ? SNOW : place === 'steppe' && w.third > 0.5 ? CHAFF : LANDS[place].ground;
     }
     this.sultry += (heat - this.sultry) * Math.min(1, dt * 4);
-    this.dark += (this.country!.gloom(q) - this.dark) * Math.min(1, dt * 7);
+    this.dark += (Math.max(this.country!.gloom(q), this.eclipse(q)) - this.dark) * Math.min(1, dt * 7);
   }
   /** On a tall screen the camera stands farther off; the air begins to thicken just as far behind him as on a wide one. */
   private clear(more: number) {
@@ -170,6 +170,7 @@ export class Trek extends Wayside {
     if (this.rigs[1]) this.rigs[1].group.visible = false;
     this.wind(q, dt);
     this.clear(Math.max(0, this.pos.z - 13.8));
+    if (ticks) this.ripen(q);
     country.speech.tick(ticks || dt * 60);
     country.update(q, time, dt, this.look.x, this.pos.z * 0.536 * this.cam.aspect);
     super.frame(q.w, ticks, dt, time, draw);
@@ -189,6 +190,7 @@ export class Trek extends Wayside {
     else if (high < this.base) this.base = Math.max(high, this.base - 0.09);
     const low = this.base - q.floor * MM,
       y = Math.max(-1.5, high - this.base);
+    if (q.phase === 'grow') return this.unveil(q, m.holy, low);
     if (q.w.freeze > 0) return { x: x + f.facing * 0.4, y: low + 1.5 + y, z: tall ? 9 : 6.4, turn: f.facing * -0.3, up: 0.1, rate: 12 };
     if (q.phase === 'dead') return { x, y: low + 1.1 + y * 0.6, z: tall ? 11 : 8.4, turn: 0.12, up: 0.6, rate: 2.4 };
     if (this.close) {

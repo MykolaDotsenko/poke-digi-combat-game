@@ -85,6 +85,8 @@ const spout = (x: number, w: number, to: number, shift = 0): Draft => ({
 
 export const lukomore: Level = {
   id: 'lukomore',
+  stage: 3,
+  tough: 132,
   place: 'lukomore',
   boss: 'vyr',
   start: mm(1),

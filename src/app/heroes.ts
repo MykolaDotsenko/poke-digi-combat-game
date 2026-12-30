@@ -1,12 +1,13 @@
 import { HEROES, type HeroId } from '../quest';
 import { SCRIPTS } from '../tale/quest/book';
 import type { Script } from '../tale/quest';
+import { DEX } from '../story';
 import { $, go, menu, sound } from './desk';
 import { face } from './faces';
 import { show } from './match';
 import { setOut } from './outing';
 import { cfg } from './settings';
-import { COLOR, NAME, TITLE } from './words';
+import { COLOR, NAME, SHE, TITLE } from './words';
 import '../ui/heroes.css';
 
 /** Who goes on a mission: a wall of portraits, and beside it the one who is looked at, what he brings along and how far he has come. */
@@ -26,7 +27,6 @@ const KNACK: Record<HeroId, { call: string; way: string }> = {
   svaroh: { call: 'Дзвін', way: 'Кожен удар важкий, і щити його не тримають. Найміцніший і найповільніший.' },
   medobir: { call: 'Гудіння', way: 'Зерна з медом лікують удвічі краще. На гудіння рій жалить усіх поруч.' },
 };
-const SHE: ReadonlySet<HeroId> = new Set<HeroId>(['mys', 'zivra', 'vykhluna', 'mokosha']);
 /** How far somebody has come on a road: `null` = has not set out yet, or has reached its end. */
 export const halfway = (s: Script, c: HeroId) => {
   const old = cfg.quest[`${c}/${s.level.id}`];
@@ -40,6 +40,11 @@ const news = (s: Script, c: HeroId) => {
   if (old) return `Чекає біля ${s.shelter ?? 'баби'} ${old.baba + 1} з ${s.level.babas.length}`;
   if (!whole(s, c)) return SHE.has(c) ? 'Ще не ходила туди' : 'Ще не ходив туди';
   return ways ? `Пройдено. Фіналів: ${seen.length} з ${ways.length}` : 'Пройдено';
+};
+/** The shape he sets out in, and the one he takes on the way. */
+const path = ({ level }: Script, c: HeroId) => {
+  const one = (n: number) => `<figure>${face(c, n)}<figcaption>${DEX[c].stages[n].name}</figcaption></figure>`;
+  return `<div class="portrait" role="group" aria-label="Стадії в цій місії">${one(level.stage)}${level.growth ? `<i aria-hidden="true">➜</i>${one(level.stage + 1)}` : ''}</div>`;
 };
 /** `back` = the page he has come from. */
 export function heroes(n: number, back: () => void) {
@@ -67,7 +72,7 @@ export function heroes(n: number, back: () => void) {
       const box = $('#who'),
         half = halfway(s, c);
       box.style.setProperty('--c', COLOR[c]);
-      box.innerHTML = `<div class="portrait">${face(c)}</div><div class="deeds"><h2>${NAME[c]}</h2><small>${TITLE[c]}</small><em>${KNACK[c].call}</em><p>${KNACK[c].way}</p><u>${news(s, c)}</u></div><div class="gear"><button type="button" class="btn big" id="off">${half ? 'Далі' : 'В дорогу'}</button>${half ? '<button type="button" class="btn" id="anew">Спочатку</button>' : ''}</div>`;
+      box.innerHTML = `${path(s, c)}<div class="deeds"><h2>${NAME[c]}</h2><small>${TITLE[c]}</small><em>${KNACK[c].call}</em><p>${KNACK[c].way}</p><u>${news(s, c)}</u></div><div class="gear"><button type="button" class="btn big" id="off">${half ? 'Далі' : 'В дорогу'}</button>${half ? '<button type="button" class="btn" id="anew">Спочатку</button>' : ''}</div>`;
       $('#off').onclick = () => out(c, !half);
       if (half) $('#anew').onclick = () => out(c, true);
     };

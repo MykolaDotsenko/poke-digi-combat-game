@@ -1,7 +1,7 @@
 import { Camera } from './camera';
 import { Rig } from '../rig';
 import * as THREE from 'three/webgpu';
-import type { Element, World } from '../../sim/types';
+import type { Element, Fighter, World } from '../../sim/types';
 import { rite } from '../../sim/scene';
 import { inStrip } from '../../sim/hazard';
 import { ASCEND, BOUND, BREAK, DROWSE, LEASH, STAGE } from '../../sim/constants';
@@ -294,13 +294,13 @@ export class Report extends Camera {
           fx.scar(e.x * MM, 0.1, 0.9, 0.2, c, 0.8);
           fx.debris(e.x * MM, 4);
         }
-      } else if (e.type === 'surge' && w.f[e.by].form === 2) {
-        this.stage.dramaColor.value.set('#ffd98a');
+      } else if (e.type === 'surge' && (w.f[e.by].form === 2 || w.grand)) {
+        this.stage.dramaColor.value.set(this.gleam(w.f[e.by]));
         this.shake = 0.12;
         this.told = 0;
         fx.dust(w.f[e.by].x * MM, 10, 1.4);
       } else if (e.type === 'surge') {
-        this.stage.dramaColor.value.set(w.f[e.by].form === 2 ? '#ffd98a' : PALETTE[CHARS[w.f[e.by].char].element].deep);
+        this.stage.dramaColor.value.set(PALETTE[CHARS[w.f[e.by].char].element].deep);
         const f = w.f[e.by],
           p = PALETTE[CHARS[f.char].element];
         this.shake = 0.2;
@@ -442,6 +442,10 @@ export class Report extends Camera {
     showOf(a.char).finale({ k: this, t, a, v, ax: a.x * MM, ay: a.y * MM, vx: v.x * MM, rig: this.rigs[w.sceneBy] });
   }
   protected told = 0;
+  /** What the light of an ascension looks like: his own element, then cold steel, and gold for the last one. */
+  protected gleam(f: Fighter) {
+    return f.form === 2 ? '#ffd98a' : f.form === 1 ? '#a8ecff' : PALETTE[CHARS[f.char].element].mid;
+  }
   /** The ascension, moment by moment. */
   protected ascend(w: World, t: number) {
     const { fx } = this,
@@ -452,8 +456,11 @@ export class Report extends Camera {
       x = f.x * MM;
     if (t < this.told) this.told = 0;
     for (let i = this.told + 1; i <= t; i++) {
-      if (i === 24) fx.beam(x, (BREAK - 24) / 60, ((ASCEND - BREAK) / 60) * 0.7, rite.light);
+      if (i === 24) fx.beam(x, (BREAK - 24) / 60, ((ASCEND - BREAK) / 60) * 0.7, f.form === 2 ? rite.light : this.gleam(f));
       if (i > 4 && i < BREAK - 4) fx.gather(rig.core, el, i / BREAK);
+      // plates are fitted from the feet up, one ring of light after another
+      if (f.form === 1 && i > 10 && i < BREAK && i % 7 === 0)
+        fx.shock(x, 0.15 + ((i - 10) / (BREAK - 10)) * 2.3, '#a8ecff', 1.5, 0.3, true);
       if (i === 16 || i === 32 || i === 46 || i === 55) {
         const s = i === 32 ? 1 : i === 46 ? -1.5 : i === 16 ? -1 : 1.4;
         rite.sign(this, x + s * 1.1, i);
@@ -469,7 +476,7 @@ export class Report extends Camera {
       }
       if (i > BREAK && i < ASCEND - 8 && i % 2) fx.plume(x, rig.core.y, el);
       if (i === ASCEND - 3) {
-        fx.shock(x, 0.05, '#ffd98a', 3.4, 0.45, true);
+        fx.shock(x, 0.05, this.gleam(f), 3.4, 0.45, true);
         rite.down(this, x);
       }
     }

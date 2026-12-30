@@ -8,7 +8,7 @@ import { Wings } from '../wings';
 import type { Hold } from '../motion';
 import { near, type Moment } from './skeleton';
 import { BREAK } from '../../sim/constants';
-import { MELT } from './wardrobe';
+import { MELT, MOLT } from './wardrobe';
 import { Pup } from '../pup';
 import { MM } from '../units';
 import type { Habit, Leisure, Whim } from '../habit';
@@ -132,16 +132,16 @@ export class Rig extends Ground {
     return this.small ? this.pup!.sweep(root, tip) : !this.guise?.on && super.blade(root, tip);
   }
   /** The cub's share of a frame; false once the elder has taken over. */
-  private little(f: Fighter, ticks: number, time: number, element: THREE.Color, stopped: boolean, foe?: Fighter, hold?: Hold) {
+  private little(f: Fighter, ticks: number, time: number, element: THREE.Color, stopped: boolean, foe?: Fighter, hold?: Hold, rite = 0) {
     const p = this.pup!;
     if (f.form >= 0 && this.small) {
-      this.swell += ticks;
+      this.swell = rite ? (rite / MOLT) * SWELL : this.swell + ticks;
       if (this.swell >= SWELL) {
         this.swap(false);
         this.reset();
         this.show(f.form as 0 | 1 | 2);
         this.morph = MELT - 1;
-        this.flash.value = 1.8;
+        this.flash.value = rite ? this.bloom(rite) : 1.8; // pure light until it breaks open
         return false;
       }
     } else if (f.form < 0 && !this.small) {
@@ -286,7 +286,7 @@ export class Rig extends Ground {
     hold?: Hold,
     other?: Rig,
   ) {
-    if (this.pup && this.little(f, ticks, time, element, stopped, foe, hold)) return;
+    if (this.pup && this.little(f, ticks, time, element, stopped, foe, hold, f.state === 'surging' ? scene : 0)) return;
     const p: Moment = { f, ticks, time, stopped, foe, scene, hold, flying: false, calm: false, breath: 0, dx: 0, force: 0, lying: false };
     this.evolve(f.form, ticks, f.state === 'surging' ? scene : 0);
     this.tumble(p);

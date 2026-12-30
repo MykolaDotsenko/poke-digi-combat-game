@@ -57,6 +57,7 @@ const LAND: readonly (readonly [number, number])[] = [
 
 export const forest: Level = {
   id: 'forest',
+  stage: 1,
   place: 'forest',
   boss: 'leshy',
   start: mm(2),

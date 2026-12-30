@@ -15,3 +15,5 @@ export const stageName = (c: CharId, stage = 1) => DEX[c].stages[stage].name;
 export const titleOf = (c: CharId, stage = 1) => (stage ? TITLE[c] : BEASTS[c].cub.title);
 export const EMBLEM = each((b) => `<svg viewBox="0 0 48 48" aria-hidden="true">${b.emblem}</svg>`);
 export const KIND = ['Дитинча', 'Боєць', 'Нанотехнологічна', 'Божественна'];
+/** Those of the party who are spoken of as she. */
+export const SHE: ReadonlySet<CharId> = new Set<CharId>(['mys', 'zivra', 'vykhluna', 'mokosha']);

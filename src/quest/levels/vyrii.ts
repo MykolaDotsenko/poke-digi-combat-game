@@ -62,6 +62,9 @@ const wind = (x: number, w: number, push: number, more: Partial<Wind> = {}): Win
 
 export const vyrii: Level = {
   id: 'vyrii',
+  stage: 2,
+  growth: { left: 50 },
+  tough: 118,
   place: 'vyrii',
   boss: 'cloak',
   start: mm(1),

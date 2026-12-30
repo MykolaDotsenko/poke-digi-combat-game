@@ -1,3 +1,4 @@
+import { maxHp } from '../src/sim/fighter';
 import { describe, expect, it } from 'vitest';
 import { create, resume, save, settle, step, type Quest } from '../src/quest';
 import { meadows } from '../src/quest/levels/meadows';
@@ -73,7 +74,7 @@ describe('the adventure', () => {
     for (let i = 0; i < 200; i++) step(q, 0);
     expect(q.phase).toBe('play');
     expect(q.falls).toBe(1);
-    expect(q.w.f[0].hp).toBeGreaterThan(900);
+    expect(q.w.f[0].hp).toBe(maxHp(q.w.f[0]));
   });
   it('shows the hidden planks only while a howl rings', () => {
     const q = create(meadows),

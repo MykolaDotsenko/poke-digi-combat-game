@@ -14,9 +14,11 @@ import { carry } from './carry';
 import { fire, retreat } from './fire';
 import { sea } from './tide';
 import { answered, drafts, kindle, lamps } from './souls';
+import { dress, due, growing, recall, ripen } from './growth';
 import type { Foe, HeroId, Level, Quest } from './types';
 
-export type { Foe, FoeKind, HeroId, Level, Quest, QuestEvent } from './types';
+export type { Foe, FoeKind, HeroId, Level, Quest, QuestEvent, Stage } from './types';
+export { GATHER, GROWN, PROUD, stageOf } from './growth';
 export { GIFTS, HEROES, isHero, rings, rival } from './heroes';
 
 /** What is kept when the page is closed. */
@@ -36,6 +38,7 @@ export const NOON = 460,
   WARN = 90,
   SEAR = 120;
 
+const strong = (q: Quest, hp: number) => Math.trunc((hp * (q.level.tough ?? 100)) / 100);
 const foe = (q: Quest, kind: Foe['kind'], x: number, y: number, stray = false): Foe => ({
   id: q.next++,
   kind,
@@ -44,8 +47,8 @@ const foe = (q: Quest, kind: Foe['kind'], x: number, y: number, stray = false): 
   vx: 0,
   vy: 0,
   face: -1,
-  hp: HP[kind],
-  max: HP[kind],
+  hp: strong(q, HP[kind]),
+  max: strong(q, HP[kind]),
   state: 'sleep',
   t: 0,
   n: 0,
@@ -107,6 +110,7 @@ export function create(level: Level, saved?: Partial<Saved>, hero: HeroId = 'sir
     purse: saved?.purse ?? 0,
     done: new Set(saved?.done),
     baba: saved?.baba ?? -1,
+    crowd: 0,
     choir: { n: -1, heard: [], t: 0 },
     noonT: 0,
     shaded: true,
@@ -125,6 +129,8 @@ export function create(level: Level, saved?: Partial<Saved>, hero: HeroId = 'sir
     locked: false,
     events: [],
   };
+  recall(q);
+  dress(q, due(q));
   tend(q);
   people(q);
   place(q, q.baba >= 0 ? level.babas[q.baba].x + 900 : level.start);
@@ -165,10 +171,8 @@ export function settle(q: Quest, won: boolean) {
 export function rise(q: Quest) {
   const f = q.w.f[0];
   q.falls++;
-  f.hp = maxHp(f);
+  dress(q, due(q));
   f.meter = Math.min(f.meter, 500);
-  f.surge = 0;
-  f.form = 0;
   f.pack = 0;
   q.w.shots = [];
   q.hazards = [];
@@ -176,7 +180,7 @@ export function rise(q: Quest) {
   q.backs.fill(0);
   q.locked = false;
   q.noonT = 0;
-  q.echo = 0;
+  q.echo = q.crowd = 0;
   tend(q);
   for (const d of [q.level.boss, 'asked1', 'asked2']) q.done.delete(d);
   people(q);
@@ -363,7 +367,8 @@ function abyss(q: Quest) {
 /** This tick his call is heard. */
 function called(q: Quest) {
   const f = q.w.f[0];
-  return GIFTS[q.hero].call === 'hail'
+  // a cub has no hunt and no thunder to send yet: it only shouts, as loud as it can
+  return GIFTS[q.hero].call === 'hail' || f.form < 0
     ? f.state === 'taunt' && f.t === HAIL
     : f.state === 'attack' && f.move === 'trick' && f.t === def(f).moves.trick.startup;
 }
@@ -404,6 +409,11 @@ export function step(q: Quest, input: number): Quest {
     // what is pressed while the blow lands is not lost
     const press = input & ~q.held;
     if (press) steerLater(q, press);
+    q.held = input;
+    return q;
+  }
+  if (q.phase === 'grow') {
+    growing(q, input & ~q.held);
     q.held = input;
     return q;
   }
@@ -473,7 +483,8 @@ export function step(q: Quest, input: number): Quest {
   gusts(q);
   finds(q);
   abyss(q);
-  if (q.phase === 'play' && f.hp > 0) triggers(q);
+  ripen(q, (kind, x, y) => foe(q, kind, x, y, true));
+  if (q.phase === 'play' && f.hp > 0 && !q.crowd) triggers(q);
   return q;
 }
 /** A press inside the stillness of a blow counts as one made right after it. */
