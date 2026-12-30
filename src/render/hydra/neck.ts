@@ -3,6 +3,7 @@ import { abs, mix, positionGeometry, smoothstep, uniform, vec3 } from 'three/tsl
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { Joints } from '../avatar';
 import { lighter, shade } from '../light';
+import type { Limb } from '../shades';
 import { scale } from '../skin/scale';
 import type { N, Power } from '../skin/parts';
 
@@ -147,6 +148,17 @@ export class Neck {
     }
     curve.arcLengthDivisions = 40;
     curve.updateArcLengths();
+  }
+  /** The front half of the neck and the head, as thick lines. */
+  limbs(say: Limb, fine: boolean) {
+    const { a, b } = this,
+      by = fine ? 1 : 2;
+    for (let i = JOINTS - 6; i < JOINTS; i += by) {
+      this.chain[i].b.getWorldPosition(a);
+      this.chain[Math.min(JOINTS, i + by)].b.getWorldPosition(b);
+      say(a, 0.36, b, 0.34);
+    }
+    say(b, 0.36, this.mouth, 0.2);
   }
   /** `wild` shakes the coils while he pulls at something. */
   pose(time: number, wild = 0, gleam = 1) {

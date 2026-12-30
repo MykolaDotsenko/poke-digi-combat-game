@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Shades, shut } from '../src/render/shades';
+import { Shades, near, shut } from '../src/render/shades';
 
 const at = (x: number, y: number, z = 0) => ({ x, y, z });
 describe('shadows of a flash', () => {
@@ -34,9 +34,27 @@ describe('shadows of a flash', () => {
     s.begin();
     for (let i = 0; i < 90; i++) s.add(at(i, 0), 0.1, at(i, 1), 0.1);
     s.end();
-    expect(s.size).toBe(26);
+    expect(s.size).toBe(40);
     s.begin();
     s.end();
     expect(s.size).toBe(0);
+  });
+  it('part when two stand breast to breast, and only then', () => {
+    expect(near(0.8)).toBe(1);
+    expect(near(3.4)).toBe(0);
+    expect(near(1.6)).toBeGreaterThan(near(2.2));
+    const s = new Shades();
+    s.part(-0.4, 0.6);
+    expect(s.pair.value.x).toBeCloseTo(0.1);
+    expect(s.pair.value.y).toBe(1);
+  });
+  it('of a giant come from above his back, so they end inside the ring', () => {
+    const s = new Shades();
+    s.part(-0.4, 0.6, true);
+    const { y, z } = s.pair.value,
+      back = [at(-1, 1.3, 0), 0.6, at(1, 1.3, 0), 0.6] as const;
+    expect(y).toBe(0);
+    expect(shut(at(0, z, -2), at(0, 0, 1), ...back)).toBeGreaterThan(0.5);
+    expect(shut(at(0, z, -2), at(0, 0, 5), ...back)).toBe(0);
   });
 });

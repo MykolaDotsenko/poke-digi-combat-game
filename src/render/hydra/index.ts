@@ -5,6 +5,7 @@ import type { CharId, Fighter, Shot } from '../../sim/types';
 import type { Actor } from '../brute';
 import { Face } from '../face';
 import { MM } from '../units';
+import type { Limb } from '../shades';
 import { load } from '../unpack';
 import { Chain } from './chain';
 import { Neck, type Carry } from './neck';
@@ -209,6 +210,12 @@ export class Hydra implements Actor {
     this.foot.copy(n.nape);
     this.blade_ =
       f.state === 'attack' && ((/lunge|twin/.test(f.move) && f.t > 37 && f.t < 48) || (f.move === 'slam' && f.t > 54 && f.t < 63));
+  }
+  /** Only a neck over the ring throws a shadow on it; those at sea stand behind the light. */
+  limbs(say: Limb, fine: boolean) {
+    this.necks.forEach((n, i) => {
+      if (n.group.visible && this.near[i] > 0) n.limbs(say, fine);
+    });
   }
   private free = [0, 1, 2].map(() => new THREE.Vector3(0, 3, -7));
   /** nothing on screen yet: go straight to where one belongs */ private fresh = true;

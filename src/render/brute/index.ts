@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { CharId, Fighter } from '../../sim/types';
 import { below, type Mole } from '../../sim/giant';
 import type { Rig } from '../rig';
+import type { Limb } from '../shades';
 import { Hulk } from './hulk';
 import { Tether } from './tether';
 
@@ -31,6 +32,7 @@ export type Actor = Pick<
   | 'thin'
   | 'hitFlash'
   | 'dispose'
+  | 'limbs'
 >;
 
 /** A giant in the ring. Each of his shapes is a body of its own; one of them is on the set, and nobody can lift him. */
@@ -93,6 +95,7 @@ export class Brute implements Actor {
     body.point('belly', this.core);
     body.point(f.facing > 0 ? 'pawBR' : 'pawBL', this.foot);
     body.point('head', this.head);
+    this.sunk = below(f);
     this.tether.update({
       f,
       boss: this.boss,
@@ -113,6 +116,10 @@ export class Brute implements Actor {
   strike(k: number) {
     this.tether.strike(k);
   }
+  limbs(say: Limb, fine: boolean) {
+    if (!this.sunk) this.body.limbs(say, fine);
+  }
+  private sunk = false;
   blade(root: THREE.Vector3, tip: THREE.Vector3) {
     return this.body.sweep(root, tip);
   }

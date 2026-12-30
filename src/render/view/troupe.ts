@@ -197,11 +197,6 @@ export class Troupe extends Scenery {
     spare(this.young, 6, this.cubs);
   }
   private sole = new THREE.Vector3();
-  private outline(r: Actor) {
-    if (r instanceof Rig) return r.limbs(shades.add, this.level < 3);
-    const { x, y, z } = r.group.getWorldPosition(this.sole);
-    shades.add({ x, y: y + 0.4, z }, 0.6, { x, y: y + 1.5, z }, 0.5);
-  }
   /** Finds out where everybody touches the ground, whatever moved them there. */
   protected paint() {
     const { soles, sole } = this;
@@ -216,7 +211,9 @@ export class Troupe extends Scenery {
       }
     }
     shades.begin();
-    if (gleams.any.value) for (const r of this.rigs) if (r.group.visible && r.group.parent) this.outline(r);
+    if (gleams.any.value) for (const r of this.rigs) if (r.group.visible && r.group.parent) r.limbs(shades.add, this.level < 3);
+    if (gleams.any.value && this.crown?.group.visible && this.crown.group.parent) this.crown.limbs(shades.add, false);
+    if (this.rigs.length > 1) shades.part(this.rigs[0].core.x, this.rigs[1].core.x, !(this.rigs[1] instanceof Rig));
     shades.end();
     for (const { group } of this.cubs)
       if (group.visible) soles.add({ x: group.position.x, z: group.position.z, high: group.position.y, wide: 0.44, dark: 0.7 });

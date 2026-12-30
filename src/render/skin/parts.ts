@@ -131,8 +131,7 @@ export function drawn(m: THREE.MeshStandardNodeMaterial, paint: N, real: N = flo
     back: N = smoothstep(0.7, 0.8, n.z.abs().oneMinus())
       .mul(smoothstep(0.1, -0.35, n.dot(sun)))
       .mul(real.mul(-0.5).add(1));
-  m.outputNode = vec4(
-    mix(toned, out.rgb, real.mul(0.8).add(0.2))
+  const base: N = mix(toned, out.rgb, real.mul(0.8).add(0.2))
       .mul(shut)
       .add(paint.add(0.06).mul(AMBIENT.below).mul(under).mul(1.5))
       .add(paint.add(0.12).mul(AMBIENT.wrap).mul(around))
@@ -144,14 +143,25 @@ export function drawn(m: THREE.MeshStandardNodeMaterial, paint: N, real: N = flo
           .mul(0.62),
       )
       .add(paint.add(0.07).mul(AMBIENT.back).mul(back).mul(0.55))
-      // and for a moment every blow is a lamp of its own; its colour shows even on a coat that has little of it
+      .toVar(),
+    // For a moment every blow is a lamp of its own; its colour shows even on a coat that has little of it.
+    all: N = base
       .add(
         mix(paint, vec3(1, 1, 1).mul(paint.dot(W)), 0.38)
           .add(0.1)
           .div(paint.dot(W).add(0.36))
           .mul(onBody(positionWorld, n))
           .mul(1.4),
-      ),
+      )
+      .toVar(),
+    top = (c: N): N => c.r.max(c.g).max(c.b);
+  // Too bright a red would only gain green and blue and turn to salmon: the whole grows darker, the hue stays.
+  m.outputNode = vec4(
+    all.mul(
+      top(base)
+        .max(1.12)
+        .div(top(all).max(top(base).max(1.12))),
+    ),
     out.a,
   );
 }

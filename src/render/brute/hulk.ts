@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { Cub } from '../cub';
+import type { Limb } from '../shades';
 import { MM } from '../units';
 import { moveOf, stageOf } from '../../sim/fighter';
 import { heap } from '../skin/clay';
@@ -454,6 +455,22 @@ export class Hulk extends Cub {
       .copy(this.sockets[0])
       .add(this.v.set(Math.cos(a) * long * f.facing, Math.sin(a) * long * 0.7 + 0.5, 0.5 * Math.sin(out * Math.PI) + 0.25));
   }
+  /** His bulk as thick lines, for the shadows of a flash. */
+  limbs(say: Limb, fine: boolean) {
+    const {
+      ends: [a, b],
+    } = this;
+    if (!this.point('chest', a) || !this.point('hips', b)) return;
+    say(a, 0.62 * this.k, b, 0.66 * this.k);
+    if (this.point('head', b)) say(a, 0.5 * this.k, b, 0.36 * this.k);
+    if (this.point('nose1', a)) say(b, 0.34 * this.k, a, 0.14 * this.k);
+    if (!fine) return;
+    for (const n of PAWS) {
+      this.point(n[3] === 'F' ? 'chest' : 'hips', a);
+      if (this.point(n, b)) say(a, 0.26 * this.k, b, 0.17 * this.k);
+    }
+  }
+  private ends = [new THREE.Vector3(), new THREE.Vector3()] as const;
   /** The ridge that shows where he is while nobody sees him. */
   private mole(f: Fighter, ticks: number, time: number) {
     const under = below(f),

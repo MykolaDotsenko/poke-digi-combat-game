@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, cameraViewMatrix, float, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
+import { Fn, If, cameraViewMatrix, float, mix, smoothstep, uniform, vec3, vec4 } from 'three/tsl';
 
 import { shades } from './shades';
 
@@ -9,7 +9,8 @@ import { shades } from './shades';
 type N = any;
 /** For its shadows the light steps back and up by so many metres: from too near a body throws a blot, not a figure. */
 const BEHIND = 2.2,
-  ABOVE = 0.95;
+  ABOVE = 0.95,
+  /** and so far back for two who stand close */ CLOSE = 1.35;
 /** How many of them are seen at once; the weakest give way. */
 export const SLOTS = 4;
 
@@ -142,7 +143,8 @@ export const hidden = (p: N, casts: number): N => {
   const all: N = float(0).toVar();
   gleams.at.slice(0, casts).forEach((at, i) => {
     const { x, y, z } = gleams.hue[i],
-      from: N = vec3(at.x, at.y.max(0.6).add(ABOVE), at.z.sub(BEHIND)),
+      tight: N = shades.pair.y,
+      from: N = vec3(mix(at.x, shades.pair.x, tight.mul(0.75)), at.y.add(ABOVE).max(shades.pair.z), at.z.sub(mix(BEHIND, CLOSE, tight))),
       strong: N = x
         .max(y)
         .max(z)
