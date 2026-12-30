@@ -2,6 +2,7 @@ import { create, resume, rival, save as keep, settle, stageOf, step, type HeroId
 import { MM } from '../../render/units';
 import { season } from '../../render/quest/season';
 import { SCRIPTS, script as told } from '../../tale/quest/book';
+import { CUBS, small } from '../../tale/quest/cubs';
 import type { Script, Way, Words } from '../../tale/quest';
 import { BEASTS } from '../../cast';
 import type { Place } from '../../lands';
@@ -12,6 +13,7 @@ import { $, flash, game, go, idle, input, live, menu, opt, sound, view } from '.
 import { awake, claim, fight, show } from '../match';
 import { borrow, cfg, giveBack, save } from '../settings';
 import { COLOR, NAME } from '../words';
+import { DEX } from '../../story';
 import { face } from '../faces';
 import { say } from '../calls';
 import { aloud, decree, hush as quiet, recount } from '../speech';
@@ -83,6 +85,7 @@ export async function setOut(n: number, me: HeroId, fresh: boolean) {
   const s = (script = told(n, me));
   reign(s, me);
   const old = cfg.quest[key()];
+  green = fresh || !old || old.baba < 0;
   if (fresh && old) cfg.quest = { ...cfg.quest, [key()]: { ...blank(), whole: old.whole, ends: old.ends } };
   borrow({
     mode: 'cpu',
@@ -117,6 +120,8 @@ export async function setOut(n: number, me: HeroId, fresh: boolean) {
   busy = false;
   if (fresh || !old || old.baba < 0) arrive(s.name, `Місія ${s.n}`);
 }
+/** He has not beaten anybody yet. */
+let green = false;
 const blank = () => ({ baba: -1, grains: [], feathers: [], done: [], purse: 0, falls: 0, ticks: 0 });
 const curtain = (on: boolean) => $('#dusk').classList.toggle('on', on);
 /** Out of the pause: once more from the last stone woman. */
@@ -179,7 +184,7 @@ async function speak(lines: Words, near?: typeof view.close) {
       me: hero,
       foe: other,
       guest: she.name,
-      name: NAME,
+      name: stageOf(q!) ? NAME : { ...NAME, [hero]: DEX[hero].stages[0].name },
       color: { ...COLOR, [other]: she.color },
       // whoever rules here is no beast of the ring, and has a voice like nobody else
       voice: (c, text) =>
@@ -199,8 +204,10 @@ async function speak(lines: Words, near?: typeof view.close) {
   busy = false;
   return whole && q === mine && !!q;
 }
+/** The script in the mouth he has now: as long as he is little, he talks like a little one. */
+const spoken = () => (q && !stageOf(q) ? small(script, hero) : script);
 async function converse(id: string) {
-  if (!(await speak(script.talks[id], script.near?.[id]))) return;
+  if (!(await speak(spoken().talks[id], script.near?.[id]))) return;
   input.clear();
   resume(q!);
   show('play');
@@ -392,8 +399,11 @@ function react(here: Quest) {
       grow(e, hero);
       if (e.what === 'done') store();
     } else if (e.type === 'warn' || e.type === 'deed' || e.type === 'hurt') sound.way(`${e.type} ${e.kind}`, e.x);
-    else if (e.type === 'fell') sound.way(e.kind === 'cinder' ? 'boom' : 'fell', e.x);
-    else if (e.type === 'clank') sound.way('clank', e.x);
+    else if (e.type === 'fell') {
+      sound.way(e.kind === 'cinder' ? 'boom' : 'fell', e.x);
+      if (green && !stageOf(here)) mutter({ who: 'me', text: CUBS[hero].first }, 3);
+      green = false;
+    } else if (e.type === 'clank') sound.way('clank', e.x);
     else if (e.type === 'answer' || e.type === 'right' || e.type === 'wrong' || e.type === 'tinder') sound.way(e.type, e.x, e.n);
     else if (e.type === 'lit') {
       const word = script.asides[e.id];
@@ -432,9 +442,9 @@ function react(here: Quest) {
     else if (e.type === 'hail' || e.type === 'stair') sound.way(`${e.type} ${hero}`, e.x);
     else if (e.type === 'sign') {
       sound.way('sign');
-      mutter({ who: 'me', text: script.signs[e.id] ?? script.signs[''] });
+      mutter({ who: 'me', text: spoken().signs[e.id] ?? spoken().signs[''] });
       store();
-    } else if (e.type === 'aside') mutter(script.asides[e.id], script.asides[e.id].hint ? 7 : 5.5);
+    } else if (e.type === 'aside') mutter(spoken().asides[e.id], script.asides[e.id].hint ? 7 : 5.5);
     else if (e.type === 'region') {
       const r = here.level.regions[e.n];
       if (e.n) arrive(r.name);
