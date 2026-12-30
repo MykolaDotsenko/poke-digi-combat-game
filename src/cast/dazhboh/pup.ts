@@ -3,6 +3,8 @@ import { idol } from '../../render/pup/idol';
 
 /** A linden boy who cannot stand still: every step is half a jump, and both arms are already open. */
 const pup: Partial<Manners> = {
+  // Arms up from the first word: it is morning.
+  chat: (loud, late, t) => ({ y: 0.08 * loud, nod: 9 - 9 * loud, wing: 0.42 + 0.56 * late, roll: 6 * Math.sin(t * 3.2) }),
   size: 1.32,
   stride: 0.44,
   bounce: 0.075,

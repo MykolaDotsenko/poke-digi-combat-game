@@ -1,7 +1,9 @@
+import { bear as chat } from './chat';
 import { common, type Manners } from './common';
 
 // A baby bear: a barrel on four short legs, and every plan of his begins with sitting down.
 export const bear: Manners = {
+  chat,
   size: 1.32,
   middle: 0.33,
   nose: 0.4,

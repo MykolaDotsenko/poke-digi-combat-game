@@ -1,7 +1,9 @@
+import { idol as chat } from './chat';
 import { common, hops, type Manners } from './common';
 
 /** A log with a temper: stands like a post, hits with his forehead, and is surprised by his own thunder. */
 export const idol: Manners = {
+  chat,
   size: 1.34,
   middle: 0.5,
   nose: 0.34,

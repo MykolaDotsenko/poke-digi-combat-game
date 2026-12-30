@@ -31,12 +31,14 @@ export class Triumph {
 
 /** Where the camera stands: from the whole winner to his face, then slowly round him. `size` = 0.6 for the young, who are all head, 1.2 for the divine. */
 export function closeup(k: number, facing: 1 | -1, x: number, mouth: { x: number; y: number }, size: number, tall: boolean) {
-  const near = ease(clamp(k / 0.34)),
+  // the young talk with their paws: those must be seen too
+  const young = size < 1,
+    near = ease(clamp(k / 0.34)),
     whole = 1.25 * size;
   return {
     x: x + facing * 0.2 + (mouth.x + facing * 0.1 - x - facing * 0.2) * near,
-    y: whole + (mouth.y - (size < 1 ? -0.04 : 0.24 * size) - whole) * near,
-    z: (5.2 - 2 * near - 0.25 * k) * Math.max(1, 0.4 + 0.6 * size) * (tall ? 1.75 : 1),
+    y: whole + (mouth.y - (young ? 0.2 : 0.24 * size) - whole) * near,
+    z: (5.2 - (young ? 1.1 : 2) * near - 0.25 * k) * Math.max(1, 0.4 + 0.6 * size) * (tall ? 1.75 : 1),
     turn: facing * (0.02 + 0.2 * near + 0.24 * k),
     up: -0.1 - 0.22 * near,
     rate: 3.4,

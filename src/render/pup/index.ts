@@ -10,27 +10,15 @@ import { CAST } from '../../sim/types';
 import { PLAIN } from '../../sim/constants';
 import type { Manners } from './common';
 import { mannersOf } from './moves';
+import { Chatter } from './chat';
+import { Spring } from './spring';
+import type { Face } from '../face';
+import type { Words } from '../words';
 
 const RAD = Math.PI / 180,
   /** how far the body turns to the camera, so that both eyes are seen */ OPEN = 0.42,
   WHITE = new THREE.Color('#ffffff'),
   WHOLE = new Set<string>(['pitch', 'yaw', 'roll']);
-/** A light thing on a spring: ears, tail, down. */
-class Spring {
-  at = 0;
-  private v = 0;
-  to(goal: number, stiff: number, damp: number, ticks: number) {
-    for (let i = 0; i < Math.min(4, ticks); i++) {
-      this.v += (goal - this.at) * stiff - this.v * damp;
-      this.at += this.v;
-    }
-    return this.at;
-  }
-  rest() {
-    this.at = this.v = 0;
-  }
-}
-
 /** What the picture tells a cub every frame. */
 export interface Beat {
   f: Fighter;
@@ -70,8 +58,11 @@ export class Pup extends Cub {
   /** Its habits, and whether it has the time for them now. */
   readonly leisure = new Leisure<Whim>(habitsOf(this.char).cub, CAST.indexOf(this.char));
   free = false;
+  /** Has the word. */
+  readonly chatter = new Chatter();
   rest() {
     this.free = false;
+    this.chatter.rest();
     this.leisure.rest();
     put(this.now, this.k.stand);
     Object.values(this.springs).forEach((s) => s.rest());
@@ -363,6 +354,12 @@ export class Pup extends Cub {
     });
     return ['idle', 7];
   }
+  /** It speaks with the voice of its elder and means what the elder means. */
+  heed({ on, aside }: Words, { speech, meets }: Face) {
+    Object.assign(this.chatter, { on, aside });
+    Object.assign(this.face, { speech, meets });
+    return this;
+  }
   private hits = 0;
   private hitT = 0;
 
@@ -378,6 +375,8 @@ export class Pup extends Cub {
     this.leisure.tick(ticks, this.free && (f.state === 'idle' || this.leisure.led));
     this.face.whim = this.leisure.mood;
     const [key, soft] = this.act(b, want);
+    this.chatter.follow(ticks, 24, this.face.speech.lips.open);
+    this.chatter.shape(k.chat, k.stand, time, want);
     if (key !== this.key) {
       this.key = key;
       this.since = 0;

@@ -3,6 +3,8 @@ import { idol } from '../../render/pup/idol';
 
 /** A spool: it turns rather than walks, and it looks at you first from one side and then from the other. */
 const pup: Partial<Manners> = {
+  // Turns a little to every word, as a spool does when somebody pulls.
+  chat: (loud, late, t) => ({ yaw: 11 * Math.sin(t * 1.9), tilt: 9 * Math.sin(t * 1.1), nod: 3 - 7 * loud, wing: 0.24 + 0.6 * late }),
   size: 1.3,
   stride: 0.5,
   bounce: 0.035,

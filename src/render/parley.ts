@@ -1,5 +1,6 @@
 import type { Fighter } from '../sim/types';
-import { Shape, bend, blend, clamp, ease, grounded, twist, under } from './body';
+import { Words } from './words';
+import { Shape, bend, blend, ease, grounded, twist, under } from './body';
 import { footed } from './moves';
 import { mannerOf, type Speaks } from './manner';
 import { EASE } from './poses';
@@ -13,28 +14,10 @@ const PLAIN: Speaks = {
 };
 
 /** Words need a face. While somebody speaks before a fight, his guard waits. */
-export class Parley {
-  on = false;
-  /** degrees the head turns away from the other one, to those who watch */ aside = 0;
-  private turned = 0;
-  /** how much of the body belongs to the words, 0..1 */ k = 0;
-  private since = 0;
-  private stress = 0;
-  private late = 0;
-  rest() {
-    this.on = false;
-    this.k = this.since = this.stress = this.late = this.aside = this.turned = 0;
-  }
+export class Parley extends Words {
   /** `open` = how wide the lips are now. */
   tick(ticks: number, f: Fighter, open: number) {
-    this.since = this.on ? this.since + ticks : 0;
-    const from = mannerOf(f.char).speaks?.after ?? 15,
-      goal = this.on && this.since > from ? 1 : 0;
-    this.k = clamp(this.k + (goal ? 0.075 : -0.075) * ticks);
-    this.turned += (this.aside - this.turned) * (1 - 0.93 ** ticks);
-    // letters are too quick for an arm: it follows the words, and the hand comes after the arm
-    this.stress += (Math.min(1, open * 1.7) - this.stress) * (1 - 0.88 ** ticks);
-    this.late += (this.stress - this.late) * (1 - 0.8 ** ticks);
+    this.follow(ticks, mannerOf(f.char).speaks?.after ?? 15, open);
   }
   shape(f: Fighter, time: number, aim: Shape) {
     const k = ease(this.k);

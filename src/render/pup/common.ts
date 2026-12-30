@@ -1,4 +1,5 @@
 import type { Frames, Pose } from './pose';
+import type { Chat } from './chat';
 
 /** How the young move. Everything that is not in a kin's own column is common to all. */
 export interface Manners {
@@ -20,6 +21,8 @@ export interface Manners {
   grab: Frames;
   win: (time: number) => Pose;
   roar: (t: number) => Pose;
+  /** With its words, on top of how it stands. */
+  chat: Chat;
 }
 
 export const BALL: Pose = { bend: -46, nod: -58, ear: -50, tail: -70, fr: 62, fl: 62, br: -58, bl: -58, sq: 0.94, shut: 1 };

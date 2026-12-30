@@ -3,6 +3,8 @@ import { idol } from '../../render/pup/idol';
 
 /** A stump that thinks: slower than the oak one, rounder in every movement, and always asking with its whole body. */
 const pup: Partial<Manners> = {
+  // Asks with his head on one side, waits, and asks from the other.
+  chat: (loud, late, t) => ({ tilt: 16 * Math.sin(t * 1.2), nod: 4 - 9 * loud, wing: 0.1 + 0.66 * late, sq: 0.05 * late }),
   size: 1.36,
   stride: 0.5,
   bounce: 0.036,

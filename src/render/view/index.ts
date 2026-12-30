@@ -113,7 +113,9 @@ export class View extends Report {
         parley.on = this.speaks(w, i);
         parley.aside = boast?.who === i ? 15 : 0;
         // open eyes while he speaks; the proud wink comes after the last word
-        if (boast) face.meets = boast.who === i && boast.k < 0.84 ? 'keen' : null;
+        const small = w.f[i].form < 0;
+        if (boast) face.meets = boast.who === i && boast.k < 0.84 ? (small ? 'calm' : 'keen') : null;
+        else if (small && w.phase === 'intro') face.meets = parley.on ? 'calm' : null;
       }
       if (!this.judge.lives(w, i)) {
         this.judge.shape(w, i);

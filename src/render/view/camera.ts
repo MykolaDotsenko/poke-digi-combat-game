@@ -252,8 +252,8 @@ export class Camera extends Troupe {
         const near = ease(clamp((k - 0.22) / 0.4)),
           { mouth } = speaker;
         tx += (mouth.x + f.facing * 0.12 - tx) * near * 0.85;
-        ty += (mouth.y - 0.27 - ty) * near;
-        tz *= 1 - 0.43 * near;
+        ty += (mouth.y + (f.form < 0 ? 0.02 : -0.27) - ty) * near;
+        tz *= 1 - (f.form < 0 ? 0.34 : 0.43) * near;
         turn = f.facing * (-0.42 + k * 0.3 + near * 0.62);
         rate = 11 - 5 * near;
       }

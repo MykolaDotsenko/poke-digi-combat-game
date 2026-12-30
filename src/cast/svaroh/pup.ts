@@ -3,6 +3,8 @@ import { idol } from '../../render/pup/idol';
 
 /** A block with a pot on it: hits downwards, with the pot, and looks what has become of it. */
 const pup: Partial<Manners> = {
+  // Every word is a nail.
+  chat: (loud, late, t) => ({ y: 0.03 * late, sq: 0.04 * late, nod: 6 - 15 * loud, wing: 0.14 + 0.62 * loud, roll: 3 * Math.sin(t * 1.6) }),
   size: 1.32,
   stride: 0.44,
   bounce: 0.03,

@@ -154,7 +154,7 @@ export class Rig extends Ground {
     p.grown = f.form >= 0 ? this.swell / SWELL : this.swell / SHRINK;
     this.group.position.set(0, 0, this.aside);
     this.group.scale.setScalar(1);
-    p.play({ f, ticks, time, stopped, foe, hold, blow: this.blow }, element);
+    p.heed(this.parley, this.face).play({ f, ticks, time, stopped, foe, hold, blow: this.blow }, element);
     if (!p.point('legF' + near(f), this.hand)) p.point('wing' + near(f), this.hand);
     p.point('jaw', this.mouth);
     this.mouth.x += f.facing * 0.2;

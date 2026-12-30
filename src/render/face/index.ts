@@ -56,7 +56,7 @@ export class Face {
     return this.now.wide;
   }
   /** Its voice, as far as one sees it. */
-  readonly speech = new Speech();
+  speech = new Speech(); // a cub borrows that of its elder
   /** how much the mouth belongs to words now, 0..1 */
   private busy = 0;
   rest() {
