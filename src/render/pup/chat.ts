@@ -73,8 +73,11 @@ export const crane: Chat = (loud, late, t) => ({
   y: 0.07 * loud,
   sq: 0.06 * late,
   nod: 2 - 10 * loud,
-  tilt: 16 * sin(t * 1.1),
-  wing: 0.2 + 0.75 * late,
+  tilt: 14 * sin(t * 1.1),
+  nearUp: 0.12 + 0.86 * late,
+  farUp: 0.12 + 0.6 * loud,
+  nearOut: 24 * loud,
+  elbow: 20 * (1 - late),
 });
 /** Rolls from side to side, for on land everything is funny. */
 export const desman: Chat = (loud, late, t) => ({

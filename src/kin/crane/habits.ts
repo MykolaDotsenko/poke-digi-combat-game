@@ -253,5 +253,32 @@ export const crane: Habits = {
         [240, {}],
       ],
     },
+    {
+      // the first real feathers have to be counted every day
+      name: 'Лічить пір’їни',
+      time: 250,
+      mood: [
+        [0, 'keen'],
+        [120, 'awe'],
+        [180, 'proud'],
+      ],
+      sounds: [
+        [40, 'ruffle'],
+        [84, 'ruffle'],
+        [186, 'flap'],
+      ],
+      frames: [
+        [0, {}],
+        [26, { nearUp: 0.62, nearOut: 30, elbow: 30, look: -34, nod: -16, tilt: 10 }],
+        [70, { nearUp: 0.66, nearOut: 34, elbow: 34, look: -38, nod: -24, tilt: 16 }],
+        [104, { farUp: 0.62, farOut: 30, elbow: 30, look: 34, nod: -16, tilt: -10 }],
+        [140, { farUp: 0.66, farOut: 34, elbow: 34, look: 38, nod: -22, tilt: -14 }],
+        [168, { sq: 0.86, wing: 0.1, nod: 4 }],
+        [186, { sq: 1.12, wing: 1.1, nod: 16, jaw: 0.6 }],
+        [216, { sq: 1.08, wing: 1, nod: 14 }],
+        [250, {}],
+      ],
+      move: (t) => ({ nod: 5 * (t > 30 && t < 146 ? Math.sin(t * 0.5) : 0) }),
+    },
   ],
 };

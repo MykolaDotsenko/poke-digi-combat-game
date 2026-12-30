@@ -12,6 +12,8 @@ import type { Manners } from './common';
 import { mannersOf } from './moves';
 import { Chatter } from './chat';
 import { Spring } from './spring';
+import { Arms } from './arms';
+import { floored, flying, struck } from './falls';
 import type { Face } from '../face';
 import type { Words } from '../words';
 
@@ -42,6 +44,7 @@ export class Pup extends Cub {
   private since = 99;
   private gait = 0;
   private wasX = 0;
+  private arms = new Arms();
   private springs = { ear: new Spring(), tail: new Spring(), wag: new Spring(), sq: new Spring() };
   private wasPitch = 0;
   /** 0..1: how far it has swollen into its elder */ grown = 0;
@@ -66,6 +69,7 @@ export class Pup extends Cub {
     this.leisure.rest();
     put(this.now, this.k.stand);
     Object.values(this.springs).forEach((s) => s.rest());
+    this.arms.rest();
     this.key = '';
     this.since = 99;
     this.grown = 0;
@@ -102,6 +106,8 @@ export class Pup extends Cub {
         jaw: 0.8,
         tail: -30,
         wing: 0.7 + 0.3 * Math.sin(time * 40),
+        nearOut: p,
+        farOut: -p,
         shut: 0.3,
       });
       return ['held', 5];
@@ -143,6 +149,9 @@ export class Pup extends Cub {
           pitch: s === 'back' ? 4 : -2,
           wag: Math.sin(a) * 14,
           wing: two ? 0.12 + up * 0.14 : 0,
+          nearOut: -Math.sin(a) * 40,
+          farOut: Math.sin(a) * 40,
+          elbow: 22,
         });
         return [s, 5];
       }
@@ -222,27 +231,7 @@ export class Pup extends Cub {
           stand({ nod: -32 + 4 * Math.sin(a), sq: 0.9 + 0.025 * Math.sin(a), roll: 5 * Math.sin(a * 0.5), ear: -40, shut: 1, wing: 0.1 });
           return ['doze', 3];
         }
-        const { zone, hard, side } = blow,
-          u = Math.exp(-f.t / (hard ? 9 : 5)),
-          a = hard ? 1.25 : 0.8;
-        stand({
-          pitch: (zone < 2 ? 26 : -20) * u * a,
-          yaw: side * 26 * u * a,
-          roll: side * 12 * u * a,
-          nod: (zone < 1 ? 40 : -16) * u * a,
-          bend: 10 * u,
-          sq: 0.94 - 0.1 * u,
-          y: 0.12 * u * a,
-          fr: 34 * u,
-          fl: 20 * u,
-          br: 20 * u,
-          bl: 30 * u,
-          ear: -56,
-          jaw: 0.7 * u + 0.1,
-          shut: 1,
-          tail: -20 * u,
-          wing: 0.8 * u,
-        });
+        stand(struck(f.t, blow));
         // Bound in ice, or a guard broken: it sways on its feet.
         if (f.stun > 34 && f.t > 10) {
           out.roll += Math.sin(time * 5) * 9;
@@ -251,20 +240,7 @@ export class Pup extends Cub {
         return ['hit' + this.hits, 1];
       }
       case 'launched':
-        stand({
-          pitch: 40 + f.t * 11,
-          roll: blow.side * 10,
-          fr: 40,
-          fl: 26,
-          br: -36,
-          bl: -24,
-          wide: 24,
-          ear: 30,
-          jaw: 0.6,
-          shut: 1,
-          tail: 30,
-          wing: 1,
-        });
+        stand(flying(f.t, blow.side));
         return ['launched', 3];
       case 'thrown':
         stand({ fr: 30, fl: 30, br: -30, bl: -30, shut: 1 });
@@ -278,23 +254,7 @@ export class Pup extends Cub {
           stand({ pitch: 40 + f.t * 9, fr: 40, fl: 30, br: -36, bl: -30, wide: 24, ear: 30, shut: 1, jaw: 0.5, wing: 1 });
           return ['launched', 3];
         }
-        stand({
-          pitch: 180,
-          roll: 14,
-          bend: 8,
-          nod: 22,
-          fr: 26 + kick,
-          fl: 8 - kick,
-          br: -14 + kick,
-          bl: 10 - kick,
-          wide: 10,
-          ear: 34,
-          shut: 1,
-          tail: -10,
-          sq: 0.9 - bump * 0.12,
-          y: bump * 0.1,
-          wing: 0.5,
-        });
+        stand(floored(kick, bump));
         return ['down', 4];
       }
       case 'getup': {
@@ -351,6 +311,9 @@ export class Pup extends Cub {
       wag: Math.sin(time * 3.1) * 16,
       roll: Math.sin(time * 2.1) * 1.4,
       wing: 0.06 + Math.max(0, Math.sin(time * 1.9) - 0.7) * 1.2,
+      nearOut: Math.sin(time * 2.1) * 7,
+      farOut: Math.sin(time * 2.1 + 0.8) * 7,
+      elbow: 6 + breath * 5,
     });
     return ['idle', 7];
   }
@@ -360,6 +323,7 @@ export class Pup extends Cub {
     Object.assign(this.face, { speech, meets });
     return this;
   }
+  private turnBone = (n: string, z: number, y: number, x: number) => this.aim(n, z, y, x);
   private hits = 0;
   private hitT = 0;
 
@@ -367,6 +331,7 @@ export class Pup extends Cub {
     const { f, ticks, time, stopped, hold, foe } = b,
       { k, now, want } = this,
       dir = f.facing;
+    this.heading = dir;
     if (f.state === 'hit' && f.t < this.hitT) this.hits++;
     this.hitT = f.state === 'hit' ? f.t : 99;
     const dx = (f.x - this.wasX) * MM * dir;
@@ -444,11 +409,11 @@ export class Pup extends Cub {
       this.aim('ear' + s, -ear * 0.7, 0, y * Math.max(-24, Math.min(24, ear * 0.3)));
       const front = y > 0 ? now.fl : now.fr,
         back = y > 0 ? now.bl : now.br;
-      this.aim('legF' + s, front, 0, -y * now.wide);
-      this.aim('legB' + s, back, 0, -y * now.wide);
-      this.aim('leg' + s, back, 0, -y * now.wide * 0.6);
-      this.aim('wing' + s, now.wing * 24, 0, -y * now.wing * 98);
+      this.aim('legF' + s, front, 0, y * now.wide);
+      this.aim('legB' + s, back, 0, y * now.wide);
+      this.aim('leg' + s, back, 0, y * now.wide * 0.6);
     }
+    this.arms.pose(this.turnBone, now, dir, -fall, ticks, f.state === 'attack');
     this.aim('crest', -ear * 0.3, 0, 0);
     const ask = Math.max(0, Math.sin(time * 1.9)) * Math.sin(time * 21);
     this.aim('nose1', -fall * 0.5 - whip * 0.2 + ask * 5, Math.sin(time * 1.4) * 8, 0);
@@ -475,12 +440,14 @@ export class Pup extends Cub {
     this.play({ f: me, ticks, time, stopped: false, blow: { zone: 1, hard: false, side: 1 } }, WHITE);
     this.group.scale.setScalar(1 / this.k.size);
   }
+  private heading = 1;
   private me = { ...fighter(this.char, 0, PLAIN), form: -1, x: 0 } as Fighter;
   /** Where its light and dust begin. */
   spots() {
     const s = this.places;
     this.point('jaw', s.mouth);
-    if (!this.point('legFR', s.hand)) this.point('wingR', s.hand);
+    const near = this.heading > 0 ? 'R' : 'L';
+    if (!this.point('legFR', s.hand) && !this.point('fing' + near, s.hand)) this.point('wing' + near, s.hand);
     this.middle(s.core);
     return s;
   }
@@ -500,8 +467,18 @@ export class Pup extends Cub {
       this.point('jaw', tip);
       tip.addScaledVector(this.v.copy(tip).sub(root).normalize(), 0.3);
     } else {
-      const arm = this.now.fl > this.now.fr ? 'L' : 'R',
-        leg = this.has('legFL') ? 'legF' + arm : this.now.bl > this.now.br ? 'legL' : 'legR';
+      const { now } = this,
+        near = this.heading > 0 === now.nearOut >= now.farOut ? 'R' : 'L',
+        hand = this.bone('wing' + near);
+      if (hand && Math.max(now.nearOut, now.farOut) > Math.max(now.br, now.bl, 30)) {
+        // struck with an arm, whether it has fingers at its end or not
+        hand.getWorldPosition(root);
+        if (this.point('fing' + near, tip)) tip.addScaledVector(this.v.copy(tip).sub(root).normalize(), 0.16);
+        else hand.localToWorld(tip.set(0, 0.3, 0));
+        return true;
+      }
+      const arm = now.fl > now.fr ? 'L' : 'R',
+        leg = this.has('legFL') ? 'legF' + arm : now.bl > now.br ? 'legL' : 'legR';
       this.point(leg, root);
       this.bone(leg)!.localToWorld(tip.set(0, 0.3, 0));
     }

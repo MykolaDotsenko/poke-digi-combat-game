@@ -231,5 +231,29 @@ export const god: Habits = {
         if (t === 46 || t === 96) k.fx.shock(x + d * 0.1, 0.4, '#ffe27a', 0.4, 0.3);
       },
     },
+    {
+      name: 'Махає хмарам',
+      time: 230,
+      mood: [
+        [0, 'keen'],
+        [40, 'glad'],
+        [150, 'awe'],
+        [196, 'glad'],
+      ],
+      sounds: [
+        [36, 'peep'],
+        [168, 'giggle'],
+      ],
+      frames: [
+        [0, {}],
+        [30, { sq: 1.05, nod: 16, nearUp: 1.25, nearOut: 10, tilt: -8, jaw: 0.4 }],
+        [104, { sq: 1.05, nod: 18, nearUp: 1.25, nearOut: 10, tilt: 8, jaw: 0.4 }],
+        [140, { nod: 24, look: 18, farUp: 0.3, farOut: 60, elbow: 60 }],
+        [168, { y: 0.18, sq: 1.1, nod: 18, wing: 1.25, jaw: 0.8 }],
+        [184, { sq: 0.86, wing: 0.6, jaw: 0.5 }],
+        [230, {}],
+      ],
+      move: (t) => ({ nearOut: 26 * span(t, [28, 38, 98, 108]) * Math.sin(t * 0.34) }),
+    },
   ],
 };

@@ -236,7 +236,7 @@ else:
     # First stage: a ball of down on feet that are far too big for him.
     BONES = {'hips': (None, (-.05, 0, .2), (0, 0, .34)), 'head': ('hips', (.05, 0, .5), (.09, 0, .7)), 'eyes': ('head', (.2, 0, .73), (.3, 0, .73)), 'jaw': ('head', (.28, 0, .665), (.4, 0, .65)),
              'crest': ('head', (.04, 0, .86), (-.04, 0, .98)), 'tail1': ('hips', (-.27, 0, .36), (-.4, 0, .42))}
-    for s, y in (('L', 1), ('R', -1)): BONES |= {'leg' + s: ('hips', (-.04, .1 * y, .22), (-.03, .11 * y, .05)), 'wing' + s: ('hips', (.06, .2 * y, .45), (-.1, .26 * y, .3))}
+    for s, y in (('L', 1), ('R', -1)): BONES |= {'leg' + s: ('hips', (-.04, .1 * y, .22), (-.03, .11 * y, .05)), 'wing' + s: ('hips', (.045, .185 * y, .455), (.0, .262 * y, .355)), 'palm' + s: ('wing' + s, (.0, .262 * y, .355), (-.045, .292 * y, .250)), 'fing' + s: ('palm' + s, (-.045, .292 * y, .250), (-.09, .31 * y, .14))}
     def fluff(p, n):
         c = mix(mix(DUSK, PEARL, .45), SNOW, smooth(.25, .75, p.z)); c = mix(c, ROSE, smooth(.05, .2, p.x) * smooth(.2, .32, p.z) * smooth(.5, .4, p.z) * .7); return c
     def face(p, n): return mix(fluff(p, n), INK, smooth(.2, .27, p.x) * smooth(.6, .68, p.z) * smooth(.8, .74, p.z) * .8)
@@ -248,7 +248,15 @@ else:
     for s, y in (('L', 1), ('R', -1)):
         take(solid(limb([((-.04, .1 * y, .2), .04), ((-.03, .11 * y, .06), .03)]), .012, 2, .4), 'leg' + s, horn, 1)
         for tx, ty in ((.17, .115 * y), (.13, .2 * y), (.13, .03 * y), (-.12, .11 * y)): take(solid(limb([((-.03, .11 * y, .045), .032), ((tx, ty, .024), .024)]), .011, 2, .35), 'leg' + s, horn, 1)
-        for i in range(5): t = i / 4; feather(V((.05 - .14 * t, .205 * y, .44 - .02 * t)), V((-.55 - .5 * t, .35 * y, -.8)), V((0, y, .3)), .19, .06, mix(PEARL, SLATE, .5), ICE, [('wing' + s, 1)], 5, .05, .6, 0, .3)
+        # a real little wing: an arm of down, two rows of short feathers, and under them the first ones that mean it
+        arm = ['wing' + s, 'palm' + s, 'fing' + s]; at = lambda t: V((.045, .185 * y, .455)).lerp(V((.0, .262 * y, .355)), t * 2) if t < .5 else V((.0, .262 * y, .355)).lerp(V((-.052, .296 * y, .235)), t * 2 - 1)
+        dusk = lambda p, n: mix(fluff(p, n), mix(SLATE, DUSK, .45), smooth(.42, .26, p.z))
+        w = take(solid(limb([((.045, .180 * y, .455), .058), ((.0, .252 * y, .360), .056), ((-.045, .286 * y, .255), .040), ((-.062, .296 * y, .215), .022)]), .013, 4, .5), arm, lambda p, n: dusk(p, n) * .85)
+        count += plant(w, .030, lambda p: V((-.45, .15 * y, -1)), lambda p: (.075, .034, .9), lambda p, n: (dusk(p, n), mix(dusk(p, n), SNOW, .35)), arm, lift=.030, blunt=.35)
+        for row, (n_, L0, L1, B, c0, c1, off) in enumerate(((8, .150, .235, .070, mix(INK, SLATE, .45), ICE, .012), (7, .100, .140, .062, mix(SLATE, DUSK, .35), SNOW, .030))):
+            for i in range(n_):
+                t = i / (n_ - 1); q = at(.34 + .66 * t); d = V((-1, .10 * y, -.42)).lerp(V((-.34, .26 * y, -1)), smooth(0, 1, t)); up = V((-.12, y, .22))
+                feather(q + up.normalized() * off, d, up, L0 + (L1 - L0) * math.sin(math.pi * (.22 + .62 * t)), B, c0, c1, [('palm' + s, 1)] if t < .45 else [('palm' + s, 1 - smooth(.45, .8, t)), ('fing' + s, smooth(.45, .8, t))], 6, .07, .55, 0, .25)
     take(solid(limb([((.25, 0, .70), .058), ((.33, 0, .69), .036), ((.44, 0, .665), .008)]), .011, 3, .5), 'head', lambda p, n: mix(SLATE, ICE, smooth(.34, .44, p.x)), 1)
     take(solid(limb([((.25, 0, .662), .042), ((.32, 0, .658), .026), ((.40, 0, .65), .006)]), .011, 3, .5), 'jaw', lambda p, n: mix(SLATE, ICE, smooth(.34, .42, p.x)), 1)
     for i in range(5): u = i / 2 - 1; feather(V((.05, .035 * u, .87 - .01 * abs(u))), V((-.45, .5 * u, 1)), V((1, .2 * u, .3)), .17 - .04 * abs(u), .034, ICE, ROSE, [('crest', 1)], 6, .35, .4, 0, .2)

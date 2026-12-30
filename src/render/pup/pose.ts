@@ -1,6 +1,7 @@
 /**
  * A pose of a cub is a row of numbers. Degrees, except: x = share of the way to the target, y = metres up, sq = height of the
- * body (1 = as built), jaw and wing = 0..1. pitch turns the whole ball of a body about its middle, nose up; bend lifts the chest.
+ * body (1 = as built), jaw, wing and fist = 0..1. `wing` lifts both arms to the sides; near and far are the two of them as one sees
+ * them: Up = more of the same for one arm, Out = degrees forward, and elbow bends what is below it. pitch turns the whole ball of a body about its middle, nose up; bend lifts the chest.
  */
 export const KEYS = [
   'x',
@@ -24,6 +25,12 @@ export const KEYS = [
   'wide',
   'wing',
   'shut',
+  'nearUp',
+  'farUp',
+  'nearOut',
+  'farOut',
+  'elbow',
+  'fist',
 ] as const;
 export type Key = (typeof KEYS)[number];
 export type Pose = Partial<Record<Key, number>>;

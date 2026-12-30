@@ -4,7 +4,7 @@ from god_kit import *
 OAK, HEART, BARK, SILVER, GOLD, OCHRE, RED, LEAF, MOSS, CREAM = map(lin, ('b87a42', '8a5228', '5b3a22', 'e9eef6', 'f3a02a', 'a85a14', 'c4222c', '6fae3a', '3f7a34', 'f1d9ac'))
 BONES.update({'hips': (None, (0, 0, .16), (0, 0, .30)), 'head': ('hips', (.01, 0, .40), (.03, 0, .62)), 'eyes': ('head', (.14, 0, .57), (.24, 0, .57)), 'jaw': ('head', (.10, 0, .475), (.19, 0, .465)),
               'crest': ('head', (0, 0, .80), (-.02, 0, .92)), 'tail1': ('hips', (-.15, 0, .24), (-.25, 0, .32))})
-for s, y in SIDES: BONES.update({'leg' + s: ('hips', (.0, .080 * y, .16), (.01, .085 * y, .04)), 'wing' + s: ('hips', (.0, .165 * y, .355), (.02, .245 * y, .20))})
+for s, y in SIDES: BONES.update({'leg' + s: ('hips', (.0, .080 * y, .16), (.01, .085 * y, .04)), 'wing' + s: ('hips', (.0, .158 * y, .356), (.005, .240 * y, .244)), 'palm' + s: ('wing' + s, (.005, .240 * y, .244), (.030, .264 * y, .092)), 'fing' + s: ('palm' + s, (.030, .264 * y, .092), (.034, .268 * y, .02))})
 def ringed(p, n):   # wood: lighter where the knife went, darker in the bark behind
     c = mix(HEART, OAK, smooth(-.5, .6, n.z * .6 + n.x * .6)); return mix(c, BARK, .75 * smooth(-.02, -.12, p.x) * smooth(.2, -.5, n.x))
 wood = lambda bone, balls, vox=.0095, sm=3, ratio=.6, col=ringed: take(solid(balls, vox, sm, ratio), bone, col, kind(7), mark=lambda p, n: .5)
@@ -36,7 +36,16 @@ sheet(12, 5, tail, .008, 'hips', lambda u, v, side: RED, lambda u, v, side: .9 *
 rosette((.158, 0, .345), (1, 0, .12), .042, 'hips')
 for s, y in SIDES:
     wood('leg' + s, limb([((.0, .078 * y, .165), (.062, .058, .05)), ((.005, .084 * y, .075), (.052, .050, .05))]) + limb([((.0, .086 * y, .038), (.056, .052, .034)), ((.055, .092 * y, .034), (.056, .050, .032))]), .0085, 3, .6)
-    wood('wing' + s, limb([((.0, .160 * y, .352), .046), ((.008, .205 * y, .275), .038), ((.026, .236 * y, .215), .036)]) + [((.040, .244 * y, .180), (.050, .046, .046)), ((.078, .226 * y, .196), (.020, .018, .020))], .0085, 3, .6)
-    take(lathe((.022, .230 * y, .226), (-.10, -.36 * y, .75), [(-.012, .040), (.0, .046), (.018, .046), (.030, .040)], 24, .008), 'wing' + s, flat(RED), kind(0, around()), mark=lambda p, n: .055)
+    # an arm like a jointed toy: two pieces of oak, a dark ball between them, and a hand that is mostly fingers
+    wood('wing' + s, limb([((.0, .158 * y, .356), .052), ((.002, .205 * y, .300), .043), ((.004, .232 * y, .262), .038)]), .0085, 3, .6)
+    pale = lambda p, n: mix(ringed(p, n), CREAM, .42 * smooth(.20, .12, p.z))
+    take(ball((.005, .240 * y, .244), .040, seg=20), 'palm' + s, flat(BARK), kind(7), mark=lambda p, n: .5)
+    wood('palm' + s, limb([((.008, .246 * y, .226), .040), ((.018, .258 * y, .176), .052), ((.026, .262 * y, .146), .046)]), .0085, 3, .6, pale)
+    take(lathe((.020, .259 * y, .164), (-.15, -.12 * y, 1), [(-.016, .050), (-.012, .057), (.014, .059), (.018, .052)], 28, .009), 'palm' + s, flat(RED), kind(0, around((.020, .259 * y))), mark=lambda p, n: (p.z - .146) / .040 * .11)
+    wood('palm' + s, [((.030, .264 * y, .104), (.052, .040, .046))], .0080, 3, .6, pale)
+    for i, x in enumerate((.066, .030, -.006)):
+        wood('fing' + s, limb([((x, .266 * y, .084), .0215), ((x + .006 * (1 - i), .270 * y, .052), .0225), ((x + .010 * (1 - i), .266 * y, .024), .0190)]), .0072, 2, .6, pale)
+    wood('palm' + s, limb([((.066, .246 * y, .118), .0215), ((.096, .230 * y, .100), .0215), ((.112, .222 * y, .074), .0175)]), .0072, 2, .6, pale)
+    rosette((.030, .303 * y, .106), (0, y, .05), .030, 'palm' + s)
 take(solid(limb([((-.13, 0, .235), .020), ((-.19, .008, .275), .014), ((-.235, 0, .325), .009)]), .006, 2, .7), 'tail1', lambda p, n: BARK, kind(7), mark=lambda p, n: .5)   # a twig nobody has cut off
 for a, l in ((.5, .085), (-.6, .080)): pinion((-.228, 0, .315), (-.55, a, .75), (.3, 1, 0), l, .027, 'tail1', lambda u, v, side: mix(MOSS, LEAF, .3 + .7 * v), .010, 7)

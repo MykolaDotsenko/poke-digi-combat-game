@@ -347,15 +347,16 @@ const MANNERS: Record<Exclude<Kin, 'mole' | 'wyrm'>, Manners> = {
     stride: 0.62,
     bounce: 0.045,
     swing: 46,
-    stand: { nod: 2 },
+    stand: { nod: 2, wing: 0.05, elbow: 8 },
     crouch: { sq: 0.72, pitch: -8, nod: 10, wing: 0.16 },
-    guard: { sq: 0.86, yaw: 34, nod: -40, wing: 0.9, tail: 30, shut: 0.9 },
+    // wraps itself into both wings
+    guard: { sq: 0.86, yaw: 34, nod: -32, wing: 0.42, nearOut: 78, farOut: 70, elbow: 46, tail: 30, shut: 0.7 },
     moves: {
       ...common,
       light: [
         [0, {}],
         [0.6, { x: -0.14, pitch: 18, nod: 20, wing: 0.3 }],
-        [1, { x: 0.97, y: 0.2, pitch: -26, nod: 14, br: -46, bl: -30, wing: 0.5 }],
+        [1, { x: 0.97, y: 0.2, pitch: -26, nod: 14, br: -46, bl: -30, wing: 0.7, nearOut: -40, farOut: -40 }],
         [2, { x: 0.8, y: 0.12, pitch: -14, nod: 4, br: -30, bl: -20, wing: 0.3 }],
         [3, {}],
       ],
@@ -418,7 +419,9 @@ const MANNERS: Record<Exclude<Kin, 'mole' | 'wyrm'>, Manners> = {
     ],
     win: (t) => ({
       y: hops(t) * 0.42,
-      wing: 0.6 + 0.4 * Math.sin(t * 26),
+      wing: 0.56 + 0.4 * Math.sin(t * 26),
+      nearOut: -22,
+      farOut: -22,
       nod: 22,
       jaw: hops(t) * 0.8,
       yaw: Math.sin(t * 1.4) * 34,

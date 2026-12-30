@@ -4,7 +4,7 @@ from god_kit import *
 LINDEN, HEART, BARK, GOLD, OCHRE, CORAL, ROSE, CREAM, STRAW, HONEY, LEAF, MOSS = map(lin, ('e2b578', 'b47c44', '6e4628', 'fbbb34', 'c87a1e', 'e4573f', 'a02a3c', 'fff0d0', 'f3cf6a', 'e08a1e', '8fbf45', '4f8a3a'))
 BONES.update({'hips': (None, (0, 0, .16), (0, 0, .30)), 'head': ('hips', (.01, 0, .39), (.03, 0, .60)), 'eyes': ('head', (.14, 0, .56), (.24, 0, .56)), 'jaw': ('head', (.10, 0, .465), (.19, 0, .455)),
               'crest': ('head', (0, 0, .76), (-.02, 0, .90)), 'tail1': ('hips', (-.13, 0, .24), (-.24, 0, .30))})
-for s, y in SIDES: BONES.update({'leg' + s: ('hips', (.0, .075 * y, .16), (.01, .080 * y, .04)), 'wing' + s: ('hips', (.0, .150 * y, .345), (.02, .230 * y, .19))})
+for s, y in SIDES: BONES.update({'leg' + s: ('hips', (.0, .075 * y, .16), (.01, .080 * y, .04)), 'wing' + s: ('hips', (.0, .142 * y, .350), (.005, .220 * y, .242)), 'palm' + s: ('wing' + s, (.005, .220 * y, .242), (.022, .246 * y, .098)), 'fing' + s: ('palm' + s, (.022, .246 * y, .098), (.024, .252 * y, .02))})
 def ringed(p, n): c = mix(HEART, LINDEN, smooth(-.5, .6, n.z * .6 + n.x * .6)); return mix(c, BARK, .55 * smooth(-.02, -.12, p.x) * smooth(.2, -.5, n.x))
 wood = lambda bone, balls, vox=.0095, sm=3, ratio=.6, col=ringed: take(solid(balls, vox, sm, ratio), bone, col, kind(7), mark=lambda p, n: .5)
 wood('hips', limb([((0, 0, .17), (.128, .136, .05)), ((.0, 0, .28), (.134, .142, .06)), ((0, 0, .385), (.112, .120, .045))]))
@@ -38,8 +38,17 @@ sheet(12, 5, tail, .008, 'hips', lambda u, v, side: CORAL, lambda u, v, side: .9
 for s, y in SIDES:
     wood('leg' + s, limb([((.0, .073 * y, .165), (.054, .050, .05)), ((.005, .080 * y, .075), (.045, .043, .05))]), .0085, 3, .6)
     wood('leg' + s, limb([((.0, .082 * y, .040), (.050, .046, .036)), ((.052, .088 * y, .034), (.052, .046, .032)), ((.094, .090 * y, .046), (.020, .020, .018))]), .0085, 3, .6, lambda p, n: mix(ROSE, CORAL, smooth(-.5, .6, n.z + n.x * .5)))   # red boots, painted on
-    wood('wing' + s, limb([((.0, .146 * y, .345), .040), ((.008, .192 * y, .268), .033), ((.026, .222 * y, .208), .031)]) + [((.040, .230 * y, .172), (.044, .041, .041)), ((.074, .214 * y, .188), (.018, .016, .018))], .0085, 3, .6)
-    gilt(tube([(.022 + .036 * math.cos(a), .218 * y + .034 * math.sin(a), .218 + .012 * math.sin(a) * y) for a in (i / 22 * math.tau for i in range(23))], .009, 7), 'wing' + s, 'ffc23e')
+    # thin arms and very large hands: five fingers like the rays around his head, dipped in the same gold
+    wood('wing' + s, limb([((.0, .142 * y, .350), .042), ((.002, .186 * y, .298), .033), ((.004, .212 * y, .258), .029)]), .0085, 3, .6)
+    take(ball((.005, .220 * y, .242), .032, seg=18), 'palm' + s, flat(HEART), kind(7), mark=lambda p, n: .5)
+    wood('palm' + s, limb([((.007, .226 * y, .226), .030), ((.014, .238 * y, .172), .038), ((.018, .242 * y, .140), .032)]), .0085, 3, .6)
+    sleeve = lambda p, n: mix(ROSE, CORAL, smooth(-.5, .6, n.z + n.x * .5))
+    take(lathe((.012, .234 * y, .190), (-.10, -.16 * y, 1), [(-.040, .050), (-.036, .056), (.010, .046), (.030, .038), (.034, .034)], 28, .008), 'palm' + s, sleeve, kind(0, around((.012, .234 * y))), mark=lambda p, n: (p.z - .150) / .074 * .5)
+    wood('palm' + s, [((.022, .246 * y, .104), (.050, .028, .044))], .0075, 3, .6)
+    gilded = lambda p, n: mix(ringed(p, n), GOLD, smooth(.082, .052, p.z + .55 * max(0, p.x - .055)))
+    for i, a in enumerate((-.52, -.17, .18, .54)):
+        q = V((.022 + .036 * math.sin(a), .247 * y, .092)); d = V((math.sin(a), .10 * y, -math.cos(a))); wood('fing' + s, limb([(q, .0165), (q + d * .036, .0185), (q + d * .066, .0135), (q + d * .084, .006)]), .0062, 2, .6, gilded)
+    wood('palm' + s, limb([((.058, .236 * y, .118), .0175), ((.088, .228 * y, .112), .0185), ((.114, .222 * y, .106), .0130), ((.128, .218 * y, .104), .006)]), .0062, 2, .6, lambda p, n: mix(ringed(p, n), GOLD, smooth(.076, .100, p.x)))
 # a small sheaf tied behind: something for the horse
 for i in range(9): a = i * 2.4; part(tube([(-.125, .012 * math.cos(a), .225 + .012 * math.sin(a)), (-.185 - .01 * math.cos(a), .020 * math.cos(a), .262 + .018 * math.sin(a)), (-.255, .050 * math.cos(a), .310 + .045 * math.sin(a))], [.007, .006, .011], 6), mat('cloth', 'f0c860'), 'tail1')
 gilt(tube([(-.182 + .010 * math.sin(a), .029 * math.cos(a), .260 + .028 * math.sin(a)) for a in (i / 16 * math.tau for i in range(17))], .006, 6), 'tail1', 'e4573f', 0)
