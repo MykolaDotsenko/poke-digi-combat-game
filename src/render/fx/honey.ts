@@ -226,10 +226,8 @@ export class Honey extends Fangs {
   }
   /** The swarm as a missile: a dark, humming knot that is in no hurry. */
   protected swarmShot(s: Shot): Orb {
-    const o = new Orb(),
-      lamp = new THREE.PointLight(P.mid, 6, 4.4, 1.8);
-    lamp.position.z = 0.6;
-    o.group.add(lamp);
+    const o = new Orb();
+    o.glow = { c: P.mid, power: 0.44, reach: 3.3 };
     this.group.add(o.group);
     let n = 0;
     o.live = () => {

@@ -1,3 +1,4 @@
+import { gleams } from '../gleam';
 import { Hum } from './hum';
 import { Orb, PALETTE, hot } from './pool';
 import * as THREE from 'three/webgpu';
@@ -46,6 +47,7 @@ export class Thunder extends Hum {
     this.bolt(top, foot, 0.15 * k, P.deep, 0.24, 3);
     this.bolt(top, foot, 0.095 * k, P.mid, 0.22, 3);
     this.bolt(top, foot, 0.05 * k, '#ffffff', 0.18, 1);
+    gleams.burst(x, 0.7, { c: P.mid, power: 0.9 + 0.5 * k, reach: 5 + 2 * k }, 0.4);
     const glow = this.temp(
       this.disc,
       hot(P.mid, 1.5),
@@ -160,9 +162,8 @@ export class Thunder extends Hum {
     const halo = new THREE.Mesh(this.disc, mat);
     halo.scale.setScalar(r * 2.2);
     halo.position.z = -0.2;
-    const lamp = new THREE.PointLight(P.mid, 12, 6, 1.8);
-    lamp.position.z = 0.7;
-    o.group.add(halo, wheel, lamp);
+    o.glow = { c: P.mid, power: 0.79, reach: 4.5 };
+    o.group.add(halo, wheel);
     let n = 0;
     o.live = () => {
       wheel.rotation.z = -(s.x * MM) / r;

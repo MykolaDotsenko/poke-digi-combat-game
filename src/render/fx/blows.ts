@@ -1,7 +1,11 @@
+import { gleams } from '../gleam';
 import { Honey } from './honey';
 import type { Element } from '../../sim/types';
 import { PALETTE, hot } from './pool';
 import * as THREE from 'three/webgpu';
+
+/** Light on others is fuller in colour than the flash itself, which is nearly white. */
+const full = (p: { mid: string; deep: string }) => new THREE.Color(p.mid).lerp(new THREE.Color(p.deep), 0.4);
 
 /** What a blow looks like where it lands, and what the strongest moves do to the ring. */
 export class Blows extends Honey {
@@ -40,6 +44,8 @@ export class Blows extends Honey {
         life: 0.5 + Math.random() * 0.4,
         size: 0.16 + power * 0.16,
       });
+    // it stands between the two, so that both are lit from the side the blow is on
+    gleams.burst(x - dir * 0.45, y, { c: full(p), power: 0.34 + power * 0.62, reach: 2.2 + power * 2 }, 0.2 + power * 0.16, 0.85);
     if (power > 0.95) this.shock(x, y, p.mid, 0.3 + power * 0.7, 0.2);
     if (power > 0.5) this.shock(x, 0.04, p.mid, 1 + power, 0.32, true);
     const n = Math.round(16 + power * 34);
@@ -285,6 +291,7 @@ export class Blows extends Honey {
   crater(x: number, el: Element) {
     const p = PALETTE[el],
       ember = el === 'ember' || el === 'forge';
+    gleams.burst(x, 0.35, { c: full(p), power: ember ? 1.1 : 0.8, reach: ember ? 4.4 : 3.4 }, 0.42);
     if (el === 'frost') {
       this.bloom(x, 0.75, 7, 0.3);
       this.shock(x, 0.05, p.mid, 2.4, 0.4, true);
@@ -411,6 +418,7 @@ export class Blows extends Honey {
       },
       'disc',
     );
+    gleams.burst(x, 0.9, { c: full(p), power: 1.6, reach: 8.5 }, 0.9);
     this.shock(x, 0.05, p.mid, 6.5, 0.7, true);
     this.shock(x, 0.06, p.core, 4, 0.45, true);
     this.shock(x, 1, p.mid, 3.4, 0.4);

@@ -25,6 +25,7 @@ import {
 import type { Look, RGB } from '../look';
 import type { Lids } from './lids';
 import { AMBIENT } from './ambience';
+import { onBody } from '../gleam';
 
 /* TSL node types are loose, so the shader code below works on `any`. */
 export type N = any;
@@ -142,7 +143,15 @@ export function drawn(m: THREE.MeshStandardNodeMaterial, paint: N, real: N = flo
           .mul(edge)
           .mul(0.62),
       )
-      .add(paint.add(0.07).mul(AMBIENT.back).mul(back).mul(0.55)),
+      .add(paint.add(0.07).mul(AMBIENT.back).mul(back).mul(0.55))
+      // and for a moment every blow is a lamp of its own; its colour shows even on a coat that has little of it
+      .add(
+        mix(paint, vec3(1, 1, 1).mul(paint.dot(W)), 0.38)
+          .add(0.1)
+          .div(paint.dot(W).add(0.36))
+          .mul(onBody(positionWorld, n))
+          .mul(1.4),
+      ),
     out.a,
   );
 }

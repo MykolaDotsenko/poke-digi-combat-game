@@ -264,9 +264,7 @@ export class Sun extends Root {
     layer('disc', P.deep, 1.2, r * 6, r * 1.5, 0.05, -side * r * 2.6);
     layer('disc', P.mid, 1.6, r * 3.6, r * 0.9, 0.1, -side * r * 1.2);
     const star = layer('flare', P.mid, 1.7, r * 2.3, r * 2.3, 0.2);
-    const lamp = new THREE.PointLight(P.mid, 14, 6, 1.8);
-    lamp.position.z = 0.6;
-    o.group.add(lamp);
+    o.glow = { c: P.mid, power: 0.9, reach: 4.5 };
     let n = 0;
     o.live = () => {
       n++;

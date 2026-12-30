@@ -58,6 +58,7 @@ export interface Epic {
     z?: number;
     ahead?: number;
   };
+  /** a strike that runs far beyond the opponent also lights the ring so many metres ahead */ beam?: number;
   make(kit: Kit): Act;
 }
 export interface Paint {

@@ -1,3 +1,4 @@
+import { gleams } from '../gleam';
 import {
   PALETTE,
   Pool,
@@ -152,6 +153,18 @@ export class Paints {
       c = new THREE.Color('#fff');
     for (let i = 0; i < 3; i++) for (const k of Object.keys(this.build) as Kind[]) this.temp(this.disc, c, 0, 1.5, 0.5, 0.2, tiny, k);
   }
+  /** Whatever flares up lights those around it: the larger and brighter the flare, the farther. No effect has to ask for it. */
+  private shine(m: THREE.Mesh, c: THREE.Color, life: number) {
+    const size = m.scale.y,
+      o = (m.material as THREE.Material).userData.o.value as number;
+    gleams.burst(
+      m.position.x,
+      m.position.y,
+      { c, power: Math.min(1.1, 0.2 + size * 0.6) * Math.min(1, o), reach: 1.6 + size * 2 },
+      life + 0.12,
+      m.position.z,
+    );
+  }
   protected temp(
     geo: THREE.BufferGeometry,
     c: THREE.Color,
@@ -170,6 +183,7 @@ export class Paints {
     this.group.add(m);
     this.timed.push({ o: m, t: 0, life, tick });
     tick(m, 0);
+    if (kind === 'flare') this.shine(m, c, life);
     return m;
   }
   /** Light that comes down around the chosen beast: a bright shaft with threads rising in it. */

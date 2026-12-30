@@ -341,9 +341,7 @@ export class Ice extends Soil {
     glow.scale.set(Math.sign(s.vx) * r * 3, r * 1.1, 1);
     glow.position.set(-Math.sign(s.vx) * r * 0.8, 0, -0.1);
     o.group.add(glow);
-    const lamp = new THREE.PointLight(p.mid, 3, 4, 1.6);
-    lamp.position.set(Math.sign(s.vx) * 0.5, 0, 0.7);
-    o.group.add(lamp);
+    o.glow = { c: p.mid, power: 0.27, reach: 3.0 };
     this.group.add(o.group);
     return o;
   }

@@ -1,3 +1,4 @@
+import { gleams } from '../gleam';
 import { border } from '../saga/border';
 import { MORNING } from '../lands/mezha';
 import { maxHp } from '../../sim/fighter';
@@ -158,6 +159,7 @@ export class View extends Report {
     this.shake = Math.max(this.shake, this.peril.frame(w.hazard, w.freeze || w.sceneOn ? 0 : ticks, w.freeze ? 0 : dt, time, this.fx));
     this.rigs.forEach((r, i) => (this.fx.herds[i] = r instanceof Rig ? r.herd : undefined));
     this.fx.shots(w.shots);
+    gleams.limit = this.opt.flash ? 1 : 0.4;
     this.fx.update(w.hitstop > 0 ? dt * 0.35 : dt, time);
   }
   /** The arena at the Border follows the serpent: a deeper furrow, no light, and at the end a morning. */

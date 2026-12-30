@@ -6,6 +6,7 @@ const LONG = 10.5;
 export default {
   body: { gather: 'inhale', wind: 'shotW', blows: ['shot'], hold: true },
   view: { y: 2.3, z: 13.6, ahead: 0.4 },
+  beam: 5.2,
   make(kit) {
     const group = new THREE.Group(),
       jet = new THREE.Group(),

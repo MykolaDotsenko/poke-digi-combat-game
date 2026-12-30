@@ -1,3 +1,4 @@
+import { gleams } from '../gleam';
 import { Blows } from './blows';
 import type { Shot } from '../../sim/types';
 import { Orb, PALETTE, hot, type Kind } from './pool';
@@ -157,6 +158,7 @@ export class Fx extends Blows {
       },
       'flare',
     );
+    gleams.hold('breath', to, y0 - drop * Math.abs(to - x0) * 0.6, { c: '#ff8a2c', power: 1, reach: 4.4 });
     this.scar(to - dir * Math.random() * 1.4, 0.1, 0.5, 0.16, p.deep, 0.9, Math.random());
     this.streak.add(hot(p.mid, 1.6), {
       x: to,
@@ -240,9 +242,7 @@ export class Fx extends Blows {
       m.castShadow = true;
       o.group.add(m);
     }
-    const lamp = new THREE.PointLight(PALETTE.amber.mid, 12, 6, 1.8);
-    lamp.position.z = 0.7;
-    o.group.add(lamp);
+    o.glow = { c: PALETTE.amber.mid, power: 0.79, reach: 4.5 };
     let n = 0;
     o.live = () => {
       n++;
@@ -291,9 +291,7 @@ export class Fx extends Blows {
       };
     layer(s.element === 'ember' ? '#ff6a14' : p.deep, 1.3, r * 3.1, 0.1);
     layer(p.mid, 1.6, r * 1.9, 0.2);
-    const lamp = new THREE.PointLight(p.mid, 14, 6, 1.8);
-    lamp.position.z = 0.6;
-    o.group.add(lamp);
+    o.glow = { c: p.mid, power: 0.9, reach: 4.5 };
     this.group.add(o.group);
     return o;
   }
@@ -305,6 +303,7 @@ export class Fx extends Blows {
       o.used = true;
       o.group.position.set(s.x * MM, s.y * MM, 0);
       o.live?.();
+      if (o.glow) gleams.hold(s, s.x * MM, s.y * MM, o.glow);
       if (!s.vx) continue;
       if (s.vy) o.group.rotation.z = Math.atan2(-s.vy, Math.abs(s.vx)) * Math.sign(s.vx);
       if (s.element === 'pack' || s.move === 'flock' || s.move === 'ram' || s.element === 'void') continue;
@@ -324,6 +323,7 @@ export class Fx extends Blows {
     for (const p of [this.streak, this.puff, this.flame, this.quill, this.rock, this.bubble, this.shard]) p.shift(dy);
     for (const r of this.ribbons) r.shift(dy);
     for (const e of this.timed) e.o.position.y += dy;
+    gleams.lift(dy);
     for (const s of this.spires) if (s) s.y += dy;
   }
   update(dt: number, time: number) {
@@ -337,6 +337,7 @@ export class Fx extends Blows {
     this.ripen(dt);
     this.shard.update(dt);
     this.time.value = time;
+    gleams.update(dt);
     this.streak.update(dt);
     this.puff.update(dt);
     this.flame.update(dt);

@@ -1,3 +1,4 @@
+import type { Glow } from '../gleam';
 import {
   attribute,
   float,
@@ -274,6 +275,7 @@ export interface Timed {
 export class Orb {
   group = new THREE.Group();
   used = false;
+  /** the light it throws around itself */ glow?: Glow;
   /** moves its parts, once per frame */ live?: () => void;
 }
 

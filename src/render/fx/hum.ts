@@ -198,9 +198,7 @@ export class Hum extends Ice {
       });
       if (Math.abs(s.x) % 5 < 3) this.toll((s.x - d * 80) * MM, 0.05, 0.8, 1, true);
     };
-    const lamp = new THREE.PointLight(P.mid, 5, 4.5, 1.7);
-    lamp.position.set(0, 0.1, 0.6);
-    o.group.add(lamp);
+    o.glow = { c: P.mid, power: 0.39, reach: 3.4 };
     return o;
   }
 

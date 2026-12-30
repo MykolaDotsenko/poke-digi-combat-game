@@ -216,7 +216,8 @@ export class Report extends Camera {
         b.hard = e.heavy;
         b.side = -b.side;
         this.landed.push({ by: e.by, x: e.x * MM, y: e.y * MM, element: e.element, power: pw, dir: e.dir, mid: v.x * MM });
-        this.rigs[1 - e.by].hitFlash(this.opt.flash ? 0.5 : 0.2, e.heavy ? 0.14 : 0.07);
+        // the light of the blow itself does most of it now, and it has a side it comes from
+        this.rigs[1 - e.by].hitFlash(this.opt.flash ? 0.3 : 0.16, e.heavy ? 0.12 : 0.07);
         if (e.heavy) this.cheer(w, e.by);
         this.shake = Math.max(this.shake, pw * 0.24);
         if (e.heavy) {

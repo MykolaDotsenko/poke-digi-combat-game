@@ -6,6 +6,7 @@ import { moveOf } from '../../sim/fighter';
 import type { Desk } from '../desk';
 import type { Actor } from '../brute';
 import { PALETTE } from '../fx/pool';
+import { gleams } from '../gleam';
 import { MM } from '../units';
 import { EPICS } from './book';
 import { Kit, Veil, clamp, ease, type Act, type Moment } from './kit';
@@ -35,7 +36,9 @@ class Held {
     n: -99, calm: 1, gap: 1, end: 0, foe: 2, foeY: 0, mark: 2, mouth: flat(), hand: flat(), time: 0,
   }; // prettier-ignore
   constructor(readonly char: CharId) {
-    this.kit = new Kit(PALETTE[CHARS[char].element]);
+    const p = PALETTE[CHARS[char].element];
+    this.kit = new Kit(p);
+    this.hue = new THREE.Color(p.mid).lerp(new THREE.Color(p.deep), 0.35);
     this.act = EPICS[char]!.make(this.kit);
     this.kit.root.add(this.act.group);
     this.kit.root.visible = false;
@@ -85,16 +88,43 @@ class Held {
     fade.value = clamp(this.left / LEAVE);
     this.act.pose(m);
   }
+  /** So much power lights the ring: first in the hands of the one who gathers it, then along its way and where it strikes. */
+  private shine(n: number, calm: number | undefined, x: number, mx: number, d: number) {
+    const { gap, end, hand } = this.m,
+      { beam } = EPICS[this.char]!;
+    if (calm !== undefined) {
+      const k = clamp(calm * 1.2);
+      gleams.hold(
+        this,
+        x + d * Math.max(0.4, hand.x),
+        Math.max(1, hand.y),
+        { c: this.hue, power: 0.25 + 0.85 * k * k, reach: 2.4 + 2.6 * k },
+        0.9,
+      );
+      return;
+    }
+    if (n < -4 || n > end + 6) return;
+    const beat = n >= 0 && n <= end ? 0.55 * Math.exp(-(n % gap) / 5) : 0,
+      power = 0.72 * clamp((n + 4) / 5) + beat;
+    gleams.hold(this, mx - d * 0.5, 1.5, { c: this.hue, power, reach: 5.4 }, 1);
+    gleams.hold(this.act, x + d * 1.1, 1.8, { c: this.hue, power: power * 0.75, reach: 4.4 }, 1);
+    if (beam) gleams.hold(this.kit, x + d * beam, 1.6, { c: this.hue, power, reach: 7 }, 0.8);
+    if (n === end) gleams.burst(mx, 1, { c: this.hue, power: 1.6, reach: 9 }, 0.7, 1);
+  }
+  private hue: THREE.Color;
   /** Once for every tick of the rules, so that a slow screen misses no spark. */
   tick(w: World, i: 0 | 1, k: Desk) {
     const f = w.f[i],
       move = moveOf(f)!,
       calm = calmOf(w, i),
       d = f.facing;
+    const now = calm === undefined ? f.t - move.startup : -move.startup - w.freeze,
+      mark = (move.seek ? f.mark : w.f[1 - i].x) * MM;
+    this.shine(now, calm, f.x * MM, mark, d);
     if (w.hitstop) return;
     this.act.tick({
       ...this.m,
-      n: calm === undefined ? f.t - move.startup : -move.startup - w.freeze,
+      n: now,
       calm: calm ?? 1,
       gap: move.multi?.[1] ?? 1,
       end: ((move.multi?.[0] ?? 1) - 1) * (move.multi?.[1] ?? 1),
@@ -103,7 +133,7 @@ class Held {
       d,
       x: f.x * MM,
       fx0: w.f[1 - i].x * MM,
-      mx: (move.seek ? f.mark : w.f[1 - i].x) * MM,
+      mx: mark,
     });
   }
   get last() {

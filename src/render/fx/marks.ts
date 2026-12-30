@@ -1,3 +1,4 @@
+import { gleams } from '../gleam';
 import { Paints } from './paints';
 import { DOWN, PALETTE, SOIL, hot } from './pool';
 import * as THREE from 'three/webgpu';
@@ -89,6 +90,7 @@ export class Marks extends Paints {
   }
   /** Guard shattered or combo broken: splinters of light fly out. */
   shatter(x: number, y: number, c: string) {
+    gleams.burst(x, y, { c, power: 1.1, reach: 4.6 }, 0.42);
     this.shock(x, y, c, 2.6, 0.4);
     this.shock(x, 0.05, c, 3, 0.5, true);
     for (let i = 0; i < 46; i++) {
@@ -130,8 +132,9 @@ export class Marks extends Paints {
       [a.x, a.y],
       [b.x, b.y],
     ];
-    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1,
-      pts: number[] = [],
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    gleams.stroke(a, b, w, c, life);
+    const pts: number[] = [],
       idx: number[] = [];
     for (let s = 0, k = 0.17; s < 5; s++, k *= 0.5)
       path = path.flatMap((p, i) => {
@@ -397,6 +400,7 @@ export class Marks extends Paints {
           v = Math.max(0, (k - k0) / (1 - k0)),
           w = 0.12 + u ** 2 * 0.75 + (v ? (1 - (1 - v) ** 3) * 1.7 : 0);
         o.scale.set(w, 4.6, 1);
+        gleams.hold('beam', x, 1.6, { c, power: Math.min(1, u * 1.4) * (1 - v), reach: 4 + 2 * v });
         ((o as THREE.Mesh).material as THREE.Material).userData.o.value = Math.min(1, u * 2.2) * (v ? (1 - v) ** 1.6 : 1);
       },
       'beam',
@@ -405,6 +409,7 @@ export class Marks extends Paints {
   /** Threads of light run from all around into the Core. */
   gather(at: THREE.Vector3, el: Element, k: number) {
     const p = PALETTE[el];
+    gleams.hold('gather', at.x, at.y, { c: p.mid, power: 0.2 + 0.8 * k * k, reach: 2 + 2.4 * k });
     for (let i = 0; i < 2 + k * 3; i++) {
       const a = Math.random() * 6.28,
         r = 1.7 + Math.random() * 1.6,
@@ -426,6 +431,7 @@ export class Marks extends Paints {
   /** The new body breaks out: the old plating flies off in splinters. */
   unfold(x: number, y: number, el: Element) {
     const p = PALETTE[el];
+    gleams.burst(x, y, { c: '#ffe2a0', power: 1.6, reach: 8 }, 0.8);
     this.shock(x, y, '#ffe2a0', 4.6, 0.5);
     this.shock(x, y, p.mid, 3, 0.34);
     this.shock(x, 0.05, p.mid, 5.6, 0.7, true);
@@ -486,6 +492,7 @@ export class Marks extends Paints {
   /** Fire out of the ground. */
   pillar(x: number, n: number, power: number) {
     const p = PALETTE.ember;
+    if (n > 5) gleams.burst(x, 0.6, { c: p.mid, power: 0.6 + power * 0.6, reach: 3 + power * 3 }, 0.45);
     for (let i = 0; i < n; i++) {
       const s = (Math.random() - 0.5) * 1.5 * power,
         k = i / n;

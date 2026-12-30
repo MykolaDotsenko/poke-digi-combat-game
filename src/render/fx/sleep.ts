@@ -124,9 +124,7 @@ export class Sleep extends Forge {
     vane.renderOrder = 5;
     spin.add(vane);
     o.group.add(halo, heart, spin);
-    const lamp = new THREE.PointLight(P.mid, 9, 5, 1.8);
-    lamp.position.z = 0.6;
-    o.group.add(lamp);
+    o.glow = { c: P.mid, power: 0.61, reach: 3.8 };
     let n = 0;
     o.live = () => {
       n++;

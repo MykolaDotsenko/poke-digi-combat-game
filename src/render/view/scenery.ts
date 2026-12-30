@@ -11,6 +11,7 @@ import type { Pose } from '../../tale/shot';
 import type { Air } from '../lands/kit';
 import { reveal } from '../light';
 import { bathe } from '../skin/ambience';
+import { gleams } from '../gleam';
 import { Soles } from '../soles';
 import { LANDS } from '../lands';
 
@@ -145,6 +146,7 @@ export class Scenery {
     this.scene.environment = this.skies[p]!.texture;
     this.lens.dress(a);
     bathe(a);
+    gleams.clear();
   }
   /** Reflections for metal and wet hide, painted from the same sky. */
   protected environment(p: Locale, back: THREE.Texture) {

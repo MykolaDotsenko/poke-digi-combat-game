@@ -196,9 +196,7 @@ export class Forge extends Thread {
       m.renderOrder = 5;
       o.group.add(m);
     }
-    const lamp = new THREE.PointLight(P.mid, 14, 6, 1.8);
-    lamp.position.z = 0.6;
-    o.group.add(lamp);
+    o.glow = { c: P.mid, power: 0.9, reach: 4.5 };
     let n = 0;
     o.live = () => {
       n++;
