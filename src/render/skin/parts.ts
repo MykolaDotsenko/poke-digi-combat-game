@@ -5,6 +5,7 @@ import {
   dFdx,
   dFdy,
   dot,
+  exp,
   float,
   mix,
   mx_worley_noise_float,
@@ -12,6 +13,7 @@ import {
   output,
   positionGeometry,
   positionView,
+  positionWorld,
   smoothstep,
   uniform,
   uv,
@@ -22,6 +24,7 @@ import {
 } from 'three/tsl';
 import type { Look, RGB } from '../look';
 import type { Lids } from './lids';
+import { AMBIENT } from './ambience';
 
 /* TSL node types are loose, so the shader code below works on `any`. */
 export type N = any;
@@ -91,37 +94,55 @@ export function drawn(m: THREE.MeshStandardNodeMaterial, paint: N, real: N = flo
     lit: N = out.rgb.mul(tone.div(light)),
     // An arena may be all teal or all amber; a beast still keeps a good part of its own colour, as a drawn one does.
     flat: N = mix(lit, paint.mul(tone.min(1.7)), real.oneMinus().mul(0.36));
-  // Shadow is a colour, not the absence of one: it leans to violet, the light to amber.
+  // Shadow is a colour, not the absence of one: it holds the sky and the air of the place, and the light holds its sun.
   const deep: N = smoothstep(1.5, 0.35, tone).mul(real.oneMinus()),
-    cool: N = flesh ? mix(vec3(0.9, 0.9, 1.22), vec3(1.06, 0.93, 1.0), flesh) : vec3(0.9, 0.9, 1.22),
+    cool: N = flesh ? mix(AMBIENT.shade, vec3(1.06, 0.93, 1.0), flesh.mul(0.75)) : AMBIENT.shade,
     // Where light turns into shadow the colour is at its fullest, as if it glowed through the edge.
     brink: N = smoothstep(0.28, 0.5, f)
       .mul(smoothstep(0.74, 0.5, f))
       .mul(smoothstep(1.7, 0.9, tone))
       .mul(smoothstep(0.12, 0.3, tone))
       .mul(real.oneMinus()),
-    shaded: N = flat.mul(mix(vec3(1.035, 1.0, 0.95), cool, deep)),
+    shaded: N = flat.mul(mix(AMBIENT.light, cool, deep)),
     toned: N = mix(shaded, vivid(shaded, 1.45).mul(vec3(1.14, 0.98, 0.94)), brink.mul(0.6));
-  // A crisp line of sky along the upper edge lifts the beast off its background.
   const n: N = normalViewGeometry,
+    high: N = (positionWorld as N).y.max(0),
+    // The ground shines back at whatever hangs over it, most of all at the legs; a little of it goes round to the sides.
+    under: N = smoothstep(0.55, -0.6, n.y)
+      .mul(exp(high.mul(-0.6)))
+      .mul(real.mul(-0.4).add(1))
+      .mul(flesh ? flesh.mul(-0.55).add(1) : float(1)),
+    // and close to it less of the sky is left
+    shut: N = smoothstep(-0.04, 0.42, high).mul(0.3).add(0.7),
+    // The far light stands behind them: the air it fills glows round the outline on its side.
+    far: N = n.xy.dot(AMBIENT.side),
+    around: N = n.z
+      .abs()
+      .oneMinus()
+      .pow(1.5)
+      .mul(smoothstep(-0.35, 0.8, far)),
+    // A crisp line of sky along the upper edge lifts the beast off its background.
     edge: N = smoothstep(0.66, 0.78, n.z.abs().oneMinus())
       .mul(smoothstep(0.05, 0.45, n.y.add(n.x.abs().mul(0.35))))
       .mul(real.mul(-0.6).add(1));
-  // And a thin cold line on the side the sun does not reach.
+  // And a thin line on the side the sun does not reach.
   const sun: N = cameraViewMatrix.mul(vec4(SUN, 0)).xyz,
     back: N = smoothstep(0.7, 0.8, n.z.abs().oneMinus())
       .mul(smoothstep(0.1, -0.35, n.dot(sun)))
       .mul(real.mul(-0.5).add(1));
   m.outputNode = vec4(
     mix(toned, out.rgb, real.mul(0.8).add(0.2))
-      .add(paint.add(0.05).mul(edge).mul(0.62))
+      .mul(shut)
+      .add(paint.add(0.06).mul(AMBIENT.below).mul(under).mul(1.5))
+      .add(paint.add(0.12).mul(AMBIENT.wrap).mul(around))
       .add(
         paint
-          .add(0.07)
-          .mul(vec3(0.5, 0.72, 1.15))
-          .mul(back)
-          .mul(0.55),
-      ),
+          .add(0.05)
+          .mul(mix(AMBIENT.over, AMBIENT.key, smoothstep(0.1, 0.8, far)))
+          .mul(edge)
+          .mul(0.62),
+      )
+      .add(paint.add(0.07).mul(AMBIENT.back).mul(back).mul(0.55)),
     out.a,
   );
 }

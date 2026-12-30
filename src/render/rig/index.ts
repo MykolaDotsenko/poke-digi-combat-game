@@ -1,4 +1,5 @@
 import { cover } from '../skin/matter';
+import type { Sole } from '../soles';
 import { Ground } from './ground';
 import * as THREE from 'three/webgpu';
 import type { CharId, Fighter } from '../../sim/types';
@@ -188,6 +189,19 @@ export class Rig extends Ground {
     this.gone.value = -1;
     this.halo.rest();
     this.wings.rest();
+  }
+  /** Tells where this one touches the ground: two soles, and the body that hangs over them. */
+  tread(say: (s: Sole) => void) {
+    const { x, z } = this.group.position;
+    if (this.small) return say({ x: this.pup!.group.position.x, z, high: this.foot.y - 0.06, wide: 0.5, dark: 0.75 });
+    if (this.guise?.on) return say({ x, z, high: 0, wide: 1.3, dark: 0.45 });
+    for (const s of ['footL', 'footR']) {
+      const at = this.bones.get(s)!.b.getWorldPosition(this.tmp);
+      // the bone is the ankle; toes reach forward from it
+      say({ x: at.x + 0.1 * Math.cos(this.yaw), z: at.z, high: at.y - this.restFoot, wide: 0.36, dark: 0.85 });
+    }
+    const hips = this.bones.get('hips')!.b.getWorldPosition(this.tmp);
+    say({ x: hips.x, z: hips.z, high: (hips.y - this.restFoot) * 0.3, wide: 0.95, dark: 0.75 });
   }
   /** Nothing but the body itself: light and wings do not turn to stone. */
   bare() {

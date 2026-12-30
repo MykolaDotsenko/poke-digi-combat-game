@@ -1,4 +1,5 @@
 import { fine } from '../crust';
+import * as THREE from 'three/webgpu';
 import { Scenery } from './scenery';
 import { Rig } from '../rig';
 import { Cub } from '../cub';
@@ -192,6 +193,25 @@ export class Troupe extends Scenery {
     };
     spare(this.rested, 6, [...this.rigs, this.crown]);
     spare(this.young, 6, this.cubs);
+  }
+  private sole = new THREE.Vector3();
+  /** Finds out where everybody touches the ground, whatever moved them there. */
+  protected paint() {
+    const { soles, sole } = this;
+    soles.power.value = this.level < 2 ? 0.6 : 1;
+    soles.begin();
+    for (const r of [...this.rigs, this.crown]) {
+      if (!r?.group.visible || !r.group.parent) continue;
+      if (r instanceof Rig) r.tread((s) => soles.add(s));
+      else {
+        r.group.getWorldPosition(sole);
+        soles.add({ x: sole.x, z: sole.z, high: 0, wide: 1.5, dark: 0.6 });
+      }
+    }
+    for (const { group } of this.cubs)
+      if (group.visible) soles.add({ x: group.position.x, z: group.position.z, high: group.position.y, wide: 0.44, dark: 0.7 });
+    soles.end();
+    super.paint();
   }
   /** Later stages are prepared before the fight, so that the first evolution does not stutter. */
   async warm(ground?: Ground) {

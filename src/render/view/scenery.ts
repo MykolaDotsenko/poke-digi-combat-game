@@ -10,6 +10,8 @@ import type { Locale } from '../../lands';
 import type { Pose } from '../../tale/shot';
 import type { Air } from '../lands/kit';
 import { reveal } from '../light';
+import { bathe } from '../skin/ambience';
+import { Soles } from '../soles';
 import { LANDS } from '../lands';
 
 export interface ViewOptions {
@@ -32,6 +34,7 @@ export class Scenery {
   protected cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 200);
   protected stage = new Stage();
   readonly fx = new Fx();
+  protected soles = new Soles();
   protected peril = new Peril();
   protected epics = new Epics();
   protected post!: THREE.RenderPipeline;
@@ -76,7 +79,18 @@ export class Scenery {
     kick.position.set(-6, 4, -9);
     this.scene.background = new THREE.Color('#120d1c');
     this.scene.fog = new THREE.Fog('#3a2338', 13, 40);
-    this.scene.add(this.stage.group, this.peril.group, this.epics.group, this.fx.group, this.sun, this.sun.target, rift, kick, sky);
+    this.scene.add(
+      this.stage.group,
+      this.soles.mesh,
+      this.peril.group,
+      this.epics.group,
+      this.fx.group,
+      this.sun,
+      this.sun.target,
+      rift,
+      kick,
+      sky,
+    );
     this.scene.environmentIntensity = 0.5;
     this.stage.lit([this.sun, sky]);
     this.stage.onfree = (p) => {
@@ -130,6 +144,7 @@ export class Scenery {
     (this.scene.fog as THREE.Fog).color.set(a.fog);
     this.scene.environment = this.skies[p]!.texture;
     this.lens.dress(a);
+    bathe(a);
   }
   /** Reflections for metal and wet hide, painted from the same sky. */
   protected environment(p: Locale, back: THREE.Texture) {
