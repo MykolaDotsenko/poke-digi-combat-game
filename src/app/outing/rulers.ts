@@ -16,6 +16,11 @@ export function reign(s: Script, me: HeroId) {
 }
 const script = () => now;
 
+/** Until when whoever rules here is speaking about the one who has just grown: what he always says has to wait. */
+let awed = 0;
+export const regard = (text: string, head = 0) => void (awed = mutter({ who: 'she', text, head }, 4));
+const free = () => performance.now() > awed;
+
 /** What the master of the forest says to all this. */
 let sought = false;
 export function master(e: Extract<QuestEvent, { type: 'leshy' }>) {
@@ -39,12 +44,13 @@ export function worm(e: Extract<QuestEvent, { type: 'serpent' }>) {
   if (e.what === 'rise') {
     warned = false;
     say(script().boss, true);
-  } else if (e.what === 'inhale' && !warned) {
+  } else if (e.what === 'inhale' && !warned && free()) {
     warned = true;
     mutter({ text: `Вдихає! На сковороди, або {special} ${call}, і він удавиться`, hint: true }, 3.4);
   } else if (e.what === 'choke') mutter({ who: 'she', text: 'Кха! Кха-кха! Стукніть хтось по спині!' }, 3);
-  else if (e.what === 'head') mutter({ who: 'she', text: HEADS[e.n], head: e.n }, 3.5);
-  else if (e.what === 'kneel') bow();
+  else if (e.what === 'head') {
+    if (free()) mutter({ who: 'she', text: HEADS[e.n], head: e.n }, 3.5);
+  } else if (e.what === 'kneel') bow();
 }
 /** The one who has no face of its own, and those who answer. */
 let told = 0;
@@ -87,13 +93,14 @@ export function night(e: Extract<QuestEvent, { type: 'cloak' }>) {
     cold = sang = false;
     say(script().boss, true);
   } else if (e.what === 'breath') {
-    if (!sang) mutter({ text: `Він задує вогонь! {special} ${call} покличе птахів, зараз`, hint: true }, 3.2);
+    if (!sang && free()) mutter({ text: `Він задує вогонь! {special} ${call} покличе птахів, зараз`, hint: true }, 3.2);
   } else if (e.what === 'birds') {
     if (!sang) mutter({ who: 'she', text: 'Знову ці птахи! Чому вони ніколи не співають мені?' }, 4);
     sang = true;
   } else if (e.what === 'choke') mutter({ who: 'she', text: 'Очі… Я відвик від світла.' }, 3);
-  else if (e.what === 'grow') mutter({ who: 'she', text: GRIEF[e.n] }, 4);
-  else if (e.what === 'kneel') bow();
+  else if (e.what === 'grow') {
+    if (free()) mutter({ who: 'she', text: GRIEF[e.n] }, 4);
+  } else if (e.what === 'kneel') bow();
 }
 /** The first wave: he does not want to be alone, and does not know how to say it any better. */
 let answered = 0;
@@ -117,8 +124,12 @@ export function swell(e: Extract<QuestEvent, { type: 'vyr' }>) {
   } else if (e.what === 'grow') mutter({ who: 'she', text: PLEAS[e.n] }, 4);
   else if (e.what === 'kneel') bow();
 }
-export function dusk() {
+export function dusk(dark: () => boolean) {
   sound.way('snuffed');
-  if (!cold) mutter({ text: 'Вогонь згас. Бий у жар, доки не займеться', hint: true }, 6);
+  if (cold) return;
   cold = true;
+  // by the time he has finished speaking, it may burn again, or nobody be there any more
+  const hint = () => void (dark() && mutter({ text: 'Вогонь згас. Бий у жар, доки не займеться', hint: true }, 6));
+  if (free()) hint();
+  else setTimeout(hint, awed - performance.now());
 }

@@ -1,8 +1,9 @@
-import { create, resume, rival, save as keep, settle, stageOf, step, type HeroId, type Quest } from '../../quest';
+import { GROWN, create, resume, rival, save as keep, settle, stageOf, step, type HeroId, type Quest } from '../../quest';
 import { MM } from '../../render/units';
 import { season } from '../../render/quest/season';
 import { SCRIPTS, script as told } from '../../tale/quest/book';
 import { CUBS, small } from '../../tale/quest/cubs';
+import { SEEN, greet } from '../../tale/quest/seen';
 import type { Script, Way, Words } from '../../tale/quest';
 import { BEASTS } from '../../cast';
 import type { Place } from '../../lands';
@@ -19,7 +20,7 @@ import { say } from '../calls';
 import { aloud, decree, hush as quiet, recount } from '../speech';
 import { calm, grow, open } from './ascent';
 import { arrive, lower, mutter, raise, refresh, riddle, veil } from './panel';
-import { bow, dusk, flee, gloom, master, night, swell, reign, worm } from './rulers';
+import { bow, dusk, flee, gloom, master, night, regard, swell, reign, worm } from './rulers';
 import { RULERS } from './she';
 import '../../ui/outing.css';
 
@@ -215,7 +216,10 @@ async function converse(id: string) {
 /** Somebody bars the way: a fight by the rules of the ring, on the very meadow where they have met. */
 async function duel(id: string) {
   const here = q!;
-  if (!(await speak(script.talks[id]))) return;
+  // whoever stands there has seen him grow, just a moment ago
+  const words = script.talks[id],
+    fresh = here.done.has(GROWN) && 'x' in (here.level.growth ?? {});
+  if (!(await speak(fresh ? greet(hero, rival(here.level, hero) as HeroId, words) : words))) return;
   store();
   // whoever bars the way is as far grown as he is
   cfg.stage = { me: stageOf(here), foe: stageOf(here) };
@@ -397,7 +401,11 @@ function react(here: Quest) {
   for (const e of here.events) {
     if (e.type === 'growth') {
       grow(e, hero);
-      if (e.what === 'done') store();
+      if (e.what === 'done') {
+        store();
+        const { boss } = here.level;
+        if (boss === 'serpent' || boss === 'cloak') regard(SEEN[hero][boss], crest(here));
+      }
     } else if (e.type === 'warn' || e.type === 'deed' || e.type === 'hurt') sound.way(`${e.type} ${e.kind}`, e.x);
     else if (e.type === 'fell') {
       sound.way(e.kind === 'cinder' ? 'boom' : 'fell', e.x);
@@ -410,7 +418,7 @@ function react(here: Quest) {
       sound.way(word ? 'unlock' : 'lit', e.x, e.n);
       if (word) mutter(word);
     } else if (e.type === 'flock') sound.way(`flock ${e.what}`, e.x);
-    else if (e.type === 'snuffed') dusk();
+    else if (e.type === 'snuffed') dusk(() => q === here && !here.hearth?.lit);
     else if (e.type === 'grain') {
       sound.way('grain', e.x, run++);
       runT = 42;

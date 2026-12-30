@@ -74,7 +74,7 @@ function utter({ who, text, hint, stone, head }: Aside) {
   const c = who === 'me' ? hero : who;
   return aloud(c, text, c === hero, c === hero ? stage : 1);
 }
-/** Words that do not stop him. */
+/** Words that do not stop him. Answers until when they are on. */
 export function mutter(a: Aside, seconds = 5.5) {
   const e = $('.aside', box),
     { who } = a;
@@ -98,7 +98,7 @@ export function mutter(a: Aside, seconds = 5.5) {
   e.append(p);
   again(e, 'on');
   // nobody loses the words in the middle of the line
-  till = performance.now() + Math.max(seconds, utter(a) + 0.7) * 1000;
+  return (till = performance.now() + Math.max(seconds, utter(a) + 0.7) * 1000);
 }
 export function riddle(ask: string | null, answers?: readonly string[]) {
   $('.riddle', box).hidden = $('.answers', box).hidden = !ask;
