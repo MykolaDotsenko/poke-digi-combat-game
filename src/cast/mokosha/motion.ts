@@ -281,6 +281,20 @@ export default {
   crouch: { rate: 1.7, sway: 0.05, tail: 0 },
   guard: [0.3, -0.3, 12],
   release: { pose: (_u, p, out) => void out.copy(grounded(p.gDown)), from: 0.3 },
+  // She does not stop working for a talk, only the thread goes slower.
+  speaks: {
+    hold: [
+      [4, -8],
+      [7, -12],
+    ],
+    beat: [
+      [7, 7],
+      [8, 10],
+      [9, -18],
+    ],
+    head: [4, 5, 5],
+    nod: 3,
+  },
   // Draws the thread out, looks along it, and does not like what she sees at the end. Nods all the same.
   taunt: ({ f, p, time, out }) => {
     const t = f.t,

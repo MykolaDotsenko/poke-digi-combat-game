@@ -141,6 +141,21 @@ export default {
   crouch: { rate: 1.6, sway: 0.04, tail: 0 },
   guard: [0.38, -0.38, 8],
   release: { pose: (_u, p, out) => void out.copy(grounded(p.rests)), from: 0.3 },
+  // One hand on the staff, the other one counts what he is not going to explain.
+  speaks: {
+    hold: [
+      [4, -8, 12],
+      [7, 12, 8],
+      [8, 60],
+    ],
+    beat: [
+      [7, 8],
+      [8, 26],
+      [9, -22],
+    ],
+    head: [3, 6, 6],
+    nod: 4,
+  },
   // Leans on the staff, raises one finger, asks; nobody knows; he is delighted.
   taunt: ({ f, p, time, out }) => {
     const t = f.t,

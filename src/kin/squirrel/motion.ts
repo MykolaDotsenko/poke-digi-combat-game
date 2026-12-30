@@ -332,6 +332,24 @@ export const squirrel: Manner = {
   low: { sink: 0.18, chest: 12 },
   crouch: { rate: 4.4, sway: 0.05, tail: 0 },
   guard: [0.46, -0.42, 20],
+  // Quick little hands before the chest, as if every word were a nut.
+  speaks: {
+    hold: [
+      [4, 10],
+      [5, 56],
+      [7, 12],
+      [8, 60],
+    ],
+    beat: [
+      [4, 8, 4],
+      [5, 20],
+      [7, 10, 4],
+      [8, 26],
+      [9, -24],
+    ],
+    head: [0, 6, 8],
+    nod: 9,
+  },
   // Looks left, looks right, and tells you something you did not want to hear.
   taunt: ({ f, p, time, out }) => {
     const t = f.t,

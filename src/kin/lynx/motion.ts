@@ -393,6 +393,20 @@ export const lynx: Manner = {
     out.squint = 0.8 * out2 * (1 - home);
     return { key: f.t < 12 ? 'gather' : 'burst', soft: 4 };
   },
+  // A paw turned over: this is how simple it is.
+  speaks: {
+    hold: [
+      [7, 12, 8],
+      [8, 50],
+    ],
+    beat: [
+      [7, 10, 8],
+      [8, 26],
+      [9, -24],
+    ],
+    head: [0, 7, 7],
+    nod: 5,
+  },
   taunt: ({ f, p, out }) => {
     out.copy(fromPose(f.t < 12 ? p.crouch : p.surge));
     return { key: f.t < 12 ? 'gather' : 'burst', soft: 9 };

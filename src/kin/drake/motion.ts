@@ -483,6 +483,22 @@ export const drake: Manner = {
     turn: (t) => (t < 5 ? 90 - 46 * ease(t / 5) : 44 * (1 - ease(clamp((t - 5) / 6)))),
     flat: [3, 8],
   },
+  // Speaks with his whole chest and one claw.
+  speaks: {
+    hold: [
+      [7, 14, 6],
+      [8, 44],
+    ],
+    beat: [
+      [2, -4],
+      [7, 14, 6],
+      [8, 26],
+      [9, -14],
+    ],
+    head: [2, 5, 0],
+    nod: 7,
+    feet: [0.3, -0.26],
+  },
   taunt: ({ f, out }) => {
     sample('roar', f.t * 1.75, out);
     out.root.x = 0;

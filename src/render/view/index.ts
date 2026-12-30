@@ -103,7 +103,10 @@ export class View extends Report {
         r.boss = w.boss?.kind === 'wyrm' ? w.boss : undefined;
         r.shots = w.shots;
         this.shore(w);
-      } else if (!this.opt.film) (r as Rig).lounge(this.idle(w, i), i);
+      } else if (!this.opt.film) {
+        (r as Rig).lounge(this.idle(w, i), i);
+        (r as Rig).parley.on = this.speaks(w, i);
+      }
       if (!this.judge.lives(w, i)) {
         this.judge.shape(w, i);
         continue;
@@ -224,6 +227,18 @@ export class View extends Report {
     if (this.judge.idle(w, i)) return true;
     const { first, t } = w.entry ?? ENTRY;
     return w.phase === 'intro' && w.round === 1 && w.phaseT < 10 + (i === first ? 0 : t[0]);
+  }
+  /** Its entrance, and it has something to say. */
+  private speaks(w: World, i: 0 | 1) {
+    const { first, t } = w.entry ?? ENTRY,
+      from = i === first ? 0 : t[0];
+    return (
+      w.phase === 'intro' &&
+      w.round === 1 &&
+      this.rigs[i].face.speech.told &&
+      w.phaseT >= from + 10 &&
+      w.phaseT < from + t[i === first ? 0 : 1]
+    );
   }
   /** Light, dust and noises of the habits. */
   private fidget(w: World) {

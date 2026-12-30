@@ -147,6 +147,20 @@ export default {
   crouch: { rate: 1.7, sway: 0.04, tail: 0 },
   guard: [0.44, -0.44, 6],
   release: { pose: (_u, p, out) => void out.copy(grounded(p.verdict)), from: 0.4 },
+  // The hammer rests, the tongs beat time.
+  speaks: {
+    hold: [
+      [7, 4, 4],
+      [8, 6],
+    ],
+    beat: [
+      [7, 7],
+      [8, 20],
+    ],
+    head: [4, 5, 3],
+    nod: 7,
+    feet: [0.28, -0.24],
+  },
   // Three taps on nothing at all, he listens, and it was good work.
   taunt: ({ f, p, time, out }) => {
     const t = f.t,

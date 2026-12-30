@@ -185,6 +185,7 @@ export class Rig extends Ground {
     this.face.rest();
     this.calm = this.free = false;
     this.eased = 0;
+    this.parley.rest();
     this.leisure.rest();
     this.flash.value = this.glow.value = 0;
     this.gone.value = -1;
@@ -485,7 +486,7 @@ export class Rig extends Ground {
       ? 0.04
       : held
         ? 0.3
-        : scene || s === 'win' || s === 'taunt'
+        : scene || s === 'win' || (s === 'taunt' && this.parley.k < 0.5)
           ? 1.12
           : dive
             ? 0.22

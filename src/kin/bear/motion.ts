@@ -327,6 +327,22 @@ export const bear: Manner = {
   low: { sink: 0.24, chest: 16 },
   crouch: { rate: 1.8, sway: 0.05, tail: 0 },
   guard: [0.52, -0.48, 4],
+  // One heavy paw comes along with the words, late.
+  speaks: {
+    after: 26,
+    hold: [
+      [7, 10, 4],
+      [8, 34],
+    ],
+    beat: [
+      [7, 8, 4],
+      [8, 20],
+      [9, 10],
+    ],
+    head: [4, 6, 5],
+    nod: 5,
+    feet: [0.28, -0.24],
+  },
   // He scratches his side against nothing in particular, and then he stands up.
   taunt: ({ f, p, time, out }) => {
     const t = f.t,

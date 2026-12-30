@@ -316,6 +316,22 @@ export const wolf: Manner = {
   low: { sink: 0.2, chest: 14 },
   crouch: { rate: 2.6, sway: 0.05, tail: 0 },
   guard: [0.54, -0.5, 18],
+  // Few words, and none of them needs a hand.
+  speaks: {
+    after: 26,
+    hold: [
+      [2, 3],
+      [4, 4, 4],
+      [7, 4, 4],
+    ],
+    beat: [
+      [6, 12],
+      [9, 12],
+    ],
+    head: [6, 4, 0],
+    nod: 3,
+    feet: [0.3, -0.26],
+  },
   // Head down, hackles up, and a growl that is felt in the floor before it is heard.
   taunt: ({ f, p, time, out }) => {
     const t = f.t,

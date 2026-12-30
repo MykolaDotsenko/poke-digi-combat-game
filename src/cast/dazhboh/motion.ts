@@ -177,6 +177,22 @@ export default {
   crouch: { rate: 2.8, sway: 0.05, tail: 0 },
   guard: [0.38, -0.38, 14],
   release: { pose: (_u, p, out) => void out.copy(grounded(p.gShow)), from: 0.3 },
+  // Everything he says is good news for somebody: chin up, the arm goes out to all of them.
+  speaks: {
+    hold: [
+      [4, -30, 30],
+      [5, -22],
+      [7, 8, 14],
+      [8, 8],
+    ],
+    beat: [
+      [7, 12, 16],
+      [8, 12],
+      [9, -14],
+    ],
+    head: [-4, 8, 4],
+    nod: 7,
+  },
   // Throws the spear up, catches it without looking, and bows, in case somebody missed it.
   taunt: ({ f, p, time, out }) => {
     const t = f.t,

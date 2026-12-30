@@ -50,6 +50,21 @@ export interface Strike {
 }
 export type Limb = 'armL' | 'armR' | 'legL' | 'legR' | 'body';
 
+/** How somebody holds himself while he talks: hands and weapon stay below the face, a free hand helps the words. */
+export interface Speaks {
+  /** ticks of its gesture before the words get the whole body */ after?: number;
+  /** what the hands do with the words; joints in degrees, forward and to the side */
+  beat: readonly (readonly [joint: number, forward: number, side?: number])[];
+  /** the same hands at rest between two words */
+  hold?: readonly (readonly [joint: number, forward: number, side?: number])[];
+  /** the head: down (+) or up, towards the one who watches, over to the shoulder */ head?: readonly [
+    nod: number,
+    turn: number,
+    tilt: number,
+  ];
+  /** how much it nods with the words */ nod?: number;
+  /** how far apart the feet are, in leg lengths */ feet?: readonly [front: number, back: number];
+}
 /**
  * How a beast moves. A kin fills in all of it; a single beast may replace any part, down to one pose or one strike,
  * in its own src/cast/<name>/motion.ts (`export default { … } satisfies Partial<Manner>`).
@@ -106,6 +121,8 @@ export interface Manner {
     /** in a fight it springs up in one leap; when all is over it gets up like everybody else */ leap?: true;
   };
   taunt(x: Omit<Play, 'm'>): Cue;
+  /** How it stands while it talks; whoever has nothing of its own helps the words with one hand. */
+  speaks?: Speaks;
   win(x: Omit<Play, 'm'>): Cue;
 }
 export const mannerOf = aspect<Manner>(

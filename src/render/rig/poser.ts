@@ -8,6 +8,7 @@ import { mannerOf } from '../manner';
 import { EASE } from '../poses';
 import { hinge } from '../face/mood';
 import { Drag, spinOf, turnOf } from './strand';
+import { Parley } from '../parley';
 import { FORE, type Moment } from './skeleton';
 import { MM } from '../units';
 import { moveOf } from '../../sim/fighter';
@@ -51,6 +52,8 @@ export class Poser extends Wardrobe {
   /** Whether nobody is going to fight, and how much the body believes it by now. */
   calm = false;
   protected eased = 0;
+  /** Has the word before a fight. */
+  readonly parley = new Parley();
   private atEase(p: Moment) {
     const { f, ticks, time } = p,
       { aim } = this;
@@ -158,8 +161,10 @@ export class Poser extends Wardrobe {
     b.landed = this.touch;
     b.run = this.strides;
     b.sail = this.sail;
-    const cue = direct(f, time, aim, b, scene, hold),
-      key = cue.key + f.facing + this.whimsy(p);
+    this.parley.tick(ticks, f, this.face.speech.lips.open);
+    const cue = direct(f, time, aim, b, scene, hold);
+    this.parley.shape(f, time, aim);
+    const key = cue.key + f.facing + this.whimsy(p);
     if (f.facing < 0) mirror(aim);
     if (aim.captured) {
       const { fit } = this.bodies[this.worn];
@@ -251,7 +256,7 @@ export class Poser extends Wardrobe {
       if (n === 'head') {
         // Eyes stay on the opponent while the body twists under them.
         const upright = Math.max(0, Math.min(1, (this.tmp.set(0, 1, 0).applyQuaternion(G).y - 0.45) * 3)),
-          gaze = aim.captured && !aim.free && f.state !== 'taunt' && f.state !== 'win' ? 0.72 * upright * aim.look : 0;
+          gaze = aim.captured && !aim.free && f.state !== 'win' ? 0.72 * upright * aim.look * (f.state === 'taunt' ? this.parley.k : 1) : 0;
         if (gaze) D.slerp(this.sq.copy(G).invert(), gaze);
         D.multiply(this.turn(0, 0, this.jerk * 1.3 - breath * 0.02));
         if (make.plumed) {

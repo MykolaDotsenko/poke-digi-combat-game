@@ -394,6 +394,24 @@ export const desman: Manner = {
   crouch: { rate: 1.8, sway: 0.06, tail: -6 },
   guard: [0.46, -0.44, 0],
   fall: { time: 9, again: true, limp: 0.4, breath: 3, rock: 5, hop: 0.09 },
+  // Both hands talk, she cannot help it.
+  speaks: {
+    hold: [
+      [4, 6, 4],
+      [5, 16],
+      [7, 6, 4],
+      [8, 18],
+    ],
+    beat: [
+      [4, 6, 8],
+      [5, 14],
+      [7, 9, 8],
+      [8, 18],
+      [9, -18],
+    ],
+    head: [0, 6, -6],
+    nod: 8,
+  },
   // A shy bow, a paw over the nose, and then three knocks on nothing.
   taunt: ({ f, p, out }) => {
     const t = f.t,

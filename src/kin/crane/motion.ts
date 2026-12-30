@@ -357,6 +357,16 @@ export const crane: Manner = {
     }),
   },
   somersault: false,
+  // The neck does the talking, one wing opens a little.
+  speaks: {
+    hold: [[7, 4, 4]],
+    beat: [
+      [7, 8, 12],
+      [8, 10],
+    ],
+    head: [2, 4, 0],
+    nod: 6,
+  },
   win: ({ f, p, out }) => {
     blend(fromPose(p.idle), fromPose(p.win), ease(clamp(f.t / 40)), out);
     out.squint = f.t > 60 ? 1 : 0;

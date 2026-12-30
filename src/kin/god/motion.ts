@@ -310,6 +310,20 @@ export const god: Manner = {
   settle: { after: 5, over: 17, dip: 0.1, until: 22 },
   crouch: { rate: 2, sway: 0.05, tail: 0 },
   guard: [0.42, -0.42, 10],
+  // The axe hangs at his side; an open palm lays the words down before the other one.
+  speaks: {
+    hold: [
+      [7, 16, 6],
+      [8, 52],
+    ],
+    beat: [
+      [7, 12, 4],
+      [8, 24],
+      [9, -16],
+    ],
+    head: [2, 4, 0],
+    nod: 6,
+  },
   // The axe at the sky; a breath; the thunder comes; he clears his throat and strokes the moustache.
   taunt: ({ f, p, time, out }) => {
     const t = f.t,
