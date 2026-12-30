@@ -14,5 +14,7 @@ export const corners = (at: readonly [number, number, number]): Muscle[] =>
       smile: [-0.004, 0.012, 0.007],
       snarl: [-0.002, -0.005, 0.009],
       tilt: [0, -0.003, 0],
+      // a small mouth has less to gather
+      round: [at[2] * 0.2, 0, at[2] * -0.31],
     },
   }));

@@ -1,5 +1,6 @@
 import { $, game, input, live, sound, view } from './desk';
-import { breath, crow, mutter, spell, type Script } from '../banter';
+import { crow, mutter, spell, type Script } from '../banter';
+import { utter as plan, type Phrase } from '../utter';
 import { COLOR, stageName } from './words';
 import { LIGHT, type Entry } from '../sim/types';
 import { ENTRY } from '../sim/constants';
@@ -24,27 +25,32 @@ export function rehearse(s: Script | undefined, pause: boolean): Entry | undefin
 export function hush() {
   box.hidden = true;
   box.replaceChildren();
-  view.speak(0, 0);
-  view.speak(1, 0);
+  view.speak(0, null);
+  view.speak(1, null);
+  sound.mum();
 }
-/** Words come one after another, at the pace of the mouth. */
-function words(text: string) {
+/** Every word appears as it is spoken. */
+function words(text: string, { words }: Phrase, wait: number) {
   const p = document.createElement('p');
-  let at = 0;
-  for (const w of text.split(' ')) {
+  text.split(/\s+/).forEach((w, i) => {
     const e = document.createElement('span');
     e.textContent = w;
-    e.style.animationDelay = `${(0.3 + at / 60).toFixed(2)}s`;
-    at += (w.length + 1) * 1.7;
+    e.style.animationDelay = `${(wait + words[i]).toFixed(2)}s`;
     p.append(e, ' ');
-  }
+  });
   return p;
 }
-const voice = (by: number, text: string, wait: number) => {
+const voice = (by: number, p: Phrase, wait: number) => {
   const f = live.world.f[by];
-  view.speak(by, breath(text) + wait * 60);
-  sound.murmur(f.char, f.form + 1, text, wait);
+  view.speak(by, p, wait, sound.murmur(f.char, f.form + 1, p, wait));
 };
+sound.onCry = (by, cry) => view.cry(by, cry);
+/** The one who walks through the adventure speaks for himself; whoever else has a throat of the ring is only heard. */
+export function aloud(c: CharId, text: string, seen: boolean) {
+  const p = plan(text),
+    clock = sound.murmur(c, 1, p, 0.08);
+  view.speak(0, seen ? p : null, 0.08, clock);
+}
 /** The entrance of one of the two; `false` = nothing to say, the old vow will do. */
 export function speak(by: 0 | 1): boolean {
   if (!script) return false;
@@ -56,18 +62,20 @@ export function rest(by: 0 | 1) {
   hush();
   const { f, boss } = live.world;
   if (by && (live.guest || boss)) return;
-  utter(by, mutter({ c: f[by].char, stage: f[by].form + 1 }, [f[by].rounds, f[1 - by].rounds]), 0.12);
+  utter(by, mutter({ c: f[by].char, stage: f[by].form + 1 }, [f[by].rounds, f[1 - by].rounds]), 0.12, PAUSE);
 }
-function utter(by: 0 | 1, text: string, wait = 0.3) {
+/** `ticks` = how long the fight waits for it. */
+function utter(by: 0 | 1, text: string, wait = 0.3, ticks = spell(text)) {
   const f = live.world.f[by],
-    b = document.createElement('b');
-  view.speak(1 - by, 0);
+    b = document.createElement('b'),
+    p = plan(text, ticks / 60 - wait - 0.1);
+  view.speak(1 - by, null);
   b.textContent = (by && live.guest) || stageName(f.char, f.form + 1);
   box.className = by ? 'r' : '';
   box.style.setProperty('--c', COLOR[f.char]);
-  box.replaceChildren(b, words(text));
+  box.replaceChildren(b, words(text, p, wait));
   box.hidden = false;
-  voice(by, text, wait);
+  voice(by, p, wait);
 }
 /** What the winner has to say, as a piece of the page after the match. */
 export function quote(by: 0 | 1, name: string): string {
@@ -81,7 +89,7 @@ export function quote(by: 0 | 1, name: string): string {
     return `<blockquote class="quote" style="--c:${COLOR[f.char]}"><p>Ще. Ще. Ще.</p><cite>${name}</cite></blockquote>`;
   if (live.world.boss && by)
     return `<blockquote class="quote" style="--c:${COLOR[f.char]}"><p>${f.mods.fixed === 1 ? 'Стук.' : f.mods.fixed ? 'СТУК. СТУК. СТУК.' : 'Стук. Стук. Стук.'}</p><cite>${name}</cite></blockquote>`;
-  voice(by, text, 0.35);
+  voice(by, plan(text), 0.35);
   return `<blockquote class="quote" style="--c:${COLOR[f.char]}"><p>${text}</p><cite>${name}</cite></blockquote>`;
 }
 /** A tap on the picture hurries the entrance on, like any button of attack. */

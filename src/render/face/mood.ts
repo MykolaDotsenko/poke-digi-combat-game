@@ -6,9 +6,10 @@ import { maxHp, moveOf } from '../../sim/fighter';
 /**
  * The strings of a face, 0..1 unless said otherwise.
  * up, low = lids closing from above and from below; tilt = brows, -1 pleading … 1 furious; smile = lids and corners of the mouth
- * bent by joy; snarl = lips drawn off the teeth; ears = -1 flat … 1 pricked; wide = eyes torn open; gape = jaw, in degrees.
+ * bent by joy; snarl = lips drawn off the teeth; ears = -1 flat … 1 pricked; wide = eyes torn open; gape = jaw, in degrees;
+ * round = lips, -1 drawn wide as for “i” … 1 pursed as for “u”: only speech does that.
  */
-export const CHANNELS = ['up', 'low', 'tilt', 'smile', 'snarl', 'ears', 'wide', 'gape'] as const;
+export const CHANNELS = ['up', 'low', 'tilt', 'smile', 'snarl', 'ears', 'wide', 'gape', 'round'] as const;
 export type Channel = (typeof CHANNELS)[number];
 export type Look = Record<Channel, number>;
 export type Mood = 'calm' | 'keen' | 'strike' | 'rage' | 'brace' | 'pain' | 'dread' | 'out' | 'weary' | 'glad' | 'proud' | 'awe';
@@ -42,7 +43,7 @@ const PACE: Partial<Record<Mood, number>> = {
 };
 export const paceOf = (m: Mood) => PACE[m] ?? 0.16;
 
-export const plain = (): Look => ({ up: 0, low: 0, tilt: 0, smile: 0, snarl: 0, ears: 0, wide: 0, gape: 0 });
+export const plain = (): Look => ({ up: 0, low: 0, tilt: 0, smile: 0, snarl: 0, ears: 0, wide: 0, gape: 0, round: 0 });
 /** The face for a mood, as this beast wears it. */
 export function wear(mood: Mood, temper: Temper | undefined, out: Look): Look {
   const all = MOODS[mood],

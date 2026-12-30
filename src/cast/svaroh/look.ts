@@ -1,3 +1,4 @@
+import { corners } from '../../kin/god/mouth';
 import type { Look } from '../../render/look';
 import { V, peak, type Smith } from '../../render/smith';
 import { god } from '../../kin/god/look';
@@ -74,9 +75,13 @@ const look: Partial<Look> = {
           reach: [0.075, 0.038, 0.075],
           does: { tilt: [0.004, -0.008, -0.004, -14], wide: [0, 0.013, 0] },
         },
+        ...corners([0.2018, 2.1038, 0.0353]),
       ],
     },
-    nano: { eye: { at: [0.1877, 2.1924, 0.0613], aside: 23, size: [0.0435, 0.0375], lid: [1.1, 0.6, 0.38] } },
+    nano: {
+      eye: { at: [0.1877, 2.1924, 0.0613], aside: 23, size: [0.0435, 0.0375], lid: [1.1, 0.6, 0.38] },
+      muscles: corners([0.2018, 2.1038, 0.0353]),
+    },
     temper: {
       calm: { up: 0.36, low: 0.06, tilt: 0.35 },
       keen: { up: 0.34, low: 0.16, tilt: 0.65 },

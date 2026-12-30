@@ -2,7 +2,12 @@ import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import type { Fighter } from '../../sim/types';
 import { Mask } from './muscles';
+import { Speech } from './speech';
 import { CHANNELS, blinking, feel, paceOf, plain, twitch, wear, type Around, type Look, type Mood, type Temper } from './mood';
+
+/** Degrees the jaw drops for a full “a”, and for a call as loud as it gets. */
+const WORD = 15,
+  CRY = 20;
 
 /** One moment, as the face sees it. */
 export interface Glance extends Around {
@@ -41,22 +46,22 @@ export class Face {
   over(model: THREE.Object3D) {
     this.masks.push(new Mask(model));
   }
-  /** Degrees the jaw drops by itself. */
+  /** Degrees the jaw drops by itself: a feeling holds it open, words move it, and a call tears it open for as long as it lasts. */
   get gape() {
-    return this.now.gape + this.word;
+    const { lips, cry } = this.speech;
+    return Math.max(this.now.gape * (1 - 0.8 * this.busy) + lips.open * WORD, cry * CRY);
   }
   /** How far torn open the eyes are, 0..1. */
   get wide() {
     return this.now.wide;
   }
-  /** Lets it talk for so many ticks. */
-  say(ticks: number) {
-    this.talks = ticks;
-  }
-  private talks = 0;
-  private word = 0;
+  /** Its voice, as far as one sees it. */
+  readonly speech = new Speech();
+  /** how much the mouth belongs to words now, 0..1 */
+  private busy = 0;
   rest() {
-    this.talks = this.word = 0;
+    this.speech.hush();
+    this.busy = 0;
     Object.assign(this.now, wear('calm', this.temper, this.want));
     this.mood = 'calm';
     this.wink = 0;
@@ -77,12 +82,9 @@ export class Face {
   /** `near` = the side of the body that is turned to the camera: 1 right, -1 left. */
   play(mood: Mood, time: number, ticks: number, shut = 0, near = 1) {
     const { now, want, who } = this;
-    // Syllables of uneven size, with a breath now and then.
-    this.talks = Math.max(0, this.talks - ticks);
-    const open = this.talks
-      ? Math.max(0, Math.sin(time * 21 + who) * (0.6 + 0.4 * Math.sin(time * 6.3 + who * 2)) + 0.25 * Math.sin(time * 2.9))
-      : 0;
-    this.word += (open * 17 - this.word) * (1 - 0.45 ** ticks);
+    const { speech } = this;
+    speech.tick(ticks);
+    this.busy += (Number(speech.talks) - this.busy) * (1 - 0.8 ** ticks);
     this.mood = mood;
     wear(mood, this.temper, want);
     const act = this.pose ? null : this.act;
@@ -104,7 +106,14 @@ export class Face {
     const live = mood === 'calm' || mood === 'keen' || mood === 'proud';
     this.ear[0] = live ? twitch(time, who) : 0;
     this.ear[1] = live ? twitch(time, who + 0.37) : 0;
+    // lips shape every letter, and a stressed one lifts the brows a little
+    now.round = speech.lips.round;
+    const { wide, smile } = now;
+    now.wide = Math.min(1, wide + 0.3 * speech.lips.weight);
+    now.smile = smile * (1 - 0.6 * Math.max(0, now.round));
     for (const m of this.masks) m.pull(now, this.ear);
+    now.wide = wide;
+    now.smile = smile;
   }
   private ear: [number, number] = [0, 0];
 }

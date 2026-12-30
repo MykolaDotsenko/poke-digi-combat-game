@@ -33,6 +33,22 @@ const ARCS: Record<string, readonly [number, number]> = {
   rake: [1.2, 0.9],
 };
 
+/** How far a thread between two hands hangs: never across the face that is just about to speak, but under the chin. */
+export function slack(a: Point, b: Point, mouth: Point) {
+  const least = 0.1,
+    k = (mouth.x - a.x) / (b.x - a.x || 1e-6);
+  if (k <= 0.04 || k >= 0.96) return least;
+  const line = a.y + (b.y - a.y) * k,
+    over = line - mouth.y,
+    // a thread high above the head bothers nobody
+    near = Math.max(0, Math.min(1, (0.62 - over) / 0.2));
+  return Math.max(least, Math.min(0.75, ((over + 0.2) / (4 * k * (1 - k))) * near));
+}
+interface Point {
+  x: number;
+  y: number;
+}
+
 /** Turns what the rules report into effects, sounds of the camera and small dances of the young. */
 export class Report extends Camera {
   protected root = new THREE.Vector3();
@@ -359,7 +375,7 @@ export class Report extends Camera {
           `yarn${i}`,
           { ...a },
           { ...b },
-          own.yarn === 1 ? 0.1 : 0.02,
+          own.yarn === 1 ? slack(a, b, own.mouth) : 0.02,
           own.yarn === 1 ? 0.004 : 0.02,
           own.yarn === 1 ? 0.006 : 0.011,
         );

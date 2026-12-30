@@ -14,6 +14,7 @@ import { borrow, cfg, giveBack, save } from '../settings';
 import { COLOR, NAME } from '../words';
 import { face } from '../faces';
 import { say } from '../calls';
+import { aloud, hush as quiet } from '../speech';
 import { arrive, lower, mutter, raise, refresh, riddle, veil } from './panel';
 import { bow, dusk, flee, gloom, master, night, swell, reign, worm } from './rulers';
 import { RULERS } from './she';
@@ -175,6 +176,8 @@ async function speak(lines: Words, near?: typeof view.close) {
       guest: she.name,
       name: NAME,
       color: { ...COLOR, [other]: she.color },
+      // whoever rules here is no beast of the ring, and nobody knows that voice
+      voice: (c, text) => (c && c !== other ? aloud(c, text, c === hero) : quiet()),
       face: (c, stage, tint) => (c === other ? she.face() : face(c, stage, tint)),
     },
     () => sound.ui(),

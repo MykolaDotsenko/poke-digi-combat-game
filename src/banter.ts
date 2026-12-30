@@ -81,5 +81,3 @@ export function mutter(me: Voice, won: readonly [number, number], dice: Dice = M
 export const standing = (mine: number, theirs: number): Standing => (mine < theirs ? 'behind' : mine > theirs ? 'ahead' : 'even');
 /** Ticks one needs to read a line without hurry. */
 export const spell = (text: string) => Math.max(84, Math.round(46 + text.length * 2.7));
-/** Ticks the mouth moves for it. */
-export const breath = (text: string) => Math.round(14 + text.length * 1.7);

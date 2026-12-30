@@ -8,6 +8,11 @@ export interface Stagehands {
   /** name of the one across the ring, if it is not simply the beast */ guest?: string;
   name: Record<CharId, string>;
   color: Record<CharId, string>;
+  /** Lets somebody say a line aloud; nothing = it is over, or it is the teller's. */ voice?(
+    c: CharId | null,
+    text: string,
+    right: boolean,
+  ): void;
   /** the portrait of a beast */ face(c: CharId, stage?: number, tint?: '' | 'echo'): string;
 }
 
@@ -34,6 +39,7 @@ export function talk(box: HTMLElement, lines: Talk, s: Stagehands, tick: () => v
     const end = (whole: boolean) => {
       box.removeEventListener('click', press);
       gone.disconnect();
+      s.voice?.(null, '', false);
       done(whole);
     };
     // Another page of the menu may take the place of the talk at any moment.
@@ -50,7 +56,8 @@ export function talk(box: HTMLElement, lines: Talk, s: Stagehands, tick: () => v
       bubble.style.setProperty('--c', c ? s.color[c] : 'transparent');
       bubble.innerHTML = c ? `${s.face(c, 1, right && s.foe === s.me ? 'echo' : '')}<b></b><p></p>` : '<p></p>';
       if (c) bubble.querySelector('b')!.textContent = right && s.guest ? s.guest : s.name[c];
-      bubble.querySelector('p')!.textContent = read(text, s.me);
+      const words = (bubble.querySelector('p')!.textContent = read(text, s.me));
+      s.voice?.(c || null, words, right);
       skip.hidden = i === lines.length - 1;
       on.focus({ preventScroll: true });
     };

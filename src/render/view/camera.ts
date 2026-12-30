@@ -10,6 +10,7 @@ import { BREAK, ENTRY, EPIC } from '../../sim/constants';
 import { showFor, showOf } from '../show';
 import { FACE, calmOf, raging } from '../epic';
 import { EPICS } from '../epic/book';
+import { clamp, ease } from '../epic/kit';
 
 /** What kind of moment is on the screen. */
 export interface Instant {
@@ -244,6 +245,17 @@ export class Camera extends Troupe {
       tz = ((this.cam.aspect < 1 ? 10 : 5.6) - k * 0.6) * (w.boss && f === b ? 1.5 : 1);
       rate = 11;
       turn = f.facing * (-0.42 + k * 0.3);
+      const speaker = this.rigs[f === a ? 0 : 1];
+      if (speaker.face.speech.told && !(w.boss && f === b)) {
+        // First the gesture, then the face that speaks.
+        const near = ease(clamp((k - 0.22) / 0.4)),
+          { mouth } = speaker;
+        tx += (mouth.x + f.facing * 0.12 - tx) * near * 0.85;
+        ty += (mouth.y - 0.22 - ty) * near;
+        tz *= 1 - 0.5 * near;
+        turn = f.facing * (-0.42 + k * 0.3 + near * 0.62);
+        rate = 11 - 5 * near;
+      }
       if (snake && f === b) {
         // out of the sea, all three
         tx = 0;

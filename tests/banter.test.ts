@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BEASTS } from '../src/cast';
 import { CAST } from '../src/sim/types';
-import { breath, crow, draw, hail, spell } from '../src/banter';
+import { utter } from '../src/utter';
+import { crow, draw, hail, spell } from '../src/banter';
 import { createWorld, step } from '../src/sim/world';
 import { LIGHT } from '../src/sim/types';
 
@@ -30,7 +31,7 @@ describe('banter', () => {
       expect(l.length, l).toBeLessThanOrEqual(52);
       expect(l, l).toMatch(/^[А-ЯІЇЄҐ].*[.!?]$/);
       expect(l, l).not.toMatch(/['"«»—]|\s\s/);
-      expect(breath(l), l).toBeLessThan(spell(l));
+      expect(utter(l, spell(l) / 60 - 0.4).dur, l).toBeLessThan(spell(l) / 60);
     }
     expect(all.filter((l, i) => all.indexOf(l) !== i)).toEqual([]);
   });

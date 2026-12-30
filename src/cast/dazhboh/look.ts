@@ -227,7 +227,10 @@ const look: Partial<Look> = {
         ...corners([0.186, 2.2305, 0.041]),
       ],
     },
-    nano: { eye: { at: [0.1708, 2.3229, 0.0613], aside: 23, size: [0.0465, 0.0425], lid: [1.16, 0.62, 0.4] } },
+    nano: {
+      eye: { at: [0.1708, 2.3229, 0.0613], aside: 23, size: [0.0465, 0.0425], lid: [1.16, 0.62, 0.4] },
+      muscles: corners([0.186, 2.2305, 0.041]),
+    },
     temper: {
       calm: { up: 0.27, low: 0.1, tilt: 0.05, smile: 0.4 },
       keen: { up: 0.24, low: 0.16, tilt: 0.35, smile: 0.35 },

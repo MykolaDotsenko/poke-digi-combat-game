@@ -1,6 +1,9 @@
 import { tame } from '../sim/giant';
 import { BOSSES, type CharId } from '../sim/types';
-import { Throat } from './throat';
+import { Throat, type Clock } from './throat';
+import { talk } from './talk';
+import { CHARS, CUBS } from '../sim/chars';
+import type { Phrase } from '../utter';
 import type { GameEvent, World } from '../sim/types';
 import { moveOf } from '../sim/fighter';
 import { impact } from './foley';
@@ -13,12 +16,21 @@ import { WAY } from './way';
 import { TOLL } from './toll';
 import type { Toll } from '../sim/doom';
 
+/** Whose mouth an event opens: the one who does it, or the one who has to bear it. */
+function mouthOf(e: GameEvent, w: World): 0 | 1 {
+  if (e.type === 'ko') return w.winner === 0 ? 1 : 0;
+  if ('on' in e) return e.on;
+  if (!('by' in e)) return 'side' in e || e.type === 'boss' ? 1 : 0;
+  return e.type === 'hit' || e.type === 'block' ? ((1 - e.by) as 0 | 1) : e.by;
+}
+
 /** What each event of a fight sounds like. */
 export class Sound extends Throat {
   events(w: World) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     for (const e of w.events) {
       this.out = 'x' in e ? this.seat(e.x) : 'by' in e ? this.seat(w.f[e.by].x) : this.sfx;
+      this.by = mouthOf(e, w);
       this.cue(e, w);
       const [x, k] = weight(w, e);
       if (k) this.ground(x, k);
@@ -163,19 +175,25 @@ export class Sound extends Throat {
 
   /** Words follow the roar of an entrance. */
   words = false;
-  /** Murmurs a line in the voice of a beast: a small call for every word, higher at the end of a question. */
-  murmur(c: CharId, stage: number, text: string, wait = 0) {
+  /** What is being said now; whoever speaks next takes the word. */
+  private word?: GainNode;
+  /** Says a line in the voice of a beast, letter by letter as `p` has it, after `wait` seconds. Answers how far it has got. */
+  murmur(c: CharId, stage: number, p: Phrase, wait = 0): Clock | undefined {
+    this.mum();
     if (!this.ctx) return;
-    const high = [1.7, 1, 0.9, 0.8][stage],
-      words = text.split(/\s+/);
-    let at = wait;
-    words.forEach((w, i) => {
-      const dur = Math.min(0.24, 0.07 + w.length * 0.018),
-        end = i === words.length - 1,
-        up = high * (0.94 + 0.12 * ((i * 7) % 3) * 0.5);
-      this.voice(stage ? c : `${c} cub`, dur, 0.3, [up, up * 1.05, up * (end && w.endsWith('?') ? 1.35 : 0.9)], at);
-      at += dur + (/[.,!?]$/.test(w) ? 0.17 : 0.045);
-    });
+    const who = stage ? c : (`${c} cub` as const),
+      { throat } = voiceOf(who),
+      g = (this.word = this.ctx.createGain()),
+      t = this.ctx.currentTime + wait;
+    g.connect(this.sfx);
+    const base = throat.pitch * ((stage ? CHARS : CUBS)[c].throat ?? 1) * [1.7, 1, 0.9, 0.8][stage];
+    talk(this.ctx, this.noise, throat, base, p, t, 0.3, g);
+    return this.since(t);
+  }
+  /** Stops talking in the middle of the word. */
+  mum() {
+    if (this.word) this.word.gain.setTargetAtTime(0, this.ctx!.currentTime, 0.02);
+    this.word = undefined;
   }
 
   /** What one hears of its habits: aloud in the bestiary, under the music elsewhere. */

@@ -11,6 +11,7 @@ import { Hydra } from '../hydra';
 import { CAST, isBoss, type CharId, type Form } from '../../sim/types';
 import { forget } from '../sculpt';
 import type { Mood } from '../face/mood';
+import type { Cry, Speech } from '../face/speech';
 import type { Ground } from '../../sim/hazard';
 import type { Stage } from '../stage';
 
@@ -57,9 +58,13 @@ export class Troupe extends Scenery {
     for (const c of this.cubs) c.detail(this.dex && !weak ? 0 : weak ? 2 : 1);
     for (const r of [...this.rigs, this.crown]) r?.thin(weak ? 2 : this.level > 0 ? 1 : 0);
   }
-  /** Lets one of the two move its mouth for so many ticks; 0 = be quiet. */
-  speak(by: number, ticks: number) {
-    this.rigs[by]?.face.say(ticks);
+  /** Lets one of the two say something: `wait` seconds from now, or as `clock` tells. `null` = be quiet. */
+  speak(by: number, ...line: Parameters<Speech['say']>) {
+    this.rigs[by]?.face.speech.say(...line);
+  }
+  /** One of the two calls out. */
+  cry(by: number, cry: Cry | null) {
+    this.rigs[by]?.face.speech.call(cry);
   }
   /** Asks everybody on the set, or one of the two, for a certain face; null = back to what they feel. */
   mood(m: Mood | null, by?: 0 | 1 | 2) {

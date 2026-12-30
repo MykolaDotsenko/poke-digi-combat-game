@@ -6,6 +6,9 @@ import { BOOMS, type Desk, type Grain } from './foley';
 import { hush, moveOf } from '../sim/fighter';
 import { epicSound } from './epic';
 
+/** Seconds since something began, as they are heard. */
+export type Clock = () => number | undefined;
+
 /** Everything that rings, hisses and roars: single sounds without knowledge of the fight. */
 export class Throat extends Mixer {
   protected tone(
@@ -107,12 +110,25 @@ export class Throat extends Mixer {
     lfo.start(t);
     lfo.stop(end);
   }
+  /**
+   * Somebody opens its mouth: whoever draws it may listen. `at`, `dur` = seconds from now and seconds long, `clock` = seconds since then,
+   * as the ear hears them; nothing while the sound stands still. `null` = it was cut off.
+   */
+  onCry?: (by: 0 | 1, cry: { at: number; dur: number; vol: number; clock: Clock } | null) => void;
+  /** Which of the two the sounds of this moment belong to. */
+  protected by: 0 | 1 = 0;
+  /** Time as it reaches the ear: headphones without a wire are late, and so the lips have to be. */
+  protected since(t: number): Clock {
+    const c = this.ctx!;
+    return () => (c.state === 'running' ? c.currentTime - t - Math.min(0.4, c.outputLatency || c.baseLatency || 0) : undefined);
+  }
   /** `throat` in CharDef raises or lowers the voice of the kin, so that no two beasts sound alike. */
   protected voice(who: Who, dur: number, vol: number, bend?: [number, number, number], at = 0, to?: AudioNode) {
     const { kind, pitch, length, breath } = voiceOf(who).throat,
       [c, small] = who.split(' ') as [CharId, string?],
       base = pitch * ((small ? CUBS : CHARS)[c].throat ?? 1),
       t = this.ctx!.currentTime + at;
+    this.onCry?.(this.by, { at, dur: dur * length, vol, clock: this.since(this.ctx!.currentTime) });
     if (kind === 'call') this.call(base, t, dur * length, vol, breath, bend, to);
     else this.roar(base * (0.94 + Math.random() * 0.12), t, dur * length, vol, breath, bend, to);
   }
@@ -249,6 +265,7 @@ export class Throat extends Mixer {
       const t = this.ctx!.currentTime;
       g.gain.setTargetAtTime(0, t, soft);
       this.lines[i] = undefined;
+      this.onCry?.(i as 0 | 1, null);
     }
   }
   protected swing(i: 0 | 1, w: World, move: string) {

@@ -1,3 +1,4 @@
+import { corners } from './mouth';
 import type { Look } from '../../render/look';
 
 /** A human face: heavy silver brows, blue eyes, and lids that close like a sleeper's of a thousand years. */
@@ -16,9 +17,13 @@ export const face: Look['face'] = {
         reach: [0.075, 0.038, 0.075],
         does: { tilt: [0.004, -0.008, -0.004, -14], wide: [0, 0.014, 0] },
       },
+      ...corners([0.1852, 2.2034, 0.0353]),
     ],
   },
-  nano: { eye: { at: [0.1709, 2.2919, 0.0616], aside: 23, size: [0.0445, 0.0385], lid: [1.25, 0.6, 0.38] } },
+  nano: {
+    eye: { at: [0.1709, 2.2919, 0.0616], aside: 23, size: [0.0445, 0.0385], lid: [1.25, 0.6, 0.38] },
+    muscles: corners([0.1852, 2.2034, 0.0353]),
+  },
   temper: {
     calm: { up: 0.3, tilt: 0.3 },
     keen: { up: 0.26, low: 0.12, tilt: 0.6 },

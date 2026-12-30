@@ -18,7 +18,7 @@ export interface Plan {
   peak: [number, number];
 }
 
-const VOWELS: Record<string, Mouth> = {
+export const VOWELS: Record<string, Mouth> = {
   а: [720, 1160, 2500],
   о: [470, 830, 2400],
   у: [330, 660, 2300],
@@ -39,7 +39,7 @@ interface Consonant {
 const LIPS: Mouth = [290, 760, 2250],
   TEETH: Mouth = [300, 1650, 2650],
   BACK: Mouth = [300, 1900, 2250];
-const CONSONANTS: Record<string, Consonant> = {
+export const CONSONANTS: Record<string, Consonant> = {
   п: { f: LIPS, dur: 0.07, v: 0, air: [900, 0.9, 0.5], stop: true },
   б: { f: LIPS, dur: 0.065, v: 0.14, air: [700, 0.9, 0.32], stop: true },
   т: { f: TEETH, dur: 0.07, v: 0, air: [4200, 1.1, 0.5], stop: true },
