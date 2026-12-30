@@ -2,6 +2,7 @@ import type { Look } from '../../render/look';
 import type { Flight, Guise } from '../../render/avatar';
 import { TAU, V, peak, type Smith } from '../../render/smith';
 import { god } from '../../kin/god/look';
+import { corners } from '../../kin/god/mouth';
 import { BACK, KICK, MAN, TOSS, TURN } from './rules';
 import { def } from '../../sim/fighter';
 
@@ -223,6 +224,7 @@ const look: Partial<Look> = {
           reach: [0.075, 0.038, 0.075],
           does: { tilt: [0.003, -0.007, -0.003, -12], wide: [0, 0.015, 0] },
         },
+        ...corners([0.186, 2.2305, 0.041]),
       ],
     },
     nano: { eye: { at: [0.1708, 2.3229, 0.0613], aside: 23, size: [0.0465, 0.0425], lid: [1.16, 0.62, 0.4] } },
@@ -290,6 +292,8 @@ const look: Partial<Look> = {
     [0.72, 0.1, 0.06],
     [1, 0.72, 0.26],
   ],
+  // Corn against peach: in golden light the two would run into one.
+  tones: { hair: [0.62, 0.6, 0.24], skin: [1.0, 1.06, 1.18] },
   halo: { rays: 'sun', heart: [1, 0.97, 0.78], rim: [1, 0.7, 0.16] },
   // Rays rather than feathers: narrow, straight, each with a white heart.
   wings: {

@@ -1,5 +1,6 @@
 import type { Look } from '../../render/look';
 import { TAU, V, peak, type Smith } from '../../render/smith';
+import { corners } from '../../kin/god/mouth';
 import { god } from '../../kin/god/look';
 import { def, moveOf } from '../../sim/fighter';
 import type { Fighter } from '../../sim/types';
@@ -120,6 +121,7 @@ const look: Partial<Look> = {
           reach: [0.07, 0.036, 0.07],
           does: { tilt: [0.003, -0.006, -0.003, -10], wide: [0, 0.013, 0] },
         },
+        ...corners([0.169, 2.0875, 0.028]),
       ],
     },
     nano: { eye: { at: [0.1557, 2.1719, 0.0556], aside: 23, size: [0.0475, 0.0445], lid: [1.1, 0.72, 0.5] } },

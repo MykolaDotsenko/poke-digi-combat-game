@@ -8,6 +8,14 @@ const wide = (t: number) => 0.42 + 1.75 * t ** 1.5;
 const TINTS = ['#ffb02e', '#ff7a1c', '#ffd75a', '#d8491c', '#fff0b8', '#9fc64a'];
 export default {
   body: { gather: 'whisper', wind: 'riseW', blows: ['rise2'], hold: true },
+  // Mischief from one ear to the other.
+  face: {
+    gather: { low: 0.3, tilt: 0.6, smile: 0.9, ears: 1 },
+    shout: { wide: 0.9, tilt: 0.7, smile: 0.5, ears: 0.7, gape: 10 },
+    blow: { low: 0.3, tilt: 1, snarl: 0.8, ears: -0.6, gape: 5 },
+    after: { up: 0.3, low: 0.56, smile: 1, ears: 1, gape: 7 },
+    meets: 'dread',
+  },
   view: { y: 2.8, z: 14.4, ahead: 0.3 },
   make(kit) {
     const group = new THREE.Group(),

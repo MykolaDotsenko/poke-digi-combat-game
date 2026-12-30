@@ -13,6 +13,14 @@ const BEAM: P[] = [[0.5, -0.6], [1.35, 0.5], [1.95, 1.7], [1.8, 3], [1.25, 4.2],
   ];
 export default {
   body: { gather: 'callW', wind: 'crownW', blows: ['crown'], hold: true },
+  // He has known the end of it for a hundred years.
+  face: {
+    gather: { up: 0.44, low: 0.42, tilt: 0.2, smile: 0.9 },
+    shout: { up: 0.12, low: 0.26, tilt: 0.8, wide: 0.12, smile: 0.5, gape: 26 },
+    blow: { up: 0.2, low: 0.34, tilt: 0.85, smile: 0.5, gape: 4 },
+    after: { up: 0.52, low: 0.5, tilt: 0.1, smile: 1 },
+    meets: 'proud',
+  },
   view: { y: 2.8, z: 14.6 },
   make(kit) {
     const group = new THREE.Group(),

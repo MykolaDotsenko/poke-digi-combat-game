@@ -63,11 +63,12 @@ export class Camera extends Troupe {
       if (calm < FACE) {
         this.near = true;
         return {
-          x: mouth.x - d * 0.02,
-          y: mouth.y + 0.1,
-          z: (tall ? 6 : 4.2) - calm * 1.4,
-          turn: d * -0.42,
-          up: -0.3,
+          x: mouth.x - d * 0.06,
+          y: mouth.y + 0.06,
+          // near enough to read it, and from the front rather than from the side
+          z: (tall ? 4.6 : 3.3) - calm * 1.5,
+          turn: d * 0.62,
+          up: -0.12,
           rate: w.freeze > EPIC - 2 ? Infinity : 14,
         };
       }

@@ -9,12 +9,12 @@ import { PALETTE, lightOf } from '../fx/pool';
 import { gleams } from '../gleam';
 import { MM } from '../units';
 import { EPICS } from './book';
-import { Kit, Veil, clamp, ease, type Act, type Moment } from './kit';
+import { Kit, Veil, clamp, ease, passion, type Act, type Moment } from './kit';
 
 /** Ticks a strike takes to vanish once its move is over. */
 const LEAVE = 16;
 /** Share of the pause that belongs to the face alone: nobody else is in that picture. */
-export const FACE = 0.36;
+export const FACE = 0.42;
 const flat = () => new THREE.Vector3();
 
 /** 0..1 through the pause of an epic strike; nothing at any other time. */
@@ -177,6 +177,7 @@ export class Epics {
     let on = 0,
       rays = 0,
       flash = 0;
+    for (const r of rigs) r.face.act = r.face.meets = null;
     for (const i of [0, 1] as const) {
       const h = this.held[i],
         f = w.f[i];
@@ -186,6 +187,8 @@ export class Epics {
       const calm = calmOf(w, i),
         { n, end } = h.last,
         q = PALETTE[CHARS[f.char].element];
+      rigs[i].face.act = passion(EPICS[f.char]!.face, calm, n, end);
+      if (n <= end + 8) rigs[1 - i].face.meets = calm !== undefined && calm < 0.6 ? 'awe' : (EPICS[w.f[1 - i].char]?.face.meets ?? null);
       veil.deep.value.set(q.deep);
       veil.mid.value.set(q.mid);
       if (calm !== undefined) {

@@ -10,6 +10,14 @@ const PETAL = [
 ];
 export default {
   body: { gather: 'draw', wind: 'riseW', blows: ['surge'], hold: true },
+  // With closed eyes, and sorry about it.
+  face: {
+    gather: { up: 0.86, low: 0.2, tilt: -0.1 },
+    shout: { up: 0.12, tilt: 0.45, wide: 0.5, ears: 0.6, gape: 9 },
+    blow: { up: 0.3, low: 0.12, tilt: 0.6, ears: 0.4 },
+    after: { up: 0.62, low: 0.1, tilt: -0.5 },
+    meets: 'awe',
+  },
   view: { y: 2.5, z: 13.6 },
   make(kit) {
     const group = new THREE.Group(),

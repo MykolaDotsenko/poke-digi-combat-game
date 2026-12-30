@@ -5,11 +5,13 @@ import type { Cue, Manner } from '../manner';
 import { footed } from '../moves';
 import type { Poses } from '../poses';
 import { EPICS } from './book';
+import { CALL } from './kit';
 
 /** The epic strike: a deep breath while its name is called, then one pose for every blow, held as long as the blow lasts. */
 export function epic(f: Fighter, p: Poses, k: Manner, stance: () => void, calm: number | undefined, time: number, out: Shape): Cue {
   const m = moveOf(f)!,
     { gather, wind, blows, hold } = EPICS[f.char]!.body,
+    { call } = EPICS[f.char]!.face,
     [times, gap] = m.multi ?? [1, 1],
     n = f.t - m.startup;
   if (calm !== undefined || n < 0) {
@@ -23,14 +25,15 @@ export function epic(f: Fighter, p: Poses, k: Manner, stance: () => void, calm: 
       bend(out, 2, -5 * into * Math.sin(c * Math.PI));
       for (const i of [4, 5, 7, 8]) bend(out, i, 2.2 * c * c * Math.sin(time * 63 + i * 1.9));
       out.root.y -= 0.05 * into;
-      out.jaw = 4 + 14 * clamp((c - 0.55) * 4);
+      // a jaw that hangs is below nought; how wide it opens beyond that is up to the face
+      out.jaw = -9 * clamp((c - (call ?? CALL)) * 6);
     } else {
       blend(grounded(p[gather]), grounded(p[wind]), ease(clamp((f.t / m.startup) * 2)), out);
       if (n > -6) {
         tmp.copy(out);
         blend(tmp, grounded(p[blows[0]]), clamp((n + 6) / 6) ** 2.2, out);
       }
-      out.jaw = 14;
+      out.jaw = -9;
     }
     footed(k.feet, out);
     out.look = 0.4;
@@ -56,7 +59,7 @@ export function epic(f: Fighter, p: Poses, k: Manner, stance: () => void, calm: 
       blend(tmp, of(i + 1), clamp((u - 0.68) / 0.32) ** 2, out);
     }
   }
-  out.jaw = 16 * (1 - over);
+  out.jaw = -10 * (1 - over);
   if (over) {
     layer.copy(out);
     stance();

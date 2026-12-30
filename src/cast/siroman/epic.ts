@@ -12,6 +12,14 @@ const SKULL: P = [[0, 0.06], [0.9, 0.3], [1.9, 0.28], [2.75, 0.14], [3.12, 0.3],
   LOW = [[2.56, 0.78], [2.12, 0.3], [1.72, 0.38], [1.34, 0.36], [0.98, 0.28]] as const; // prettier-ignore
 export default {
   body: { gather: 'trickW', wind: 'trick', blows: ['trick', 'trick', 'bite'] },
+  // He says nothing before and nothing after.
+  face: {
+    gather: { up: 0.66, low: 0.16, tilt: 0.2, ears: 0.5 },
+    shout: { up: 0.2, tilt: 0.8, snarl: 0.5, ears: -0.6, gape: 18 },
+    blow: { low: 0.26, tilt: 1, snarl: 1, ears: -1, gape: 6 },
+    after: { up: 0.34, low: 0.12, tilt: 0.45, ears: 0.3 },
+    meets: 'keen',
+  },
   view: { y: 2.75, z: 14.2 },
   make(kit) {
     const group = new THREE.Group(),

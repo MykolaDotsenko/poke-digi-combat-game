@@ -128,7 +128,7 @@ export class Cub {
         continue;
       }
       if (look.coat === 'robe') {
-        m.material = robe(pw, look, !!how.alt);
+        m.material = robe(pw, { ...look, tones: undefined }, !!how.alt); // carved things keep the paint they were given
         continue;
       }
       const shaggy = look.coat === 'mane',

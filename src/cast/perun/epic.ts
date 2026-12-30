@@ -22,6 +22,14 @@ const BLADE = [
 ] as const;
 export default {
   body: { gather: 'trickW', wind: 'crownW', blows: ['crown', 'roar'] },
+  // Anger as clean as lightning.
+  face: {
+    gather: { up: 0.36, low: 0.3, tilt: 0.95 },
+    shout: { up: 0.22, low: 0.2, tilt: 1, snarl: 0.6, gape: 34 },
+    blow: { low: 0.24, tilt: 1, wide: 0.25, snarl: 0.8, gape: 9 },
+    after: { up: 0.32, low: 0.2, tilt: 0.5, smile: 0.4 },
+    meets: 'brace',
+  },
   view: { y: 2.9, z: 14.8 },
   make(kit) {
     const group = new THREE.Group(),

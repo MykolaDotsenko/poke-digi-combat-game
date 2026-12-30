@@ -84,6 +84,7 @@ const STITCH: readonly [RGB, RGB] = [
   [0.95, 0.52, 0.09],
   [0.6, 0.02, 0.035],
 ];
+const PLAIN: NonNullable<Look['tones']> = { hair: [1, 1, 1], skin: [1, 1, 1] };
 export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial(),
     p: N = positionGeometry,
@@ -100,6 +101,8 @@ export function robe(pw: Power, look: Look, alt: boolean, form = 0): THREE.MeshS
     const red: N = smoothstep(0.08, 0.3, raw.x.sub(raw.y.max(raw.z)));
     raw = mix(raw, vec3(raw.z.mul(1.2).add(0.02), raw.y.mul(1.4).add(raw.x.mul(0.16)), raw.x.mul(0.72)), red.mul(cloth.max(hide)));
   }
+  const { hair: locks, skin: tan } = look.tones ?? PLAIN;
+  raw = raw.mul(mix(mix(vec3(1, 1, 1), rgb(locks), hair), rgb(tan), flesh));
   const fine: N = mx_noise_float(p.mul(vec3(38, 38, 38))),
     broad: N = mx_noise_float(p.mul(6)),
     pale: N = smoothstep(0.35, 0.6, raw.dot(W));

@@ -26,6 +26,14 @@ const HEAD = [
 ] as const;
 export default {
   body: { gather: 'trickW', wind: 'crownW', blows: ['crown', 'crown', 'pound'] },
+  // A smith who watches the colour of the iron.
+  face: {
+    gather: { up: 0.3, low: 0.36, tilt: 0.8 },
+    shout: { up: 0.2, low: 0.24, tilt: 1, snarl: 0.5, gape: 32 },
+    blow: { up: 0.16, low: 0.34, tilt: 1, snarl: 0.8, gape: 5 },
+    after: { up: 0.44, low: 0.3, tilt: 0.2, smile: 0.6, gape: 4 },
+    meets: 'brace',
+  },
   view: { y: 2.9, z: 14.8 },
   make(kit) {
     const group = new THREE.Group(),

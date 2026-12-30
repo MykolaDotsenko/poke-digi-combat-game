@@ -71,6 +71,14 @@ function side() {
 }
 export default {
   body: { gather: 'cometW', wind: 'riseW', blows: ['shot'], hold: true },
+  // A child with a secret.
+  face: {
+    gather: { up: 0.55, low: 0.4, smile: 0.7, ears: 0.3 },
+    shout: { wide: 1, tilt: 0.5, ears: 0.8, gape: 13 },
+    blow: { low: 0.24, tilt: 0.75, wide: 0.3, snarl: 0.3, gape: 6 },
+    after: { up: 0.4, low: 0.6, smile: 1, ears: 0.6, gape: 6 },
+    meets: 'dread',
+  },
   view: { y: 2.5, z: 14, ahead: 0.3 },
   make(kit) {
     const group = new THREE.Group(),

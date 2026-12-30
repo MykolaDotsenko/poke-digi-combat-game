@@ -5,6 +5,14 @@ import { after, dial, loft, out3, ramp, type Epic } from '../../render/epic/kit'
 const LONG = 10.5;
 export default {
   body: { gather: 'inhale', wind: 'shotW', blows: ['shot'], hold: true },
+  // A slow anger, and tired of it afterwards.
+  face: {
+    gather: { up: 0.5, low: 0.3, tilt: 0.7, ears: -0.3 },
+    shout: { low: 0.1, tilt: 1, snarl: 1, ears: -0.8, wide: 0.7, gape: 16 },
+    blow: { low: 0.3, tilt: 1, snarl: 0.9, ears: -0.8, gape: 12 },
+    after: { up: 0.5, low: 0.14, tilt: 0.3, ears: -0.2, gape: 5 },
+    meets: 'brace',
+  },
   view: { y: 2.3, z: 13.6, ahead: 0.4 },
   beam: 5.2,
   make(kit) {

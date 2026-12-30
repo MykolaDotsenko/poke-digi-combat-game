@@ -28,6 +28,10 @@ export class Face {
   pose: Mood | null = null;
   /** What its own habit makes it feel; weaker than `pose`. */
   whim: Mood | null = null;
+  /** Its epic strike: a face that belongs to nobody else. */
+  act: Partial<Look> | null = null;
+  /** What it feels when somebody else calls one; a blow that lands is felt all the same. */
+  meets: Mood | null = null;
   /** `who` keeps two beasts from blinking together. */
   constructor(
     private who: number,
@@ -56,10 +60,19 @@ export class Face {
     Object.assign(this.now, wear('calm', this.temper, this.want));
     this.mood = 'calm';
     this.wink = 0;
-    this.whim = null;
+    this.whim = this.act = this.meets = null;
   }
   update(g: Glance) {
-    this.play(this.pose ?? this.whim ?? feel(g.f, g), g.time, g.stopped ? Math.max(1, g.ticks) : g.ticks, g.shut, g.f.facing);
+    const felt = feel(g.f, g),
+      struck = felt === 'pain' || felt === 'out' || felt === 'brace' || g.held;
+    this.play(
+      this.pose ?? this.whim ?? (struck ? felt : (this.meets ?? felt)),
+      g.time,
+      // the world may hold its breath, a frightened face does not
+      g.stopped || this.meets ? Math.max(1, g.ticks) : g.ticks,
+      g.shut,
+      g.f.facing,
+    );
   }
   /** `near` = the side of the body that is turned to the camera: 1 right, -1 left. */
   play(mood: Mood, time: number, ticks: number, shut = 0, near = 1) {
@@ -72,13 +85,15 @@ export class Face {
     this.word += (open * 17 - this.word) * (1 - 0.45 ** ticks);
     this.mood = mood;
     wear(mood, this.temper, want);
+    const act = this.pose ? null : this.act;
+    if (act) for (const c of CHANNELS) want[c] = act[c] ?? 0;
     if (mood === 'weary') want.gape += Math.max(0, Math.sin(time * 6.5)) * 7; // out of breath
-    const k = 1 - (1 - paceOf(mood)) ** ticks;
+    const k = 1 - (1 - (act ? 0.3 : paceOf(mood))) ** ticks;
     for (const c of CHANNELS) now[c] += (want[c] - now[c]) * k;
     // Proud ones wink at the player, once.
     this.wink += ((mood === 'proud' ? 1 : 0) - this.wink) * (1 - 0.94 ** ticks);
     const w = this.wink > 0.45 && this.wink < 0.86 ? Math.sin(((this.wink - 0.45) / 0.41) * Math.PI) ** 0.5 : 0,
-      lid = mood === 'pain' || mood === 'out' ? 0 : blinking(time, who);
+      lid = act || mood === 'pain' || mood === 'out' ? 0 : blinking(time, who);
     this.set.value.set(
       Math.min(1, Math.max(now.up * (1 - now.wide * 0.8), lid, shut * 0.6)),
       Math.min(1, Math.max(now.low, shut * 0.5)),

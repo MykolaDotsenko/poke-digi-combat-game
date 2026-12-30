@@ -1,3 +1,4 @@
+import type { Look, Mood } from '../face/mood';
 import {
   abs,
   float,
@@ -49,10 +50,25 @@ export interface Act {
   pose(m: Moment): void;
   tick(t: Tick): void;
 }
+/** What the face of a beast says while it strikes like this. Every one has a way of its own: some roar, some smile, some only narrow their eyes. */
+export interface Passion {
+  /** while it draws its breath */ gather: Partial<Look>;
+  /** when it calls the name */ shout: Partial<Look>;
+  /** share of the pause after which it does, if not the usual one */ call?: number;
+  /** at the blows */ blow: Partial<Look>;
+  /** when it is done */ after: Partial<Look>;
+  /** how it looks at such a strike of somebody else */ meets: Mood;
+}
+/** Share of the pause after which it calls: the camera is still at its face then. */
+export const CALL = 0.2;
+/** Which of the four it is: `calm` runs 0..1 through the pause, `n` counts from the first blow, `end` is the last. */
+export const passion = (p: Passion, calm: number | undefined, n: number, end: number): Partial<Look> =>
+  calm !== undefined ? (calm < (p.call ?? CALL) ? p.gather : p.shout) : n < 0 ? p.shout : n <= end + 8 ? p.blow : p.after;
 /** The epic strike of one beast, all but its rules: src/cast/<name>/epic.ts. */
 export interface Epic {
   /** Names of poses: how it gathers, how it swings back, and what the body does at every blow, in turn. */
   body: { gather: string; wind: string; blows: readonly string[]; hold?: boolean };
+  face: Passion;
   /** height of the eye and distance while it happens; `ahead` moves it towards the opponent */ view?: {
     y?: number;
     z?: number;

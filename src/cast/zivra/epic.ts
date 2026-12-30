@@ -9,6 +9,14 @@ const CUTS = [
 ] as const;
 export default {
   body: { gather: 'finaleW', wind: 'riseW', blows: ['clawA', 'clawB', 'superE'] },
+  // She enjoys it.
+  face: {
+    gather: { up: 0.3, low: 0.34, tilt: 0.9, smile: 0.4, ears: 0.2 },
+    shout: { low: 0.12, tilt: 1, snarl: 1, ears: -1, wide: 0.35, gape: 24 },
+    blow: { low: 0.22, tilt: 1, snarl: 1, ears: -1, gape: 7 },
+    after: { up: 0.34, low: 0.34, tilt: 0.4, smile: 0.9, ears: 0.6 },
+    meets: 'dread',
+  },
   view: { y: 2.75, z: 14.4 },
   make(kit) {
     const group = new THREE.Group(),

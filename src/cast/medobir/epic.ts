@@ -24,6 +24,14 @@ const STARS: readonly (readonly [number, number, number])[] = [
   ] as const;
 export default {
   body: { gather: 'roar', wind: 'superW', blows: ['pound', 'stamp'] },
+  // He hums, and then he does not.
+  face: {
+    gather: { up: 0.6, low: 0.4, smile: 0.6, ears: 0.4 },
+    shout: { tilt: 0.9, snarl: 0.9, wide: 0.5, ears: -0.7, gape: 17 },
+    blow: { low: 0.3, tilt: 0.95, snarl: 0.9, ears: -0.8, gape: 10 },
+    after: { up: 0.46, low: 0.44, smile: 0.7, ears: 0.4, gape: 4 },
+    meets: 'dread',
+  },
   view: { y: 3.0, z: 15.2 },
   make(kit) {
     const group = new THREE.Group(),

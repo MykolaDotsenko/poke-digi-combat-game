@@ -5,6 +5,16 @@ import { after, dial, loft, ramp, sickle, type Epic } from '../../render/epic/ki
 const R = 1.85;
 export default {
   body: { gather: 'cometW', wind: 'shotW', blows: ['shot'], hold: true },
+  // Joy, as if he gave a present.
+  face: {
+    gather: { up: 0.5, low: 0.4, tilt: -0.1, smile: 1 },
+    shout: { low: 0.14, tilt: 0.3, wide: 0.2, smile: 1, gape: 9 },
+    // the shield goes up first: there is a smile behind it
+    call: 0.31,
+    blow: { up: 0.14, low: 0.26, tilt: 0.7, smile: 0.5, gape: 7 },
+    after: { up: 0.34, low: 0.5, smile: 1, gape: 8 },
+    meets: 'awe',
+  },
   view: { y: 2.6, z: 14, ahead: 0.3 },
   make(kit) {
     const group = new THREE.Group(),

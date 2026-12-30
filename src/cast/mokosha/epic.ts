@@ -49,6 +49,14 @@ class Cloth {
 }
 export default {
   body: { gather: 'superW', wind: 'shotW', blows: ['shot', 'heavy'] },
+  // She looks at her thread, and then at you.
+  face: {
+    gather: { up: 0.66, low: 0.12, tilt: 0.1 },
+    shout: { up: 0.2, low: 0.16, tilt: 0.95, gape: 7 },
+    blow: { up: 0.24, low: 0.24, tilt: 0.9, gape: 2 },
+    after: { up: 0.5, low: 0.2, tilt: -0.3, smile: 0.4 },
+    meets: 'dread',
+  },
   view: { y: 2.3, z: 13 },
   make(kit) {
     const group = new THREE.Group(),

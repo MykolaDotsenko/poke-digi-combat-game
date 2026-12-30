@@ -107,6 +107,8 @@ export interface Look {
   mantle?: readonly [RGB, RGB];
   /** Thread of the embroidery on dyed cloth and on linen; without it, gold and red. */
   stitch?: readonly [RGB, RGB];
+  /** Hair and skin of a god, leaned a little away from the paint of the sculpt; without it, as painted. */
+  tones?: { hair: RGB; skin: RGB };
   halo: {
     rays: 'bolts' | 'snow' | 'sun' | 'pearl' | 'rosette' | 'boughs' | 'loom' | 'spark' | 'moon' | 'cone' | 'comb';
     heart: RGB;

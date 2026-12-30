@@ -145,7 +145,9 @@ export function drawn(m: THREE.MeshStandardNodeMaterial, paint: N, real: N = flo
       .add(paint.add(0.07).mul(AMBIENT.back).mul(back).mul(0.55))
       .toVar(),
     // For a moment every blow is a lamp of its own; its colour shows even on a coat that has little of it.
-    lamp: N = onBody(positionWorld, n).toVar(),
+    ray: N = onBody(positionWorld, n),
+    // skin takes less of the colour of a light than cloth and hair do
+    lamp: N = (flesh ? mix(ray, vec3(1, 1, 1).mul(ray.dot(W)), flesh.mul(0.45)) : ray).toVar(),
     grey: N = paint.dot(W),
     near: N = onFace(positionWorld).toVar(),
     // On a face the light keeps to the drawing: what is dark there stays dark.
