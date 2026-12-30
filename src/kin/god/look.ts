@@ -94,6 +94,7 @@ export const god: Look = {
     hide: 0.14,
     claws: 0.62,
     lying: 0.3,
+    jaw: 21,
     float: 0.9,
     sweep: 'still',
     tool: {

@@ -35,12 +35,12 @@ def scute(q, way, across, long, wide, bone, colour, up=.02, rows=7):
     sheet(rows, 4, at, .011, bone, colour, lambda u, v, side: 5.45, lambda u, v, side: .5, 0)
 
 # ---- face: older than anybody, and amused by it ----
-head, at, on = visage(H, jaw=1.15, chin=1.05, nose=1.32, broad=1.38, bridge=1.5, brow=1.35, cheek=1.6, hollow=1.15)
+head, at, on = visage(H, slit=(1, .001), jaw=1.15, chin=1.05, nose=1.32, broad=1.38, bridge=1.5, brow=1.35, cheek=1.6, hollow=1.15)
 def laughed(c, p, n, x, y, z):
     for q in range(3): c = mix(c, SKIN * .60, .5 * smooth(.0040, .001, abs(z + .008 + (y - .092) * (q - 1) * .75)) * smooth(.088, .094, y) * smooth(.112, .104, y) * smooth(.02, .04, x))   # he has laughed a lot: lines at the corners
     return c
 tan = skin(H, 1, SKIN, WARM, lin('9a4a3c'), .50, .74, laughed)
-take(head, HEADS, tan, kind(1), 6)
+take(head, on.share, tan, kind(1), 6)
 take(solid(limb([((-.01, 0, 1.65), (.11, .125, .06)), ((.0, 0, 1.745), (.088, .088, .05)), ((.02, 0, 1.84), (.086, .084, .05))]), .011, 4, .5), ['chest', 'head'], lambda p, n: SKIN * .74, kind(1))
 for y in (1, -1): gaze(on, y, '7fcf3a' if not NANO else 'ffc25a', high=.92)
 mouth(on, 1, .001); lashes(on, high=.92, thick=.8)
@@ -75,7 +75,7 @@ if not NANO:
     part(ball(at(.312, 0, .186), (.022, .032, .021)), mat('dark', '1b1420'), 'head')
     for y in (1, -1):
         part(tube([at(.128 + .010 * math.sin(math.pi * t), (.082 - .032 * t) * y, .226 - .012 * math.sin(math.pi * t)) for t in (i / 8 for i in range(9))], .0055, 6), mat('dark', '1b1420'), 'head')   # shut eyes
-        part(ball(at(-.028, .150 * y, .282), (.014, .028, .030)), mat('mouth', '9a5a44'), 'head')
+        part(ball(at(-.028, .150 * y, .282), (.014, .028, .030)), mat('line', '9a5a44'), 'head')
         for x, l in ((.262, .050), (.222, .030), (.188, .026)): take(solid(limb([(at(x, (.040 + .2 * (.262 - x)) * y, .152), .0105), (at(x + .004, (.041 + .2 * (.262 - x)) * y, .152 - l * .6), .0075), (at(x + .001, (.040 + .2 * (.262 - x)) * y, .152 - l), .002)]), .0045, 1, .7), 'head', lambda p, n: BONE, kind(7), mark=lambda p, n: .5)
     fur = []
     for i in range(64):   # the rim around his face, then the nape

@@ -62,6 +62,8 @@ export interface Look {
     /** arms held away from the trunk; how far the elbows open in captured clips */
     elbows: number;
     reach: number;
+    /** Degrees a human jaw cannot pass: it slows down before them, and shut it stays shut. */
+    jaw?: number;
     /** thickness of the hide a hand meets; how far the light of a blow reaches past the hand; hips above the floor when lying */
     hide: number;
     claws: number;

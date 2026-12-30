@@ -28,10 +28,10 @@ for s, y in SIDES:
 GIRTH.update({'hips': .25, 'spine': .25, 'chest': .28})
 
 # ---- face: broad, sooty, kind around the eyes when he forgets himself ----
-head, at, on = visage(H, 1.03, jaw=1.28, chin=1.05, nose=1.12, broad=1.24, bridge=1.7, brow=1.4, cheek=1.25)
+head, at, on = visage(H, 1.03, slit=(1, -.0004), jaw=1.28, chin=1.05, nose=1.12, broad=1.24, bridge=1.7, brow=1.4, cheek=1.25)
 def sooty(c, p, n, x, y, z): return mix(c, SOOT, .38 * smooth(.016, .006, abs(z + .030 + (p.y - .07) * .35)) * smooth(.034, .055, p.y) * smooth(.112, .090, p.y))   # one stroke of soot, where he has wiped his cheek
 tan = skin(H, 1.03, SKIN, WARM, lin('a85444'), .38, .78, sooty)
-take(head, HEADS, tan, kind(1), 6); take(lobes(H, 1.03), 'head', tan, kind(1))
+take(head, on.share, tan, kind(1), 6); take(lobes(H, 1.03), 'head', tan, kind(1))
 take(solid(limb([((-.02, 0, 1.69), (.125, .140, .07)), ((.0, 0, 1.78), (.100, .108, .05)), ((.03, 0, 1.87), (.090, .092, .05))]), .011, 4, .5), ['chest', 'head'], lambda p, n: SKIN * .80, kind(1))
 for y in (1, -1): gaze(on, y, 'f08a2a' if not NANO else 'ffc860', 1.03, high=.92)
 mouth(on, 1, -.0004); lashes(on, high=.92, thick=.9)

@@ -31,9 +31,9 @@ for s, y in SIDES:
 GIRTH.update({'cloth1': .16, 'cloth2': .16, 'cloth3': .16, 'hair1': .13, 'hair2': .13, 'hips': .24, 'chest': .20, 'spine': .19})
 
 # ---- face: calm, long, and tired past the point of looking it ----
-head, at, on = visage(H, .935, jaw=.86, chin=.86, nose=.74, broad=.78, bridge=1.1, brow=.35, cheek=1.0, round=.12, lips=1.2, wide=.975)
+head, at, on = visage(H, .935, slit=(.86, -.0004), jaw=.86, chin=.86, nose=.74, broad=.78, bridge=1.1, brow=.35, cheek=1.0, round=.12, lips=1.2, wide=.975)
 fair = skin(H, .935, SKIN, WARM, lin('a04468'), 0.24, .86, lambda c, p, n, x, y, z: mix(c, mix(UMBER, HAIR, .3), smooth(.108, .120, z)))
-take(head, HEADS, fair, kind(1), 6)
+take(head, on.share, fair, kind(1), 6)
 take(solid(limb([((-.012, 0, Z(1.69)), (.078, .084, .06)), ((-.002, 0, Z(1.79)), (.058, .056, .05)), ((.018, 0, Z(1.89)), (.064, .062, .05))]), .010, 4, .5), ['chest', 'head'], lambda p, n: SKIN * .82, kind(1))
 for y in (1, -1):
     gaze(on, y, 'a99cf0' if not NANO else 'ff5a6c', .935, z=-.004, wide=1.06, high=1.14, iris=1.13)

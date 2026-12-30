@@ -29,12 +29,12 @@ for s, y in SIDES:
 GIRTH.update({'cloth1': .14, 'cloth2': .14})
 
 # ---- face: young, open, and quite sure that everybody is glad to see it ----
-head, at, on = visage(H, .985, jaw=1.16, chin=1.05, nose=.98, broad=1.0, bridge=1.4, brow=1.0, cheek=1.0, round=.16, lips=.8)
+head, at, on = visage(H, .985, slit=(1.16, .0052), jaw=1.16, chin=1.05, nose=.98, broad=1.0, bridge=1.4, brow=1.0, cheek=1.0, round=.16, lips=.8)
 def freckled(c, p, n, x, y, z):
     for fy, fz in ((.046, -.040), (.058, -.034), (.052, -.049), (.070, -.041), (.064, -.050), (.022, -.018)): c = mix(c, HONEY * .62, .45 * smooth(.0040, .0014, math.hypot(y - fy, z - fz)) * smooth(.05, .07, x))   # freckles, naturally
     return c
 tan = skin(H, .985, SKIN, WARM, lin('d0826a'), .38, .82, freckled)
-take(head, HEADS, tan, kind(1), 6); take(lobes(H, .985), 'head', tan, kind(1))
+take(head, on.share, tan, kind(1), 6); take(lobes(H, .985), 'head', tan, kind(1))
 take(solid(limb([((-.01, 0, 1.70), (.092, .096, .06)), ((.0, 0, 1.80), (.072, .070, .05)), ((.02, 0, 1.90), (.076, .074, .05))]), .011, 4, .5), ['chest', 'head'], lambda p, n: SKIN * .80, kind(1))
 for y in (1, -1): gaze(on, y, 'ffb02e' if not NANO else 'ffd76a', .985, high=1.04, iris=1.04)
 mouth(on, 1.16, .0052, '7a2a30'); lashes(on, high=1.04, thick=.75, col='4a2410')   # a smile that stays

@@ -70,7 +70,7 @@ def weigh(p, bones, power=5):
 def take(o, bones, colour, kind=0, power=5, mark=None, soft=0):
     """Moves a finished volume into the skin. `kind` tells the shader what it is (a number, or a function of point and normal), `mark` (0..1) where it glows; `soft` evens the weights out over the surface."""
     me = o.data; base = len(P); me.calc_loop_triangles(); along, dim, turn = (list(o[x]) if x in o else None for x in ('along', 'dim', 'turn')); near = [set() for _ in me.vertices]
-    ws = [dict(weigh(v.co, bones, power) if isinstance(bones, (list, tuple)) else [(bones, 1)]) for v in me.vertices]
+    ws = [dict(bones(v.co) if callable(bones) else weigh(v.co, bones, power) if isinstance(bones, (list, tuple)) else [(bones, 1)]) for v in me.vertices]
     if soft:
         for e in me.edges: a, b = e.vertices; near[a].add(b); near[b].add(a)
         for _ in range(soft):
@@ -84,7 +84,7 @@ def take(o, bones, colour, kind=0, power=5, mark=None, soft=0):
         top = sorted(w.items(), key=lambda kv: -kv[1])[:4]; s = sum(x for _, x in top)
         P.append(v.co.copy()); NR.append(v.normal.copy()); UV.append((along[v.index] if along else mark(v.co, v.normal) if mark else 1, kind(v.co, v.normal) if callable(kind) else kind + .9 * min(.999, turn[v.index]) if turn else kind)); C.append(colour(v.co, v.normal) * (dim[v.index] if dim else 1)); W.append([(n, x / s) for n, x in top if x > .004 * s])
     for t in me.loop_triangles: F.append(tuple(base + i for i in t.vertices))
-    if os.environ.get('TALLY'): print('TAKE', bones if isinstance(bones, str) else bones[-1], len(P) - base)
+    if os.environ.get('TALLY'): print('TAKE', bones if isinstance(bones, str) else 'share' if callable(bones) else bones[-1], len(P) - base)
     bpy.data.objects.remove(o)
 
 

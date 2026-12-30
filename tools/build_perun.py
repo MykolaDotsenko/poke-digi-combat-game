@@ -30,9 +30,9 @@ for s, y in SIDES:
               'axe' + s: ('hand' + s, (.05, .53 * y, .95), (.25, .53 * y, .95))}
 
 # ---- face ----
-head, at, on = visage(H, jaw=1.20, chin=1.15, nose=1.18, bridge=1.8, broad=1.05, brow=1.25, cheek=1.35, lips=.85)
+head, at, on = visage(H, slit=(1, -.0006), jaw=1.20, chin=1.15, nose=1.18, bridge=1.8, broad=1.05, brow=1.25, cheek=1.35, lips=.85)
 tan = skin(H, 1, SKIN, WARM, lin('b8604e'), .34)
-take(head, HEADS, tan, kind(1), 6); take(lobes(H), 'head', tan, kind(1))
+take(head, on.share, tan, kind(1), 6); take(lobes(H), 'head', tan, kind(1))
 take(solid(limb([((-.01, 0, 1.70), (.100, .105, .06)), ((.0, 0, 1.80), (.080, .080, .05)), ((.02, 0, 1.90), (.082, .080, .05))]), .011, 4, .5), ['chest', 'head'], lambda p, n: SKIN * .78, kind(1))
 for y in (1, -1): gaze(on, y, '4fa8ff' if not NANO else '8fe0ff', high=.94)
 mouth(on, 1, -.0006); lashes(on, high=.94, thick=.8)

@@ -6,6 +6,7 @@ import { Leisure, habitsOf, type Habit } from '../habit';
 import { footed } from '../moves';
 import { mannerOf } from '../manner';
 import { EASE } from '../poses';
+import { hinge } from '../face/mood';
 import { Drag, spinOf, turnOf } from './strand';
 import { FORE, type Moment } from './skeleton';
 import { MM } from '../units';
@@ -372,7 +373,7 @@ export class Poser extends Wardrobe {
       held: hold ? !hold.by : false,
       holds: !!hold?.by || (!!scene && f.state === 'attack'),
     });
-    this.rotate('jaw', shown.jaw - face.gape * Math.max(0, 1 + shown.jaw / 24) + p.breath * 1.2, 0, 0);
+    this.rotate('jaw', hinge(shown.jaw - face.gape * Math.max(0, 1 + shown.jaw / 24) + p.breath * 1.2, this.look.body.jaw), 0, 0);
     this.bones.get('eyes')?.b.scale.setScalar(1 + face.wide * 0.13);
   }
   protected whip = 0;

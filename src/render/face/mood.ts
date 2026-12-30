@@ -117,3 +117,5 @@ export function twitch(time: number, who: number) {
     t = (time / 1.9 + who - n) * 1.9 - roll(n * 7 + who) * 1.2;
   return roll(n * 5 + who) > 0.55 && t > 0 && t < 0.4 ? Math.sin(t * 40) * (1 - t / 0.4) * 13 : 0;
 }
+/** A jaw within its limit: it opens freely at first, and ever harder towards the end. Below nought is open. */
+export const hinge = (deg: number, most?: number) => (most ? (deg < 0 ? most * (Math.exp(deg / most) - 1) : 0) : deg);
